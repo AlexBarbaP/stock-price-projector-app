@@ -9,12 +9,12 @@ The owner's workflow is grill, spec, plan, build, test, review with Matt Pocock'
 
 ## Decision
 
-Five project skills live in `.claude/skills/`: `spec`, `plan`, `build`, `milestone`, `status`. Each names the Matt Pocock skill it wraps, tells the agent to call that skill through the Skill tool, then lists only the changes for this repo (local files, the queue, role agents, no integration branch or PR). The plugin is not pinned: the project skills follow it as it updates, and the naming makes a breaking update easy to find.
+Five project skills live in `.claude/skills/`: `spec`, `plan`, `build`, `milestone`, `status`. The first four name the Matt Pocock skill they wrap (`/status` wraps none); each of those tells the agent to call that skill through the Skill tool, then lists only the changes for this repo (local files, the queue, role agents, no integration branch or PR). The plugin is not pinned: the project skills follow it as it updates, and the naming makes a breaking update easy to find.
 
 The orchestrator never commits on `main`, so tracked files change only through tasks:
 
 - `/spec` and `/plan` write in one docs task `<spec>-00-docs`, a worktree made with `make task-up`. It stays open from `/spec` to the end of `/plan`, then is committed, `make ready` and `make queue` run once.
-- Run-time additions (fix-forward tasks, cleanup tasks, decisions, the `done` status) are kept in `.backlog/<spec>/` and committed by the closing task `<spec>-99-close` ([ADR 0017](0017-backlog-layout-and-run-state.md)).
+- Run-time additions are kept in `.backlog/<spec>/`. The closing task `<spec>-99-close` commits run-time task rows, their milestones and tickets, the decision-log rows and the `done` status ([ADR 0017](0017-backlog-layout-and-run-state.md)). Leftovers are not committed.
 
 `docs/BACKLOG.md` statuses go `grilled` (`/spec`) -> `approved` (the owner says so) -> `planned` (docs task) -> `done` (closing task). `building` is shown live from run state, never committed.
 
@@ -22,4 +22,4 @@ The orchestrator never commits on `main`, so tracked files change only through t
 
 - Nothing on `main` changes outside the queue, so the git guard needs no exception for the orchestrator.
 - A plugin update can change a wrapped skill; fix the wrapper then. Tests do not check prompt wording.
-- Two extra task ids per spec (`00`, `99`) are reserved, so a plan never uses them.
+- Two extra task ids per spec (`00`, `99`) are reserved, so a plan does not use them. This is a convention: `add-task` refuses `99`, but the plan parser accepts both.

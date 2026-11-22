@@ -22,7 +22,7 @@ Spec and plan files reach `main` through a small docs task and the merge queue, 
 
 ## Who does what
 
-Agents are defined in `.claude/agents/`. The orchestrator (the session running `/build`) hands each task to an implementer, then a fresh reviewer, then a doc-writer, then commits and queues it. Complex tasks get the stronger model. A reviewer gets at most 2 rounds; after that the task becomes a hard stop. Roles are checked from the code they changed: an implementer that edits ADRs or manual pages, or a reviewer that edits anything, is sent back.
+Agents are defined in `.claude/agents/`. The orchestrator (the session running `/build`) hands each task to an implementer, then a fresh reviewer, then a doc-writer, then commits and queues it. Complex tasks get the stronger model. A reviewer gets at most 2 rounds; the task becomes a hard stop only if blocking findings remain after round 2. Roles are checked from the code they changed: an implementer that edits ADRs or manual pages, or a reviewer that edits anything, is sent back.
 
 ## Hard stops
 
@@ -39,11 +39,11 @@ The question appears in the session and in `.backlog/<spec-id>/hard-stops/<task>
 
 `/status` (or `python3 scripts/backlog_report.py status`) shows, per spec: progress per milestone, tasks in flight, parked tasks, open hard stops, leftovers (work found along the way that was not needed for the spec), and the last full check with its commit and whether that commit is still the tip of `main`. A task is `parked` after it failed the merge queue three times; its worktree is kept (see "Merge queue" in the [README](README.md)).
 
-Milestone reports and the end-of-spec report are in `.backlog/<spec-id>/reports/`. Leftovers marked for you are your backlog; small ones may be built automatically.
+Milestone reports and the end-of-spec report are in `.backlog/<spec-id>/reports/`. Leftovers are not committed to git. Find yours in the end-of-spec report or with `python3 scripts/backlog_report.py leftovers <spec-id>`. Small ones (up to 200 lines, no schema, no dependency) are built by `/build` in a final `cleanup` milestone; the rest are for you.
 
 ## After a stop or sleep
 
-Run `/build <spec-id>` again. It reads the saved state, picks up the queue's results and restarts any agent that went silent for an hour.
+Run `/build <spec-id>` again. It reads the saved state, picks up the queue's results and restarts the agents that were running. While it runs, any agent silent for an hour is stopped and replaced.
 
 ## When it is safe to push
 

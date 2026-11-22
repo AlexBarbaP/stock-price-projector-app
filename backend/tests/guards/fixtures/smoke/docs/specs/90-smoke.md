@@ -1,3 +1,10 @@
+---
+id: "90"
+title: Smoke spec
+depends_on: []
+prd_refs: []
+modules: [tooling]
+---
 # 90. Smoke spec
 
 > Fixture for the supervised smoke `/build` (spec 00e). Not a real spec; copy it into a throwaway clone only.

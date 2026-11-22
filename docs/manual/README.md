@@ -1,6 +1,6 @@
 # User manual
 
-The manual describes the app for its owner, page by page, in plain language. It is empty until the first user-facing spec lands (01). Each spec that changes what the owner sees or does updates the matching manual page; the done check (spec 00b) compares user-facing changes against [code-area-map.md](code-area-map.md).
+The manual describes the app for its owner, page by page, in plain language. Each spec that changes what the owner sees or does updates the matching manual page; the done check (spec 00b) compares user-facing changes against [code-area-map.md](code-area-map.md).
 
 ## Pages
 

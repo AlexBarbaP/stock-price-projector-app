@@ -9,7 +9,7 @@ A build spans many agents, sleeps and usage limits. Its state must survive a res
 
 ## Decision
 
-The three scripts (`scripts/backlog.py`, `backlog_check.py`, `backlog_report.py`) find the main checkout as the parent of `git rev-parse --git-common-dir` and keep run state in `<main>/.backlog/<spec-id>/`, git-ignored. They read the plan and spec from the current checkout. Each command prints one JSON object as its last stdout line; exit 0 ok, 1 refused or check failed, 2 usage or input error.
+The three scripts (`scripts/backlog.py`, `backlog_check.py`, `backlog_report.py`) find the main checkout as the parent of `git rev-parse --git-common-dir` and keep run state in `<main>/.backlog/<spec-id>/`, git-ignored. They read the plan and spec from the current checkout; exceptions: `backlog_check.py` reads the spec and the stack PRD from `main`, and `backlog_report.py status` without `--json` prints text. Each command prints one JSON object as its last stdout line (except `status` without `--json`); exit 0 ok, 1 refused or check failed, 2 usage or input error.
 
 | Path | Content |
 | --- | --- |
@@ -24,12 +24,12 @@ The three scripts (`scripts/backlog.py`, `backlog_check.py`, `backlog_report.py`
 
 **Frontier.** `next` starts a `pending` task whose blockers are all `landed`, in the earliest milestone not closed, with at most 3 in flight, 1 `ui` and 1 `schema`, within free slots 1 to 3.
 
-**A milestone is closed** when every task is settled and the newest gate record for it is `pass`, made after its last landing. Settled means terminal, or held only behind a parked or abandoned task (those dependents never run; a hard stop still blocks). A failing gate keeps it open until fix-forward tasks (`add-task`, same milestone) land and a new record exists.
+**A milestone is closed** when every task is settled and the newest gate record for it is `pass`, made at or after its last landing. Settled means terminal, or held behind at least one parked or abandoned task (those dependents never run); a task held only by a hard stop is not settled. A failing gate keeps it open until fix-forward tasks (`add-task`, same milestone) land and a new record exists.
 
-**Run-time additions** (`add-task`, decisions, leftovers) stay here until the closing task `<spec>-99-close` writes them into `plan.md` and `issues/` and sets the row to `done` ([ADR 0013](0013-project-skills-wrap-matt-pocock-skills.md), [ADR 0014](0014-plan-file-format.md)).
+**Run-time additions** (`add-task`, decisions) stay here until the closing task `<spec>-99-close` (`close`) writes the run-time task rows, their milestones, their tickets (into `issues/`) and the decision-log rows into the plan and sets the row to `done`. **Leftovers** stay in `leftovers.jsonl` and `reports/end-of-spec.md`, which are not in git; `/build` builds the small ones (up to 200 lines, no schema, no dependency) in a final `cleanup` milestone ([ADR 0013](0013-project-skills-wrap-matt-pocock-skills.md), [ADR 0014](0014-plan-file-format.md)).
 
 ## Consequences
 
 - Restart is safe: `init` keeps existing state and adds new plan rows; `sync` re-reads the queue.
 - All worktrees see one state, so concurrent writers must use the lock; the scripts do.
-- `.backlog/` is local: it is lost with the clone, and only the closing task's commit keeps a record in git.
+- `.backlog/` is local and lost with the clone. Only what `close` commits is in git; leftovers are not, so the owner reads them in the end-of-spec report or with `backlog_report.py leftovers <spec>`. A follow-up task may make `close` commit them.
