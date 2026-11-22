@@ -10,7 +10,7 @@ Personal web app that plans ETF sales for withdrawals. One user, runs on the own
   - Shared kernel: only Money, Currency, ISIN, SymbolId, DateRange and the Clock port. Anything else needs an ADR.
   - Modules are generated from one module template; do not hand-build a module.
 - `frontend/`: Vite + React + TypeScript strict, TanStack Router and Query, Tailwind, shadcn/ui. pnpm.
-- The exact package layout is fixed by tickets 02 and 04 of spec 00a; update this section when it lands.
+- Backend package: `backend/src/app/` (uv project; `make test-backend`). Cross-cutting HTTP plumbing lives in `app/platform/` (app factory, problem details, correlation-ID middleware, JSON logging, cursor page, async SQLAlchemy engine, health and system status); entrypoint `app.main:app`. Bounded-context modules sit beside it in `app/` once ticket 04 generates them.
 - `docs/`: `specs/`, `plans/`, `adr/`, `manual/`, `GLOSSARY.md`, `context-map.md`, `prd/`, `BACKLOG.md`.
 
 ## Architecture rules

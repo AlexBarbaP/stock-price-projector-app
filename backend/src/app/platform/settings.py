@@ -1,0 +1,26 @@
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Environment-driven settings. Names match `.env.example`."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    db_host: str = "127.0.0.1"
+    db_port: int = 5432
+    db_name: str = "projector"
+    db_user: str = "projector"
+    db_password: str = "change-me-local-only"
+    database_url: str | None = Field(default=None, description="Overrides the DB_* parts")
+    db_ready_timeout_seconds: float = 2.0
+    log_level: str = "INFO"
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        if self.database_url:
+            return self.database_url
+        return (
+            f"postgresql+asyncpg://{self.db_user}:{self.db_password}"
+            f"@{self.db_host}:{self.db_port}/{self.db_name}"
+        )
