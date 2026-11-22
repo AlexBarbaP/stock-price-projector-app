@@ -1,0 +1,182 @@
+"""Schema check of the committed .claude/settings.json (spec 00c ticket 04, W21/W22).
+
+Proves the activation contract: each PreToolUse guard is registered for the right tools and
+fails closed, the permission deny rules cover push and the protected files, the sandbox is
+on and strict, and the network allowlist equals the single source in guard-config.json and
+the table in ADR 0010. A last smoke test runs each registered command the way Claude Code
+would, so a mistyped path cannot pass.
+"""
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[3]
+SETTINGS: dict[str, Any] = json.loads((REPO / ".claude" / "settings.json").read_text())
+CONFIG: dict[str, Any] = json.loads((REPO / ".claude" / "hooks" / "guard-config.json").read_text())
+ADR_ALLOWLIST = REPO / "docs" / "adr" / "0010-network-allowlist.md"
+
+HOOK_TOOLS = {
+    "write_guard.py": {"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"},
+    "secret_read_guard.py": {"Read", "Grep", "Glob", "Bash"},
+    "git_guard.py": {"Bash"},
+}
+
+REQUIRED_DENY = {
+    "Bash(git push *)",
+    "Edit(/.claude/settings.json)",
+    "Edit(/.claude/settings.local.json)",
+    "Edit(/.claude/hooks/**)",
+    "Edit(/scripts/merge-ff.sh)",
+    "Edit(/scripts/queue_ticket.py)",
+    "Edit(/.pre-commit-config.yaml)",
+    "Edit(/.git/hooks/**)",
+    "Read(.env)",
+    "Read(.env.*)",
+    "Read(/private/**)",
+    "Read(~/.ssh/**)",
+}
+
+# Writes outside the worktree that the toolchain genuinely needs (ADR 0009). Anything new
+# here widens the sandbox and needs the ADR updated first.
+EXPECTED_ALLOW_WRITE = {
+    "~/.cache/uv",
+    "~/.local/share/uv",
+    "~/.cache/pre-commit",
+    "~/Library/pnpm",
+    "~/Library/Caches/pnpm",
+    "~/Library/Caches/ms-playwright",
+}
+EXPECTED_UNIX_SOCKETS = {"/var/run/docker.sock", "~/.docker/run/docker.sock"}
+
+
+def allowlist() -> list[str]:
+    groups = cast(dict[str, list[str]], CONFIG["network_allowlist"]["groups"])
+    return [host for hosts in groups.values() for host in hosts]
+
+
+def pre_tool_use_hooks() -> list[tuple[set[str], dict[str, Any]]]:
+    out: list[tuple[set[str], dict[str, Any]]] = []
+    for entry in cast(list[dict[str, Any]], SETTINGS["hooks"]["PreToolUse"]):
+        tools = set(cast(str, entry["matcher"]).split("|"))
+        out.extend((tools, hook) for hook in cast(list[dict[str, Any]], entry["hooks"]))
+    return out
+
+
+def registration(script: str) -> tuple[set[str], dict[str, Any]]:
+    found = [
+        (tools, hook)
+        for tools, hook in pre_tool_use_hooks()
+        if any(
+            a.endswith("/.claude/hooks/" + script) for a in cast(list[str], hook.get("args", []))
+        )
+    ]
+    assert len(found) == 1, f"{script} must be registered exactly once, found {len(found)}"
+    return found[0]
+
+
+def test_schema_declared() -> None:
+    assert SETTINGS["$schema"] == "https://json.schemastore.org/claude-code-settings.json"
+
+
+@pytest.mark.parametrize("script", sorted(HOOK_TOOLS))
+def test_hook_registered_for_its_tools(script: str) -> None:
+    tools, _ = registration(script)
+    assert tools == HOOK_TOOLS[script]
+
+
+@pytest.mark.parametrize("script", sorted(HOOK_TOOLS))
+def test_hook_runs_exec_form_and_fails_closed(script: str) -> None:
+    _, hook = registration(script)
+    assert hook["type"] == "command"
+    assert hook["command"] == "python3"
+    assert hook["args"] == ["${CLAUDE_PROJECT_DIR}/.claude/hooks/" + script]
+    assert hook["onFailure"] == "block"  # a crash, missing script or timeout blocks the call
+    assert (REPO / ".claude" / "hooks" / script).is_file()
+
+
+def test_hook_tools_cover_the_guard_config() -> None:
+    write_tools, _ = registration("write_guard.py")
+    read_tools, _ = registration("secret_read_guard.py")
+    assert set(CONFIG["write_guard"]["tools"]) <= write_tools
+    assert set(CONFIG["secret_read_guard"]["read_tools"]) <= read_tools
+
+
+def test_permission_denies_cover_push_and_protected_files() -> None:
+    deny = set(cast(list[str], SETTINGS["permissions"]["deny"]))
+    missing = REQUIRED_DENY - deny
+    assert not missing, f"missing deny rules: {sorted(missing)}"
+
+
+def test_env_example_carved_out_after_env_denies() -> None:
+    deny = cast(list[str], SETTINGS["permissions"]["deny"])
+    # A `!` pattern only carves out of rules listed before it in the same file.
+    assert deny.index("Read(!.env.example)") > deny.index("Read(.env.*)")
+
+
+def test_sandbox_on_and_strict() -> None:
+    sandbox = SETTINGS["sandbox"]
+    assert sandbox["enabled"] is True
+    assert sandbox["failIfUnavailable"] is True
+    assert sandbox["allowUnsandboxedCommands"] is False
+    assert "excludedCommands" not in sandbox
+
+
+def test_sandbox_writes_limited_to_toolchain_caches() -> None:
+    assert set(SETTINGS["sandbox"]["filesystem"]["allowWrite"]) == EXPECTED_ALLOW_WRITE
+
+
+def test_sandbox_sockets_and_local_binding_for_testcontainers() -> None:
+    network = SETTINGS["sandbox"]["network"]
+    assert set(network["allowUnixSockets"]) == EXPECTED_UNIX_SOCKETS
+    assert network["allowLocalBinding"] is True
+    assert "allowAllUnixSockets" not in network
+
+
+def test_network_allowlist_equals_single_source() -> None:
+    assert SETTINGS["sandbox"]["network"]["allowedDomains"] == allowlist()
+
+
+def test_network_allowlist_equals_adr_table() -> None:
+    rows = [line for line in ADR_ALLOWLIST.read_text().splitlines() if line.startswith("| ")]
+    hosts = [h for row in rows for h in re.findall(r"`([a-z0-9.-]+\.[a-z]+)`", row.split("|")[2])]
+    assert hosts == allowlist()
+
+
+def test_local_overrides_file_is_git_ignored() -> None:
+    lines = (REPO / ".gitignore").read_text().splitlines()
+    assert ".claude/settings.local.json" in lines
+
+
+@pytest.mark.parametrize(
+    ("script", "tool", "tool_input"),
+    [
+        ("git_guard.py", "Bash", {"command": "git push origin main"}),
+        ("write_guard.py", "Write", {"file_path": "/etc/guard-smoke-test", "content": "x"}),
+        ("secret_read_guard.py", "Read", {"file_path": str(REPO / ".env")}),
+    ],
+)
+def test_registered_command_denies(script: str, tool: str, tool_input: dict[str, Any]) -> None:
+    _, hook = registration(script)
+    argv = [hook["command"], *(a.replace("${CLAUDE_PROJECT_DIR}", str(REPO)) for a in hook["args"])]
+    payload = {
+        "cwd": str(REPO),
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool,
+        "tool_input": tool_input,
+    }
+    proc = subprocess.run(  # noqa: S603 (argv from the committed settings file)
+        argv,
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env=dict(os.environ),
+        timeout=30,
+    )
+    assert proc.returncode == 0
+    assert json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"

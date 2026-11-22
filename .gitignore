@@ -2,6 +2,9 @@
 .env
 .backlog/
 
+# Personal Claude Code overrides (spec 00c, ADR 0009)
+.claude/settings.local.json
+
 # Real broker exports and other private data (never commit)
 private/
 
@@ -31,4 +34,5 @@ frontend/playwright-report/
 frontend/coverage/
 backend/.coverage
 backend/htmlcov/
+backend/.guard-tmp/
 .coverage

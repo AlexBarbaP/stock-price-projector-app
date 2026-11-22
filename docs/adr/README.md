@@ -12,3 +12,5 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0006](0006-code-first-openapi-generated-client.md) | Code-first OpenAPI and a generated TypeScript client | accepted |
 | [0007](0007-gate-tiers-and-omissions.md) | Gate tiers and deliberate omissions | accepted |
 | [0008](0008-merge-queue-ticket-format.md) | Merge-queue ticket format | accepted |
+| [0009](0009-agent-guardrails.md) | Agent guardrails and what they deny | accepted |
+| [0010](0010-network-allowlist.md) | Network allowlist | accepted |

@@ -35,5 +35,16 @@
     "abort_flags": ["--abort", "--quit"],
     "denied_config_key_prefixes": ["alias.", "include.", "includeif.", "core.hookspath", "core.fsmonitor", "core.sshcommand", "protocol.ext.", "rebase.updaterefs"],
     "merge_ff": {"make_target": "merge-ff", "branch_pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"}
+  },
+  "network_allowlist": {
+    "_doc": "Single source for the hosts sandboxed shell commands may reach (agentic workflow PRD Parameters table, W21). .claude/settings.json sandbox.network.allowedDomains lists them flat in this order, and docs/adr/0010-network-allowlist.md tabulates them; backend/tests/guards/test_claude_settings.py checks all three agree.",
+    "groups": {
+      "pypi": ["pypi.org", "files.pythonhosted.org"],
+      "npm": ["registry.npmjs.org"],
+      "docker_hub_ghcr": ["registry-1.docker.io", "auth.docker.io", "production.cloudflare.docker.com", "ghcr.io", "pkg-containers.githubusercontent.com"],
+      "github_read": ["github.com", "api.github.com", "codeload.github.com", "objects.githubusercontent.com"],
+      "anthropic_api": ["api.anthropic.com"],
+      "yahoo_finance": ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
+    }
   }
 }

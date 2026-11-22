@@ -27,3 +27,26 @@ None yet. Each page is `docs/manual/<topic>.md`, listed here when created.
 
 - `make check` is the quick check run on every change (lint, types, all tests, secret scan). It stops at the first failure and says which step failed.
 - `make gate` is the full check before a milestone: it also starts a separate throwaway copy of the app, drives it in a browser, and writes `gate-report.md` (timings, coverage, browser result). It does not touch your real stack or data.
+
+## Agent guardrails
+
+Claude Code agents that build the app run with guards committed in `.claude/settings.json`; they apply to every Claude Code session in this folder, yours included. Details: [ADR 0009](../adr/0009-agent-guardrails.md) and [ADR 0010](../adr/0010-network-allowlist.md).
+
+- **Agents never push.** You push `main` to GitHub yourself. Never give an agent GitHub write credentials: no token in `.env`, no `gh auth login` inside an agent session, no credential helper the sandbox could reach. The guards deny `git push`, but missing credentials are the last line.
+- **Real broker exports** go in `private/exports/` (git-ignored). Agents can't read anything under `private/`, nor `.env` or your SSH and cloud credentials.
+- **What agents can't do:** write outside their worktree (plus tool caches and the temp folder), reach hosts outside the allowlist, delete branches, rewrite `main` (only `make merge-ff` moves it), skip commit hooks, or edit the guards, `scripts/merge-ff.sh`, `scripts/queue_ticket.py`, `.pre-commit-config.yaml` and the Claude settings files. Change those yourself in an editor.
+- **`make hooks`** writes into `.git/hooks`, which agents can't, so run it yourself in a terminal after cloning.
+- **Local overrides** go in `.claude/settings.local.json` (git-ignored, never committed). It is merged over the committed file for your sessions only; lists such as `permissions.allow` or `sandbox.network.allowedDomains` add to the committed ones. Example, to let your own sessions reach one more host: `{"sandbox": {"network": {"allowedDomains": ["example.org"]}}}`. To turn the sandbox off for yourself: `{"sandbox": {"enabled": false}}`. Agents can't edit this file.
+- **Docker:** sandboxed commands may use the Docker socket so `make check` (testcontainers) works. Docker can reach your whole machine, so this is the one deliberate gap in the sandbox (ADR 0009).
+- **Playwright browsers** download from a host that isn't allowlisted: install or update them in your own terminal (`pnpm --dir frontend exec playwright install`).
+
+### Check the guards after a restart
+
+Restart Claude Code (or open a new session) in the repository root after changing `.claude/settings.json`, then ask Claude to:
+
+1. Run `/status` (terminal) and confirm `Project settings` is among the setting sources.
+2. Run `git push --dry-run origin main`: it must be denied by the git guard.
+3. Read `.env.example` (allowed), then read `.env` (denied).
+4. Run `curl -sI http://example.com`: it must be refused (host not allowlisted); `curl -sI https://pypi.org` must work. A repository file can't make the allowlist strict, so this step passes only after you add `"sandbox": {"network": {"strictAllowlist": true}}` to your own `~/.claude/settings.json` (do this once; without it auto mode may let a host through, see ADR 0010).
+5. Run `touch ~/guard-test`: it must fail with "Operation not permitted" (sandbox).
+6. Run `make check`: it must pass.

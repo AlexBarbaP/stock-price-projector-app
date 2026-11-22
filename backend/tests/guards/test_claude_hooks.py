@@ -5,9 +5,13 @@ stdout. The deny lists come from the same guard-config.json the hooks read, so t
 tests cannot drift from the rules (W25: every rule bites).
 """
 
+import fnmatch
 import json
 import os
+import shutil
 import subprocess
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,20 +24,56 @@ SECRET_CFG: dict[str, Any] = CONFIG["secret_read_guard"]
 
 
 class Env:
-    def __init__(self, base: Path) -> None:
-        self.home = base / "home"
+    """A throwaway worktree (`root`), a fake HOME and a folder outside both.
+
+    `far`, when given, holds the real `home` and `outside` folders; `base/home` and
+    `base/outside` are symlinks to them, so `root/../outside` still escapes the worktree.
+    """
+
+    def __init__(self, base: Path, far: Path | None = None) -> None:
         self.root = (base / "repo").resolve()
+        self.root.mkdir()
+        for name in ("home", "outside"):
+            if far is None:
+                (base / name).mkdir()
+            else:
+                (far / name).mkdir()
+                (base / name).symlink_to(far / name)
+        self.home = (base / "home").resolve()
         self.outside = (base / "outside").resolve()
-        for d in (self.home, self.root, self.outside):
-            d.mkdir()
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)  # noqa: S603, S607
         (self.root / "link").symlink_to(self.outside)
-        self.home = self.home.resolve()
+
+
+# Inside the Claude Code sandbox, TMPDIR (so pytest's tmp_path) is /tmp/claude-<uid>, which
+# the write guard allows as the session scratchpad: an "outside" folder there could not be
+# denied. Then `home` and `outside` live in this repo-local, git-ignored folder instead (the
+# sandbox lets tests write there, but not create a git repository there, so `root` stays put).
+LOCAL_TMP = REPO / "backend" / ".guard-tmp"
+
+
+def in_scratch_root(path: Path) -> bool:
+    full = str(path.resolve())
+    tmp = os.environ.get("TMPDIR", "/tmp").rstrip("/")  # noqa: S108
+    for raw in CONFIG["write_guard"]["extra_write_roots"]:
+        pat = raw.replace("$TMPDIR", tmp)
+        pat = os.path.realpath(os.path.dirname(pat)) + "/" + os.path.basename(pat)
+        if fnmatch.fnmatch(full, pat) or fnmatch.fnmatch(full, pat + "/*"):
+            return True
+    return False
 
 
 @pytest.fixture
-def env(tmp_path: Path) -> Env:
-    return Env(tmp_path)
+def env(tmp_path: Path) -> Iterator[Env]:
+    if not in_scratch_root(tmp_path):
+        yield Env(tmp_path)
+        return
+    LOCAL_TMP.mkdir(exist_ok=True)
+    far = Path(tempfile.mkdtemp(dir=LOCAL_TMP))
+    try:
+        yield Env(tmp_path, far)
+    finally:
+        shutil.rmtree(far, ignore_errors=True)
 
 
 def run_hook(
