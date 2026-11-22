@@ -7,7 +7,7 @@ modules: [tooling, identity, marketdata, portfolio, taxation, valuation, withdra
 ---
 # 00a — Walking skeleton
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled and approved on 2026-11-22. Decisions are in "Grill Decisions" below. Status and readiness live in docs/BACKLOG.md.
 
 ## Problem Statement
 
@@ -77,26 +77,26 @@ When it's done, the owner runs `make up`, opens the browser on `localhost`, and 
 
 - **Modular monolith (A1).** One backend deployable (FastAPI + Pydantic v2 on Uvicorn) and one web frontend (Vite, React, TypeScript strict). Seven modules named exactly as in the architecture PRD's bounded contexts table.
 - **Module template (A2).** Each module has `domain`, `application` (use cases, inbound and outbound ports, the published interface) and `adapters` (inbound: HTTP, scheduler, CLI; outbound: database and others). Dependencies point inward only. The template is a small generator, so the seven modules come out identical. Modules carry no behaviour in this spec, only the empty layers and the published-interface placeholder.
-- **Shared kernel (A9, A10).** Money (decimal amount + Currency), Currency (ISO 4217), ISIN (format and check digit), SymbolId, DateRange (start ≤ end), and the Clock port. The ID generator port is listed with the Clock port as an application-level port alongside it, per A3. All are immutable value objects that validate in their constructors. No binary floats in money types.
+- **Shared kernel (A9, A10).** Money (decimal amount + Currency), Currency (ISO 4217), ISIN (format and check digit), SymbolId, DateRange (start ≤ end), and the Clock port. The ID generator is an application-level port (not shared kernel), producing UUIDv7. All are immutable value objects that validate in their constructors. No binary floats in money types.
 - **Rounding policy (A10).** One ADR states the scale and rounding mode for money amounts, prices, share quantities and FX rates, and where model floats convert to decimals. The recommended default is in the open questions.
-- **Persistence (A8).** PostgreSQL 18 in Compose. SQLAlchemy 2.0 in typed style. One schema per module; each module owns its Alembic migration history. No foreign keys, joins or queries across schemas. `make db-migrate` runs each module's migrations. Relationships default to `lazy="raise"` (the test proving it lands in 00b).
-- **API (A12).** Code-first OpenAPI 3.1 generated from typed request and response models, committed as `openapi.json`. Everything under `/api/v1`. A shared problem-details error handler (RFC 9457). A shared cursor-page response shape with a maximum page size. Health endpoints for liveness and readiness (A14) sit outside `/api/v1` or under it, decided in the grill.
-- **Frontend (A11).** SPA with TanStack Router and Query, Tailwind + shadcn/ui. The API client is generated from `openapi.json` with `@hey-api/openapi-ts` and its TanStack Query plugin. The shell has one page that shows backend readiness. No business logic in the UI. Desktop layout only.
+- **Persistence (A8).** PostgreSQL 18 in Compose. SQLAlchemy 2.0 in typed style. One schema per module; each module owns its own Alembic environment, with its version table inside its own schema. No foreign keys, joins or queries across schemas. `make db-migrate` runs each module's migrations in a fixed order. Relationships default to `lazy="raise"` (the test proving it lands in 00b).
+- **API (A12).** Code-first OpenAPI 3.1 generated from typed request and response models, committed as `openapi.json`. Everything under `/api/v1`. A shared problem-details error handler (RFC 9457). A shared cursor-page response shape with a maximum page size. Health endpoints `/health/live` and `/health/ready` (A14) sit at the top level, outside `/api/v1`, unauthenticated, and are not in `openapi.json`. A typed `/api/v1/system/status` resource reports backend and database readiness for the SPA.
+- **Frontend (A11).** SPA with TanStack Router and Query, Tailwind + shadcn/ui. The API client is generated from `openapi.json` with `@hey-api/openapi-ts` and its TanStack Query plugin. The shell has one page that shows backend readiness, read from `/api/v1/system/status` through the generated client. No business logic in the UI. Desktop layout only.
 - **Observability (A14).** Structured JSON logs; a middleware sets a correlation ID per request (taken from an incoming header or generated) and puts it on every log line. A log filter or convention keeps secrets and financial values out. Job-run correlation IDs and job metrics come with the daily job in 03; the unhandled-error notification comes in 02.
 - **Runtime.** Docker Compose with db, api and web services, bound to `localhost`. Compose project name, volume name and ports come from environment so 00d can derive them per worktree. Versions pinned with `.python-version`, `.nvmrc`, `packageManager` and image tags. uv for Python, pnpm for the frontend.
 - **Make targets.** `make up`, `make down`, `make dev`, `make codegen`, `make db-migrate`, `make db-seed`, `make db-backup`, `make db-restore FILE=…`. `make check` and `make gate` come in 00b.
 - **Backups (S8).** `make db-backup` writes a compressed `pg_dump` to the folder named in `.env`; `make db-restore` restores it. Manual only.
 - **Documents (A15, W4).** `docs/specs/`, `docs/plans/`, `docs/adr/` (template + index), `docs/manual/` (skeleton + code-area-to-page map), `docs/GLOSSARY.md`, `docs/context-map.md`. The context map shows the seven contexts and the planned events between them as the PRDs describe (e.g. Portfolio → Taxation, Market Data → Valuation → Withdrawal → Notifications).
 - **Agent instructions.** A baseline agent-instructions file covering layout, hexagonal and DDD rules, the glossary rule, the money rule, make targets, conventional commits (Q7 is written fully in 00e) and where specs and plans live.
-- **Ignored paths.** `.env`, `.backlog/`, the real-exports folder, build output, local volumes.
+- **Ignored paths.** `.env`, `.backlog/`, `private/` (real exports live in `private/exports/`), build output, local volumes.
 - **ADRs to write.** Modular monolith with hexagonal modules; one schema per module; shared kernel contents; rounding policy; code-first OpenAPI and generated client; accessibility best effort (Q9).
 
 ## Testing Decisions
 
 - A good test checks behaviour through a public interface, with expected values from an independent source, never recomputed the way the code computes them.
-- **Seams (proposed — confirm in grill):**
+- **Seams (confirmed in grill):**
   1. **The shared kernel's public constructors and operations.** Unit and property tests: Money addition and comparison stay exact with decimals and refuse mixed currencies; ISIN rejects bad check digits; DateRange rejects start after end; rounding follows the ADR on worked examples.
-  2. **The HTTP API of the running backend.** One API test with a real database (testcontainers) hits readiness, an unknown route (returns problem details) and a paginated placeholder if one exists.
+  2. **The HTTP API of the running backend.** One API test with a real database (testcontainers) hits `/health/*`, `/api/v1/system/status`, an unknown route and a validation error (both return problem details). The cursor-page shape gets a unit test, since no list endpoint exists yet.
   3. **The stack as a whole.** A smoke check that `make up` brings the stack up and the SPA shell shows "ready". The automated browser version of this becomes the Playwright smoke journey in 00b.
 - Migrations are tested by running them on an empty container database and checking each module schema exists.
 - `make codegen` is tested by regenerating and checking there's no diff against the committed `openapi.json` and client.
@@ -107,6 +107,7 @@ When it's done, the owner runs `make up`, opens the browser on `localhost`, and 
 - [ ] `make up` starts db, api and web on `localhost`; `make down` stops them.
 - [ ] `make dev` runs the stack with hot reload for backend and frontend.
 - [ ] The SPA shell, using the generated client, shows that the backend is ready.
+- [ ] `/api/v1/system/status` is in `openapi.json` and reports backend and database readiness.
 - [ ] Liveness returns OK whenever the process runs; readiness fails when the database is unreachable.
 - [ ] All seven modules exist with identical `domain` / `application` / `adapters` layers, produced by the module template.
 - [ ] The shared kernel holds exactly Money, Currency, ISIN, SymbolId, DateRange and the Clock port (plus the ID generator port), each validating on construction, with unit and property tests passing.
@@ -119,7 +120,7 @@ When it's done, the owner runs `make up`, opens the browser on `localhost`, and 
 - [ ] Every request logs structured JSON with a correlation ID; no secret or financial value appears in the logs.
 - [ ] Versions are pinned via `.python-version`, `.nvmrc`, `packageManager` and Compose image tags.
 - [ ] Compose project name, volume and ports are configurable through the environment.
-- [ ] `.env`, `.backlog/` and the real-exports folder are git-ignored; `.env.example` is committed.
+- [ ] `.env`, `.backlog/` and `private/` (real exports in `private/exports/`) are git-ignored; `.env.example` is committed.
 - [ ] `docs/specs/`, `docs/plans/`, `docs/adr/` (template + index), `docs/manual/` (skeleton + code-area map), `docs/GLOSSARY.md` and `docs/context-map.md` exist.
 - [ ] ADRs exist for: modular monolith + hexagonal, per-module schemas, shared kernel, rounding policy, code-first OpenAPI, accessibility (Q9).
 - [ ] Baseline agent instructions are committed.
@@ -135,15 +136,20 @@ When it's done, the owner runs `make up`, opens the browser on `localhost`, and 
 - Authentication, the app shell's navigation, Dashboard and Settings shells → **01**.
 - Any feature behaviour in the seven modules → **01–12**.
 
-## Open Questions for the Grill
+## Grill Decisions
 
-1. **Rounding policy.** Recommended: money to 2 decimals and prices to 4 decimals with banker's rounding (ROUND_HALF_EVEN) only at the boundary when stored or shown; share quantities as decimals with up to 6 places (whole shares are enforced by the plan in 10, not by the type); model floats converted once at the use-case boundary.
-2. **ID generator.** Is it a port only (A3 lists it with the Clock) or part of the shared kernel? Recommended: an application-level port like the Clock, not a shared-kernel item, so A9's list stays exact. IDs as UUIDv7 for sortable keys.
-3. **Where health endpoints live.** Recommended: outside `/api/v1` (e.g. a top-level health path), unauthenticated, and excluded from `openapi.json`'s versioned resources.
-4. **Migration layout.** One Alembic environment with a version table per schema, or one environment per module? Recommended: one Alembic environment per module, each with its own version table inside its own schema, run in a fixed order by `make db-migrate`.
-5. **Does the frontend run in Compose or on the host?** Recommended: in Compose for `make up` (built and served statically); on the host with Vite's dev server for `make dev`, so hot reload is fast.
-6. **Agent instructions file name.** `CLAUDE.md`, `AGENTS.md`, or both? Recommended: `CLAUDE.md` as the source, since agents run in Claude Code.
-7. **Glossary seed.** Seed only PRD key-concept terms now, or also draft per-context terms? Recommended: only the PRD terms; each spec's grill adds its own.
+Grilled on 2026-11-22.
+
+1. **Rounding policy.** Money 2 dp, prices 4 dp, share quantities up to 6 dp. Banker's rounding (ROUND_HALF_EVEN) only at the boundary when stored or shown. Model floats are converted to decimals once, at the use-case boundary. Whole shares are enforced by the plan (10), not the type.
+2. **ID generator.** An application-level port next to the Clock, not in the shared kernel (A9 stays exact). IDs are UUIDv7.
+3. **Health endpoints.** Top-level `/health/live` and `/health/ready`, unauthenticated, excluded from `openapi.json`.
+4. **Migration layout.** One Alembic environment per module, each with its version table inside its own schema, run in a fixed order by `make db-migrate`.
+5. **Frontend runtime.** `make up` builds the SPA and serves it statically in Compose; `make dev` runs Vite's dev server on the host.
+6. **Agent instructions.** `CLAUDE.md` at the repository root.
+7. **Glossary seed.** PRD key-concept terms only; each spec's grill adds its own.
+8. **SPA readiness.** A typed `/api/v1/system/status` resource in `openapi.json`, read through the generated client. Whether it stays unauthenticated is decided in 01's grill.
+9. **Test seams.** Shared kernel (unit + Hypothesis property tests), HTTP API against real Postgres via testcontainers, whole-stack smoke (manual now, Playwright in 00b), plus a migration test and a codegen no-diff check.
+10. **Real-exports folder.** `private/exports/`, with `private/` gitignored as a whole. 00c reuses this name.
 
 ## Further Notes
 
