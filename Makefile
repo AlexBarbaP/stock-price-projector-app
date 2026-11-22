@@ -24,19 +24,19 @@ gate:
 merge-ff:
 	@scripts/merge-ff.sh
 
-# Lint and format checks (no writes): ruff, ESLint, Prettier.
+# Lint and format checks (no writes): ruff (backend, guard hooks, scripts), ESLint, Prettier.
 lint:
-	cd backend && uv run ruff check .
-	cd backend && uv run ruff format --check .
+	cd backend && uv run ruff check . ../.claude/hooks ../scripts
+	cd backend && uv run ruff format --check . ../.claude/hooks ../scripts
 	pnpm --dir frontend run lint
 	pnpm --dir frontend run format:check
 
-# Strict types: pyright (backend) and tsc (frontend).
+# Strict types: pyright (backend, guard hooks and scripts as Python 3.9) and tsc (frontend).
 typecheck:
 	cd backend && uv run pyright
 	pnpm --dir frontend run typecheck
 
-# Install the git pre-commit and post-commit hooks (ruff, Prettier, gitleaks; merge-queue ticket). Hooks live in the common .git/hooks, so linked worktrees share them. Needs gitleaks: brew install gitleaks
+# Install the git pre-commit, post-commit and post-rewrite hooks (ruff, Prettier, gitleaks; merge-queue ticket, refreshed after rebase/amend). Hooks live in the common .git/hooks, so linked worktrees share them. Needs gitleaks: brew install gitleaks
 hooks:
 	@command -v gitleaks >/dev/null || { echo "gitleaks not found: brew install gitleaks"; exit 1; }
 	cd backend && uv run pre-commit install --config ../.pre-commit-config.yaml

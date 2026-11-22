@@ -3,36 +3,12 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|Bash",
         "hooks": [
           {
             "type": "command",
             "command": "python3",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/write_guard.py"],
-            "timeout": 10,
-            "onFailure": "block"
-          }
-        ]
-      },
-      {
-        "matcher": "Read|Grep|Glob|Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/secret_read_guard.py"],
-            "timeout": 10,
-            "onFailure": "block"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/git_guard.py"],
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py"],
             "timeout": 10,
             "onFailure": "block"
           }
@@ -46,8 +22,8 @@
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/settings.local.json)",
       "Edit(/.claude/hooks/**)",
-      "Edit(/scripts/merge-ff.sh)",
-      "Edit(/scripts/queue_ticket.py)",
+      "Edit(/scripts/**)",
+      "Edit(/Makefile)",
       "Edit(/.pre-commit-config.yaml)",
       "Edit(/.git/hooks/**)",
       "Read(.env)",
@@ -74,8 +50,10 @@
         "~/.cache/pre-commit",
         "~/Library/pnpm",
         "~/Library/Caches/pnpm",
-        "~/Library/Caches/ms-playwright"
-      ]
+        "~/Library/Caches/ms-playwright",
+        "./.backlog/queue"
+      ],
+      "allowRead": ["./.env.example"]
     },
     "network": {
       "allowedDomains": [

@@ -1,10 +1,11 @@
 """Schema check of the committed .claude/settings.json (spec 00c ticket 04, W21/W22).
 
-Proves the activation contract: each PreToolUse guard is registered for the right tools and
-fails closed, the permission deny rules cover push and the protected files, the sandbox is
-on and strict, and the network allowlist equals the single source in guard-config.json and
-the table in ADR 0010. A last smoke test runs each registered command the way Claude Code
-would, so a mistyped path cannot pass.
+Proves the activation contract: one PreToolUse dispatcher (guard.py) is registered for every
+guarded tool and fails closed, the permission deny rules are exactly push, secrets and the
+protected files, the sandbox is on and strict with only the listed extra paths, and the network
+allowlist equals the single source in guard-config.json and the table in ADR 0010.
+A last smoke test runs the registered command the way Claude Code would, so a mistyped path
+cannot pass.
 """
 
 import json
@@ -21,29 +22,36 @@ SETTINGS: dict[str, Any] = json.loads((REPO / ".claude" / "settings.json").read_
 CONFIG: dict[str, Any] = json.loads((REPO / ".claude" / "hooks" / "guard-config.json").read_text())
 ADR_ALLOWLIST = REPO / "docs" / "adr" / "0010-network-allowlist.md"
 
-HOOK_TOOLS = {
-    "write_guard.py": {"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"},
-    "secret_read_guard.py": {"Read", "Grep", "Glob", "Bash"},
-    "git_guard.py": {"Bash"},
-}
+GUARD = "guard.py"
+# One dispatcher process per tool call runs all three guards (W22); each guard skips the tools
+# it does not cover.
+GUARDED_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "Grep", "Glob", "Bash"}
 
-REQUIRED_DENY = {
+EXPECTED_DENY = {
     "Bash(git push *)",
     "Edit(/.claude/settings.json)",
     "Edit(/.claude/settings.local.json)",
     "Edit(/.claude/hooks/**)",
-    "Edit(/scripts/merge-ff.sh)",
-    "Edit(/scripts/queue_ticket.py)",
+    "Edit(/scripts/**)",
+    "Edit(/Makefile)",
     "Edit(/.pre-commit-config.yaml)",
     "Edit(/.git/hooks/**)",
     "Read(.env)",
     "Read(.env.*)",
+    "Read(!.env.example)",
     "Read(/private/**)",
     "Read(~/.ssh/**)",
+    "Read(~/.aws/**)",
+    "Read(~/.config/gh/**)",
+    "Read(~/.docker/config.json)",
+    "Read(~/.netrc)",
+    "Read(~/.git-credentials)",
+    "Read(~/.config/git/credentials)",
 }
 
-# Writes outside the worktree that the toolchain genuinely needs (ADR 0009). Anything new
-# here widens the sandbox and needs the ADR updated first.
+# Writes outside the worktree that the toolchain genuinely needs (ADR 0009), plus the merge-queue
+# directory of a main-checkout session. Anything new here widens the sandbox and needs the ADR
+# updated first.
 EXPECTED_ALLOW_WRITE = {
     "~/.cache/uv",
     "~/.local/share/uv",
@@ -51,7 +59,9 @@ EXPECTED_ALLOW_WRITE = {
     "~/Library/pnpm",
     "~/Library/Caches/pnpm",
     "~/Library/Caches/ms-playwright",
+    "./.backlog/queue",
 }
+EXPECTED_ALLOW_READ = ["./.env.example"]
 EXPECTED_UNIX_SOCKETS = {"/var/run/docker.sock", "~/.docker/run/docker.sock"}
 
 
@@ -68,49 +78,44 @@ def pre_tool_use_hooks() -> list[tuple[set[str], dict[str, Any]]]:
     return out
 
 
-def registration(script: str) -> tuple[set[str], dict[str, Any]]:
-    found = [
-        (tools, hook)
-        for tools, hook in pre_tool_use_hooks()
-        if any(
-            a.endswith("/.claude/hooks/" + script) for a in cast(list[str], hook.get("args", []))
-        )
-    ]
-    assert len(found) == 1, f"{script} must be registered exactly once, found {len(found)}"
-    return found[0]
-
-
 def test_schema_declared() -> None:
     assert SETTINGS["$schema"] == "https://json.schemastore.org/claude-code-settings.json"
 
 
-@pytest.mark.parametrize("script", sorted(HOOK_TOOLS))
-def test_hook_registered_for_its_tools(script: str) -> None:
-    tools, _ = registration(script)
-    assert tools == HOOK_TOOLS[script]
+def test_one_dispatcher_hook_for_every_guarded_tool() -> None:
+    hooks = pre_tool_use_hooks()
+    assert len(hooks) == 1, "one PreToolUse process per tool call (W22)"
+    tools, _ = hooks[0]
+    assert tools == GUARDED_TOOLS
 
 
-@pytest.mark.parametrize("script", sorted(HOOK_TOOLS))
-def test_hook_runs_exec_form_and_fails_closed(script: str) -> None:
-    _, hook = registration(script)
+def test_dispatcher_runs_exec_form_and_fails_closed() -> None:
+    _, hook = pre_tool_use_hooks()[0]
     assert hook["type"] == "command"
     assert hook["command"] == "python3"
-    assert hook["args"] == ["${CLAUDE_PROJECT_DIR}/.claude/hooks/" + script]
+    assert hook["args"] == ["${CLAUDE_PROJECT_DIR}/.claude/hooks/" + GUARD]
     assert hook["onFailure"] == "block"  # a crash, missing script or timeout blocks the call
-    assert (REPO / ".claude" / "hooks" / script).is_file()
+    assert hook["timeout"] == 10
+    assert (REPO / ".claude" / "hooks" / GUARD).is_file()
 
 
 def test_hook_tools_cover_the_guard_config() -> None:
-    write_tools, _ = registration("write_guard.py")
-    read_tools, _ = registration("secret_read_guard.py")
-    assert set(CONFIG["write_guard"]["tools"]) <= write_tools
-    assert set(CONFIG["secret_read_guard"]["read_tools"]) <= read_tools
+    assert set(CONFIG["write_guard"]["tools"]) <= GUARDED_TOOLS
+    assert set(CONFIG["secret_read_guard"]["read_tools"]) <= GUARDED_TOOLS
 
 
-def test_permission_denies_cover_push_and_protected_files() -> None:
+def test_permission_denies_are_exactly_push_secrets_and_protected_files() -> None:
+    deny = cast(list[str], SETTINGS["permissions"]["deny"])
+    assert len(deny) == len(set(deny))
+    assert set(deny) == EXPECTED_DENY
+
+
+def test_scripts_and_makefile_are_edit_denied() -> None:
+    """merge-ff.sh, queue_ticket.py, check.sh and gate.sh are all under /scripts/**."""
     deny = set(cast(list[str], SETTINGS["permissions"]["deny"]))
-    missing = REQUIRED_DENY - deny
-    assert not missing, f"missing deny rules: {sorted(missing)}"
+    assert {"Edit(/scripts/**)", "Edit(/Makefile)"} <= deny
+    for script in ("merge-ff.sh", "queue_ticket.py", "check.sh", "gate.sh"):
+        assert (REPO / "scripts" / script).is_file()
 
 
 def test_env_example_carved_out_after_env_denies() -> None:
@@ -127,8 +132,13 @@ def test_sandbox_on_and_strict() -> None:
     assert "excludedCommands" not in sandbox
 
 
-def test_sandbox_writes_limited_to_toolchain_caches() -> None:
+def test_sandbox_writes_limited_to_toolchain_caches_and_queue() -> None:
     assert set(SETTINGS["sandbox"]["filesystem"]["allowWrite"]) == EXPECTED_ALLOW_WRITE
+
+
+def test_sandbox_reads_env_example() -> None:
+    """The sandbox ignores the Read(!.env.example) carve-out, so it is allowed here (ADR 0009)."""
+    assert SETTINGS["sandbox"]["filesystem"]["allowRead"] == EXPECTED_ALLOW_READ
 
 
 def test_sandbox_sockets_and_local_binding_for_testcontainers() -> None:
@@ -154,15 +164,15 @@ def test_local_overrides_file_is_git_ignored() -> None:
 
 
 @pytest.mark.parametrize(
-    ("script", "tool", "tool_input"),
+    ("tool", "tool_input"),
     [
-        ("git_guard.py", "Bash", {"command": "git push origin main"}),
-        ("write_guard.py", "Write", {"file_path": "/etc/guard-smoke-test", "content": "x"}),
-        ("secret_read_guard.py", "Read", {"file_path": str(REPO / ".env")}),
+        ("Bash", {"command": "git push origin main"}),
+        ("Write", {"file_path": "/etc/guard-smoke-test", "content": "x"}),
+        ("Read", {"file_path": str(REPO / ".env")}),
     ],
 )
-def test_registered_command_denies(script: str, tool: str, tool_input: dict[str, Any]) -> None:
-    _, hook = registration(script)
+def test_registered_command_denies(tool: str, tool_input: dict[str, Any]) -> None:
+    _, hook = pre_tool_use_hooks()[0]
     argv = [hook["command"], *(a.replace("${CLAUDE_PROJECT_DIR}", str(REPO)) for a in hook["args"])]
     payload = {
         "cwd": str(REPO),

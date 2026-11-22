@@ -91,9 +91,23 @@ def run_hook(
     return run_raw(script, env, json.dumps(payload))
 
 
-def run_raw(script: str, env: Env, stdin: str) -> tuple[bool, str]:
+def without_scratchpad(base: Path) -> Path:
+    """A copy of the hooks whose config allows no scratchpad roots.
+
+    Inside the sandbox every temp folder (so every throwaway git repo) is under the scratchpad
+    the write guard allows; this copy tests the worktree rule on its own there.
+    """
+    hooks = base / "hooks-no-scratchpad"
+    shutil.copytree(HOOKS, hooks, ignore=shutil.ignore_patterns("__pycache__"))
+    config = json.loads((hooks / "guard-config.json").read_text())
+    config["write_guard"]["extra_write_roots"] = []
+    (hooks / "guard-config.json").write_text(json.dumps(config))
+    return hooks
+
+
+def run_raw(script: str, env: Env, stdin: str, hooks: Path = HOOKS) -> tuple[bool, str]:
     proc = subprocess.run(  # noqa: S603 (fixed argv, no shell)
-        ["python3", str(HOOKS / script)],  # noqa: S607
+        ["python3", str(hooks / script)],  # noqa: S607
         input=stdin,
         capture_output=True,
         text=True,
@@ -170,6 +184,16 @@ BASH_DENIED = [
     "echo hi > {root}/link/f",
     "git status && echo hi > {out}/f",
     "echo hi > $UNKNOWN/x",
+    "sed --in-place 's/a/b/' {out}/f",
+    "sed --in-place=.orig 's/a/b/' {out}/f",
+    "sed -Ei.bak 's/a/b/' {out}/f",
+    "cd {out} && touch f",
+    "cd {out}; echo hi > f",
+    "cd {out}/.. && touch f",
+    "pushd {out} && rm f",
+    "cd $SOMEWHERE && touch f",
+    "echo $(touch {out}/f)",
+    "timeout 5 touch {out}/f",
 ]
 BASH_ALLOWED = [
     "ls -la",
@@ -183,6 +207,13 @@ BASH_ALLOWED = [
     "rm -rf build",
     "mkdir -p /private/tmp/claude-501/p/s/d",
     "uv run pytest -k 'a > b'",
+    "cd backend && touch x",
+    "cd {out} && cat f",
+    "cd {out} && touch {root}/x",
+    "cd {root}/sub && touch x",
+    "git commit -F - <<'EOF'\nfeat: x > {out}/f\nEOF",
+    "echo hi 2>&1 > out.txt",
+    "cat scripts/merge-ff.sh > /dev/null",
 ]
 
 
@@ -196,6 +227,53 @@ def test_bash_write_denied(env: Env, cmd: str) -> None:
 def test_bash_write_allowed(env: Env, cmd: str) -> None:
     cmd = cmd.replace("{out}", str(env.outside)).replace("{root}", str(env.root))
     assert run_hook("write_guard.py", env, "Bash", {"command": cmd}) == (False, ""), cmd
+
+
+class Worktrees:
+    """A main checkout with two sibling linked worktrees and one nested inside the checkout."""
+
+    def __init__(self, base: Path) -> None:
+        self.main = (base / "main").resolve()
+        self.main.mkdir(parents=True)
+        run = ["git", "-C", str(self.main)]
+        subprocess.run([*run, "init", "-q", "-b", "main"], check=True)  # noqa: S603
+        (self.main / "README.md").write_text("hi\n")
+        subprocess.run([*run, "add", "README.md"], check=True)  # noqa: S603
+        ident = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run([*run, *ident, "commit", "-qm", "init"], check=True)  # noqa: S603
+        self.sibling_a = (base / "wt-a").resolve()
+        self.sibling_b = (base / "wt-b").resolve()
+        self.nested = self.main / ".worktrees" / "c"
+        for path, branch in ((self.sibling_a, "a"), (self.sibling_b, "b"), (self.nested, "c")):
+            subprocess.run(  # noqa: S603
+                [*run, "worktree", "add", "-q", "-b", branch, str(path)], check=True
+            )
+
+
+def subagent_write(env: Env, cwd: Path, target: Path, hooks: Path) -> tuple[bool, str]:
+    payload = {
+        "cwd": str(cwd),
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Write",
+        "tool_input": {"file_path": str(target)},
+        "agent_id": "agent-1",
+    }
+    return run_raw("write_guard.py", env, json.dumps(payload), hooks)
+
+
+def test_subagent_in_linked_worktree_writes_only_its_worktree(env: Env, tmp_path: Path) -> None:
+    """W21 for 00d: an implementer in its own worktree cannot touch the checkout or a sibling."""
+    trees = Worktrees(tmp_path / "trees")
+    hooks = without_scratchpad(tmp_path)
+    cases = (
+        (trees.sibling_a, (trees.main, trees.sibling_b, trees.nested)),
+        (trees.nested, (trees.main, trees.sibling_a)),
+    )
+    for own, others in cases:
+        assert subagent_write(env, own, own / "src" / "x.py", hooks) == (False, ""), own
+        for other in others:
+            denied, reason = subagent_write(env, own, other / "README.md", hooks)
+            assert denied and "outside the worktree" in reason, (own, other)
 
 
 def test_write_guard_ignores_other_tools(env: Env) -> None:

@@ -34,7 +34,7 @@ run_step() {
 
 [ -n "${STEP_LOG_DIR:-}" ] && rm -f "$STEP_LOG_DIR/steps.tsv"
 
-run_step lint "(cd backend && uv run ruff check . && uv run ruff format --check .) && pnpm --dir frontend run lint && pnpm --dir frontend run format:check"
+run_step lint "(cd backend && uv run ruff check . ../.claude/hooks ../scripts && uv run ruff format --check . ../.claude/hooks ../scripts) && pnpm --dir frontend run lint && pnpm --dir frontend run format:check"
 run_step typecheck "(cd backend && uv run pyright) && pnpm --dir frontend run typecheck"
 run_step backend-tests "cd backend && $BACKEND_TEST"
 run_step frontend-tests "cd frontend && $FRONTEND_TEST"

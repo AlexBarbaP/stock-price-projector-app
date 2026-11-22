@@ -60,7 +60,13 @@ max-complexity = 10
 [tool.pyright]
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
-include = ["src", "tests", "tools"]
+include = ["src", "tests", "tools", "../.claude/hooks", "../scripts"]
+# The guard hooks and scripts run under the system python3 (3.9+), stdlib only.
+executionEnvironments = [
+  { root = "../.claude/hooks", pythonVersion = "3.9" },
+  { root = "../scripts", pythonVersion = "3.9" },
+  { root = "." },
+]
 
 [tool.importlinter]
 root_packages = ["app", "fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "alembic", "structlog"]

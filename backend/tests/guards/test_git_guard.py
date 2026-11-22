@@ -199,6 +199,28 @@ DENIED_EVERYWHERE = {
     "make merge-ff BRANCH='x; git status'": "merge-ff",
     "make merge-ff BRANCH=task check": "merge-ff",
     "scripts/merge-ff.sh task": "merge-ff",
+    "bash scripts/merge-ff.sh": "merge-ff",
+    "sh ./merge-ff.sh": "merge-ff",
+    "source scripts/merge-ff.sh": "merge-ff",
+    "BRANCH=task timeout 60 scripts/merge-ff.sh": "merge-ff",
+    "SKIP=gitleaks git commit -m x": "hook-bypass",
+    "env SKIP=gitleaks git commit -m x": "hook-bypass",
+    "export SKIP=gitleaks": "hook-bypass",
+    "SKIP=gitleaks; git commit -m x": "hook-bypass",
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit": (
+        "hook-bypass"
+    ),
+    "export GIT_CONFIG_PARAMETERS=\"'core.hookspath'='/dev/null'\"": "hook-bypass",
+    "env GIT_CONFIG_KEY_0=core.hooksPath make check": "hook-bypass",
+    "bash -c 'SKIP=gitleaks git commit -m x'": "hook-bypass",
+    "gh pr create --fill": "gh",
+    "gh api -X POST repos/o/r/issues": "gh",
+    "gh api repos/o/r": "gh",
+    "gh auth token": "gh",
+    "gh repo delete o/r --yes": "gh",
+    "bash -c 'gh release create v1'": "gh",
+    "/opt/homebrew/bin/gh secret set X": "gh",
+    "env GH_TOKEN=x gh issue close 1": "gh",
 }
 
 
@@ -374,6 +396,15 @@ ALLOWED_EVERYWHERE = [
     "make check 2>&1 | tail -5",
     "uv run pytest -k push",
     "grep -rn 'git push' docs",
+    "cat scripts/merge-ff.sh",
+    "less scripts/merge-ff.sh",
+    "head -20 scripts/merge-ff.sh",
+    "grep -n BRANCH scripts/merge-ff.sh",
+    "sed -n '1,10p' scripts/merge-ff.sh",
+    "gh --version",
+    "gh help",
+    "grep -rn gh docs",
+    "echo SKIPPED",
 ]
 
 
@@ -565,6 +596,20 @@ def test_merge_ff_refuses_missing_or_unknown_branch(fresh_repo: Repo) -> None:
         proc = merge_ff(fresh_repo.task, branch)
         assert proc.returncode != 0, branch
         assert "BRANCH" in proc.stderr or "no-such-branch" in proc.stderr
+
+
+def test_makefile_merge_ff_recipe_calls_the_script() -> None:
+    """Drift guard: the exact-shape allowance for `make merge-ff` is only safe while the recipe
+    runs scripts/merge-ff.sh (BRANCH from the environment) and nothing else."""
+    lines = (REPO / "Makefile").read_text().splitlines()
+    target = GIT_CFG["merge_ff"]["make_target"]
+    start = lines.index(f"{target}:")
+    recipe: list[str] = []
+    for line in lines[start + 1 :]:
+        if not line.startswith("\t"):
+            break
+        recipe.append(line.strip())
+    assert recipe == ["@scripts/merge-ff.sh"]
 
 
 def test_make_merge_ff_target_passes_branch(fresh_repo: Repo) -> None:

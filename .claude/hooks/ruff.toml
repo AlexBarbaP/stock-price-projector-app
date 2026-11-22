@@ -1,0 +1,3 @@
+# Guard hooks run under the system python3 (3.9+): lint them with the backend's rules, as 3.9.
+extend = "../../backend/pyproject.toml"
+target-version = "py39"

@@ -1,13 +1,16 @@
 """Post-commit merge-queue ticket and `make ready` (spec 00c, ticket 03), in throwaway git repos."""
 
+import fcntl
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "scripts" / "queue_ticket.py"
@@ -166,24 +169,90 @@ def test_linked_worktree_commit_writes_ticket_in_main_repo(repo: Path, tmp_path:
     assert read(path)["ready"] is True
 
 
+def test_ready_updates_the_timestamp(repo: Path) -> None:
+    commit(repo, "a")
+    [path] = tickets(repo)
+    ticket = read(path)
+    ticket["timestamp"] = "2000-01-01T00:00:00Z"
+    path.write_text(json.dumps(ticket))
+    assert script(repo, "ready").returncode == 0
+    assert read(path)["timestamp"] != "2000-01-01T00:00:00Z"
+
+
+def test_ready_outside_a_repository_fails_with_a_clear_message(tmp_path: Path) -> None:
+    nogit = tmp_path / "nogit"
+    nogit.mkdir()
+    result = script(nogit, "ready")
+    assert result.returncode == 1
+    assert result.stderr.startswith("make ready:"), result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_other_branch_with_the_same_task_id_does_not_take_over_the_ticket(repo: Path) -> None:
+    commit(repo, "a")
+    git(repo, "switch", "-q", "-c", "task/00c-03-other-slug")
+    (repo / "b").write_text("b")
+    git(repo, "add", "b")
+    git(repo, "commit", "-q", "-m", "b")
+    result = script(repo, "write")
+    assert result.returncode == 0
+    assert "WARNING" in result.stderr and BRANCH in result.stderr
+    [path] = tickets(repo)
+    assert read(path)["branch"] == BRANCH
+    refused = script(repo, "ready")
+    assert refused.returncode == 1
+    assert "belongs to" in refused.stderr
+    assert read(path)["ready"] is False
+
+
+def test_unwritable_queue_warns_loudly_and_never_fails_the_commit(repo: Path) -> None:
+    commit(repo, "a")
+    queue = repo / ".backlog" / "queue"
+    queue.chmod(0o500)
+    try:
+        (repo / "b").write_text("b")
+        git(repo, "add", "b")
+        git(repo, "commit", "-q", "-m", "b")
+        result = script(repo, "write")
+    finally:
+        queue.chmod(0o700)
+    assert result.returncode == 0
+    assert "NOT written" in result.stderr
+    assert str(queue / "00c-03.json") in result.stderr
+
+
+@pytest.mark.parametrize("command", ["write", "ready"])
+def test_write_and_ready_wait_for_the_queue_lock(repo: Path, command: str) -> None:
+    commit(repo, "a")
+    lock = repo / ".backlog" / "queue" / ".lock"
+    with lock.open("a") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        proc = subprocess.Popen(  # noqa: S603 (fixed argv, no shell)
+            [sys.executable, str(SCRIPT), command],
+            cwd=repo,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        time.sleep(1.0)
+        assert proc.poll() is None, "ran without taking the queue lock"
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    assert proc.wait(timeout=30) == 0
+    assert tickets(repo) == [repo / ".backlog" / "queue" / "00c-03.json"]
+
+
 def _hooks_available() -> bool:
     return shutil.which("pre-commit") is not None
 
 
-@pytest.mark.skipif(not _hooks_available(), reason="pre-commit not on PATH")
-def test_pre_commit_config_installs_post_commit_hook_that_writes_tickets(
-    repo: Path, tmp_path: Path
-) -> None:
+def install_hooks(repo: Path, tmp_path: Path, stages: set[str]) -> dict[str, str]:
+    """Install the committed pre-commit config, keeping only local hooks of the given stages
+    (the others need network or tools). Returns the env to run git with."""
     (repo / "scripts").mkdir()
     shutil.copy(SCRIPT, repo / "scripts" / "queue_ticket.py")
-    shutil.copy(REPO / ".pre-commit-config.yaml", repo / ".pre-commit-config.yaml")
-    # Keep only the local post-commit hook: the others need network or tools.
-    import yaml
-
-    config = yaml.safe_load((repo / ".pre-commit-config.yaml").read_text())
+    config = yaml.safe_load((REPO / ".pre-commit-config.yaml").read_text())
     local = next(r for r in config["repos"] if r["repo"] == "local")
-    local["hooks"] = [h for h in local["hooks"] if "post-commit" in h.get("stages", [])]
-    assert local["hooks"], "no post-commit hook in .pre-commit-config.yaml"
+    local["hooks"] = [h for h in local["hooks"] if stages & set(h.get("stages", []))]
+    assert local["hooks"], f"no {stages} hook in .pre-commit-config.yaml"
     config["repos"] = [local]
     (repo / ".pre-commit-config.yaml").write_text(yaml.safe_dump(config))
     git(repo, "add", ".")
@@ -197,19 +266,64 @@ def test_pre_commit_config_installs_post_commit_hook_that_writes_tickets(
         capture_output=True,
         timeout=120,
     )
+    return env
+
+
+def git_env(cwd: Path, env: dict[str, str], *args: str) -> str:
+    result = subprocess.run(  # noqa: S603 (fixed argv, no shell)
+        ["git", "-C", str(cwd), *args],  # noqa: S607
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    return result.stdout.strip()
+
+
+@pytest.mark.skipif(not _hooks_available(), reason="pre-commit not on PATH")
+def test_pre_commit_config_installs_post_commit_hook_that_writes_tickets(
+    repo: Path, tmp_path: Path
+) -> None:
+    env = install_hooks(repo, tmp_path, {"post-commit"})
     assert (repo / ".git" / "hooks" / "post-commit").exists()
     assert (repo / ".git" / "hooks" / "pre-commit").exists()
     wt = (tmp_path / "wt").resolve()
     git(repo, "worktree", "add", "-q", "-b", "task/02-01-via-hook", str(wt))
     (wt / "x").write_text("x")
     git(wt, "add", "x")
-    subprocess.run(  # noqa: S603 (fixed argv, no shell)
-        ["git", "-C", str(wt), "commit", "-q", "-m", "x"],  # noqa: S607
-        env=env,
-        check=True,
-        capture_output=True,
-        timeout=120,
-    )
+    git_env(wt, env, "commit", "-q", "-m", "x")
     ticket = read(repo / ".backlog" / "queue" / "02-01.json")
     assert ticket["head_sha"] == git(wt, "rev-parse", "HEAD")
     assert ticket["worktree_path"] == str(wt)
+
+
+@pytest.mark.skipif(not _hooks_available(), reason="pre-commit not on PATH")
+def test_rebase_and_amend_refresh_the_ticket_via_post_rewrite(repo: Path, tmp_path: Path) -> None:
+    git(repo, "switch", "-q", "main")
+    env = install_hooks(repo, tmp_path, {"post-commit", "post-rewrite"})  # tooling on main
+    assert (repo / ".git" / "hooks" / "post-rewrite").exists()
+    git(repo, "switch", "-q", "-C", BRANCH)
+    path = repo / ".backlog" / "queue" / "00c-03.json"
+    (repo / "a").write_text("a")
+    git(repo, "add", "a")
+    git_env(repo, env, "commit", "-q", "-m", "a")
+    assert script(repo, "ready").returncode == 0
+    git(repo, "switch", "-q", "main")
+    (repo / "m").write_text("m")
+    git(repo, "add", "m")
+    git_env(repo, env, "commit", "-q", "-m", "m")
+    git(repo, "switch", "-q", BRANCH)
+
+    git_env(repo, env, "rebase", "-q", "main")
+    ticket = read(path)
+    assert ticket["head_sha"] == git(repo, "rev-parse", "HEAD")
+    assert ticket["branch"] == BRANCH
+    assert ticket["ready"] is False
+    assert script(repo, "ready").returncode == 0
+
+    git_env(repo, env, "commit", "-q", "--amend", "-m", "a amended")
+    ticket = read(path)
+    assert ticket["head_sha"] == git(repo, "rev-parse", "HEAD")
+    assert ticket["ready"] is False
+    assert script(repo, "ready").returncode == 0

@@ -4,102 +4,127 @@ Input/output contract: see _common.py. Config: guard-config.json (secret_read_gu
 
 Rules:
   * Read/Grep/Glob: the path (realpath, symlinks followed) must not be a denied home path,
-    a `.env*` file other than the allowed ones, or inside <git top level>/private/.
+    a `.env*` file other than the allowed ones, or inside <worktree root>/private/.
     Grep/Glob `pattern`/`glob` text is also checked for `.env*` names.
   * Bash: the command text, with ~/$HOME expanded, must not mention a denied path, a `.env*`
     name (except .env.example), `private/`, `security find-*|dump-keychain`, `git credential fill`.
 Known limits: text matching, so paths assembled at run time (variables, `cd ~ && cat .ssh/id`,
 globs such as ~/.s*h), encoded commands or `grep -r` over a directory that contains
 `private/` are not seen. A bare Grep/Glob with no path (cwd default) is allowed. The sandbox
-(ticket 04) and the absence of credentials are the real backstop.
+and the absence of credentials are the real backstop.
 """
+
+from __future__ import annotations
+
 import os
 import re
 import sys
+from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _common as c  # noqa: E402
+import _common as common
 
-ENV_RE = re.compile(r"(?:(?<=^)|(?<=[\s/'\"=:(]))\.env(\.[A-Za-z0-9_.*-]+)?(?![A-Za-z0-9_-])")
+ENV_NAME = re.compile(r"(?:(?<=^)|(?<=[\s/'\"=:(]))\.env(\.[A-Za-z0-9_.*-]+)?(?![A-Za-z0-9_-])")
+CREDENTIAL = "access to %s (credential store)"
+SECRETS_FILE = "access to %s (secrets file; only .env.example is readable)"
+REAL_EXPORTS = "access to %s/ (real exports, never readable by agents)"
 
 
-def env_violation(text, cfg):
-    for m in ENV_RE.finditer(text):
-        name = ".env" + (m.group(1) or "")
-        if name not in cfg["allowed_env_files"]:
+def env_violation(text: str, config: dict[str, Any]) -> str | None:
+    for match in ENV_NAME.finditer(text):
+        name = ".env" + (match.group(1) or "")
+        if name not in config["allowed_env_files"]:
             return name
     return None
 
 
-def home_violation(text, cfg):
+def home_violation(expanded: str, config: dict[str, Any]) -> str | None:
     home = os.path.expanduser("~")
-    real_home = os.path.realpath(home)
-    for d in cfg["denied_home_paths"]:
-        for base in {home, real_home}:
-            full = base + d[1:]
-            if re.search(re.escape(full) + r"(?![A-Za-z0-9_.-])", text):
-                return d
+    for denied in config["denied_home_paths"]:
+        for base in {home, os.path.realpath(home)}:
+            if re.search(re.escape(base + denied[1:]) + r"(?![A-Za-z0-9_.-])", expanded):
+                return denied
     return None
 
 
-def text_check(text, root, cfg):
-    expanded = text.replace("${HOME}", "~").replace("$HOME", "~")
-    expanded = re.sub(r"(?<![\w~])~(?=/|\s|$|['\"])", os.path.expanduser("~"), expanded)
-    hit = home_violation(expanded, cfg)
-    if hit:
-        return "access to %s (credential store)" % hit
-    hit = env_violation(text, cfg)
-    if hit:
-        return "access to %s (secrets file; only .env.example is readable)" % hit
-    for d in cfg["denied_repo_dirs"]:
-        if (root + "/" + d) in expanded or re.search(r"(?<![\w./~-])(?:\./)?%s(?:/|(?=\s|$|['\"]))" % re.escape(d), expanded):
-            return "access to %s/ (real exports, never readable by agents)" % d
+def repo_dir_violation(expanded: str, call: common.HookCall, config: dict[str, Any]) -> str | None:
+    for name in config["denied_repo_dirs"]:
+        if name not in expanded:
+            continue  # cheap pre-check: no need to find the worktree root
+        relative = rf"(?<![\w./~-])(?:\./)?{re.escape(name)}(?:/|(?=\s|$|['\"]))"
+        if (call.top_level + "/" + name) in expanded or re.search(relative, expanded):
+            return REAL_EXPORTS % name
     return None
 
 
-def path_check(path, cwd, root, cfg):
-    full = c.resolve(path, cwd)
+def text_violation(text: str, call: common.HookCall, config: dict[str, Any]) -> str | None:
+    expanded = common.expand_home(text)
+    hit = home_violation(expanded, config)
+    if hit:
+        return CREDENTIAL % hit
+    hit = env_violation(text, config)
+    if hit:
+        return SECRETS_FILE % hit
+    return repo_dir_violation(expanded, call, config)
+
+
+def path_violation(path: str, call: common.HookCall, config: dict[str, Any]) -> str | None:
+    full = common.resolve(path, call.cwd)
     home = os.path.realpath(os.path.expanduser("~"))
-    for d in cfg["denied_home_paths"]:
-        denied = os.path.realpath(home + d[1:])
-        if c.under(full, denied):
-            return "access to %s (credential store)" % d
+    for denied in config["denied_home_paths"]:
+        if common.is_under(full, os.path.realpath(home + denied[1:])):
+            return CREDENTIAL % denied
     base = os.path.basename(full)
-    if (base == cfg["denied_env_basename"] or base.startswith(cfg["denied_env_basename"] + ".")) \
-            and base not in cfg["allowed_env_files"]:
-        return "access to %s (secrets file; only .env.example is readable)" % base
-    for d in cfg["denied_repo_dirs"]:
-        if c.under(full, os.path.join(root, d)):
-            return "access to %s/ (real exports, never readable by agents)" % d
+    env_base = config["denied_env_basename"]
+    is_env = base == env_base or base.startswith(env_base + ".")
+    if is_env and base not in config["allowed_env_files"]:
+        return SECRETS_FILE % base
+    for name in config["denied_repo_dirs"]:
+        if common.is_under(full, os.path.join(call.top_level, name)):
+            return REAL_EXPORTS % name
     return None
 
 
-def check(payload):
-    cfg = c.load_config()["secret_read_guard"]
-    tool = payload.get("tool_name")
-    cwd = payload.get("cwd") or os.getcwd()
-    tin = payload.get("tool_input") or {}
-    if tool not in cfg["read_tools"] and tool != "Bash":
-        return None
-    root = c.git_top_level(cwd)
-    hit = None
-    if tool == "Bash":
-        hit = text_check(tin.get("command", ""), root, cfg)
-        if not hit:
-            for pat in cfg["denied_command_patterns"]:
-                if re.search(pat, tin.get("command", "")):
-                    hit = "command matches %s (credential/keychain access)" % pat
-                    break
+def bash_violation(call: common.HookCall, config: dict[str, Any]) -> str | None:
+    command = call.command()
+    hit = text_violation(command, call, config)
+    if hit:
+        return hit
+    for pattern in config["denied_command_patterns"]:
+        if re.search(pattern, command):
+            return f"command matches {pattern} (credential/keychain access)"
+    return None
+
+
+def read_tool_violation(call: common.HookCall, config: dict[str, Any]) -> str | None:
+    for key in config["path_keys"]:
+        value = call.tool_input.get(key)
+        if value:
+            hit = path_violation(str(value), call, config)
+            if hit:
+                return hit
+    pattern_config: dict[str, Any] = {**config, "denied_repo_dirs": []}
+    for key in config["pattern_keys"]:
+        value = call.tool_input.get(key)
+        if isinstance(value, str):
+            hit = text_violation(value, call, pattern_config)
+            if hit:
+                return hit
+    return None
+
+
+def check(call: common.HookCall) -> str | None:
+    config = call.config["secret_read_guard"]
+    if call.tool == "Bash":
+        hit = bash_violation(call, config)
+    elif call.tool in config["read_tools"]:
+        hit = read_tool_violation(call, config)
     else:
-        for k in cfg["path_keys"]:
-            if tin.get(k):
-                hit = hit or path_check(tin[k], cwd, root, cfg)
-        for k in cfg["pattern_keys"]:
-            if isinstance(tin.get(k), str):
-                hit = hit or env_violation(tin[k], cfg) and "access to .env* files via %s" % k
-                hit = hit or text_check(tin[k], root, {**cfg, "denied_repo_dirs": []})
-    return ("denied %s. Secrets, credential stores and private/ are off limits to agents." % hit) if hit else None
+        return None
+    if not hit:
+        return None
+    return f"denied {hit}. Secrets, credential stores and private/ are off limits to agents."
 
 
 if __name__ == "__main__":
-    c.run_hook("secret-read-guard", check)
+    common.run_guards([("secret-read-guard", check)])
