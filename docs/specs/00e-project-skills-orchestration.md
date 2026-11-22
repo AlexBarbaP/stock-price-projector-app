@@ -7,7 +7,7 @@ modules: [tooling]
 ---
 # 00e — Project skills and orchestration
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled and approved on 2026-11-22. "Grill Decisions" below override any conflicting line elsewhere in this spec. Status and readiness live in docs/BACKLOG.md.
 
 ## Problem Statement
 
@@ -143,6 +143,25 @@ Five thin project skills that wrap Matt Pocock's skills for a local-files workfl
 4. **Where does the decision log live: inside the plan or beside it?** Recommendation: a section at the end of the plan file, since W4 says "plans with their decision logs".
 5. **Should `/spec` also mark the BACKLOG row `grilled`, and the owner's approval be recorded by a command?** Recommendation: yes, `/spec` sets `grilled`; the owner says "approved" and the agent records it in both the plan and `docs/BACKLOG.md`.
 6. **Pin the Matt Pocock plugin version now?** Recommendation: pin it once Foundation is done, so High runs don't break on an update.
+
+## Grill Decisions
+
+Grilled on 2026-11-22. These override conflicting lines above (including the plan path `docs/plans/NN-name.md`, the macOS notification, "pauses the whole run" and the done check).
+
+1. **Plan layout.** A plan is a folder `docs/plans/<spec-id>-<name>/`: tickets stay in `issues/NN-slug.md` (the to-tickets local format used by 00a–00d), plus `plan.md` holding the owner's approval line, the milestones, the task-graph table (id, title, blocked by, complexity, ui, schema, estimated lines, ticket link) and the decision log (question, options, choice, reason, date, task). The table is machine-read; its format is fixed in the 00e `plan.md` and an ADR.
+2. **Helpers in protected `scripts/`.** The deterministic parts live in stdlib Python 3.9 scripts under the edit-protected `scripts/`: `scripts/backlog.py` (plan parsing, run state, frontier, outcomes, silence, milestones, status, leftovers, decisions, BACKLOG updates) and `scripts/backlog_check.py` (hard-stop and role checks on a task diff). They are called directly with `python3` (no make target). Tests live in `backend/tests/guards/` (throwaway repos, fixture plans), like the 00d queue tests.
+3. **Engine: Agent tool in the orchestrator session.** `/build` launches background subagents with the Agent tool, as `implement-spec` does, and asks `scripts/backlog.py` for every scheduling decision. No Workflow script.
+4. **Roles.** Committed agent definitions in `.claude/agents/` (explorer, implementer, reviewer, doc-writer, milestone-reviewer) carry each role's tools and default model; never Fable. The orchestrator passes `model: opus` to the implementer for `complex` tasks. `scripts/backlog_check.py` enforces role path rules from the diff: an implementer diff touching `docs/adr/` or `docs/manual/` is sent back; a doc-writer diff outside `docs/adr/`, `docs/manual/`, `docs/GLOSSARY.md`, `docs/context-map.md` is sent back; a reviewer must leave no diff.
+5. **Notifications: file + terminal only.** A hard stop, a parked task and the end of a spec are written to `.backlog/<spec>/` (hard stops to `hard-stops/NN.md`) and announced in the orchestrator session. No push or macOS notification (`osascript` is blocked by the sandbox).
+6. **Hard stops hold only the stopped task.** The stopped task (and every task that depends on it) waits for the owner's answer and never enters the queue; independent tasks keep running and landing. The answer goes into the decision log.
+7. **Hard-stop detection (diff of the task branch against `main`).** Destructive migration: a migration file adding `op.drop_table`, `op.drop_column`, `op.rename_table`, `alter_column(... new_column_name=...)`, or `op.execute` with `UPDATE`, `DELETE`, `TRUNCATE` or `ALTER ... TYPE` (rewrite or backfill). Dependency: a new entry in a `pyproject.toml` dependency list or a `package.json` dependency map whose package name appears neither in the spec nor in `docs/prd/4-technology-stack-prd.md`. Host: a new host in `network_allowlist` of `.claude/hooks/guard-config.json`, or a new `http(s)://` host in source that is not on that allowlist (localhost, `example.*` and `*.test`/`*.invalid` ignored). Agents can also raise a hard stop themselves. Additive migrations pass.
+8. **Milestones by plan estimate.** `/plan` estimates lines per task and groups tasks into milestones of about 2,000 lines. A milestone closes when all its tasks have landed or are parked; `/milestone` reports the actual count (`git diff --numstat`, tests, generated code and docs excluded) for comparison only.
+9. **Silence (W13).** `backlog.py` records each running subagent's start and last activity (newest commit in its worktree, or an `activity` call). The orchestrator re-checks at least every 20 minutes (a long wakeup fallback) and `backlog.py stale` lists anything silent for 60 minutes; the orchestrator stops it and starts a fresh one from the last commit.
+10. **Approval.** `/spec` sets the BACKLOG row to `grilled`. When the owner says "approved" the agent sets `approved`, then `planned` once `/plan` has written the plan, and writes `Approved by the owner on <date>.` in `plan.md`. `/build` refuses unless the row is `planned` or `building`, the plan has that line, and (for any spec outside 00a–00e) all Foundation specs are `done`.
+11. **Test seams.** Seam 1: the `scripts/backlog.py` and `scripts/backlog_check.py` command lines, driven against throwaway repositories and fixture plans with table-driven tests (frontier and W9 limits, parked and hard-stopped dependents, every hard-stop rule biting and an additive migration passing, role path rules, the leftover auto-plan limit, resume from state, status and BACKLOG updates). Seam 2: one supervised smoke `/build` of a tiny fixture spec as manual acceptance, not automated. No tests on prompt wording.
+12. **No plugin pin.** The project skills follow the Matt Pocock plugin as it updates; they name what they wrap so a breaking update is easy to locate.
+13. **No done check.** 00b dropped it. The documentation writer still runs per task before the commit; the queue's gate is `make check`.
+14. **00e is built by dogfooding 00d:** one task stack per ticket via `make task-up`, implementer and reviewer subagents, `make ready`, `make queue`.
 
 ## Further Notes
 

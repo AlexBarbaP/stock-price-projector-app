@@ -53,9 +53,9 @@ Design readiness: `ready-to-design` when every design it depends on is `approved
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [00a Walking skeleton](specs/00a-walking-skeleton.md) | A1–A3, A8, A9, A10, A11, A12, A14 (logs, health), A15 (docs), Q9 ADR, S8, stack runtime + make up/down/dev/codegen/db-* | P1–P4 | supervised | standard | ✓ | ✓ | done | — | — |
 | 2 | [00b Quality gates](specs/00b-quality-gates.md) | Q3–Q6, Q10–Q12, A4–A6 + A8–A10 as architecture tests, P2, S4–S5, W23, W25, `make check`, `make gate` (lean scope: no mutation, coverage thresholds, missing-index, CVE, done check; P1 harness → 08) | 00a | supervised | standard | | | done | — | — |
-| 3 | [00c Agent guardrails](specs/00c-agent-guardrails.md) | W8, W21, W22, W24, W25 | 00a | supervised | standard | | | building | — | — |
-| 4 | [00d Worktree stacks and merge queue](specs/00d-worktree-stacks-merge-queue.md) | W5–W7, W10, W19, merge-queue machinery | 00b, 00c | supervised | complex | | | draft | waiting-on-deps | Owner choice: queue as script or long-running process |
-| 5 | [00e Project skills and orchestration](specs/00e-project-skills-orchestration.md) | W1–W4, W9, W11–W18, W20, R1–R4, Q7, Q8, `.backlog/` | 00d | supervised | complex | | | draft | waiting-on-deps | — |
+| 3 | [00c Agent guardrails](specs/00c-agent-guardrails.md) | W8, W21, W22, W24, W25 | 00a | supervised | standard | | | done | — | — |
+| 4 | [00d Worktree stacks and merge queue](specs/00d-worktree-stacks-merge-queue.md) | W5–W7, W10, W19, merge-queue machinery | 00b, 00c | supervised | complex | | | done | — | — |
+| 5 | [00e Project skills and orchestration](specs/00e-project-skills-orchestration.md) | W1–W4, W9, W11–W18, W20, R1–R4, Q7, Q8, `.backlog/` | 00d | supervised | complex | | | building | — | — |
 | — | **Start gate: Spec 00 "Foundation" done (00a–00e all `done`, every guard's test passing). High runs begin.** | | | | | | | | | |
 | 6 | [01 Account and access](specs/01-account-access.md) | F1–F4, S1–S3, app shell + Dashboard and Settings shells, e2e journey 1 | 00e, D01, D02 | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
 | 7 | [02 Domain events and notifications](specs/02-domain-events-notifications.md) | A7, F32, A14 (unhandled error → notification) | 01, D02, D03 | high | standard | ✓ | ✓ | draft | waiting-on-deps | — |
