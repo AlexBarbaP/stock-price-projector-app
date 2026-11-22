@@ -31,7 +31,7 @@ These are Rollout step 1 in the agentic workflow PRD. They aren't specs.
 
 | Order | Spec | Covers (PRD refs) | Depends on | Mode | Complexity | UI | Schema | Status | Readiness | Inputs needed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [00a Walking skeleton](specs/00a-walking-skeleton.md) | A1–A3, A8, A9, A10, A11, A12, A14 (logs, health), A15 (docs), Q9 ADR, S8, stack runtime + make up/down/dev/codegen/db-* | P1–P4 | supervised | standard | ✓ | ✓ | approved | — | — |
+| 1 | [00a Walking skeleton](specs/00a-walking-skeleton.md) | A1–A3, A8, A9, A10, A11, A12, A14 (logs, health), A15 (docs), Q9 ADR, S8, stack runtime + make up/down/dev/codegen/db-* | P1–P4 | supervised | standard | ✓ | ✓ | building | — | — |
 | 2 | [00b Quality gates](specs/00b-quality-gates.md) | Q1–Q6, Q10–Q14, A4–A6 + A8–A10 as architecture tests, P1 harness, P2, S4–S6, W23, W25, done check, `make check`, `make gate` | 00a | supervised | standard | | | draft | waiting-on-deps | — |
 | 3 | [00c Agent guardrails](specs/00c-agent-guardrails.md) | W8, W21, W22, W24, W25 | 00a | supervised | standard | | | draft | waiting-on-deps | — |
 | 4 | [00d Worktree stacks and merge queue](specs/00d-worktree-stacks-merge-queue.md) | W5–W7, W10, W19, merge-queue machinery | 00b, 00c | supervised | complex | | | draft | waiting-on-deps | Owner choice: queue as script or long-running process |
