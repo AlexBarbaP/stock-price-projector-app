@@ -765,3 +765,63 @@ def test_usage_errors_exit_2_with_json(repo: Path, args: list[str]) -> None:
     code, payload = run(repo, *args)
     assert code == 2
     assert "error" in payload
+
+
+# --- fix-forward 00e-09 --------------------------------------------------------------------
+
+
+def test_live_flag_adds_uncommitted_changes_for_the_implementer(repo: Path) -> None:
+    write(repo, "docs/manual/guide.md", "uncommitted manual\n")
+    write(repo, "backend/src/app/feed.py", 'U = "https://api.stooq.com/q"\n')
+    assert check(repo)[0] == 0  # committed work only: nothing left behind is seen
+    code, payload = check(repo, "implementer", "--live")
+    assert code == 1
+    assert payload["live"] is True
+    assert kinds(payload) == ["host"]
+    assert payload["role_violations"] == [
+        {"path": "docs/manual/guide.md", "rule": "implementer-no-adr-or-manual"}
+    ]
+
+
+def test_live_flag_with_a_clean_tree_matches_the_committed_diff(repo: Path) -> None:
+    implementer_work(repo)
+    assert check(repo, "implementer", "--live")[0] == 0
+
+
+def test_batched_diff_keeps_added_lines_per_file(repo: Path) -> None:
+    padding = "\n".join(f"X{i} = {i}" for i in range(5)) + "\n"
+    write(repo, "backend/src/app/one.py", padding + 'A = "https://one.stooq.com/q"\n')
+    write(repo, "backend/src/app/two dir/two.py", 'B = "https://two.stooq.com/q"\n' + padding)
+    write(repo, "backend/src/app/three.py", padding + padding + 'C = "https://three.stooq.com"\n')
+    write(repo, "docs/manual/img.png", "\x00binary")  # a file with no hunks between them
+    commit(repo)
+    code, payload = check(repo)
+    assert code == 1
+    found = {(s["file"], s["line"]) for s in payload["hard_stops"]}
+    assert found == {
+        ("backend/src/app/one.py", 6),
+        ("backend/src/app/two dir/two.py", 1),
+        ("backend/src/app/three.py", 11),
+    }
+
+
+def mention_on_main(root: Path, text: str) -> None:
+    git(root, "checkout", "-q", "main")
+    write(root, "docs/prd/4-technology-stack-prd.md", PRD_TEXT + text)
+    commit(root, "prd")
+    git(root, "checkout", "-q", f"task/{SPEC}-{TASK}-demo")
+
+
+def test_slash_joined_names_in_the_spec_clear_every_name(repo: Path) -> None:
+    mention_on_main(repo, "Charts use scipy/statsmodels.\n")
+    edit_package(repo, "dependencies", "scipy")
+    edit_package(repo, "dependencies", "statsmodels")
+    commit(repo)
+    assert check(repo)[1]["hard_stops"] == []
+
+
+def test_scope_does_not_clear_the_bare_name_even_next_to_a_slash_list(repo: Path) -> None:
+    mention_on_main(repo, "Use scipy/statsmodels and @acme/widgets.\n")
+    edit_package(repo, "dependencies", "widgets")
+    commit(repo)
+    assert kinds(check(repo)[1]) == ["dependency"]

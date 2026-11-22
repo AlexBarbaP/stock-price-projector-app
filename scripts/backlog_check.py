@@ -2,7 +2,7 @@
 """Hard-stop and role checks on a task diff (spec 00e, ticket 03; Grill Decisions 4 and 7).
 
   backlog_check.py check <spec> <NN> --role implementer|doc-writer|reviewer [--worktree PATH]
-                         [--since REF]
+                         [--since REF] [--live]
   backlog_check.py raise <spec> <NN> --question TEXT [--options TEXT]
   backlog_check.py open <spec>
   backlog_check.py answer <spec> <file> --answer TEXT
@@ -12,7 +12,10 @@ and applies every rule below to it. Without `--since`: merge-base(main)..HEAD, p
 (staged, unstaged, untracked) changes for the reviewer. With `--since <sha>` (any role):
 `<sha>..HEAD` plus uncommitted changes; /build passes the HEAD it recorded before the reviewer or
 doc-writer started, so the reviewer must show no diff since it and the doc-writer's uncommitted
-docs are checked before they are committed. Hard stops:
+docs are checked before they are committed. `--live` (any role) adds staged, unstaged and
+untracked changes to the diff in either mode (merge-base..HEAD by default), so the orchestrator
+can catch what an implementer left uncommitted: `check ... --role implementer --live`.
+Hard stops:
 
 - destructive-migration: in a file under a `migrations/` directory, added code outside
   `downgrade()` calling `drop_table`, `drop_column`, `rename_table`, `alter_column(...,
@@ -142,6 +145,21 @@ def added_lines(patch: str) -> set[int]:
     return added
 
 
+DIFF_HEADER = "diff --git "
+
+
+def split_patches(out: str) -> list[str]:
+    """One patch per changed path, in git's (sorted) path order, split on the `diff --git`
+    header lines (a -U0 body line starts with a space, `+`, `-`, `@` or a backslash)."""
+    patches: list[str] = []
+    for line in out.splitlines(keepends=True):
+        if line.startswith(DIFF_HEADER):
+            patches.append("")
+        if patches:
+            patches[-1] += line
+    return patches
+
+
 def split_z(out: str) -> list[str]:
     return [path for path in out.split("\0") if path]
 
@@ -173,13 +191,17 @@ class Diff:
 
 def select_diff(worktree: Path, ref: str, base: str, live: bool) -> Diff:
     """Paths come from `--name-only -z` (exact names; binary, empty and mode-only changes
-    included); each tracked path's added lines from its own -U0 patch, so no patch header is
-    parsed."""
+    included); added lines from one -U0 patch for all of them, split into per-path patches by
+    the `diff --git` headers and matched to the paths by order (the same sorted order). No patch
+    header is parsed for a name; if the counts ever differ, each path gets its own patch."""
     revs = [ref] if live else [ref, "HEAD"]
     options = ("--no-renames", "--no-color", "--no-ext-diff")
     changes: Changes = {}
-    for path in split_z(git(worktree, "diff", "--name-only", "-z", *options, *revs)):
-        patch = git(worktree, "diff", "-U0", *options, *revs, "--", path)
+    paths = split_z(git(worktree, "diff", "--name-only", "-z", *options, *revs))
+    patches = split_patches(git(worktree, "diff", "-U0", *options, *revs)) if paths else []
+    if len(patches) != len(paths):
+        patches = [git(worktree, "diff", "-U0", *options, *revs, "--", path) for path in paths]
+    for path, patch in zip(paths, patches):
         changes[path] = added_lines(patch)
     for path in untracked(worktree) if live else []:
         text = read_text(worktree / path) or ""
@@ -410,10 +432,17 @@ def package_names(text: str) -> dict[str, str]:
     return names
 
 
+SCOPE_BEFORE_RE = re.compile(r"@[a-z0-9._-]+/$", re.I)
+
+
 def mentioned(name: str, text: str) -> bool:
+    """`name` appears as a whole name. `a/b` names both; `@scope/name` does not name `name`."""
     body = "[-_.]".join(re.escape(part) for part in re.split(r"[-_.]+", name) if part)
-    pattern = rf"(?<![a-z0-9@/])(?<![a-z0-9][-_.]){body}(?![a-z0-9]|[-_.][a-z0-9])"
-    return re.search(pattern, text, re.I) is not None
+    pattern = rf"(?<![a-z0-9@])(?<![a-z0-9][-_.]){body}(?![a-z0-9]|[-_.][a-z0-9])"
+    return any(
+        not SCOPE_BEFORE_RE.search(text[: match.start()])
+        for match in re.finditer(pattern, text, re.I)
+    )
 
 
 def line_of(text: str, needle: str) -> int:
@@ -697,7 +726,8 @@ def cmd_check(args: argparse.Namespace) -> int:
     worktree = resolve_worktree(root, spec, task, args.worktree)
     base = git(worktree, "merge-base", MAIN, "HEAD").strip()
     ref = verify(worktree, args.since) if args.since else base
-    diff = select_diff(worktree, ref, base, live=bool(args.since) or args.role == "reviewer")
+    live = args.live or bool(args.since) or args.role == "reviewer"
+    diff = select_diff(worktree, ref, base, live=live)
     findings = (
         migration_findings(diff)
         + dependency_findings(diff, known)
@@ -801,6 +831,9 @@ def parser() -> Parser:
     check.add_argument("--role", required=True, choices=ROLES)
     check.add_argument("--worktree")
     check.add_argument("--since", help="diff <sha>..HEAD plus uncommitted changes instead")
+    check.add_argument(
+        "--live", action="store_true", help="add uncommitted changes to the diff (any role)"
+    )
     check.set_defaults(handler=cmd_check)
     raised = sub.add_parser("raise", help="raise a hard stop as an agent")
     raised.add_argument("spec")
