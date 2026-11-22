@@ -20,3 +20,4 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | Daily job and alerts | TBD by spec 12 |
 | Deployment and hardening | TBD by spec 99 |
 | `make` targets, backups, running the stack | [README](README.md): "Running the app" and "Backups" sections |
+| `scripts/task_stack.py`, `make task-up` / `task-down` / `task-list` / `task-clean` | [README](README.md): "Task worktrees" section |

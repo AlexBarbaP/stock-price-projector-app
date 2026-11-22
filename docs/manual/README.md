@@ -28,6 +28,14 @@ None yet. Each page is `docs/manual/<topic>.md`, listed here when created.
 - `make check` is the quick check run on every change (lint, types, all tests, secret scan). It stops at the first failure and says which step failed.
 - `make gate` is the full check before a milestone: it also starts a separate throwaway copy of the app, drives it in a browser, and writes `gate-report.md` (timings, coverage, browser result). It does not touch your real stack or data.
 
+## Task worktrees
+
+When agents build several tasks at once, each task gets its own copy of the repository and its own app stack, so they never share a database or ports.
+
+- `make task-up TASK=<spec-id>-<NN>-<slug> SLOT=<1|2|3>` creates `.worktrees/<spec-id>-<NN>/` on a new branch `task/<TASK>` from `main`, with its own `.env`: the Compose project and database volume are named after the task, and every port is the default plus 100 × slot (slot 1: database 5532, API 8100, web 8180). Nothing is started; run `make up` inside the worktree when the running app is needed. Your own checkout is slot 0 and keeps the default ports.
+- `make task-down TASK=<spec-id>-<NN>` stops that task's stack if it runs, deletes its database volume, the worktree and its slot. It refuses if the worktree has uncommitted changes or the task is parked in `.backlog/parked/` (add `FORCE=1` to override). The branch is kept; the merge queue decides what happens to it.
+- `make task-list` shows which task holds which slot; `make task-clean` frees slots whose worktree was deleted by hand or after a crash.
+
 ## Agent guardrails
 
 Claude Code agents that build the app run with guards committed in `.claude/settings.json`; they apply to every Claude Code session in this folder, yours included. Details: [ADR 0009](../adr/0009-agent-guardrails.md) and [ADR 0010](../adr/0010-network-allowlist.md).

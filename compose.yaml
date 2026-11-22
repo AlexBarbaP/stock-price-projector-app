@@ -48,4 +48,5 @@ services:
 
 volumes:
   db-data:
-    name: ${COMPOSE_PROJECT_NAME}-db-data
+    # Default keeps the volume of env files written before DB_VOLUME existed.
+    name: ${DB_VOLUME:-${COMPOSE_PROJECT_NAME}-db-data}

@@ -2,6 +2,9 @@
 .env
 .backlog/
 
+# Task worktrees (spec 00d, make task-up)
+.worktrees/
+
 # Personal Claude Code overrides (spec 00c, ADR 0009)
 .claude/settings.local.json
 

@@ -64,6 +64,7 @@ Gate tiers and omissions: ADR 0007.
 | `make ready` | Mark this task branch's merge-queue ticket `ready: true`; refuses unless the ticket's head is the current HEAD. Last step of every task | 00c ticket 03 (done) |
 | `make check` | Fast gate per task: lint, types, all tests, gitleaks, codegen no-diff; names the failing step. No `.env` or stack needed | 00b ticket 04 (done) |
 | `make merge-ff BRANCH=<name>` | Fast-forward `main` to the branch tip; refuses non-fast-forwards; never touches uncommitted work outside a checkout of `main`. The only allowed way to move `main` (orchestrator only) | 00c ticket 02 (done) |
+| `make task-up TASK=<spec-id>-<NN>-<slug> SLOT=<1..3>` / `make task-down TASK=<spec-id>-<NN>[-<slug>] [FORCE=1]` | Create or tear down a task worktree stack (see "Task stacks"); `make task-list` / `make task-clean` show slots and drop stale ones (orchestrator only) | 00d ticket 01 (done) |
 | `make gate` | `make check` with coverage, then Playwright (`frontend/e2e/`) against a throwaway Compose project, teardown, writes `gate-report.md` (git-ignored) | 00b ticket 04 (done) |
 
 ## Lint, types, hooks
@@ -72,6 +73,10 @@ Gate tiers and omissions: ADR 0007.
 - Frontend: `pnpm --dir frontend run lint | format | format:check | typecheck`. The generated client is excluded.
 - `make hooks` installs the git hooks (`.pre-commit-config.yaml`; `pre-commit` is a backend uv dev dependency). Fix hook failures; never `--no-verify` or `SKIP=`.
 - Task branches are named `task/<spec-id>-<NN>-<slug>` (for example `task/00c-03-ticket-hook`). Every commit, rebase or amend on one writes or replaces a merge-queue ticket in the main repo's `.backlog/queue/<spec-id>-<NN>.json` (`ready: false`); finish a task with `make ready`. One branch per task id: a second branch with the same `<spec-id>-<NN>` does not overwrite the first branch's ticket (loud warning; `make ready` refuses). Format: [ADR 0008](docs/adr/0008-merge-queue-ticket-format.md). `main` and other branches write no ticket.
+
+## Task stacks
+
+`make task-up` (`scripts/task_stack.py`) creates `.worktrees/<spec-id>-<NN>/` on branch `task/<TASK>` from the tip of `main`, and writes its git-ignored `.env` from `.env.example`: `COMPOSE_PROJECT_NAME` and `DB_VOLUME` get the `-<spec-id>-<NN>` suffix, every `*_PORT` becomes default + 100 × slot (slot 0 is the owner's checkout; the gate keeps its 18xxx ports). It refuses a bad `TASK`, a slot outside 1–3, a used slot, an existing worktree or branch, and missing git hooks (`make hooks`); it runs `pnpm install` in the worktree and starts no stack. Hooks are shared from the common `.git/hooks`, so commits there write their ticket to the main checkout's `.backlog/queue/`. Slots live in `.backlog/slots.json` (flock on `.backlog/slots.lock`). `make task-down` stops a running stack (`docker compose down -v`), removes the volume, the worktree (refuses uncommitted changes or a parked ticket unless `FORCE=1`) and the slot; it never deletes the branch (the merge queue decides). Every tree-scanning tool ignores `.worktrees/` (`.gitignore`, ruff `extend-exclude`, pyright `exclude`, ESLint/Prettier ignores, Vitest `exclude`, `.gitleaks.toml`, the fake-identifier scan); pytest, import-linter, Playwright and the Docker build contexts never reach the repo root.
 
 ## Versions and config
 

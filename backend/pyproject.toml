@@ -46,6 +46,8 @@ pythonpath = ["src", "."]
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+# Task worktrees (spec 00d) are other checkouts of this repo; each lints itself.
+extend-exclude = [".worktrees"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM", "N", "RUF", "C90"]
@@ -61,6 +63,8 @@ max-complexity = 10
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
 include = ["src", "tests", "tools", "../.claude/hooks", "../scripts"]
+# Pyright's defaults plus the task worktrees (spec 00d).
+exclude = ["**/node_modules", "**/__pycache__", "**/.*", "../.worktrees"]
 # The guard hooks and scripts run under the system python3 (3.9+), stdlib only.
 executionEnvironments = [
   { root = "../.claude/hooks", pythonVersion = "3.9" },

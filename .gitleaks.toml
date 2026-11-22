@@ -1,0 +1,8 @@
+# gitleaks: the default rules, plus paths never scanned (picked up by `gitleaks git` in make check
+# and the pre-commit hook). Task worktrees (spec 00d) are other checkouts, git-ignored here.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "task worktrees (spec 00d)"
+paths = ['''(^|/)\.worktrees/''']

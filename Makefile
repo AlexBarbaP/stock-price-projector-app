@@ -1,4 +1,4 @@
-.PHONY: check gate merge-ff lint typecheck hooks ready test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
+.PHONY: check gate merge-ff task-up task-down task-list task-cleanlint typecheck hooks ready test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
 
 # Env file for Compose and the db targets. Override: make up ENV_FILE=/path/to/file
 ENV_FILE ?= .env
@@ -23,6 +23,25 @@ gate:
 # BRANCH reaches the script through the environment, not the recipe text.
 merge-ff:
 	@scripts/merge-ff.sh
+
+# Task stacks (spec 00d): a worktree in .worktrees/<spec-id>-<NN>/ on branch task/<TASK> from main,
+# with its own env file (compose project, volume, ports = default + 100 x SLOT). Starts no stack.
+# TASK, SLOT and FORCE reach the script through the environment, not the recipe text.
+task-up:
+	@python3 scripts/task_stack.py up
+
+# Stop the task's stack (if running), remove its volume, worktree and slot; keeps the branch.
+# Refuses uncommitted changes or a parked ticket unless FORCE=1.
+task-down:
+	@python3 scripts/task_stack.py down
+
+# Show which task holds which slot.
+task-list:
+	@python3 scripts/task_stack.py list
+
+# Drop slot entries whose worktree no longer exists (after a crash).
+task-clean:
+	@python3 scripts/task_stack.py clean
 
 # Lint and format checks (no writes): ruff (backend, guard hooks, scripts), ESLint, Prettier.
 lint:

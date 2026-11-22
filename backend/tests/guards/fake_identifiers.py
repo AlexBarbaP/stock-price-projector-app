@@ -45,6 +45,7 @@ EXCLUDE_PARTS = (
     "generated",
     "docs/prd",
     "backend/tests/guards",
+    ".worktrees",  # task worktrees (spec 00d) are scanned in their own checkout
 )
 EXCLUDE_NAMES = ("uv.lock", "pnpm-lock.yaml", "package-lock.json", "openapi.json")
 MAX_BYTES = 1_000_000

@@ -6,12 +6,12 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `make task-up TASK=<spec-id>-<NN>-<slug> SLOT=<1..3>` (protected script in `scripts/`) creates `.worktrees/<spec-id>-<NN>/` on branch `task/<spec-id>-<NN>-<slug>` from `main`; validates inputs
-- [ ] Writes the worktree's git-ignored env file: `COMPOSE_PROJECT_NAME`, volume name, ports = defaults + 100 × slot; starts no stack
-- [ ] Slot registry in `.backlog/` (locked): used slot and slot outside 1–3 refused; stale entries (worktree gone) cleanable
-- [ ] Hooks work in the new worktree (a commit there writes its merge-queue ticket)
-- [ ] `make task-down TASK=…` stops a running stack if any, removes its volume, the worktree and the slot entry; refuses while the ticket is parked unless `FORCE=1`
-- [ ] `.worktrees/` git-ignored and excluded by ruff, pyright, ESLint, Prettier, Vitest, gitleaks, the fake-identifier scan and import-linter
-- [ ] Tests (throwaway repo; Docker only for the running-stack teardown case)
+- [x] `make task-up TASK=<spec-id>-<NN>-<slug> SLOT=<1..3>` (protected script in `scripts/`) creates `.worktrees/<spec-id>-<NN>/` on branch `task/<spec-id>-<NN>-<slug>` from `main`; validates inputs
+- [x] Writes the worktree's git-ignored env file: `COMPOSE_PROJECT_NAME`, volume name, ports = defaults + 100 × slot; starts no stack
+- [x] Slot registry in `.backlog/` (locked): used slot and slot outside 1–3 refused; stale entries (worktree gone) cleanable
+- [x] Hooks work in the new worktree (a commit there writes its merge-queue ticket)
+- [x] `make task-down TASK=…` stops a running stack if any, removes its volume, the worktree and the slot entry; refuses while the ticket is parked unless `FORCE=1`
+- [x] `.worktrees/` git-ignored and excluded by ruff, pyright, ESLint, Prettier, Vitest, gitleaks, the fake-identifier scan and import-linter
+- [x] Tests (throwaway repo; Docker only for the running-stack teardown case)
