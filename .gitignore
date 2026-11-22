@@ -15,6 +15,7 @@ private/
 node_modules/
 dist/
 build/
+!.claude/skills/build/
 coverage/
 .venv/
 __pycache__/

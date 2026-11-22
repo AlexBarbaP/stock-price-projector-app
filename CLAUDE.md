@@ -123,9 +123,9 @@ Matt Pocock's skills read these files (written as `/setup-matt-pocock-skills` wo
 
 ## Workflow
 
-`/spec` (grill, write the spec; row `grilled`) -> owner says "approved" -> `/plan` (plan folder; row `planned`) -> `/build` (orchestrator; role agents implementer, reviewer, doc-writer; `make ready`, `make queue`) -> `/milestone` at each milestone end -> end-of-spec report and `retro`. `/status` shows where things are. The skills wrap Matt Pocock's and live in `.claude/skills/`.
+`/spec` (grill, write the spec; row `grilled`) -> owner says "approved" -> `/plan` (plan folder; row `planned`; commit, `make ready`, `make queue`) -> `/build` (orchestrator; role agents implementer, reviewer, doc-writer; `make ready`, `make queue`) -> `/milestone` at each milestone end -> end-of-spec report and `retro`. `/status` shows where things are. The skills wrap Matt Pocock's and live in `.claude/skills/`.
 
-- Conventional commits; glossary terms; never push; the orchestrator never commits on `main` (spec and plan files go through the docs task `<spec>-00-docs`, run-time additions through the closing task `<spec>-99-close`).
+- Conventional commits; glossary terms; never push; the orchestrator never commits on `main` (spec and plan files go through one docs task `<spec>-00-docs`, kept open from `/spec` to the end of `/plan`, then committed, `make ready` and `make queue` once; run-time additions through the closing task `<spec>-99-close`).
 - Scope rule: work found along the way becomes a task only if the acceptance criteria need it; otherwise `python3 scripts/backlog_report.py leftover ...`.
 - An agent that answers a question itself records it: `python3 scripts/backlog_report.py decision ...`. A decision worth an ADR also gets one.
 - Hard stops (destructive migration, unlisted dependency or host) hold only that task and its dependents; the question goes to `.backlog/<spec-id>/hard-stops/` and the terminal. No push or macOS notifications.

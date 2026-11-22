@@ -11,7 +11,7 @@ There is no issue tracker. Specs, plans and tickets are committed markdown files
 
 ## When a skill says "publish to the issue tracker"
 
-Write the file under `docs/specs/` or `docs/plans/<spec-id>-<name>/`. Do it in the docs task `<spec-id>-00-docs`, which lands through the queue; never commit on `main`.
+Write the file under `docs/specs/` or `docs/plans/<spec-id>-<name>/`. Do it in the one docs task `<spec-id>-00-docs`, opened once by `make task-up` and kept open from `/spec` through approval and `/plan`. At the end of `/plan`: commit in that worktree (`git -C .worktrees/<spec-id>-00-docs commit ...`), `cd .worktrees/<spec-id>-00-docs && make ready`, then `make queue`. Never commit on `main`.
 
 ## When a skill says "fetch the relevant ticket"
 

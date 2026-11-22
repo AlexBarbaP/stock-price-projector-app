@@ -1,6 +1,7 @@
 """Project skills and role agents exist, have frontmatter, set no Fable model (spec 00e)."""
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -53,3 +54,19 @@ def test_no_fable_model_is_set() -> None:
     for path in files:
         for line in path.read_text().splitlines():
             assert not re.search(r"model\s*[:=].*fable", line, re.IGNORECASE), f"{path}: {line}"
+
+
+def test_every_skill_and_agent_file_is_tracked() -> None:
+    files = [
+        *(f".claude/skills/{name}/SKILL.md" for name in SKILLS),
+        *(f".claude/agents/{name}.md" for name in AGENTS),
+    ]
+    # A .gitignore rule (for example `build/`) must not hide one of them.
+    result = subprocess.run(  # noqa: S603 (fixed argv, no shell)
+        ["git", "check-ignore", *files],  # noqa: S607
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.stdout.strip() == "", f"ignored: {result.stdout}"
