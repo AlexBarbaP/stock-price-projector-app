@@ -25,7 +25,7 @@ SPEC_TEXT = (
     "# Spec 07\n\nThe importer parses files with `python-dateutil` and shows a `Sparkline`.\n"
 )
 PRD_TEXT = (
-    "# Stack\n\nnumpy/pandas for models; httpx for calls; @tanstack/react-query on the web.\n"
+    "# Stack\n\nnumpy, pandas for models; httpx for calls; @tanstack/react-query on the web.\n"
 )
 GUARD_CONFIG = {
     "network_allowlist": {
@@ -50,6 +50,9 @@ dev = [
     {include-group = "lint"},
 ]
 lint = ["ruff>=0.14"]
+
+[tool.uv]
+dev-dependencies = ["pyright>=1.1"]
 
 [tool.ruff]
 line-length = 100
@@ -190,6 +193,9 @@ DESTRUCTIVE = [
     ),
     ("execute UPDATE", "    op.execute(\"UPDATE portfolio.holding SET note = ''\")\n"),
     ("execute DELETE", "    op.execute(sa.text('delete from portfolio.holding'))\n"),
+    ("f-string UPDATE", '    op.execute(f"UPDATE {SCHEMA}.lots SET qty = 0")\n'),
+    ("concatenated UPDATE", '    op.execute("UPDATE " + SCHEMA + ".x SET a=1")\n'),
+    ("alter_column type", '    op.alter_column("holding", "qty", type_=sa.Numeric(18, 6))\n'),
     ("execute TRUNCATE", '    op.execute("TRUNCATE portfolio.holding")\n'),
     (
         "execute ALTER TYPE",
@@ -250,6 +256,19 @@ def test_new_additive_migration_with_drop_in_downgrade_passes(repo: Path) -> Non
     assert check(repo)[0] == 0
 
 
+def test_destructive_migration_in_a_path_with_a_space_bites(repo: Path) -> None:
+    path = "backend/src/app/portfolio/migrations/versions/0003 drop lots.py"
+    write(
+        repo, path, 'from alembic import op\n\n\ndef upgrade() -> None:\n    op.drop_table("lot")\n'
+    )
+    commit(repo)
+    code, payload = check(repo)
+    assert code == 1
+    assert [(s["kind"], s["file"], s["line"]) for s in payload["hard_stops"]] == [
+        ("destructive-migration", path, 5)
+    ]
+
+
 def test_drop_outside_a_migrations_directory_passes(repo: Path) -> None:
     write(repo, "backend/tools/cleanup.py", 'op.drop_table("x")\nSQL = "DELETE FROM x"\n')
     commit(repo)
@@ -281,7 +300,8 @@ PY_BITES = [
         'extra = ["structlog>=25", "Rich[jupyter]>=13"]',
     ),
     ("dependency group", 'lint = ["ruff>=0.14"]', 'lint = ["ruff>=0.14", "mypy"]'),
-    ("new group", "[tool.ruff]", 'typing = ["types-requests"]\n\n[tool.ruff]'),
+    ("new group", "[tool.uv]", 'typing = ["types-requests"]\n\n[tool.uv]'),
+    ("uv dev-dependencies", '"pyright>=1.1"', '"pyright>=1.1", "mypy"'),
 ]
 PY_PASSES = [
     ("version bump", '"httpx==0.28.1"', '"httpx==0.29.0"'),
@@ -296,6 +316,17 @@ PY_PASSES = [
         'lint = ["ruff>=0.14", "NumPy"]',
     ),
     ("not a dependency table", "line-length = 100", 'line-length = 100\nsrc = ["requests"]'),
+    ("uv dev-dependencies bump", '"pyright>=1.1"', '"pyright>=1.2"'),
+    (
+        "other tool.uv key",
+        'dev-dependencies = ["pyright>=1.1"]',
+        'dev-dependencies = ["pyright>=1.1"]\nenvironments = ["sys_platform == \'darwin\'"]',
+    ),
+    (
+        "array of tables resets the table",
+        "[tool.uv]",
+        '[[tool.uv.index]]\nname = "mirror"\nextras = ["requests"]\n\n[tool.uv]',
+    ),
     (
         "include-group",
         '    {include-group = "lint"},\n',
@@ -350,6 +381,12 @@ def test_npm_dependency_near_miss_passes(repo: Path, name: str, section: str, pa
     assert (code, payload["hard_stops"]) == (0, []), name
 
 
+def test_unscoped_name_does_not_pass_on_a_scoped_mention(repo: Path) -> None:
+    edit_package(repo, "dependencies", "react-query")  # the PRD names @tanstack/react-query
+    commit(repo)
+    assert kinds(check(repo)[1]) == ["dependency"]
+
+
 def test_name_in_another_spec_or_inside_a_longer_word_still_bites(repo: Path) -> None:
     edit_package(repo, "dependencies", "leftpad")  # only spec 08 names it
     edit_package(repo, "dependencies", "pand")  # a prefix of "pandas" in the PRD
@@ -392,6 +429,9 @@ HOST_BITES = [
         "export const cdn = 'http://cdn.jsdelivr.net/x';\n",
     ),
     ("port and user", "compose.yaml", "url: https://user@data.example-feeds.com:8443/x\n"),
+    ("path with a space", "backend/src/app/market data/feed.py", 'U = "https://api.stooq.com/q"\n'),
+    ("C-quoted path", 'backend/src/app/we"ird\\name.py', 'U = "https://api.stooq.com/q"\n'),
+    ("w3.org outside a namespace", "frontend/src/w3.ts", 'fetch("https://www.w3.org/x");\n'),
     ("subdomain of an allowed host", "backend/src/app/a.py", 'U = "https://www.pypi.org/simple"\n'),
 ]
 HOST_PASSES = [
@@ -409,6 +449,16 @@ HOST_PASSES = [
     ("markdown", "README.md", "See https://api.stooq.com/q.\n"),
     ("tests", "backend/tests/test_feed.py", 'U = "https://api.stooq.com/q"\n'),
     ("frontend test", "frontend/src/feed.test.ts", "const u = 'https://api.stooq.com/q';\n"),
+    (
+        "xmlns",
+        "frontend/src/icon.svg",
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"/>\n',
+    ),
+    (
+        "$schema",
+        "frontend/biome.json",
+        '{"$schema": "https://biomejs.dev/schemas/1.9/schema.json"}\n',
+    ),
     ("compose service name", "compose.yaml", "API_URL: http://api:8000\n"),
     ("template placeholder", "backend/src/app/a.py", 'U = f"https://{host}/x"\n'),
 ]
@@ -473,6 +523,32 @@ def implementer_work(root: Path) -> str:
     write(root, "backend/src/app/a.py", "X = 1\n")
     commit(root, "implementer work")
     return git(root, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize(
+    ("path", "content"),
+    [("docs/manual/img.png", b"\x89PNG\r\n\x1a\n\x00\x00binary"), ("docs/manual/empty.md", b"")],
+    ids=["binary", "empty"],
+)
+def test_implementer_adding_a_binary_or_empty_manual_file_is_sent_back(
+    repo: Path, path: str, content: bytes
+) -> None:
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo / path).write_bytes(content)
+    commit(repo)
+    code, payload = check(repo)
+    assert code == 1
+    assert payload["role_violations"] == [{"path": path, "rule": "implementer-no-adr-or-manual"}]
+
+
+def test_reviewer_mode_change_counts_as_a_diff(repo: Path) -> None:
+    start = implementer_work(repo)
+    (repo / "backend/src/app/a.py").chmod(0o755)
+    code, payload = check(repo, "reviewer", "--since", start)
+    assert code == 1
+    assert payload["role_violations"] == [
+        {"path": "backend/src/app/a.py", "rule": "reviewer-no-diff"}
+    ]
 
 
 def test_without_since_the_whole_branch_is_the_diff(repo: Path) -> None:
@@ -650,6 +726,14 @@ def test_raise_open_and_answer(repo: Path) -> None:
     assert [Path(s["file"]).name for s in run(repo, "open", SPEC)[1]["open"]] == [f"{TASK}-2.md"]
 
     assert run(repo, "answer", SPEC, raised.name, "--answer", "again")[0] == 1
+
+
+def test_malformed_stop_file_is_an_input_error(repo: Path) -> None:
+    stops_dir(repo).mkdir(parents=True)
+    (stops_dir(repo) / f"{TASK}-1.md").write_text('---\ntask: "02\nstatus: open\n---\n')
+    code, payload = run(repo, "open", SPEC)
+    assert code == 2
+    assert "malformed hard-stop file" in payload["error"]
 
 
 @pytest.mark.parametrize(

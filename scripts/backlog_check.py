@@ -16,18 +16,21 @@ docs are checked before they are committed. Hard stops:
 
 - destructive-migration: in a file under a `migrations/` directory, added code outside
   `downgrade()` calling `drop_table`, `drop_column`, `rename_table`, `alter_column(...,
-  new_column_name=...)`, or a SQL string with UPDATE ... SET, DELETE FROM, TRUNCATE, ALTER ...
-  TYPE, DROP TABLE/COLUMN/SCHEMA or RENAME (a rewrite, backfill or loss of data).
+  new_column_name=... | type_=...)`, or a SQL string (literal, f-string or `+` chain) with
+  UPDATE ... SET, DELETE FROM, TRUNCATE, ALTER ... TYPE, DROP TABLE/COLUMN/SCHEMA or RENAME (a
+  rewrite, backfill or loss of data).
 - dependency: a package name new to a `pyproject.toml` dependency list (`[project]
-  dependencies`, `[project.optional-dependencies]`, `[dependency-groups]`) or a `package.json`
-  dependency map that neither the spec nor `docs/prd/4-technology-stack-prd.md` names (both read
-  from `main`, so a task cannot whitelist its own dependency; case-insensitive, `-_.` equal).
+  dependencies`, `[project.optional-dependencies]`, `[dependency-groups]`, `[tool.uv]
+  dev-dependencies`) or a `package.json` dependency map that neither the spec nor
+  `docs/prd/4-technology-stack-prd.md` names (both read from `main`, so a task cannot whitelist
+  its own dependency; case-insensitive, `-_.` equal).
 - host: a host new to `network_allowlist` in `.claude/hooks/guard-config.json`, or an http(s)
   host in an added source line that is not on main's allowlist (localhost, loopback, dotless
-  service names, `example.*`, `*.test`, `*.invalid` ignored; docs/, tests and Markdown are not
-  source).
+  service names, `example.*`, `*.test`, `*.invalid`, `xmlns` and JSON `$schema` values ignored;
+  docs/, tests and Markdown are not source).
 
-Role path rules, on the paths of the same diff (deleted files included): the implementer may not
+Role path rules, on the paths of the same diff (deleted, binary, empty and mode-only changes
+included): the implementer may not
 touch `docs/adr/` or `docs/manual/`; the doc-writer may touch only those and `docs/GLOSSARY.md`,
 `docs/context-map.md`; the reviewer may change nothing.
 
@@ -96,7 +99,7 @@ def run(*argv: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
 
 
 def git(cwd: Path, *args: str) -> str:
-    result = run("git", "-C", str(cwd), "-c", "core.quotePath=false", *args)
+    result = run("git", "--literal-pathspecs", "-C", str(cwd), "-c", "core.quotePath=false", *args)
     if result.returncode != 0:
         raise UsageError(f"`git {' '.join(args)}` failed: {result.stderr.strip()}")
     return result.stdout
@@ -128,32 +131,23 @@ def read_text(path: Path) -> str | None:
 HUNK_RE = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 
 
-def parse_diff(text: str) -> Changes:
-    changes: Changes = {}
-    current: str | None = None
-    old = ""
-    in_header = False
-    for line in text.splitlines():
-        if line.startswith("diff --git "):
-            in_header, current = True, None
-        elif in_header and line.startswith("--- "):
-            old = line[4:].strip('"')[2:]
-        elif in_header and line.startswith("+++ "):
-            target = line[4:].strip('"')
-            current = None if target == "/dev/null" else target[2:]
-            changes.setdefault(current or old, set())  # a deleted file: path, no added lines
-        elif line.startswith("@@") and current is not None:
-            in_header = False
-            match = HUNK_RE.match(line)
-            if match:
-                start, count = int(match.group(1)), int(match.group(2) or "1")
-                changes[current].update(range(start, start + count))
-    return changes
+def added_lines(patch: str) -> set[int]:
+    """Added line numbers (1-based, new side) from the hunk headers of a one-file -U0 patch."""
+    added: set[int] = set()
+    for line in patch.splitlines():
+        match = HUNK_RE.match(line)
+        if match:
+            start, count = int(match.group(1)), int(match.group(2) or "1")
+            added.update(range(start, start + count))
+    return added
+
+
+def split_z(out: str) -> list[str]:
+    return [path for path in out.split("\0") if path]
 
 
 def untracked(worktree: Path) -> list[str]:
-    out = git(worktree, "ls-files", "--others", "--exclude-standard", "-z")
-    return [path for path in out.split("\0") if path]
+    return split_z(git(worktree, "ls-files", "--others", "--exclude-standard", "-z"))
 
 
 @dataclass(frozen=True)
@@ -178,10 +172,15 @@ class Diff:
 
 
 def select_diff(worktree: Path, ref: str, base: str, live: bool) -> Diff:
+    """Paths come from `--name-only -z` (exact names; binary, empty and mode-only changes
+    included); each tracked path's added lines from its own -U0 patch, so no patch header is
+    parsed."""
     revs = [ref] if live else [ref, "HEAD"]
-    changes = parse_diff(
-        git(worktree, "diff", "-U0", "--no-renames", "--no-color", "--no-ext-diff", *revs)
-    )
+    options = ("--no-renames", "--no-color", "--no-ext-diff")
+    changes: Changes = {}
+    for path in split_z(git(worktree, "diff", "--name-only", "-z", *options, *revs)):
+        patch = git(worktree, "diff", "-U0", *options, *revs, "--", path)
+        changes[path] = added_lines(patch)
     for path in untracked(worktree) if live else []:
         text = read_text(worktree / path) or ""
         changes[path] = set(range(1, len(text.splitlines()) + 1))
@@ -238,16 +237,47 @@ def downgrade_lines(tree: ast.Module) -> set[int]:
     return lines
 
 
-def node_hits(node: ast.AST, skip: set[int]) -> list[str]:
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-        attr = node.func.attr
-        if attr in DROP_CALLS:
-            return [f"`{attr}` call"]
-        if attr == "alter_column" and any(kw.arg == "new_column_name" for kw in node.keywords):
-            return ["`alter_column(new_column_name=...)` renames a column"]
-    if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skip:
-        return sql_hits(node.value)
+ALTER_KEYWORDS = {
+    "new_column_name": "`alter_column(new_column_name=...)` renames a column",
+    "type_": "`alter_column(type_=...)` rewrites a column",
+}
+PLACEHOLDER = "X"  # stands for an interpolated or concatenated non-string value
+
+
+def fold(node: ast.AST) -> str | None:
+    """The text of a string expression: a literal, an f-string or a `+` chain holding one."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(fold(part) or PLACEHOLDER for part in node.values)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = fold(node.left), fold(node.right)
+        if left is None and right is None:
+            return None
+        return (left or PLACEHOLDER) + (right or PLACEHOLDER)
+    return None
+
+
+def call_hits(node: ast.Call) -> list[str]:
+    attr = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+    if attr in DROP_CALLS:
+        return [f"`{attr}` call"]
+    if attr == "alter_column":
+        return [ALTER_KEYWORDS[kw.arg] for kw in node.keywords if kw.arg in ALTER_KEYWORDS]
     return []
+
+
+def node_hits(node: ast.AST, skip: set[int]) -> list[str]:
+    """Hits of one node; a folded string marks its parts in `skip` so they count once."""
+    if isinstance(node, ast.Call):
+        return call_hits(node)
+    if id(node) in skip or not isinstance(node, (ast.Constant, ast.JoinedStr, ast.BinOp)):
+        return []
+    text = fold(node)
+    if text is None:
+        return []
+    skip.update(id(child) for child in ast.walk(node))
+    return sql_hits(text)
 
 
 def python_migration_hits(text: str, added: set[int]) -> list[tuple[int, str]]:
@@ -274,8 +304,9 @@ def line_hits(text: str, added: set[int]) -> list[tuple[int, str]]:
         if number in added:
             call = CALL_LINE_RE.search(line)
             details = ([f"`{call.group(1)}` call"] if call else []) + sql_hits(line)
-            if "new_column_name" in line:
-                details.append("`alter_column(new_column_name=...)` renames a column")
+            details += [
+                text for kw, text in ALTER_KEYWORDS.items() if re.search(rf"\b{kw}\s*=", line)
+            ]
             hits.extend((number, detail) for detail in details)
     return hits
 
@@ -298,7 +329,7 @@ def migration_findings(diff: Diff) -> list[Finding]:
 
 # --- dependencies ----------------------------------------------------------------------------
 
-TABLE_RE = re.compile(r"^\s*\[([^\[\]]+)\]\s*(#.*)?$")
+TABLE_RE = re.compile(r"^\s*(\[\[?)([^\[\]]+)\]\]?\s*(#.*)?$")
 ARRAY_KEY_RE = re.compile(r"^\s*(\"[^\"]+\"|'[^']+'|[A-Za-z0-9_.-]+)\s*=\s*\[")
 TOKEN_RE = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'|#")
 STRING_RE = re.compile(r"\"((?:[^\"\\]|\\.)*)\"|'([^']*)'")
@@ -319,9 +350,11 @@ def strip_comment(line: str) -> str:
 
 
 def is_dependency_array(table: str, key: str) -> bool:
-    if table == "project":
+    if table == "[project":
         return key == "dependencies"
-    return table in ("project.optional-dependencies", "dependency-groups")
+    if table == "[tool.uv":
+        return key == "dev-dependencies"
+    return table in ("[project.optional-dependencies", "[dependency-groups")
 
 
 def array_chunk(lines: list[str], start: int) -> tuple[str, int]:
@@ -340,13 +373,15 @@ def array_chunk(lines: list[str], start: int) -> tuple[str, int]:
 
 
 def pyproject_names(text: str) -> dict[str, str]:
-    """normalized name -> name as written, for every entry of a dependency list."""
+    """normalized name -> name as written, for every entry of a dependency list.
+
+    Tables are tracked by header (`[x` or `[[x` for an array of tables, which never matches)."""
     names: dict[str, str] = {}
     lines, table, index = text.splitlines(), "", 0
     while index < len(lines):
         header, key = TABLE_RE.match(lines[index]), ARRAY_KEY_RE.match(lines[index])
         if header:
-            table = header.group(1).strip()
+            table = header.group(1) + header.group(2).strip()  # "[[x" never matches a list
         elif key and is_dependency_array(table, key.group(1).strip("\"'")):
             chunk, index = array_chunk(lines, index)
             for match in STRING_RE.finditer(chunk.split("=", 1)[1]):
@@ -377,7 +412,7 @@ def package_names(text: str) -> dict[str, str]:
 
 def mentioned(name: str, text: str) -> bool:
     body = "[-_.]".join(re.escape(part) for part in re.split(r"[-_.]+", name) if part)
-    pattern = rf"(?<![a-z0-9@])(?<![a-z0-9][-_.]){body}(?![a-z0-9]|[-_.][a-z0-9])"
+    pattern = rf"(?<![a-z0-9@/])(?<![a-z0-9][-_.]){body}(?![a-z0-9]|[-_.][a-z0-9])"
     return re.search(pattern, text, re.I) is not None
 
 
@@ -440,8 +475,14 @@ def is_source(path: str) -> bool:
     return not (TEST_DIRS & set(pure.parts[:-1]) or TEST_FILE_RE.match(pure.name))
 
 
+NAMESPACE_RE = re.compile(r"(\bxmlns(:[\w-]+)?\s*=\s*|\"\$schema\"\s*:\s*)[\"']?$")
+
+
 def url_hosts(line: str) -> Iterator[str]:
+    """Hosts of the URLs in a line; XML namespace and JSON `$schema` values are identifiers."""
     for match in URL_RE.finditer(line):
+        if NAMESPACE_RE.search(line[: match.start()]):
+            continue
         host = match.group(1).rsplit("@", 1)[-1].split(":", 1)[0].lower().rstrip(".")
         if HOSTNAME_RE.match(host) and not IGNORED_HOST_RE.search(host):
             yield host
@@ -506,7 +547,14 @@ def locked(store: Path) -> Generator[None, None, None]:
             fcntl.flock(handle, fcntl.LOCK_UN)
 
 
-def parse_stop(text: str) -> tuple[Fields, str]:
+def parse_stop(path: Path) -> tuple[Fields, str]:
+    try:
+        return parse_stop_text(path.read_text())
+    except ValueError as error:
+        raise UsageError(f"malformed hard-stop file {path}: {error}") from error
+
+
+def parse_stop_text(text: str) -> tuple[Fields, str]:
     lines = text.splitlines()
     if not lines or lines[0] != "---" or "---" not in lines[1:]:
         return {}, text
@@ -536,7 +584,7 @@ def load_stops(store: Path) -> list[tuple[Path, Fields]]:
         for path in store.glob("*.md"):
             match = STOP_NAME_RE.match(path.name)
             if match:
-                stops.append((path, parse_stop(path.read_text())[0]))
+                stops.append((path, parse_stop(path)[0]))
     return sorted(stops, key=lambda stop: stop_order(stop[0]))
 
 
@@ -718,7 +766,7 @@ def cmd_answer(args: argparse.Namespace) -> int:
     store = stops_dir(main_checkout(), require(args.spec, SPEC_RE, "spec id"))
     with locked(store):
         path = stop_file(store, args.file)
-        fields, body = parse_stop(path.read_text())
+        fields, body = parse_stop(path)
         if fields.get("status") != "open":
             emit({"file": str(path), "refused": f"status is {fields.get('status')!r}, not 'open'"})
             return EXIT_FAILED
