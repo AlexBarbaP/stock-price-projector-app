@@ -375,13 +375,21 @@ def test_next_picks_opus_for_complex_tasks(repo: Path) -> None:
 def test_next_holds_dependents_of_a_stuck_task(repo: Path, blocker_state: str) -> None:
     set_plan(repo, [row("01"), row("02", blocked="01"), row("03", blocked="02"), row("04")])
     ok(repo, "init", SPEC)
-    ok(repo, "mark", SPEC, "01", blocker_state)
+    ok(repo, "mark", SPEC, "01", blocker_state, "--slot", "1")
     data = ok(repo, "next", SPEC)
     assert ids(data["start"]) == ["04"]
     assert data["held"] == [
         {"id": "02", "task": f"{SPEC}-02-task-02", "held_by": ["01"]},
         {"id": "03", "task": f"{SPEC}-03-task-03", "held_by": ["01"]},
     ]
+    land(repo, "04")
+    # Behind a parked or abandoned task 02 and 03 can never start: settled. A hard stop can be
+    # answered, so its dependents keep the milestone open.
+    settled = blocker_state != "hard-stop"
+    milestone = ok(repo, "milestone", SPEC)
+    assert milestone["all_terminal"] is settled
+    assert milestone["held"] == [{"id": "02", "held_by": ["01"]}, {"id": "03", "held_by": ["01"]}]
+    assert ok(repo, "next", SPEC)["all_terminal"] is settled
 
 
 def test_next_waits_for_the_earliest_open_milestone(repo: Path) -> None:
@@ -435,6 +443,7 @@ def test_mark_records_a_transition(repo: Path) -> None:
         (["01", "flying"], "state"),
         (["07", "implementing"], "task"),
         (["01", "implementing", "--slot", "4"], "slot"),
+        (["01", "implementing"], "--slot"),
     ],
 )
 def test_mark_rejects_bad_input(repo: Path, args: list[str], needle: str) -> None:
@@ -456,7 +465,7 @@ def test_stale_lists_silent_in_flight_tasks(repo: Path) -> None:
     set_plan(repo, [row("01"), row("02"), row("03"), row("04")])
     ok(repo, "init", SPEC)
     for tid in ("01", "02", "03"):
-        ok(repo, "mark", SPEC, tid, "implementing")
+        ok(repo, "mark", SPEC, tid, "implementing", "--slot", "1")
         backdate(repo, tid, 90)
     backdate(repo, "04", 500)  # pending: never stale
     # 02 committed recently on its task branch: that counts as activity.
@@ -476,7 +485,7 @@ def test_stale_lists_silent_in_flight_tasks(repo: Path) -> None:
 
 def test_old_branch_commits_do_not_hide_silence(repo: Path) -> None:
     ok(repo, "init", SPEC)
-    ok(repo, "mark", SPEC, "01", "implementing")
+    ok(repo, "mark", SPEC, "01", "implementing", "--slot", "1")
     backdate(repo, "01", 120)
     git(repo, "branch", f"task/{SPEC}-01-task-01")
     git(repo, "switch", "-q", f"task/{SPEC}-01-task-01")
@@ -495,7 +504,7 @@ def test_sync_maps_queue_outcomes_to_states(repo: Path) -> None:
     set_plan(repo, [row(t) for t in ("01", "02", "03", "04", "05", "06")])
     ok(repo, "init", SPEC)
     for tid in ("01", "02", "03", "04", "05"):
-        ok(repo, "mark", SPEC, tid, "ready")
+        ok(repo, "mark", SPEC, tid, "ready", "--slot", "1")
     ok(repo, "mark", SPEC, "06", "abandoned")
     backlog = repo / ".backlog"
     log_landing(repo, "01")
@@ -506,7 +515,7 @@ def test_sync_maps_queue_outcomes_to_states(repo: Path) -> None:
             "timestamp": iso()}  # fmt: skip
     tickets = {
         "02": {"ready": False, "attempt_count": 1, "failure": {"kind": "gate"}},
-        "03": {"ready": False, "attempt_count": 1},  # repaired commit, not yet ready
+        "03": {"ready": False, "attempt_count": 1},  # repair commit: hook dropped `failure`
         "04": {"ready": True, "attempt_count": 0},  # waiting in the queue: unchanged
     }
     for tid, fields in tickets.items():
@@ -521,11 +530,10 @@ def test_sync_maps_queue_outcomes_to_states(repo: Path) -> None:
     assert changes == [
         {"id": "01", "from": "ready", "to": "landed"},
         {"id": "02", "from": "ready", "to": "needs-repair"},
-        {"id": "03", "from": "ready", "to": "needs-repair"},
         {"id": "05", "from": "ready", "to": "parked"},
     ]
     states = {tid: t["state"] for tid, t in state(repo)["tasks"].items()}
-    assert states == {"01": "landed", "02": "needs-repair", "03": "needs-repair", "04": "ready",
+    assert states == {"01": "landed", "02": "needs-repair", "03": "ready", "04": "ready",
                       "05": "parked", "06": "abandoned"}  # fmt: skip
     assert ok(repo, "sync", SPEC)["changes"] == []
 
@@ -551,7 +559,7 @@ def test_add_task_appends_a_run_time_task(repo: Path, tmp_path: Path) -> None:
     copied = repo / ".backlog" / SPEC / "tasks" / "03-fix-gate.md"
     assert copied.read_text() == "# Fix the gate\n"
     data = ok(repo, "add-task", SPEC, "--slug", "cleanup", "--title", "Cleanup",
-              "--milestone", "cleanup", "--ticket", str(ticket))  # fmt: skip
+              "--milestone", "cleanup", "--new-milestone", "--ticket", str(ticket))  # fmt: skip
     assert data["id"] == "04"
     land(repo, "01")
     start = ok(repo, "next", SPEC)["start"]
@@ -576,6 +584,8 @@ def test_add_task_never_takes_id_99(repo: Path, tmp_path: Path) -> None:
         (["--blocked-by", "42"], "unknown blocker"),
         (["--complexity", "huge"], "complexity"),
         (["--slug", "Bad Slug"], "slug"),
+        (["--milestone", "cleanup"], "--new-milestone"),
+        (["--lines", "-5"], "negative"),
     ],
 )
 def test_add_task_rejects_bad_input(
@@ -699,7 +709,7 @@ def test_a_worktree_reads_its_own_plan_and_writes_state_in_the_main_checkout(rep
     assert sorted(data["tasks"]) == ["01", "02", "03"]
     assert (repo / ".backlog" / SPEC / "state.json").exists()
     assert not (worktree / ".backlog").exists()
-    ok(worktree, "mark", SPEC, "03", "implementing")
+    ok(worktree, "mark", SPEC, "03", "implementing", "--slot", "1")
     assert state(repo)["tasks"]["03"]["state"] == "implementing"
 
 
@@ -709,7 +719,7 @@ def test_concurrent_writes_are_not_lost(repo: Path) -> None:
     ok(repo, "init", SPEC)
     procs = [
         subprocess.Popen(  # noqa: S603 (fixed argv, no shell)
-            [sys.executable, str(SCRIPT), "mark", SPEC, tid, "implementing"],
+            [sys.executable, str(SCRIPT), "mark", SPEC, tid, "implementing", "--slot", "1"],
             cwd=repo,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -720,3 +730,70 @@ def test_concurrent_writes_are_not_lost(repo: Path) -> None:
     assert {t["state"] for t in state(repo)["tasks"].values()} == {"implementing"}
     leftovers = [p.name for p in (repo / ".backlog" / SPEC).iterdir() if ".tmp" in p.name]
     assert leftovers == []
+
+
+def test_a_parked_task_settles_its_held_dependents_and_the_milestone_closes(repo: Path) -> None:
+    set_plan(
+        repo,
+        [row("01"), row("02", blocked="01"), row("03", milestone="M2"), row("04")],
+        milestones=TWO_MILESTONES,
+    )
+    ok(repo, "init", SPEC)
+    ok(repo, "mark", SPEC, "01", "parked", "--slot", "1")
+    land(repo, "04")
+    assert ok(repo, "next", SPEC)["gate_due"] is True
+    head = git(repo, "rev-parse", "HEAD")
+    ok(repo, "gate-result", SPEC, "--milestone", "M1", "--sha", head, "--pass")
+    assert ok(repo, "milestone", SPEC, "--milestone", "M1")["closed"] is True
+    data = ok(repo, "next", SPEC)
+    assert data["milestone"] == "M2"
+    assert ids(data["start"]) == ["03"]
+    assert ids(data["held"]) == ["02"]
+
+
+def write_ticket(root: Path, tid: str, **fields: Any) -> None:
+    queue = root / ".backlog" / "queue"
+    queue.mkdir(parents=True, exist_ok=True)
+    ticket = {"task_id": f"{SPEC}-{tid}", "spec_id": SPEC, "branch": "b", "worktree_path": "/w",
+              "head_sha": "0" * 40, "timestamp": iso(), **fields}  # fmt: skip
+    (queue / f"{SPEC}-{tid}.json").write_text(json.dumps(ticket))
+
+
+def test_sync_never_pushes_a_repair_round_back(repo: Path) -> None:
+    ok(repo, "init", SPEC)
+    ok(repo, "mark", SPEC, "01", "ready", "--slot", "1")
+    write_ticket(repo, "01", ready=False, attempt_count=1, failure={"kind": "gate"})
+    assert ok(repo, "sync", SPEC)["changes"] == [
+        {"id": "01", "from": "ready", "to": "needs-repair"}
+    ]
+    # The orchestrator starts the repair; the failed ticket is still there.
+    ok(repo, "mark", SPEC, "01", "implementing")
+    assert ok(repo, "sync", SPEC)["changes"] == []
+    # The repair commit rewrites the ticket: `failure` dropped, `attempt_count` kept.
+    write_ticket(repo, "01", ready=False, attempt_count=1)
+    ok(repo, "mark", SPEC, "01", "committed")
+    assert ok(repo, "sync", SPEC)["changes"] == []
+    assert state(repo)["tasks"]["01"]["state"] == "committed"
+
+
+@pytest.mark.parametrize(
+    ("task_state", "agent", "is_stale"),
+    [
+        ("implementing", None, True),
+        ("reviewing", None, True),
+        ("documenting", None, True),
+        ("committed", None, False),
+        ("ready", None, False),
+        ("hard-stop", None, False),
+        ("needs-repair", None, False),
+        ("needs-repair", "repairer", True),
+    ],
+)
+def test_stale_counts_only_states_with_a_running_agent(
+    repo: Path, task_state: str, agent: str | None, is_stale: bool
+) -> None:
+    ok(repo, "init", SPEC)
+    extra = ["--agent", agent] if agent else []
+    ok(repo, "mark", SPEC, "01", task_state, "--slot", "1", *extra)
+    backdate(repo, "01", 90)
+    assert ids(ok(repo, "stale", SPEC)["stale"]) == (["01"] if is_stale else [])

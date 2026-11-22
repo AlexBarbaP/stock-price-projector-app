@@ -5,11 +5,16 @@
   backlog.py init <spec>                     validate the plan; create or resume the run state
   backlog.py next <spec>                     tasks to start now (W9 limits, free slots), held tasks
   backlog.py mark <spec> <NN> <state> [--slot N] [--agent ID] [--note TEXT]
+                                             (--slot is required for an in-flight state when
+                                             the task has no slot yet)
   backlog.py activity <spec> <NN>            refresh a task's last activity
-  backlog.py stale <spec> [--minutes 60]     in-flight tasks silent for longer than the limit
+  backlog.py stale <spec> [--minutes 60]     tasks with a running agent (implementing, reviewing,
+                                             documenting; needs-repair with an agent) silent
+                                             for longer than the limit
   backlog.py sync <spec>                     read the merge queue's outcomes into task states
   backlog.py add-task <spec> --slug S --title T --milestone M [--blocked-by NN,..]
-             [--complexity standard|complex] [--ui] [--schema] [--lines N] --ticket FILE
+             [--complexity standard|complex] [--ui] [--schema] [--lines N] [--new-milestone]
+             --ticket FILE
   backlog.py milestone <spec> [--milestone M]  milestone tasks, `closed`, actual changed lines
   backlog.py gate-result <spec> --milestone M --sha SHA --pass|--fail [--report PATH]
 
@@ -38,9 +43,14 @@ Importable helpers (scripts/backlog_report.py, ticket 04; importing runs no git)
   state_lock(spec), write_state(spec, state)           for a read-modify-write of your own
   run_tasks(plan, state) -> [Task]                     plan tasks + run-time tasks, validated
   milestone_order(plan, tasks), milestone_status(spec, m, tasks, state, landings)
+  hold_roots(tasks, state), settled(tid, state, roots)  held tasks; settled = terminal or held
+                                                       behind a parked or abandoned task
   read_landing_log(), landings(spec) -> {task_id: last landed entry}
   backlog_statuses(root) -> {spec: status}             from docs/BACKLOG.md
   task_name(spec, task) -> "<spec>-<NN>-<slug>"; InputError (exit 2)
+Run-time tasks (`add-task`) live in the state's `extra_tasks`; a plan row whose ID collides
+with a run-time task (the plan gained a row after an `add-task`) is a duplicate ID: exit 2.
+
 A Task (plan row) is {"id", "slug", "title", "blocked_by": [ids], "complexity", "ui", "schema",
 "lines", "milestone"}; a Milestone is {"id", "goal", "lines"}.
 
@@ -76,6 +86,8 @@ STATES = (
 )  # fmt: skip
 TERMINAL = frozenset({"landed", "parked", "abandoned"})
 HOLDING = frozenset({"parked", "hard-stop", "abandoned"})  # their dependents are held
+GIVEN_UP = frozenset({"parked", "abandoned"})  # dependents held by these never run: settled
+AGENT_STATES = frozenset({"implementing", "reviewing", "documenting"})  # an agent is running
 FOUNDATION = ("00a", "00b", "00c", "00d", "00e")
 RUNNABLE_STATUSES = ("planned", "building")
 COMPLEXITIES = ("standard", "complex")
@@ -446,17 +458,50 @@ def used_slots() -> set[int]:
 # --- milestones ------------------------------------------------------------------------------
 
 
+def hold_roots(tasks: list[Task], state: State) -> dict[str, set[str]]:
+    """Pending task id -> the parked, hard-stopped or abandoned tasks it waits on (directly or
+    through other pending tasks); only held tasks appear."""
+    by_id = {t["id"]: t for t in tasks}
+    memo: dict[str, set[str]] = {}
+
+    def roots(tid: str) -> set[str]:
+        if tid not in memo:
+            found: set[str] = set()
+            for blocker in by_id[tid]["blocked_by"]:
+                value = state_of(state, blocker)
+                if value in HOLDING:
+                    found.add(blocker)
+                elif value == "pending":
+                    found |= roots(blocker)
+            memo[tid] = found
+        return memo[tid]
+
+    held = {t["id"]: roots(t["id"]) for t in tasks if state_of(state, t["id"]) == "pending"}
+    return {tid: found for tid, found in held.items() if found}
+
+
+def settled(tid: str, state: State, roots: dict[str, set[str]]) -> bool:
+    """Terminal, or held behind a parked or abandoned task (so it can never start). A task held
+    only by a hard stop is not settled: the owner's answer can release it."""
+    return state_of(state, tid) in TERMINAL or any(
+        state_of(state, root) in GIVEN_UP for root in roots.get(tid, set())
+    )
+
+
 def milestone_status(spec: str, milestone: str, tasks: list[Task], state: State,
                      landed: dict[str, dict[str, Any]]) -> dict[str, Any]:  # fmt: skip
-    """Tasks, `all_terminal`, `last_landing`, gate records and `closed` of one milestone.
+    """Tasks, `all_terminal`, `held`, `last_landing`, gate records and `closed` of a milestone.
 
-    Closed: every task terminal and the newest gate record for it is a pass made at or after
-    its last landing (a failing record keeps it open until fix-forward tasks land and a new,
-    passing record exists).
+    `all_terminal`: every task is settled (terminal, or held behind a parked or abandoned task;
+    those are listed in `held`). Closed: all settled and the newest gate record for it is a pass
+    made at or after its last landing (a failing record keeps it open until fix-forward tasks
+    land and a new, passing record exists).
     """
     members = [t for t in tasks if t["milestone"] == milestone]
     states = [state_of(state, t["id"]) for t in members]
-    all_terminal = all(s in TERMINAL for s in states)
+    roots = hold_roots(tasks, state)
+    all_terminal = all(settled(t["id"], state, roots) for t in members)
+    held = [{"id": t["id"], "held_by": sorted(roots[t["id"]])} for t in members if t["id"] in roots]
     times = [str(landed[f"{spec}-{t['id']}"].get("time", ""))
              for t in members if f"{spec}-{t['id']}" in landed]  # fmt: skip
     last = max(times, default=None)
@@ -471,6 +516,7 @@ def milestone_status(spec: str, milestone: str, tasks: list[Task], state: State,
             {"id": t["id"], "task": task_name(spec, t), "state": s} for t, s in zip(members, states)
         ],
         "all_terminal": all_terminal,
+        "held": held,
         "last_landing": last,
         "gates": gates,
         "closed": closed,
@@ -588,25 +634,11 @@ def cmd_init(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
 
 def held_tasks(spec: str, tasks: list[Task], state: State) -> list[dict[str, Any]]:
     """Pending tasks behind a parked, hard-stopped or abandoned task (directly or not)."""
-    by_id = {t["id"]: t for t in tasks}
-    memo: dict[str, set[str]] = {}
-
-    def roots(tid: str) -> set[str]:
-        if tid not in memo:
-            found: set[str] = set()
-            for blocker in by_id[tid]["blocked_by"]:
-                value = state_of(state, blocker)
-                if value in HOLDING:
-                    found.add(blocker)
-                elif value == "pending":
-                    found |= roots(blocker)
-            memo[tid] = found
-        return memo[tid]
-
+    roots = hold_roots(tasks, state)
     return [
-        {"id": t["id"], "task": task_name(spec, t), "held_by": sorted(roots(t["id"]))}
+        {"id": t["id"], "task": task_name(spec, t), "held_by": sorted(roots[t["id"]])}
         for t in sorted(tasks, key=lambda t: int(t["id"]))
-        if state_of(state, t["id"]) == "pending" and roots(t["id"])
+        if t["id"] in roots
     ]
 
 
@@ -648,11 +680,12 @@ def cmd_next(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         status = milestone_status(spec, milestone, tasks, state, landings(spec))
         gate_due = bool(status["all_terminal"])
     start = frontier(spec, tasks, state, milestone)
+    roots = hold_roots(tasks, state)
     return 0, {
         "spec": spec, "milestone": milestone, "gate_due": gate_due, "start": start,
         "held": held_tasks(spec, tasks, state),
         "in_flight": [t["id"] for t in tasks if in_flight(state_of(state, t["id"]))],
-        "all_terminal": all(state_of(state, t["id"]) in TERMINAL for t in tasks),
+        "all_terminal": all(settled(t["id"], state, roots) for t in tasks),
     }  # fmt: skip
 
 
@@ -667,6 +700,8 @@ def cmd_mark(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         task = task_by_id(run_tasks(plan, state), args.id)
         record = state["tasks"].setdefault(args.id, new_task_state())
         before = str(record["state"])
+        if in_flight(args.state) and args.slot is None and record.get("slot") is None:
+            raise InputError(f"task {args.id} has no slot yet; pass --slot N to mark {args.state}")
         if args.state == "implementing":  # a replacement agent keeps the first start time
             record["started"] = record.get("started") or now()
             record["model"] = record.get("model") or model_for(task)
@@ -708,7 +743,9 @@ def cmd_stale(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     stale: list[dict[str, Any]] = []
     for task in run_tasks(plan, state):
         record = state["tasks"].get(task["id"], {})
-        if not in_flight(state_of(state, task["id"])):
+        current_state = state_of(state, task["id"])
+        if not (current_state in AGENT_STATES
+                or (current_state == "needs-repair" and record.get("agent"))):  # fmt: skip
             continue
         stamps = [epoch(record["last_activity"])] if record.get("last_activity") else []
         commit = newest_branch_commit(spec, task)
@@ -722,18 +759,27 @@ def cmd_stale(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     return 0, {"spec": spec, "minutes": args.minutes, "stale": stale}
 
 
-def queue_outcome(spec: str, tid: str, landed: dict[str, dict[str, Any]]) -> str | None:
+def queue_outcome(spec: str, tid: str, before: str, landed: dict[str, dict[str, Any]]
+                  ) -> str | None:  # fmt: skip
+    """The state the merge queue's records give a task in state `before`, or None to keep it.
+
+    Landed and parked are facts and win over any state but `landed` and `abandoned` (a parked
+    task may still land). `needs-repair` only for a `ready` task whose ticket carries `failure`
+    and `ready: false`: the post-commit hook drops `failure` on a repair commit and keeps
+    `attempt_count`, so a task in a repair round is never pushed back.
+    """
     task_id = f"{spec}-{tid}"
+    if before in ("landed", "abandoned"):
+        return None
     if task_id in landed:
         return "landed"
     backlog = backlog_dir()
+    if before == "parked":
+        return None
     if (backlog / "parked" / f"{task_id}.json").exists():
         return "parked"
     ticket = read_json(backlog / "queue" / f"{task_id}.json")
-    if ticket is None or ticket.get("ready") is True:
-        return None
-    attempts = ticket.get("attempt_count", 0)
-    if ticket.get("failure") or (isinstance(attempts, int) and attempts > 0):
+    if before == "ready" and ticket and ticket.get("failure") and ticket.get("ready") is False:
         return "needs-repair"
     return None
 
@@ -746,11 +792,8 @@ def cmd_sync(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     with changing_state(spec) as state:
         for task in sorted(run_tasks(plan, state), key=lambda t: int(t["id"])):
             before = state_of(state, task["id"])
-            after = queue_outcome(spec, task["id"], landed)
-            # Terminal states stay, except that a parked task may still have landed.
-            if after is None or after == before or before in ("landed", "abandoned"):
-                continue
-            if before == "parked" and after != "landed":
+            after = queue_outcome(spec, task["id"], before, landed)
+            if after is None or after == before:
                 continue
             record = state["tasks"].setdefault(task["id"], new_task_state())
             record.update(state=after, last_activity=now())
@@ -775,6 +818,8 @@ def cmd_add_task(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         raise InputError(f"complexity {args.complexity!r} must be standard or complex")
     if not args.title.strip() or not args.milestone.strip():
         raise InputError("title and milestone must not be empty")
+    if args.lines < 0:
+        raise InputError(f"--lines {args.lines} must not be negative")
     blocked = blockers_cell(args.blocked_by, "--blocked-by") if args.blocked_by else []
     try:
         ticket = Path(args.ticket).read_text()
@@ -787,6 +832,12 @@ def cmd_add_task(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         unknown = [b for b in blocked if b not in known]
         if unknown:
             raise InputError(f"unknown blocker {', '.join(unknown)}")
+        milestones = [m["id"] for m in plan["milestones"]] + [t["milestone"] for t in tasks]
+        if args.milestone.strip() not in milestones and not args.new_milestone:
+            raise InputError(
+                f"unknown milestone {args.milestone!r}; pass --new-milestone to add it after "
+                "the last"
+            )
         task: Task = {
             "id": next_task_id(tasks), "slug": args.slug, "title": args.title.strip(),
             "blocked_by": blocked, "complexity": args.complexity, "ui": args.ui,
@@ -885,6 +936,7 @@ def build_parser() -> Parser:
     add.add_argument("--ui", action="store_true")
     add.add_argument("--schema", action="store_true")
     add.add_argument("--lines", type=int, default=0)
+    add.add_argument("--new-milestone", action="store_true")
     milestone = sub.add_parser("milestone")
     milestone.add_argument("spec")
     milestone.add_argument("--milestone")
