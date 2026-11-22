@@ -8,7 +8,9 @@
           {
             "type": "command",
             "command": "python3",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py"
+            ],
             "timeout": 10,
             "onFailure": "block"
           }
@@ -26,6 +28,7 @@
       "Edit(/Makefile)",
       "Edit(/.pre-commit-config.yaml)",
       "Edit(/.git/hooks/**)",
+      "Edit(/.gitattributes)",
       "Read(.env)",
       "Read(.env.*)",
       "Read(!.env.example)",
@@ -53,7 +56,9 @@
         "~/Library/Caches/ms-playwright",
         "./.backlog/queue"
       ],
-      "allowRead": ["./.env.example"]
+      "allowRead": [
+        "./.env.example"
+      ]
     },
     "network": {
       "allowedDomains": [
@@ -73,7 +78,10 @@
         "query1.finance.yahoo.com",
         "query2.finance.yahoo.com"
       ],
-      "allowUnixSockets": ["/var/run/docker.sock", "~/.docker/run/docker.sock"],
+      "allowUnixSockets": [
+        "/var/run/docker.sock",
+        "~/.docker/run/docker.sock"
+      ],
       "allowLocalBinding": true
     }
   }

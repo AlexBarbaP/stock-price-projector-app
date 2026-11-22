@@ -36,6 +36,7 @@ EXPECTED_DENY = {
     "Edit(/Makefile)",
     "Edit(/.pre-commit-config.yaml)",
     "Edit(/.git/hooks/**)",
+    "Edit(/.gitattributes)",
     "Read(.env)",
     "Read(.env.*)",
     "Read(!.env.example)",
@@ -116,6 +117,13 @@ def test_scripts_and_makefile_are_edit_denied() -> None:
     assert {"Edit(/scripts/**)", "Edit(/Makefile)"} <= deny
     for script in ("merge-ff.sh", "queue_ticket.py", "check.sh", "gate.sh"):
         assert (REPO / "scripts" / script).is_file()
+
+
+def test_gitattributes_is_edit_denied() -> None:
+    """It union-merges the ADR index, which the merge queue relies on (ADR 0012)."""
+    deny = set(cast(list[str], SETTINGS["permissions"]["deny"]))
+    assert "Edit(/.gitattributes)" in deny
+    assert "merge=union" in (REPO / ".gitattributes").read_text()
 
 
 def test_env_example_carved_out_after_env_denies() -> None:

@@ -6,8 +6,8 @@
 
 **Blocked by:** 02, 03
 
-**Status:** done (restore deferred to post-review)
+**Status:** done
 
 - [x] git guard: `git worktree add|remove`, `checkout -b`/`switch -c`/`branch <new>` denied for the orchestrator too; `make task-up|task-down|queue` allowed in exact shapes; tests
 - [x] ADRs: worktree stacks and port slots; merge queue steps and failure handling (blocking, parking); index updated; CLAUDE.md and manual updated
-- [ ] Last step: `.claude/settings.json` protections restored (as the owner lifted them), settings test green, `make check` passes (deferred to post-review: the owner restores the protections after the code review)
+- [x] Last step: `.claude/settings.json` protections restored (as the owner lifted them, plus `Edit(/.gitattributes)`), settings test green, `make check` passes (done after the code-review fixes)
