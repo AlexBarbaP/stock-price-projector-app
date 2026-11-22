@@ -16,7 +16,7 @@ The three scripts (`scripts/backlog.py`, `backlog_check.py`, `backlog_report.py`
 | `state.json` | per-task `state`, `slot`, `model`, `started`, `last_activity`, `agent`, `review_round`, `note`; `extra_tasks`; `gates`. Written atomically under `flock` |
 | `tasks/<NN>-<slug>.md` | tickets of run-time tasks until the closing task commits them |
 | `hard-stops/<NN>-<n>.md` | one question per file; front matter `task`, `kind`, `status` (`open`/`answered`), `answer` |
-| `leftovers.jsonl` | `what`, `where`, `why`, `lines`, `schema`, `dependency`, `task`, `time`, `built` (set by `mark-built`); `leftovers` splits the unbuilt ones into `auto` (up to 200 lines, no schema, no dependency) and `owner` |
+| `leftovers.jsonl` | `what`, `where`, `why`, `lines`, `schema`, `dependency`, `task`, `time`; `leftovers` splits them into `auto` (up to 200 lines, no schema, no dependency) and `owner` |
 | `decisions.jsonl` | `date`, `task`, `question`, `options`, `choice`, `reason`, optional `adr` |
 | `reviews/<NN>-r<round>.md`, `reports/` | review findings; `M<n>.md` milestone reports and `end-of-spec.md` |
 
@@ -26,10 +26,10 @@ The three scripts (`scripts/backlog.py`, `backlog_check.py`, `backlog_report.py`
 
 **A milestone is closed** when every task is settled and the newest gate record for it is `pass`, made at or after its last landing. Settled means terminal, or held behind at least one parked or abandoned task (those dependents never run); a task held only by a hard stop is not settled. A failing gate keeps it open until fix-forward tasks (`add-task`, same milestone) land and a new record exists.
 
-**Run-time additions** (`add-task`, decisions) stay here until the closing task `<spec>-99-close` (`close`) writes the run-time task rows, their milestones, their tickets (into `issues/`) and the decision-log rows into the plan and sets the row to `done`. **Leftovers** stay in `leftovers.jsonl`; `close` writes every leftover not built by a landed task into `reports/end-of-spec.md` and a `## Leftovers` table in the plan; `/build` builds the small ones (up to 200 lines, no schema, no dependency) in a final `cleanup` milestone ([ADR 0013](0013-project-skills-wrap-matt-pocock-skills.md), [ADR 0014](0014-plan-file-format.md)).
+**Run-time additions** (`add-task`, decisions) stay here until the closing task `<spec>-99-close` (`close`) writes the run-time task rows, their milestones, their tickets (into `issues/`) and the decision-log rows into the plan and sets the row to `done`. **Leftovers** stay in `leftovers.jsonl` and `reports/end-of-spec.md`, which are not in git; `/build` builds the small ones (up to 200 lines, no schema, no dependency) in a final `cleanup` milestone ([ADR 0013](0013-project-skills-wrap-matt-pocock-skills.md), [ADR 0014](0014-plan-file-format.md)).
 
 ## Consequences
 
 - Restart is safe: `init` keeps existing state and adds new plan rows; `sync` re-reads the queue.
 - All worktrees see one state, so concurrent writers must use the lock; the scripts do.
-- `.backlog/` is local and lost with the clone. Only what `close` commits is in git: the plan rows, tickets, decision log and the owner's leftovers.
+- `.backlog/` is local and lost with the clone. Only what `close` commits is in git; leftovers are not, so the owner reads them in the end-of-spec report or with `backlog_report.py leftovers <spec>`. A follow-up task may make `close` commit them.
