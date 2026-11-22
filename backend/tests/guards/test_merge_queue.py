@@ -2,16 +2,20 @@
 
 Each test copies the real Makefile and scripts into a fresh repository, installs the real
 merge-queue ticket hooks (post-commit, post-rewrite) with pre-commit, creates task worktrees with
-`make task-up`, marks them with `make ready` and runs `make queue` with a stub gate
-(`QUEUE_GATE_CMD`) and a stub codegen (`QUEUE_CODEGEN_CMD`, `true` unless a test says
-otherwise). It checks only outcomes: where `main` points, the commit graph, ticket and
-parked files, the landing log, worktrees and the JSON summary.
+`make task-up`, marks them with `make ready` and runs `make queue`. The queue takes no command
+from its environment: like the real one it runs main's committed `scripts/check.sh` (here a stub
+that runs `stub-gate.sh` next to the repository) and the branch's `make codegen` (here the
+Makefile's codegen recipe runs `stub-codegen.sh`, `true` unless a test says otherwise). It checks
+only outcomes: where `main` points, the commit graph, ticket and parked files, the landing log,
+worktrees and the JSON summary.
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -78,8 +82,19 @@ def make(
     )
 
 
+def set_gate(repo: Path, script: str) -> None:
+    """What main's stub scripts/check.sh runs (in the task worktree)."""
+    (repo.parent / "stub-gate.sh").write_text(script + "\n")
+
+
+def set_codegen(repo: Path, script: str) -> None:
+    """What the stub `make codegen` recipe runs (in the task worktree)."""
+    (repo.parent / "stub-codegen.sh").write_text(script + "\n")
+
+
 def queue(repo: Path, gate: str = PASSING_UNLESS_MARKED) -> subprocess.CompletedProcess[str]:
-    return make(repo, "queue", env={"QUEUE_GATE_CMD": gate})
+    set_gate(repo, gate)
+    return make(repo, "queue")
 
 
 def summary(result: subprocess.CompletedProcess[str]) -> dict[str, Any]:
@@ -90,7 +105,6 @@ def summary(result: subprocess.CompletedProcess[str]) -> dict[str, Any]:
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("PRE_COMMIT_HOME", str(tmp_path / "pre-commit-home"))
-    monkeypatch.setenv("QUEUE_CODEGEN_CMD", "true")
     root = (tmp_path / "main-repo").resolve()
     root.mkdir()
     git(root, "init", "-q", "-b", "main")
@@ -101,6 +115,17 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         target = root / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / name, target)
+    stubs = root.parent
+    set_gate(root, PASSING_UNLESS_MARKED)
+    set_codegen(root, "true")
+    check = root / "scripts" / "check.sh"
+    check.write_text(f"#!/bin/sh\n# Test stub gate.\nexec /bin/sh '{stubs}/stub-gate.sh'\n")
+    check.chmod(0o755)
+    makefile = root / "Makefile"
+    stub_codegen = f"codegen:\n\t@/bin/sh '{stubs}/stub-codegen.sh'\n"
+    text, count = re.subn(r"^codegen:\n(?:\t.*\n)+", stub_codegen, makefile.read_text(), flags=re.M)
+    assert count == 1
+    makefile.write_text(text)
     config = yaml.safe_load((REPO / ".pre-commit-config.yaml").read_text())
     local = next(r for r in config["repos"] if r["repo"] == "local")
     local["hooks"] = [h for h in local["hooks"] if h["id"] == "queue-ticket"]
@@ -200,6 +225,8 @@ def test_lands_a_ready_ticket_by_rebase_and_fast_forward(repo: Path) -> None:
     assert line["attempt_count"] == 0
     assert line["teardown"] == "ok"
     assert line["time"].endswith("Z")
+    assert line["commits"] == [tip]
+    assert line["gate"] == "pass"
 
 
 def test_post_rewrite_hook_after_the_queue_rebase_does_not_stop_the_landing(repo: Path) -> None:
@@ -217,7 +244,7 @@ def test_post_rewrite_hook_after_the_queue_rebase_does_not_stop_the_landing(repo
     assert summary(result)["landed"][0]["task_id"] == "01-01"
 
 
-def test_a_task_branch_with_a_merge_commit_lands_linear(repo: Path) -> None:
+def test_a_task_branch_with_a_merge_commit_lands_linear_never_as_a_merge(repo: Path) -> None:
     wt = task(repo, "01-01-a")
     commit(wt, "a.txt", "a\n")
     git(wt, "switch", "-q", "-c", "topic", "HEAD~1")
@@ -235,6 +262,65 @@ def test_a_task_branch_with_a_merge_commit_lands_linear(repo: Path) -> None:
     assert git(repo, "rev-list", "--merges", "main") == ""
     assert git(repo, "rev-list", "--min-parents=2", "--count", "main") == "0"
     assert git(repo, "show", "main:b.txt") == "b"
+
+
+def test_a_branch_whose_merge_cannot_be_replayed_linearly_does_not_land(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "shared.txt", "one\nA\nthree\n")
+    git(wt, "switch", "-q", "-c", "topic", "HEAD~1")
+    commit(wt, "shared.txt", "one\nB\nthree\n")
+    git(wt, "switch", "-q", "task/01-01-a")
+    merge = subprocess.run(  # noqa: S603 (fixed argv, no shell)
+        ["git", "-C", str(wt), "merge", "-q", "topic"],  # noqa: S607
+        capture_output=True,
+        check=False,
+        timeout=60,
+    )
+    assert merge.returncode != 0  # resolved by hand below
+    (wt / "shared.txt").write_text("one\nAB\nthree\n")
+    git(wt, "add", "shared.txt")
+    git(wt, "commit", "-q", "--no-edit")
+    commit(wt, "c.txt", "c\n")
+    ready(wt)
+    before = advance_main(repo)
+
+    result = queue(repo)
+
+    assert result.returncode != 0
+    assert main_tip(repo) == before
+    assert git(repo, "rev-list", "--merges", "main") == ""
+    assert ticket(repo, "01-01")["failure"]["kind"] == "conflict"
+
+
+# --- the gate comes from main ----------------------------------------------------------------
+
+
+def test_the_gate_is_mains_check_script_not_the_branchs(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "gate-fail", "x\n")  # main's gate fails on this
+    commit(wt, "scripts/check.sh", "#!/bin/sh\nexit 0\n", "weaken the gate")
+    ready(wt)
+    before = main_tip(repo)
+
+    result = queue(repo)
+
+    assert result.returncode != 0
+    assert main_tip(repo) == before
+    assert ticket(repo, "01-01")["failure"]["kind"] == "gate"
+
+
+def test_queue_gate_and_codegen_environment_overrides_are_ignored(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "gate-fail", "x\n")
+    ready(wt)
+    before = main_tip(repo)
+    set_gate(repo, PASSING_UNLESS_MARKED)
+
+    result = make(repo, "queue", env={"QUEUE_GATE_CMD": "true", "QUEUE_CODEGEN_CMD": "true"})
+
+    assert result.returncode != 0
+    assert main_tip(repo) == before
+    assert ticket(repo, "01-01")["failure"]["kind"] == "gate"
 
 
 # --- gate failure, blocking, repair ----------------------------------------------------------
@@ -262,11 +348,26 @@ def test_gate_failure_does_not_land_records_failure_and_blocks_the_queue(repo: P
     out = summary(result)
     assert out["blocked"] is True
     assert [e["task_id"] for e in out["needs_repair"]] == ["01-01"]
+    (entry,) = out["needs_repair"]
+    assert entry["branch"] == "task/01-01-a"
+    assert entry["worktree_path"] == str(failing)
+    assert entry["kind"] == "gate"
+    assert entry["files"] == []
+    assert entry["stash"] is None
+    assert "gate says no" in entry["output_tail"]
+    assert out["blocked_by"] == {
+        "task_id": "01-01",
+        "branch": "task/01-01-a",
+        "worktree_path": str(failing),
+        "ready": False,
+        "attempt_count": 1,
+    }
     assert out["landed"] == []
 
     again = queue(repo)  # still blocked: the failed ticket is not ready yet
     assert again.returncode != 0
     assert summary(again)["blocked"] is True
+    assert summary(again)["blocked_by"]["task_id"] == "01-01"
     assert main_tip(repo) == before
 
 
@@ -374,7 +475,8 @@ def test_nothing_ready_is_a_clean_exit(repo: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert main_tip(repo) == before
     assert summary(result) == {"landed": [], "needs_repair": [], "parked": [], "stale": [],
-                               "errors": [], "blocked": False, "lock_held": False}  # fmt: skip
+                               "errors": [], "blocked": False, "blocked_by": None,
+                               "lock_held": False}  # fmt: skip
 
 
 # --- one queue per machine, crash safety ----------------------------------------------------
@@ -382,10 +484,11 @@ def test_nothing_ready_is_a_clean_exit(repo: Path) -> None:
 
 def start_stalled_queue(repo: Path, marker: Path) -> subprocess.Popen[str]:
     """A queue whose gate signals `marker` and then hangs."""
+    set_gate(repo, f"touch {marker}; sleep 60")
     return subprocess.Popen(
         ["make", "--no-print-directory", "queue"],  # noqa: S607
         cwd=repo,
-        env={**os.environ, "QUEUE_GATE_CMD": f"touch {marker}; sleep 60"},
+        env=dict(os.environ),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -477,10 +580,11 @@ def test_crash_inside_the_rebase_is_undone_and_resumed(
     ready(wt)
     before = advance_main(repo)
     marker = tmp_path / "in-rebase"
+    set_gate(repo, "true")
     crashed = subprocess.Popen(
         ["make", "--no-print-directory", "queue"],  # noqa: S607
         cwd=repo,
-        env={**os.environ, "QUEUE_TEST_STALL": str(marker), "QUEUE_GATE_CMD": "true"},
+        env={**os.environ, "QUEUE_TEST_STALL": str(marker)},
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -653,10 +757,9 @@ def test_codegen_runs_after_the_rebase_and_its_output_lands_before_the_gate(repo
     commit(wt, "task.txt", "task\n")
     ready(wt)
     advance_main(repo)  # main-only.txt
-    codegen = "cat main-only.txt task.txt > openapi.json"
-    gate = 'test -e openapi.json && test -z "$(git status --porcelain)"'
+    set_codegen(repo, "cat main-only.txt task.txt > openapi.json")
 
-    result = make(repo, "queue", env={"QUEUE_CODEGEN_CMD": codegen, "QUEUE_GATE_CMD": gate})
+    result = queue(repo, gate='test -e openapi.json && test -z "$(git status --porcelain)"')
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert git(repo, "show", "main:openapi.json") == "main\ntask"
@@ -669,11 +772,8 @@ def test_codegen_without_changes_adds_no_commit(repo: Path) -> None:
     head = commit(wt, "task.txt", "task\n")
     ready(wt)
 
-    result = make(
-        repo,
-        "queue",
-        env={"QUEUE_CODEGEN_CMD": "cat task.txt > /dev/null", "QUEUE_GATE_CMD": "true"},
-    )
+    set_codegen(repo, "cat task.txt > /dev/null")
+    result = queue(repo, gate="true")
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert main_tip(repo) == head
@@ -685,18 +785,22 @@ def test_a_codegen_failure_is_recorded_and_blocks_the_queue(repo: Path) -> None:
     ready(wt)
     before = main_tip(repo)
 
-    codegen = "echo half > openapi.json; echo boom; exit 3"
-    result = make(repo, "queue", env={"QUEUE_CODEGEN_CMD": codegen})
+    set_codegen(repo, "echo half > openapi.json; echo boom; exit 3")
+    result = queue(repo)
 
     assert result.returncode != 0
     assert main_tip(repo) == before
     failed = ticket(repo, "01-01")
     assert (failed["ready"], failed["attempt_count"]) == (False, 1)
     assert failed["failure"]["kind"] == "codegen"
-    assert failed["failure"]["exit_code"] == 3
+    assert failed["failure"]["exit_code"] == 2  # make's exit for a failed recipe
     assert "boom" in failed["failure"]["output"]
-    assert git(wt, "status", "--porcelain") == ""  # partial output shelved in a stash
-    assert "queue" in git(wt, "stash", "list")
+    assert git(wt, "status", "--porcelain") == ""  # partial output stashed
+    assert "queue: codegen output" in git(wt, "stash", "list")
+    stash = failed["failure"]["stash"]
+    assert summary(result)["needs_repair"][0]["stash"] == stash
+    git(wt, "stash", "apply", "-q", stash)  # how the repair gets it back
+    assert (wt / "openapi.json").read_text() == "half\n"
     assert summary(result)["blocked"] is True
 
 
@@ -711,15 +815,12 @@ def test_crash_after_a_queue_commit_is_resumed(repo: Path, tmp_path: Path) -> No
     ready(wt)
     before = advance_main(repo)
     marker = tmp_path / "in-commit"
+    set_codegen(repo, "cat task.txt > openapi.json")
+    set_gate(repo, "true")
     crashed = subprocess.Popen(
         ["make", "--no-print-directory", "queue"],  # noqa: S607
         cwd=repo,
-        env={
-            **os.environ,
-            "QUEUE_TEST_STALL": str(marker),
-            "QUEUE_GATE_CMD": "true",
-            "QUEUE_CODEGEN_CMD": "cat task.txt > openapi.json",
-        },
+        env={**os.environ, "QUEUE_TEST_STALL": str(marker)},
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -730,12 +831,260 @@ def test_crash_after_a_queue_commit_is_resumed(repo: Path, tmp_path: Path) -> No
     assert main_tip(repo) == before
     assert ticket(repo, "01-01")["ready"] is False  # the hook withdrew it before the stall
 
-    result = make(
-        repo,
-        "queue",
-        env={"QUEUE_CODEGEN_CMD": "cat task.txt > openapi.json", "QUEUE_GATE_CMD": "true"},
-    )
+    result = queue(repo, gate="true")
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert summary(result)["landed"][0]["task_id"] == "01-01"
     assert subjects(repo, 3) == REGENERATED
+
+
+# --- queue faults are not the ticket's fault -------------------------------------------------
+
+
+def test_merge_ff_refusing_a_non_fast_forward_lands_nothing_and_counts_no_attempt(
+    repo: Path,
+) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "a.txt", "a\n")
+    ready(wt)
+    # During the gate main moves on (as if someone else landed): no longer a fast-forward.
+    sneak = (
+        f"t=$(git -C {repo} commit-tree -p main -m sneaky 'main^{{tree}}') && "
+        f"git -C {repo} update-ref refs/heads/main $t"
+    )
+
+    result = queue(repo, gate=sneak)
+
+    assert result.returncode != 0
+    out = summary(result)
+    assert out["landed"] == []
+    assert "merge-ff" in out["errors"][0]["error"]
+    assert git(repo, "log", "-1", "--format=%s", "main") == "sneaky"
+    assert "a.txt" not in git(repo, "ls-tree", "--name-only", "main")
+    assert ticket(repo, "01-01")["attempt_count"] == 0
+    assert ticket(repo, "01-01")["ready"] is True  # the next run retries it
+    assert not (repo / ".backlog" / "queue-inflight.json").exists()
+    assert landing_log(repo)[-1]["outcome"] == "error"
+
+
+def test_a_branch_that_moves_during_the_gate_does_not_land(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "a.txt", "a\n")
+    ready(wt)
+    before = main_tip(repo)
+
+    result = queue(repo, gate="git commit -q --allow-empty -m 'after the gate started'")
+
+    assert result.returncode != 0
+    assert main_tip(repo) == before
+    out = summary(result)
+    assert out["landed"] == [] and out["needs_repair"] == []
+    assert "moved" in out["errors"][0]["error"]
+    failed = ticket(repo, "01-01")
+    assert failed["attempt_count"] == 0
+    assert failed["ready"] is False  # the new commit withdrew readiness; nothing ungated lands
+
+
+def test_a_missing_gate_on_main_is_a_queue_error_and_the_worktree_is_restored(
+    repo: Path,
+) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "a.txt", "a\n")
+    ready(wt)
+    side = repo / ".worktrees" / "side"
+    git(repo, "worktree", "add", "-q", "--detach", str(side), "main")
+    remove(side, "scripts/check.sh")
+    git(repo, "update-ref", "refs/heads/main", git(side, "rev-parse", "HEAD"))
+    git(repo, "worktree", "remove", "--force", str(side))
+    before = main_tip(repo)
+
+    result = queue(repo)
+
+    assert result.returncode != 0
+    assert main_tip(repo) == before
+    out = summary(result)
+    assert "scripts/check.sh" in out["errors"][0]["error"]
+    assert out["needs_repair"] == [] and out["blocked"] is False
+    current = ticket(repo, "01-01")
+    assert (current["attempt_count"], current["ready"]) == (0, True)
+    assert "failure" not in current
+    assert git(wt, "status", "--porcelain") == ""
+    assert not (repo / ".backlog" / "queue-inflight.json").exists()
+
+
+def test_a_dirty_worktree_is_a_ticket_failure_of_kind_dirty(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "a.txt", "a\n")
+    ready(wt)
+    (wt / "scratch.txt").write_text("uncommitted\n")
+    before = main_tip(repo)
+
+    result = queue(repo)
+
+    assert result.returncode != 0
+    assert main_tip(repo) == before
+    failed = ticket(repo, "01-01")
+    assert failed["failure"]["kind"] == "dirty"
+    assert failed["failure"]["files"] == ["scratch.txt"]
+    assert failed["attempt_count"] == 1
+    assert (wt / "scratch.txt").exists()  # nothing touched
+
+
+def test_leftovers_of_a_crashed_queue_step_are_stashed_not_charged_to_the_ticket(
+    repo: Path, tmp_path: Path
+) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "a.txt", "a\n")
+    ready(wt)
+    marker = tmp_path / "in-codegen"
+    set_codegen(repo, f"echo half > openapi.json; touch {marker}; sleep 60")
+    crashed = subprocess.Popen(
+        ["make", "--no-print-directory", "queue"],  # noqa: S607
+        cwd=repo,
+        env=dict(os.environ),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    wait_for(marker, crashed)
+    kill(crashed)
+    assert (wt / "openapi.json").exists()  # the queue's own half-written output
+
+    set_codegen(repo, "true")
+    result = queue(repo)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert summary(result)["landed"][0]["task_id"] == "01-01"
+    assert landing_log(repo)[-1]["attempt_count"] == 0
+    assert "queue: leftovers" in git(repo, "stash", "list")
+    assert "openapi.json" not in git(repo, "ls-tree", "--name-only", "main")
+
+
+STALL_AFTER_FAST_FORWARD = """#!/bin/sh
+if [ -n "$QUEUE_TEST_STALL" ]; then touch "$QUEUE_TEST_STALL"; sleep 60; fi
+"""
+
+
+def test_a_crash_after_the_fast_forward_is_finished_by_the_next_run(
+    repo: Path, tmp_path: Path
+) -> None:
+    hooks = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-path", "hooks"))
+    # post-merge runs inside `make merge-ff` (main is checked out in the repo), after main moved.
+    (hooks / "post-merge").write_text(STALL_AFTER_FAST_FORWARD)
+    (hooks / "post-merge").chmod(0o755)
+    wt = task(repo, "01-01-a")
+    head = commit(wt, "a.txt", "a\n")
+    ready(wt)
+    before = main_tip(repo)
+    marker = tmp_path / "in-merge-ff"
+    set_gate(repo, "true")
+    crashed = subprocess.Popen(
+        ["make", "--no-print-directory", "queue"],  # noqa: S607
+        cwd=repo,
+        env={**os.environ, "QUEUE_TEST_STALL": str(marker)},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    wait_for(marker, crashed)
+    kill(crashed)
+    assert main_tip(repo) == head  # main moved; nothing after it ran
+    assert (repo / ".backlog" / "queue" / "01-01.json").exists()
+    assert landing_log(repo) == []
+
+    result = queue(repo)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert summary(result)["landed"][0]["task_id"] == "01-01"
+    (line,) = landing_log(repo)
+    assert (line["outcome"], line["old_main"], line["new_main"]) == ("landed", before, head)
+    assert line["commits"] == [head]
+    assert not (repo / ".backlog" / "queue" / "01-01.json").exists()
+    assert not (repo / ".backlog" / "queue-inflight.json").exists()
+    assert not wt.exists()
+
+
+def test_a_blocker_whose_worktree_is_gone_is_parked_as_stale_blocker(repo: Path) -> None:
+    failing = task(repo, "01-01-a", "1")
+    commit(failing, "gate-fail", "x\n")
+    ready(failing)
+    other = task(repo, "01-02-b", "2")
+    commit(other, "b.txt", "b\n")
+    ready(other)
+    assert queue(repo).returncode != 0
+    git(repo, "worktree", "remove", "--force", str(failing))
+
+    result = queue(repo)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    out = summary(result)
+    assert [(e["task_id"], e["kind"]) for e in out["parked"]] == [("01-01", "stale-blocker")]
+    assert [e["task_id"] for e in out["landed"]] == ["01-02"]
+    parked = json.loads((repo / ".backlog" / "parked" / "01-01.json").read_text())
+    assert parked["failure"]["kind"] == "stale-blocker"
+    assert "worktree" in parked["failure"]["reason"]
+    assert not (repo / ".backlog" / "queue" / "01-01.json").exists()
+    assert [e["outcome"] for e in landing_log(repo)] == ["needs-repair", "parked", "landed"]
+
+
+def test_queue_status_reads_the_lock_holder_without_taking_the_lock(repo: Path) -> None:
+    lock = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    lock = lock / "merge-queue.lock"
+    lock.write_text("pid 999999 since 2026-01-01T00:00:00Z\n")  # a dead holder's line
+    lock.chmod(0o444)  # status must only read it
+    try:
+        idle = make(repo, "queue-status")
+    finally:
+        lock.chmod(0o644)
+    assert idle.returncode == 0, idle.stderr
+    assert "no queue running" in idle.stdout
+
+    lock.write_text(f"pid {os.getpid()} since 2026-01-01T00:00:00Z\n")
+    with lock.open("a") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)  # a queue holds it
+        busy = make(repo, "queue-status")
+    assert busy.returncode == 0, busy.stderr
+    assert f"queue running (pid {os.getpid()}" in busy.stdout
+
+
+def test_a_finished_queue_leaves_no_holder_line(repo: Path) -> None:
+    assert queue(repo).returncode == 0
+    result = make(repo, "queue-status")
+    assert "no queue running" in result.stdout
+
+
+# --- ADR index after the union merge ---------------------------------------------------------
+
+
+def test_a_union_merged_index_with_a_duplicate_row_fails_as_renumber(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, ADR_INDEX, INDEX_HEAD + index_row("0010", "ten", "Ten, edited by the task"))
+    ready(wt)
+    main_index = INDEX_HEAD + index_row("0010", "ten", "Ten, edited on main")
+    before = advance_main(repo, ADR_INDEX, main_index)
+
+    result = queue(repo)
+
+    assert result.returncode != 0
+    assert main_tip(repo) == before
+    failed = ticket(repo, "01-01")["failure"]
+    assert failed["kind"] == "renumber"
+    assert failed["files"] == [ADR_INDEX]
+    assert "0010" in failed["output"]
+
+
+def test_an_index_row_linking_a_missing_adr_fails_as_renumber(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    rows = index_row("0010", "ten", "Ten") + index_row("0011", "ghost", "Ghost")
+    commit(wt, ADR_INDEX, INDEX_HEAD + rows)
+    ready(wt)
+    before = main_tip(repo)
+
+    result = queue(repo)
+
+    assert result.returncode != 0
+    assert main_tip(repo) == before
+    assert ticket(repo, "01-01")["failure"]["kind"] == "renumber"
+    assert "0011-ghost.md" in ticket(repo, "01-01")["failure"]["output"]

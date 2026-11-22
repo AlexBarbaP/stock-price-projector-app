@@ -90,3 +90,19 @@ def test_gitleaks_config_skips_worktrees(tmp_path: Path) -> None:
     plant(tmp_path, "creds.txt", f'token = "{token}"\n')
     assert scan() != 0
     assert ".worktrees" not in report.read_text()
+
+
+@pytest.mark.parametrize(
+    ("config", "entry"),
+    [
+        ("backend/pyproject.toml", '"../.worktrees"'),  # pyright exclude
+        ("frontend/eslint.config.js", '"**/.worktrees"'),  # ESLint ignores
+        ("frontend/vite.config.ts", '"**/.worktrees/**"'),  # Vitest exclude
+        ("frontend/.prettierignore", ".worktrees"),  # Prettier
+    ],
+)
+def test_each_tool_config_lists_the_worktree_exclusion(config: str, entry: str) -> None:
+    """Config-level check for the tools too slow to run here (pyright, Vitest, ESLint,
+    Prettier): each one's config names `.worktrees`."""
+    lines = [line.strip().rstrip(",") for line in (REPO / config).read_text().splitlines()]
+    assert any(entry in line for line in lines), f"{config} does not exclude {entry}"

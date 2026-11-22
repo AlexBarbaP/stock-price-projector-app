@@ -19,8 +19,9 @@ check:
 gate:
 	@scripts/gate.sh
 
-# Fast-forward main to BRANCH's tip; refuses non-fast-forwards. The only allowed way to move main.
-# BRANCH reaches the script through the environment, not the recipe text.
+# Fast-forward main to BRANCH's tip; refuses non-fast-forwards (and, with EXPECT=<sha>, a tip other than that SHA).
+# The only allowed way to move main.
+# BRANCH and EXPECT reach the script through the environment, not the recipe text.
 merge-ff:
 	@scripts/merge-ff.sh
 
@@ -31,7 +32,8 @@ task-up:
 	@python3 scripts/task_stack.py up
 
 # Stop the task's stack (if running), remove its volume, worktree and slot; keeps the branch.
-# Refuses uncommitted changes or a parked ticket unless FORCE=1.
+# Refuses uncommitted changes or a parked ticket unless FORCE=1 (on a parked task, FORCE=1 abandons
+# it: the parked record is removed too).
 task-down:
 	@python3 scripts/task_stack.py down
 
@@ -44,9 +46,10 @@ task-clean:
 	@python3 scripts/task_stack.py clean
 
 # Merge queue (spec 00d): land ready tickets one at a time (rebase onto main with rerere off,
-# gate in the worktree, make merge-ff, remove ticket, task-down, landing log). One per machine;
+# gate, make merge-ff EXPECT=<gated sha>, remove ticket, landing log, task-down). One per machine;
 # a failed ticket blocks the queue until it lands or is parked. Last stdout line: JSON summary.
-# QUEUE_GATE_CMD overrides the gate (default: make check). Exit 1 blocked, 2 error, 3 lock held.
+# The gate is always main's scripts/check.sh run against the worktree; no variable changes it.
+# Exit 1 blocked, 2 error, 3 lock held.
 queue:
 	@python3 scripts/merge_queue.py run
 

@@ -2,8 +2,11 @@
 # make check: run each gate step in order, print its name, stop at the first failure.
 # Env: BACKEND_TEST / FRONTEND_TEST override the test commands (make gate adds coverage);
 #      STEP_LOG_DIR, when set, receives <step>.log (full output) and steps.tsv (name, status, seconds).
+#      CHECK_ROOT, when set, is the tree to check (default: this script's checkout). The merge queue
+#      runs main's copy of this file against a task worktree, so a branch cannot weaken its gate.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+root="${CHECK_ROOT:-$(dirname "$0")/..}"
+cd "$root" || { echo "check: cannot enter $root" >&2; exit 1; }
 
 BACKEND_TEST="${BACKEND_TEST:-uv run pytest}"
 FRONTEND_TEST="${FRONTEND_TEST:-pnpm run test}"

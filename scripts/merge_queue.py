@@ -4,27 +4,36 @@
   merge_queue.py run      `make queue`: process ready tickets, then exit
   merge_queue.py status   `make queue-status`: show tickets, parked tasks and the lock holder
 
-Per ticket (format: docs/adr/0008-merge-queue-ticket-format.md), in order: the branch tip must
-equal the ticket's `head_sha` (else `stale`, skipped) -> `git rebase main` in the task worktree,
-rerere off -> codegen (`QUEUE_CODEGEN_CMD`, default `make codegen`), any diff committed on the
-task branch -> ADRs that clash with main renumbered and committed (heuristic above
-`renumber_adrs`) -> the gate in the worktree (`QUEUE_GATE_CMD`, default `make check`) ->
-`make merge-ff` -> remove the ticket -> `make task-down` -> one line in `.backlog/landing.log`.
+Per ticket (format: docs/adr/0008-merge-queue-ticket-format.md; steps: ADR 0012), in order: the
+branch tip must equal the ticket's `head_sha` (else `stale`, skipped) -> the worktree must be clean
+(else `dirty`) -> in-flight marker -> `git rebase main` in the task worktree, rerere off -> `make
+codegen`, any diff committed on the task branch -> ADRs that clash with main renumbered and
+committed (heuristic above `renumber_adrs`), then the ADR index checked -> the gate: main's
+committed `scripts/check.sh` (read with `git show main:...`, never the branch's copy) run against
+the worktree -> landing intent in the marker -> `make merge-ff EXPECT=<gated sha>` -> remove the
+ticket -> landing log -> `make task-down` -> remove the marker.
 
-A conflict, codegen, renumber-commit or gate failure records `failure` in the ticket, sets
+The queue takes no command from its environment: the gate and codegen are fixed, so neither a
+variable nor a branch can swap or weaken them.
+
+A conflict, codegen, renumber or gate failure records `failure` in the ticket, sets
 `ready: false` and increments `attempt_count`. A ticket with `attempt_count > 0` blocks the
 queue: nothing else lands until it lands or is parked (after the initial attempt and 2 repair
-rounds failed it moves to `.backlog/parked/`, its worktree kept, and the queue continues).
+rounds failed it moves to `.backlog/parked/`, its worktree kept, and the queue continues; a
+blocker whose branch or worktree is gone is parked as `stale-blocker`). A queue fault (a git step
+failing, `make merge-ff` refusing, the branch moving during the gate) is an `error`: the worktree
+is restored, no attempt is counted and the run stops.
 
 One queue per machine: an flock on `<git-common-dir>/merge-queue.lock`, held for the whole run
 (the OS drops it when the process dies, so a dead owner never blocks). `main` moves only through
-`make merge-ff` at the end of a ticket, so a crash earlier leaves it unchanged; the next run aborts
-a rebase the crashed run left in progress and reprocesses that ticket.
+`make merge-ff`; the in-flight marker records the landing intent first, so the next run finishes
+a landing whose fast-forward happened before a crash, and otherwise aborts a rebase the crashed
+run left in progress, stashes its leftovers and reprocesses that ticket.
 
 The last stdout line is a JSON summary: {"landed", "needs_repair", "parked", "stale", "errors",
-"blocked", "lock_held"}. Exit 0 when nothing needs repair, 1 when blocked or a ticket needs repair,
-2 on an error (for example `make merge-ff` refused), 3 when another queue holds the lock. Through
-`make queue` every failure exits 2, so callers read the summary.
+"blocked", "blocked_by", "lock_held"}. Exit 0 when nothing needs repair, 1 when blocked or a
+ticket needs repair, 2 on an error, 3 when another queue holds the lock. Through `make queue`
+every failure exits 2, so callers read the summary.
 
 Stdlib only, Python 3.9+ (system python3). Every ticket read-modify-write holds the ticket lock
 (flock on `.backlog/queue/.lock`) shared with scripts/queue_ticket.py.
@@ -38,6 +47,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -47,9 +57,12 @@ from typing import IO, Any, Optional, cast
 MAIN = "main"
 MAX_ATTEMPTS = 2  # repair rounds after the initial attempt; one more failure parks the ticket
 TAIL_LINES = 200
-DEFAULT_GATE = "make --no-print-directory check"
-DEFAULT_CODEGEN = "make --no-print-directory codegen"
-QUEUE_SUBJECTS = ("chore(queue): ", "docs(queue): ")  # the queue's own commits on a task branch
+SUMMARY_TAIL_LINES = 40
+GATE_SCRIPT = "scripts/check.sh"  # always main's copy, run against the worktree (CHECK_ROOT)
+CODEGEN = ("make", "--no-print-directory", "codegen")
+RENUMBER_PREFIX = "docs(queue): "
+QUEUE_SUBJECTS = ("chore(queue): ", RENUMBER_PREFIX)  # the queue's own commits on a task branch
+STASH_PREFIX = "queue: "  # message prefix of every stash the queue makes
 EXIT_OK, EXIT_BLOCKED, EXIT_ERROR, EXIT_LOCK_HELD = 0, 1, 2, 3
 
 Ticket = dict[str, Any]
@@ -194,7 +207,58 @@ def take_queue_lock() -> IO[str] | None:
     return handle
 
 
-# --- crash recovery --------------------------------------------------------------------------
+def release_queue_lock(handle: IO[str]) -> None:
+    """Clear the holder line (so `queue-status` sees no queue), then drop the lock."""
+    handle.seek(0)
+    handle.truncate()
+    handle.flush()
+    handle.close()
+
+
+def lock_holder() -> str | None:
+    """The running queue's `pid <n> since <time>` line, read without taking the lock (so
+    `queue-status` can never make a starting queue see `lock_held`); None if no queue runs."""
+    try:
+        holder = QUEUE_LOCK.read_text().strip()
+    except OSError:
+        return None
+    match = re.match(r"pid (\d+)", holder)
+    if not match:
+        return None
+    try:
+        os.kill(int(match.group(1)), 0)
+    except ProcessLookupError:
+        return None  # the holder died; its line is stale
+    except PermissionError:
+        pass  # alive, owned by someone else
+    return holder
+
+
+# --- the worktree ----------------------------------------------------------------------------
+
+
+def dirty_files(worktree: Path) -> list[str]:
+    status = run("git", "-C", str(worktree), "status", "--porcelain")
+    if status.returncode != 0:
+        raise QueueError(f"`git status` failed in {worktree}: {status.stderr.strip()}")
+    return [line[3:] for line in status.stdout.splitlines()]
+
+
+def stash_worktree_changes(worktree: Path, why: str) -> str | None:
+    """Stash every change (untracked files too) so the worktree is clean; returns the stash
+    commit SHA for `git stash apply <sha>`, or None when there was nothing to stash."""
+    if not dirty_files(worktree):
+        return None
+    stash = run("git", "-C", str(worktree), "stash", "push", "-q", "--include-untracked", "-m",
+                f"{STASH_PREFIX}{why}")  # fmt: skip
+    sha = run("git", "-C", str(worktree), "rev-parse", "-q", "--verify", "refs/stash")
+    subject = run("git", "-C", str(worktree), "log", "-1", "--format=%s", "refs/stash")
+    if stash.returncode != 0 or sha.returncode != 0 or why not in subject.stdout:
+        raise QueueError(f"`git stash` failed in {worktree}: {stash.stderr.strip()}")
+    return sha.stdout.strip()
+
+
+# --- crash recovery and queue faults ---------------------------------------------------------
 
 
 def rebase_in_progress(worktree: Path) -> bool:
@@ -229,28 +293,45 @@ def without_queue_commits(tip: str) -> str:
     return tip
 
 
-def recover() -> None:
-    """Undo what a crashed run left mid-ticket; the ticket is then processed from the rebase."""
+def recover(summary: Summary) -> None:
+    """A leftover in-flight marker means a crashed run: finish or undo that ticket."""
     marker = load(INFLIGHT)
     if marker is None:
         return
+    task_id = str(marker.get("task_id"))
+    landing = cast(Optional[dict[str, Any]], marker.get("landing"))
+    if landing and rev(MAIN) == landing.get("gated"):
+        say(f"{task_id}: finishing the landing a crashed run fast-forwarded")
+        finish_landing(marker, landing, summary)
+        return
+    restore(marker)
+    say(f"{task_id}: resuming the ticket a crashed run left in flight")
+
+
+def restore(marker: Ticket) -> None:
+    """Put a ticket's worktree and readiness back after a crash or a queue fault: abort a rebase
+    in progress (in that worktree only), stash what the queue left there (marked `queue: `, so
+    the dirty check never charges the ticket for it), re-mark the ticket ready if the hooks
+    withdrew it for the queue's own rebase or commits, then clear the marker."""
     task_id, branch = str(marker.get("task_id")), str(marker.get("branch"))
     worktree = Path(str(marker.get("worktree")))
-    if worktree.is_dir() and rebase_in_progress(worktree):
-        run("git", "-C", str(worktree), "rebase", "--abort")
-        say(f"{task_id}: aborted the rebase a crashed run left in progress")
+    if worktree.is_dir():
+        if rebase_in_progress(worktree):
+            run("git", "-C", str(worktree), "rebase", "--abort")
+            say(f"{task_id}: aborted the rebase the queue left in progress")
+        sha = stash_worktree_changes(worktree, "leftovers of an interrupted queue step")
+        if sha:
+            say(f"{task_id}: stashed the queue's leftovers as {sha[:12]} (git stash apply {sha})")
     tip = rev(f"refs/heads/{branch}")
     with ticket_lock():
         ticket = load(ticket_path(task_id))
-        # The post-rewrite or post-commit hook withdrew readiness after the crashed run's own
-        # rebase or derive commits; the task's patches (queue commits aside) must be unchanged.
+        # The task's patches (queue commits aside) must be unchanged since the queue took it.
         withdrawn = ticket and ticket.get("branch") == branch and not ticket.get("ready")
         own = without_queue_commits(tip) if tip else None
         if ticket and withdrawn and own and same_patches(str(marker.get("head_sha")), own):
             ticket.update(head_sha=tip, ready=True, timestamp=now())
             save(ticket_path(task_id), ticket)
-    INFLIGHT.unlink()
-    say(f"{task_id}: resuming the ticket a crashed run left in flight")
+    INFLIGHT.unlink(missing_ok=True)
 
 
 # --- one ticket ------------------------------------------------------------------------------
@@ -269,32 +350,81 @@ def process(ticket: Ticket, summary: Summary) -> str:
                     "attempt_count": attempts(ticket)})  # fmt: skip
         return "stale"
     old_main = str(rev(MAIN))
-    save(INFLIGHT, {"task_id": task_id, "branch": branch, "worktree": str(worktree),
-                    "head_sha": head, "started": now()})  # fmt: skip
+    marker: Ticket = {"task_id": task_id, "branch": branch, "worktree": str(worktree),
+                      "head_sha": head, "started": now()}  # fmt: skip
     try:
+        check_clean(worktree)
+        save(INFLIGHT, marker)
         gated = rebase_and_gate(task_id, branch, worktree)
+        landing = {"gated": gated, "old_main": old_main, "attempt_count": attempts(ticket)}
+        save(INFLIGHT, {**marker, "landing": landing})
+        land(branch, gated)
     except TicketOutcomeError as failure:
-        INFLIGHT.unlink()
-        return record_failure(task_id, branch, failure, summary)
-    try:
-        land(task_id, branch, gated)
+        INFLIGHT.unlink(missing_ok=True)
+        return record_failure(ticket, failure, summary)
     except QueueError as exc:
-        INFLIGHT.unlink()
-        say(f"{task_id}: not landed: {exc}")
-        summary["errors"].append({"task_id": task_id, "error": str(exc)})
-        append_log({"task_id": task_id, "branch": branch, "outcome": "error", "error": str(exc),
-                    "attempt_count": attempts(ticket)})  # fmt: skip
-        return "error"
-    INFLIGHT.unlink()
-    new_main = str(rev(MAIN))
-    teardown = task_down(task_id)
-    say(f"{task_id}: landed, {MAIN} {old_main[:12]} -> {new_main[:12]}")
-    summary["landed"].append({"task_id": task_id, "branch": branch, "old_main": old_main,
-                              "new_main": new_main})  # fmt: skip
-    append_log({"task_id": task_id, "branch": branch, "outcome": "landed", "old_main": old_main,
-                "new_main": new_main, "attempt_count": attempts(ticket),
-                "teardown": teardown})  # fmt: skip
+        return record_error(ticket, exc, summary)
+    finish_landing({**marker, "landing": landing}, landing, summary)
     return "landed"
+
+
+def check_clean(worktree: Path) -> None:
+    files = dirty_files(worktree)
+    if files:
+        raise TicketOutcomeError("dirty", {"files": files})
+
+
+def record_error(ticket: Ticket, exc: QueueError, summary: Summary) -> str:
+    """A queue fault: restore the worktree, count no attempt, stop the run."""
+    task_id, branch = str(ticket["task_id"]), str(ticket["branch"])
+    say(f"{task_id}: not landed: {exc}")
+    marker = load(INFLIGHT)
+    if marker is not None:
+        try:
+            restore(marker)
+        except QueueError as again:
+            say(f"{task_id}: could not restore the worktree: {again}")
+    summary["errors"].append({"task_id": task_id, "branch": branch, "error": str(exc)})
+    append_log({"task_id": task_id, "branch": branch, "outcome": "error", "error": str(exc),
+                "attempt_count": attempts(ticket)})  # fmt: skip
+    return "error"
+
+
+def finish_landing(marker: Ticket, landing: dict[str, Any], summary: Summary) -> None:
+    """After the fast-forward: remove the ticket, log, tear down, and clear the marker last, so
+    a crash anywhere in here is finished by the next run (each step is idempotent)."""
+    task_id, branch = str(marker.get("task_id")), str(marker.get("branch"))
+    old_main, new_main = str(landing.get("old_main")), str(landing.get("gated"))
+    with ticket_lock():
+        path = ticket_path(task_id)
+        current = load(path)
+        if current is not None and current.get("branch") == branch:
+            path.unlink()
+    commits = git("-C", str(ROOT), "rev-list", "--reverse", f"{old_main}..{new_main}").split()
+    entry = {"task_id": task_id, "branch": branch, "old_main": old_main, "new_main": new_main,
+             "commits": commits, "gate": "pass"}  # fmt: skip
+    if not logged_landing(task_id, new_main):
+        teardown = task_down(task_id)
+        append_log({**entry, "outcome": "landed", "attempt_count": landing.get("attempt_count", 0),
+                    "teardown": teardown})  # fmt: skip
+    INFLIGHT.unlink(missing_ok=True)
+    say(f"{task_id}: landed, {MAIN} {old_main[:12]} -> {new_main[:12]}")
+    summary["landed"].append(entry)
+
+
+def logged_landing(task_id: str, new_main: str) -> bool:
+    try:
+        lines = LOG.read_text().splitlines()
+    except OSError:
+        return False
+    for line in reversed(lines[-50:]):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if entry.get("task_id") == task_id and entry.get("outcome") == "landed":
+            return entry.get("new_main") == new_main
+    return False
 
 
 def stale_reason(branch: str, worktree: Path, head: str) -> str | None:
@@ -313,9 +443,6 @@ def stale_reason(branch: str, worktree: Path, head: str) -> str | None:
 
 def rebase_and_gate(task_id: str, branch: str, worktree: Path) -> str:
     """Rebase onto main and run the gate; returns the gated head."""
-    dirty = run("git", "-C", str(worktree), "status", "--porcelain").stdout.splitlines()
-    if dirty:
-        raise TicketOutcomeError("dirty", {"files": [line[3:] for line in dirty]})
     say(f"{task_id}: rebasing {branch} onto {MAIN}")
     rebase = run("git", "-C", str(worktree), "-c", "rerere.enabled=false", "rebase", MAIN)
     if rebase.returncode != 0:
@@ -329,28 +456,20 @@ def rebase_and_gate(task_id: str, branch: str, worktree: Path) -> str:
     refresh_after_rebase(task_id, branch, git("-C", str(worktree), "rev-parse", "HEAD"))
     regenerate(task_id, worktree)
     renumber_adrs(task_id, worktree)
+    check_adr_index(worktree)
     head = git("-C", str(worktree), "rev-parse", "HEAD")
     refresh_after_rebase(task_id, branch, head)  # the post-commit hook saw the queue's commits
-    gate = os.environ.get("QUEUE_GATE_CMD") or DEFAULT_GATE
-    say(f"{task_id}: gate `{gate}`")
-    result = subprocess.run(  # noqa: S603 (the operator's gate command)
-        ["/bin/sh", "-c", gate],
-        cwd=worktree,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        raise TicketOutcomeError("gate", {"exit_code": result.returncode,
-                                          "output": tail(result.stdout)})  # fmt: skip
+    run_gate(task_id, worktree)
     return head
 
 
-def shell(command: str, worktree: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603 (the operator's command)
-        ["/bin/sh", "-c", command],
+def capture(argv: list[str], worktree: Path, env: dict[str, str] | None = None
+            ) -> subprocess.CompletedProcess[str]:  # fmt: skip
+    """Run a step in the worktree, stdout and stderr together."""
+    return subprocess.run(  # noqa: S603 (fixed argv, no shell)
+        argv,
         cwd=worktree,
+        env={**os.environ, **(env or {})},
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -358,10 +477,20 @@ def shell(command: str, worktree: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def shelve(worktree: Path, why: str) -> None:
-    """Stash what a failed derive step left behind, so the worktree is clean for the repair."""
-    run("git", "-C", str(worktree), "stash", "push", "-q", "--include-untracked", "-m",
-        f"queue: {why}")  # fmt: skip
+def run_gate(task_id: str, worktree: Path) -> None:
+    """main's committed gate script, run against the worktree: a branch that edits its own
+    scripts/check.sh changes nothing about how it is gated."""
+    script = run("git", "-C", str(ROOT), "show", f"{MAIN}:{GATE_SCRIPT}")
+    if script.returncode != 0:
+        raise QueueError(f"cannot read {MAIN}:{GATE_SCRIPT}: {script.stderr.strip()}")
+    say(f"{task_id}: gate ({MAIN}:{GATE_SCRIPT})")
+    with tempfile.TemporaryDirectory(prefix="merge-queue-gate-") as scratch:
+        gate = Path(scratch) / "check.sh"
+        gate.write_text(script.stdout)
+        result = capture(["bash", str(gate)], worktree, env={"CHECK_ROOT": str(worktree)})
+    if result.returncode != 0:
+        raise TicketOutcomeError("gate", {"exit_code": result.returncode,
+                                          "output": tail(result.stdout)})  # fmt: skip
 
 
 def commit_all(worktree: Path, kind: str, message: str) -> None:
@@ -369,22 +498,21 @@ def commit_all(worktree: Path, kind: str, message: str) -> None:
     run("git", "-C", str(worktree), "add", "-A")
     result = run("git", "-C", str(worktree), "commit", "-q", "-m", message)
     if result.returncode != 0:
-        shelve(worktree, f"{kind} commit failed")
-        raise TicketOutcomeError(kind, {"exit_code": result.returncode,
+        stash = stash_worktree_changes(worktree, f"{kind} commit failed")
+        raise TicketOutcomeError(kind, {"exit_code": result.returncode, "stash": stash,
                                         "output": tail(result.stdout + result.stderr)})  # fmt: skip
 
 
 def regenerate(task_id: str, worktree: Path) -> None:
     """Derived files (openapi.json, the TS client) follow the rebased code: regenerate them and
     commit any difference, so the gate's codegen check passes and main needs no follow-up."""
-    command = os.environ.get("QUEUE_CODEGEN_CMD") or DEFAULT_CODEGEN
-    say(f"{task_id}: codegen `{command}`")
-    result = shell(command, worktree)
+    say(f"{task_id}: codegen `{' '.join(CODEGEN)}`")
+    result = capture(list(CODEGEN), worktree)
     if result.returncode != 0:
-        shelve(worktree, "codegen output")
-        raise TicketOutcomeError("codegen", {"exit_code": result.returncode,
+        stash = stash_worktree_changes(worktree, "codegen output")
+        raise TicketOutcomeError("codegen", {"exit_code": result.returncode, "stash": stash,
                                              "output": tail(result.stdout)})  # fmt: skip
-    if run("git", "-C", str(worktree), "status", "--porcelain").stdout.strip():
+    if dirty_files(worktree):
         commit_all(worktree, "codegen", "chore(queue): regenerate derived files")
         say(f"{task_id}: committed regenerated derived files")
 
@@ -408,6 +536,7 @@ ADR_DIR = "docs/adr"
 ADR_INDEX = f"{ADR_DIR}/README.md"
 ADR_NAME = re.compile(r"^([0-9]{4})-[^/]+\.md$")
 INDEX_ROW = re.compile(r"^\|\s*\[([0-9]{4})\]")
+INDEX_LINK = re.compile(r"^\|\s*\[([0-9]{4})\]\(([^)#\s]+)")
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 
 
@@ -498,9 +627,31 @@ def renumber_adrs(task_id: str, worktree: Path) -> None:
         index.write_text(sort_index(index.read_text(encoding="utf-8")), encoding="utf-8")
     olds, news = sorted({o[:4] for o in files}), sorted({n[:4] for n in files.values()})
     plural = "ADRs " if len(files) > 1 else "ADR "
-    message = f"docs(queue): renumber {plural}{', '.join(olds)} to {', '.join(news)}"
-    commit_all(worktree, "renumber", message)
-    say(f"{task_id}: {message[13:]}")
+    what = f"renumber {plural}{', '.join(olds)} to {', '.join(news)}"
+    commit_all(worktree, "renumber", RENUMBER_PREFIX + what)
+    say(f"{task_id}: {what}")
+
+
+def check_adr_index(worktree: Path) -> None:
+    """The index is union-merged (.gitattributes), so a rebase can leave two rows with one number
+    (both sides edited a row) or a row linking a file that is gone. Never land that silently."""
+    index = worktree / ADR_INDEX
+    if not index.is_file():
+        return
+    problems: list[str] = []
+    seen: set[str] = set()
+    for line in index.read_text(encoding="utf-8").splitlines():
+        match = INDEX_LINK.match(line)
+        if not match:
+            continue
+        number, target = match.group(1), match.group(2)
+        if number in seen:
+            problems.append(f"ADR {number} has more than one index row")
+        seen.add(number)
+        if not (index.parent / target).is_file():
+            problems.append(f"index row {number} links {target}, which does not exist")
+    if problems:
+        raise TicketOutcomeError("renumber", {"files": [ADR_INDEX], "output": "\n".join(problems)})
 
 
 def refresh_after_rebase(task_id: str, branch: str, head: str) -> None:
@@ -513,15 +664,15 @@ def refresh_after_rebase(task_id: str, branch: str, head: str) -> None:
             save(path, ticket)
 
 
-def land(task_id: str, branch: str, gated: str) -> None:
+def land(branch: str, gated: str) -> None:
+    """Fast-forward main to exactly the gated commit (merge-ff refuses if the tip moved)."""
     tip = rev(f"refs/heads/{branch}")
     if tip != gated:
         raise QueueError(f"{branch} moved to {str(tip)[:12]} during the gate; not landing it")
-    merge = run("make", "--no-print-directory", "-C", str(ROOT), "merge-ff", f"BRANCH={branch}")
-    if merge.returncode != 0:
+    merge = run("make", "--no-print-directory", "-C", str(ROOT), "merge-ff", f"BRANCH={branch}",
+                f"EXPECT={gated}")  # fmt: skip
+    if merge.returncode != 0 or rev(MAIN) != gated:
         raise QueueError(f"make merge-ff failed: {(merge.stdout + merge.stderr).strip()}")
-    with ticket_lock():
-        ticket_path(task_id).unlink(missing_ok=True)
 
 
 def task_down(task_id: str) -> str:
@@ -533,30 +684,39 @@ def task_down(task_id: str) -> str:
     return "failed: " + (detail[-1] if detail else f"exit {result.returncode}")
 
 
-def record_failure(task_id: str, branch: str, failure: TicketOutcomeError, summary: Summary) -> str:
+def record_failure(ticket: Ticket, failure: TicketOutcomeError, summary: Summary) -> str:
     """Write the failure into the ticket; park it after the last repair round."""
+    task_id, branch = str(ticket["task_id"]), str(ticket["branch"])
     path = ticket_path(task_id)
     with ticket_lock():
-        ticket = load(path) or {"task_id": task_id, "branch": branch}
-        count = attempts(ticket) + 1
+        current = load(path) or {"task_id": task_id, "branch": branch}
+        count = attempts(current) + 1
         tip = rev(f"refs/heads/{branch}")
-        ticket.update(ready=False, attempt_count=count, timestamp=now(),
-                      failure={"kind": failure.kind, "at": now(), **failure.detail})  # fmt: skip
+        current.update(ready=False, attempt_count=count, timestamp=now(),
+                       failure={"kind": failure.kind, "at": now(), **failure.detail})  # fmt: skip
         if tip:
-            ticket["head_sha"] = tip
+            current["head_sha"] = tip
         outcome = "parked" if count > MAX_ATTEMPTS else "needs-repair"
         if outcome == "parked":
-            save(PARKED / f"{task_id}.json", ticket)
+            save(PARKED / f"{task_id}.json", current)
             path.unlink(missing_ok=True)
         else:
-            save(path, ticket)
-    entry = {"task_id": task_id, "branch": branch, "kind": failure.kind, "attempt_count": count,
-             **{k: v for k, v in failure.detail.items() if k != "output"}}  # fmt: skip
-    summary["parked" if outcome == "parked" else "needs_repair"].append(entry)
+            save(path, current)
+    output = str(failure.detail.get("output", ""))
+    entry: dict[str, Any] = {
+        "task_id": task_id, "branch": branch, "worktree_path": current.get("worktree_path"),
+        "kind": failure.kind, "attempt_count": count, "files": failure.detail.get("files", []),
+        "stash": failure.detail.get("stash"),
+        **{k: v for k, v in failure.detail.items() if k not in ("output", "files", "stash")},
+    }  # fmt: skip
+    summary["parked" if outcome == "parked" else "needs_repair"].append(
+        {**entry, "output_tail": "\n".join(output.splitlines()[-SUMMARY_TAIL_LINES:])}
+    )
     append_log({**entry, "outcome": outcome})
+    if outcome == "needs-repair":
+        summary["blocked_by"] = blocker_info(current)
     where = f".backlog/parked/{task_id}.json" if outcome == "parked" else str(path)
     say(f"{task_id}: {failure.kind} failure, attempt {count}: {outcome} (details in {where})")
-    output = str(failure.detail.get("output", ""))
     for line in output.splitlines()[-20:]:
         print(f"  | {line}", flush=True)
     return outcome
@@ -565,16 +725,64 @@ def record_failure(task_id: str, branch: str, failure: TicketOutcomeError, summa
 # --- the run ---------------------------------------------------------------------------------
 
 
+def blocker_info(ticket: Ticket) -> dict[str, Any]:
+    return {
+        "task_id": ticket.get("task_id"),
+        "branch": ticket.get("branch"),
+        "worktree_path": ticket.get("worktree_path"),
+        "ready": ticket.get("ready") is True,
+        "attempt_count": attempts(ticket),
+    }
+
+
+def gone_reason(ticket: Ticket) -> str | None:
+    """Why a blocking ticket can never be repaired (its branch or worktree is gone), else None."""
+    branch = str(ticket.get("branch"))
+    if rev(f"refs/heads/{branch}") is None:
+        return f"branch {branch} is gone"
+    worktree = Path(str(ticket.get("worktree_path")))
+    if not worktree.is_dir():
+        return f"worktree {worktree} is gone"
+    return None
+
+
+def park_stale_blocker(ticket: Ticket, reason: str, summary: Summary) -> None:
+    task_id, branch = str(ticket.get("task_id")), str(ticket.get("branch"))
+    with ticket_lock():
+        path = ticket_path(task_id)
+        current = load(path)
+        if current is None or current.get("branch") != branch:
+            return
+        failure = {"kind": "stale-blocker", "at": now(), "reason": reason}
+        current.update(ready=False, timestamp=now(), failure=failure)
+        save(PARKED / f"{task_id}.json", current)
+        path.unlink()
+    entry = {"task_id": task_id, "branch": branch, "worktree_path": ticket.get("worktree_path"),
+             "kind": "stale-blocker", "reason": reason,
+             "attempt_count": attempts(ticket)}  # fmt: skip
+    summary["parked"].append(entry)
+    append_log({**entry, "outcome": "parked"})
+    say(f"{task_id}: blocking ticket parked as stale-blocker ({reason})")
+
+
 def next_ticket(handled: set[str], summary: Summary) -> Ticket | None:
     """The blocking ticket if there is one (None and blocked if it isn't ready), else the
-    oldest ready ticket not yet handled in this run."""
-    tickets = snapshot()
-    blockers = [t for t in tickets if attempts(t) > 0]
-    if blockers:
+    oldest ready ticket not yet handled in this run. A blocker that can never be repaired is
+    parked first."""
+    while True:
+        tickets = snapshot()
+        blockers = [t for t in tickets if attempts(t) > 0]
+        if not blockers:
+            break
         blocker = blockers[0]
+        reason = gone_reason(blocker)
+        if reason:
+            park_stale_blocker(blocker, reason, summary)
+            continue
         if blocker.get("ready") is True and str(blocker.get("task_id")) not in handled:
             return blocker
         summary["blocked"] = True
+        summary["blocked_by"] = blocker_info(blocker)
         say(
             "blocked by {} (attempt {}, {}): repair it in {}, commit, make ready".format(
                 blocker.get("task_id"),
@@ -590,14 +798,14 @@ def next_ticket(handled: set[str], summary: Summary) -> Ticket | None:
 
 def run_queue() -> int:
     summary: Summary = {"landed": [], "needs_repair": [], "parked": [], "stale": [], "errors": [],
-                        "blocked": False, "lock_held": False}  # fmt: skip
+                        "blocked": False, "blocked_by": None, "lock_held": False}  # fmt: skip
     lock = take_queue_lock()
     if lock is None:
         summary["lock_held"] = True
         print(json.dumps(summary), flush=True)
         return EXIT_LOCK_HELD
     try:
-        recover()
+        recover(summary)
         handled: set[str] = set()
         while True:
             ticket = next_ticket(handled, summary)
@@ -614,7 +822,7 @@ def run_queue() -> int:
         summary["errors"].append({"error": str(exc)})
         say(f"error: {exc}")
     finally:
-        lock.close()
+        release_queue_lock(lock)
     outcomes = ("landed", "needs_repair", "parked", "stale", "errors", "blocked")
     if not any(summary[k] for k in outcomes):
         say("nothing ready")
@@ -625,6 +833,7 @@ def run_queue() -> int:
 
 
 def status() -> int:
+    """Read-only: never takes the queue lock (a concurrent `make queue` must not see it held)."""
     tickets = snapshot()
     for t in tickets:
         failure = cast(Optional[dict[str, Any]], t.get("failure"))
@@ -638,15 +847,8 @@ def status() -> int:
     blockers = [t for t in tickets if attempts(t) > 0]
     if blockers:
         print(f"blocked by {blockers[0].get('task_id')}")
-    holder = QUEUE_LOCK.read_text().strip() if QUEUE_LOCK.exists() else ""
-    handle = QUEUE_LOCK.open("a")
-    try:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        print("no queue running")
-    except BlockingIOError:
-        print(f"queue running ({holder})")
-    finally:
-        handle.close()
+    holder = lock_holder()
+    print(f"queue running ({holder})" if holder else "no queue running")
     return EXIT_OK
 
 
