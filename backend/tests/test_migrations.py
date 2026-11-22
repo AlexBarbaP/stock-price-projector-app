@@ -1,0 +1,60 @@
+import asyncio
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from app.platform.migrate import MODULES, run_migrations
+from app.platform.seed import run_seeds
+
+
+@pytest.fixture
+async def fresh_url(postgres_url):
+    admin = create_async_engine(postgres_url, isolation_level="AUTOCOMMIT")
+    async with admin.connect() as conn:
+        await conn.execute(text("DROP DATABASE IF EXISTS migtest"))
+        await conn.execute(text("CREATE DATABASE migtest"))
+    await admin.dispose()
+    return make_url(postgres_url).set(database="migtest").render_as_string(hide_password=False)
+
+
+async def _query(url, sql):
+    engine = create_async_engine(url)
+    try:
+        async with engine.connect() as conn:
+            return (await conn.execute(text(sql))).all()
+    finally:
+        await engine.dispose()
+
+
+async def test_fresh_db_gets_every_schema_with_its_own_version_table(fresh_url):
+    await asyncio.to_thread(run_migrations, fresh_url)
+
+    schemas = {
+        r[0] for r in await _query(fresh_url, "select schema_name from information_schema.schemata")
+    }
+    assert set(MODULES) <= schemas
+    tables = await _query(
+        fresh_url,
+        "select table_schema from information_schema.tables where table_name='alembic_version'",
+    )
+    assert sorted(r[0] for r in tables) == sorted(MODULES)
+    public = await _query(
+        fresh_url,
+        "select 1 from information_schema.tables where table_schema='public'",
+    )
+    assert public == []
+
+
+async def test_running_migrations_twice_is_a_noop(fresh_url):
+    await asyncio.to_thread(run_migrations, fresh_url)
+    before = await _query(fresh_url, "select version_num from identity.alembic_version")
+    await asyncio.to_thread(run_migrations, fresh_url)
+    assert await _query(fresh_url, "select version_num from identity.alembic_version") == before
+
+
+async def test_seed_runs_and_is_idempotent(fresh_url):
+    await asyncio.to_thread(run_migrations, fresh_url)
+    await run_seeds(fresh_url)
+    await run_seeds(fresh_url)

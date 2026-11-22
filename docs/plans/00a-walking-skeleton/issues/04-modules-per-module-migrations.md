@@ -6,11 +6,11 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A small generator produces identical `domain` / `application` / `adapters` layouts with a published-interface placeholder for identity, marketdata, portfolio, taxation, valuation, withdrawal, notifications
-- [ ] One Postgres schema per module; one Alembic environment per module with its version table inside its schema; no cross-schema FKs
-- [ ] Relationships default to `lazy="raise"` in the shared base
-- [ ] `make db-migrate` runs every module's migrations in a fixed order; `make db-seed` runs (seed may be empty)
-- [ ] Migration test: fresh container DB → every module schema exists
-- [ ] ADR: one schema per module
+- [x] A small generator produces identical `domain` / `application` / `adapters` layouts with a published-interface placeholder for identity, marketdata, portfolio, taxation, valuation, withdrawal, notifications
+- [x] One Postgres schema per module; one Alembic environment per module with its version table inside its schema; no cross-schema FKs
+- [x] Relationships default to `lazy="raise"` in the shared base
+- [x] `make db-migrate` runs every module's migrations in a fixed order; `make db-seed` runs (seed may be empty)
+- [x] Migration test: fresh container DB → every module schema exists
+- [x] ADR: one schema per module
