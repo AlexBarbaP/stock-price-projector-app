@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Merge queue: land ready task tickets on main, one at a time (spec 00d, ticket 02).
+"""Merge queue: land ready task tickets on main, one at a time (spec 00d, tickets 02 and 03).
 
   merge_queue.py run      `make queue`: process ready tickets, then exit
   merge_queue.py status   `make queue-status`: show tickets, parked tasks and the lock holder
 
 Per ticket (format: docs/adr/0008-merge-queue-ticket-format.md), in order: the branch tip must
 equal the ticket's `head_sha` (else `stale`, skipped) -> `git rebase main` in the task worktree,
-rerere off -> the gate in the worktree (`QUEUE_GATE_CMD`, default `make check`) -> `make merge-ff`
--> remove the ticket -> `make task-down` -> one line in `.backlog/landing.log`.
+rerere off -> codegen (`QUEUE_CODEGEN_CMD`, default `make codegen`), any diff committed on the
+task branch -> ADRs that clash with main renumbered and committed (heuristic above
+`renumber_adrs`) -> the gate in the worktree (`QUEUE_GATE_CMD`, default `make check`) ->
+`make merge-ff` -> remove the ticket -> `make task-down` -> one line in `.backlog/landing.log`.
 
-A conflict or gate failure records `failure` in the ticket, sets `ready: false` and increments
-`attempt_count`. A ticket with `attempt_count > 0` blocks the queue: nothing else lands until it
-lands or is parked (after the initial attempt and 2 repair rounds failed it moves to
-`.backlog/parked/`, its worktree kept, and the queue continues).
+A conflict, codegen, renumber-commit or gate failure records `failure` in the ticket, sets
+`ready: false` and increments `attempt_count`. A ticket with `attempt_count > 0` blocks the
+queue: nothing else lands until it lands or is parked (after the initial attempt and 2 repair
+rounds failed it moves to `.backlog/parked/`, its worktree kept, and the queue continues).
 
 One queue per machine: an flock on `<git-common-dir>/merge-queue.lock`, held for the whole run
 (the OS drops it when the process dies, so a dead owner never blocks). `main` moves only through
@@ -33,6 +35,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Generator
@@ -45,6 +48,8 @@ MAIN = "main"
 MAX_ATTEMPTS = 2  # repair rounds after the initial attempt; one more failure parks the ticket
 TAIL_LINES = 200
 DEFAULT_GATE = "make --no-print-directory check"
+DEFAULT_CODEGEN = "make --no-print-directory codegen"
+QUEUE_SUBJECTS = ("chore(queue): ", "docs(queue): ")  # the queue's own commits on a task branch
 EXIT_OK, EXIT_BLOCKED, EXIT_ERROR, EXIT_LOCK_HELD = 0, 1, 2, 3
 
 Ticket = dict[str, Any]
@@ -214,6 +219,16 @@ def same_patches(old: str, new: str) -> bool:
     return True
 
 
+def without_queue_commits(tip: str) -> str:
+    """`tip` minus the queue's own commits on top (regenerated files, ADR renumbering)."""
+    log = run("git", "-C", str(ROOT), "log", "--format=%H %s", "-20", tip).stdout.splitlines()
+    for line in log:
+        sha, _, subject = line.partition(" ")
+        if not subject.startswith(QUEUE_SUBJECTS):
+            return sha
+    return tip
+
+
 def recover() -> None:
     """Undo what a crashed run left mid-ticket; the ticket is then processed from the rebase."""
     marker = load(INFLIGHT)
@@ -227,9 +242,11 @@ def recover() -> None:
     tip = rev(f"refs/heads/{branch}")
     with ticket_lock():
         ticket = load(ticket_path(task_id))
-        # The post-rewrite hook withdrew readiness after the crashed run's own rebase.
+        # The post-rewrite or post-commit hook withdrew readiness after the crashed run's own
+        # rebase or derive commits; the task's patches (queue commits aside) must be unchanged.
         withdrawn = ticket and ticket.get("branch") == branch and not ticket.get("ready")
-        if ticket and withdrawn and tip and same_patches(str(marker.get("head_sha")), tip):
+        own = without_queue_commits(tip) if tip else None
+        if ticket and withdrawn and own and same_patches(str(marker.get("head_sha")), own):
             ticket.update(head_sha=tip, ready=True, timestamp=now())
             save(ticket_path(task_id), ticket)
     INFLIGHT.unlink()
@@ -309,8 +326,11 @@ def rebase_and_gate(task_id: str, branch: str, worktree: Path) -> str:
         raise TicketOutcomeError(
             "conflict", {"files": conflicted, "output": tail(rebase.stdout + rebase.stderr)}
         )
+    refresh_after_rebase(task_id, branch, git("-C", str(worktree), "rev-parse", "HEAD"))
+    regenerate(task_id, worktree)
+    renumber_adrs(task_id, worktree)
     head = git("-C", str(worktree), "rev-parse", "HEAD")
-    refresh_after_rebase(task_id, branch, head)
+    refresh_after_rebase(task_id, branch, head)  # the post-commit hook saw the queue's commits
     gate = os.environ.get("QUEUE_GATE_CMD") or DEFAULT_GATE
     say(f"{task_id}: gate `{gate}`")
     result = subprocess.run(  # noqa: S603 (the operator's gate command)
@@ -325,6 +345,162 @@ def rebase_and_gate(task_id: str, branch: str, worktree: Path) -> str:
         raise TicketOutcomeError("gate", {"exit_code": result.returncode,
                                           "output": tail(result.stdout)})  # fmt: skip
     return head
+
+
+def shell(command: str, worktree: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 (the operator's command)
+        ["/bin/sh", "-c", command],
+        cwd=worktree,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+
+
+def shelve(worktree: Path, why: str) -> None:
+    """Stash what a failed derive step left behind, so the worktree is clean for the repair."""
+    run("git", "-C", str(worktree), "stash", "push", "-q", "--include-untracked", "-m",
+        f"queue: {why}")  # fmt: skip
+
+
+def commit_all(worktree: Path, kind: str, message: str) -> None:
+    """Commit every change in the worktree on the task branch (the hooks run as usual)."""
+    run("git", "-C", str(worktree), "add", "-A")
+    result = run("git", "-C", str(worktree), "commit", "-q", "-m", message)
+    if result.returncode != 0:
+        shelve(worktree, f"{kind} commit failed")
+        raise TicketOutcomeError(kind, {"exit_code": result.returncode,
+                                        "output": tail(result.stdout + result.stderr)})  # fmt: skip
+
+
+def regenerate(task_id: str, worktree: Path) -> None:
+    """Derived files (openapi.json, the TS client) follow the rebased code: regenerate them and
+    commit any difference, so the gate's codegen check passes and main needs no follow-up."""
+    command = os.environ.get("QUEUE_CODEGEN_CMD") or DEFAULT_CODEGEN
+    say(f"{task_id}: codegen `{command}`")
+    result = shell(command, worktree)
+    if result.returncode != 0:
+        shelve(worktree, "codegen output")
+        raise TicketOutcomeError("codegen", {"exit_code": result.returncode,
+                                             "output": tail(result.stdout)})  # fmt: skip
+    if run("git", "-C", str(worktree), "status", "--porcelain").stdout.strip():
+        commit_all(worktree, "codegen", "chore(queue): regenerate derived files")
+        say(f"{task_id}: committed regenerated derived files")
+
+
+# --- ADR renumbering -------------------------------------------------------------------------
+#
+# Heuristic (spec 00d, ticket 03). An ADR is `docs/adr/NNNN-slug.md`. The task's ADRs are those
+# files on the rebased branch that are not on main. One clashes when main has an ADR with the same
+# number that is still on the branch (a task that renamed or removed main's file does not clash).
+# From the first clashing ADR on, the task's ADRs (ascending by number, then name) get the next
+# free numbers above every other ADR. References are rewritten only in lines the task added
+# (`git diff main HEAD`): main's ADR with the same number landed after the task branched, so the
+# task's own text can only mean its own ADR, and lines main wrote are never touched. In those
+# lines: the old file names, `ADR NNNN` / `ADR-NNNN`, and `[NNNN]` link text on a line that links
+# the old file. The moved ADR's `# NNNN.` heading follows, and the index rows (`| [NNNN](...`) in
+# docs/adr/README.md are sorted by number (`.gitattributes` union-merges the index, so both rows
+# survive the rebase). Limits: a bare number in prose, or a reference in a line the task did not
+# add, is not rewritten; two task ADRs sharing a number map `ADR NNNN` to the first of them.
+
+ADR_DIR = "docs/adr"
+ADR_INDEX = f"{ADR_DIR}/README.md"
+ADR_NAME = re.compile(r"^([0-9]{4})-[^/]+\.md$")
+INDEX_ROW = re.compile(r"^\|\s*\[([0-9]{4})\]")
+HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
+
+
+def adrs_at(worktree: Path, ref: str) -> dict[str, str]:
+    """ADR file name -> number at `ref`."""
+    listing = run("git", "-C", str(worktree), "ls-tree", "--name-only", f"{ref}:{ADR_DIR}")
+    names = [n for n in listing.stdout.splitlines() if ADR_NAME.match(n)]
+    return {n: n[:4] for n in names}
+
+
+def renumbering(worktree: Path) -> dict[str, str]:
+    """Old ADR file name -> new file name for the task's ADRs that must move (maybe none)."""
+    on_main, on_branch = adrs_at(worktree, MAIN), adrs_at(worktree, "HEAD")
+    taken = {num for name, num in on_main.items() if name in on_branch}
+    added = sorted((num, name) for name, num in on_branch.items() if name not in on_main)
+    first = next((i for i, (num, _) in enumerate(added) if num in taken), None)
+    if first is None:
+        return {}
+    moving = added[first:]
+    staying = {num for name, num in {**on_main, **on_branch}.items()
+               if name not in {n for _, n in moving}}  # fmt: skip
+    start = max(int(n) for n in staying) + 1
+    return {name: f"{start + i:04d}{name[4:]}" for i, (_, name) in enumerate(moving)}
+
+
+def added_lines(worktree: Path) -> dict[str, set[int]]:
+    """Per file the task changed: the 1-based line numbers it added (vs main)."""
+    diff = git("-C", str(worktree), "diff", "-U0", "--no-renames", "--no-color", MAIN, "HEAD")
+    lines: dict[str, set[int]] = {}
+    current: set[int] = set()
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            current = lines.setdefault(line[6:], set()) if line != "+++ /dev/null" else set()
+        elif match := HUNK.match(line):
+            start, count = int(match.group(1)), int(match.group(2) or "1")
+            current.update(range(start, start + count))
+    return lines
+
+
+def rewrite_line(line: str, files: dict[str, str], numbers: dict[str, str]) -> str:
+    def number(match: re.Match[str]) -> str:
+        return match.group(1) + numbers.get(match.group(2), match.group(2)) + match.group(3)
+
+    links_moved_file = any(old in line for old in files)
+    pattern = "|".join(re.escape(old) for old in files)
+    line = re.sub(rf"(?<![0-9A-Za-z])({pattern})", lambda m: files[m.group(1)], line)
+    line = re.sub(r"(\bADR[ -])([0-9]{4})(\b)", number, line)
+    if links_moved_file:
+        line = re.sub(r"(\[)([0-9]{4})(\])", number, line)
+    return line
+
+
+def sort_index(text: str) -> str:
+    lines = text.split("\n")
+    rows = [i for i, line in enumerate(lines) if INDEX_ROW.match(line)]
+    ordered = sorted((lines[i] for i in rows), key=lambda r: cast(re.Match[str],
+                     INDEX_ROW.match(r)).group(1))  # fmt: skip
+    for i, row in zip(rows, ordered):
+        lines[i] = row
+    return "\n".join(lines)
+
+
+def renumber_adrs(task_id: str, worktree: Path) -> None:
+    files = renumbering(worktree)
+    if not files:
+        return
+    numbers: dict[str, str] = {}
+    for old, new in files.items():
+        numbers.setdefault(old[:4], new[:4])
+    touched = added_lines(worktree)
+    for old, new in files.items():
+        git("-C", str(worktree), "mv", f"{ADR_DIR}/{old}", f"{ADR_DIR}/{new}")
+        touched[f"{ADR_DIR}/{new}"] = touched.pop(f"{ADR_DIR}/{old}", set())
+    for path, added in touched.items():
+        target = worktree / path
+        try:
+            text = target.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue  # deleted or binary
+        lines = text.split("\n")
+        for i in sorted(n - 1 for n in added if 0 < n <= len(lines)):
+            lines[i] = rewrite_line(lines[i], files, numbers)
+        if path.startswith(f"{ADR_DIR}/") and Path(path).name in files.values() and lines:
+            lines[0] = re.sub(r"^# [0-9]{4}\.", f"# {Path(path).name[:4]}.", lines[0])
+        target.write_text("\n".join(lines), encoding="utf-8")
+    index = worktree / ADR_INDEX
+    if index.is_file():
+        index.write_text(sort_index(index.read_text(encoding="utf-8")), encoding="utf-8")
+    olds, news = sorted({o[:4] for o in files}), sorted({n[:4] for n in files.values()})
+    plural = "ADRs " if len(files) > 1 else "ADR "
+    message = f"docs(queue): renumber {plural}{', '.join(olds)} to {', '.join(news)}"
+    commit_all(worktree, "renumber", message)
+    say(f"{task_id}: {message[13:]}")
 
 
 def refresh_after_rebase(task_id: str, branch: str, head: str) -> None:

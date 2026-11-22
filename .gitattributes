@@ -1,0 +1,3 @@
+# The ADR index is append-mostly: two tasks adding a row each must not conflict on rebase.
+# The merge queue renumbers a clashing ADR and re-sorts the rows (spec 00d, ticket 03).
+docs/adr/README.md merge=union

@@ -1,9 +1,10 @@
-"""Merge queue: `make queue` (spec 00d, ticket 02), in throwaway git repos.
+"""Merge queue: `make queue` (spec 00d, tickets 02 and 03), in throwaway git repos.
 
 Each test copies the real Makefile and scripts into a fresh repository, installs the real
 merge-queue ticket hooks (post-commit, post-rewrite) with pre-commit, creates task worktrees with
 `make task-up`, marks them with `make ready` and runs `make queue` with a stub gate
-(`QUEUE_GATE_CMD`). It checks only outcomes: where `main` points, the commit graph, ticket and
+(`QUEUE_GATE_CMD`) and a stub codegen (`QUEUE_CODEGEN_CMD`, `true` unless a test says
+otherwise). It checks only outcomes: where `main` points, the commit graph, ticket and
 parked files, the landing log, worktrees and the JSON summary.
 """
 
@@ -31,11 +32,24 @@ COPIED = (
     "scripts/merge-ff.sh",
     ".env.example",
     ".gitignore",
+    ".gitattributes",
     "compose.yaml",
 )
 PRE_COMMIT = Path(sys.executable).parent / "pre-commit"
 # Stub gate: fails when the checked tree contains a file named `gate-fail`.
 PASSING_UNLESS_MARKED = "! test -e gate-fail"
+
+
+ADR_INDEX = "docs/adr/README.md"
+INDEX_HEAD = "# ADRs\n\n| # | Title | Status |\n| --- | --- | --- |\n"
+
+
+def index_row(number: str, slug: str, title: str) -> str:
+    return f"| [{number}]({number}-{slug}.md) | {title} | accepted |\n"
+
+
+def adr_text(number: str, title: str, body: str = "Body.") -> str:
+    return f"# {number}. {title}\n\n- **Status:** accepted\n\n{body}\n"
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -76,6 +90,7 @@ def summary(result: subprocess.CompletedProcess[str]) -> dict[str, Any]:
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("PRE_COMMIT_HOME", str(tmp_path / "pre-commit-home"))
+    monkeypatch.setenv("QUEUE_CODEGEN_CMD", "true")
     root = (tmp_path / "main-repo").resolve()
     root.mkdir()
     git(root, "init", "-q", "-b", "main")
@@ -92,6 +107,9 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     config["repos"] = [local]
     (root / ".pre-commit-config.yaml").write_text(yaml.safe_dump(config))
     (root / "shared.txt").write_text("one\ntwo\nthree\n")
+    (root / "docs" / "adr").mkdir(parents=True)
+    (root / ADR_INDEX).write_text(INDEX_HEAD + index_row("0010", "ten", "Ten"))
+    (root / "docs" / "adr" / "0010-ten.md").write_text(adr_text("0010", "Ten"))
     git(root, "add", ".")
     git(root, "commit", "-q", "-m", "seed")
     subprocess.run(  # noqa: S603 (fixed argv, no shell)
@@ -521,3 +539,203 @@ def test_the_queue_rebase_ignores_remembered_resolutions(repo: Path) -> None:
     assert result.returncode != 0
     assert ticket(repo, "01-01")["failure"]["files"] == ["shared.txt"]
     assert git(wt, "rev-parse", "HEAD") == head
+
+
+# --- derived files and ADR renumbering (ticket 03) -------------------------------------------
+
+
+REGENERATED = ["chore(queue): regenerate derived files", "work", "earlier landing"]
+
+
+def add_adr(wt: Path, number: str, slug: str, title: str, body: str = "Body.") -> None:
+    """Commit a new ADR and its index row, the way an implementer does."""
+    (wt / "docs" / "adr" / f"{number}-{slug}.md").write_text(adr_text(number, title, body))
+    with (wt / ADR_INDEX).open("a") as handle:
+        handle.write(index_row(number, slug, title))
+    git(wt, "add", "-A")
+    git(wt, "commit", "-q", "-m", f"docs(adr): {number} {title}")
+
+
+def subjects(repo: Path, count: int) -> list[str]:
+    return git(repo, "log", "--format=%s", f"-{count}", "main").splitlines()
+
+
+def test_two_tasks_adding_adr_0011_the_second_lands_as_0012(repo: Path) -> None:
+    first = task(repo, "01-01-a", "1")
+    add_adr(first, "0011", "alpha", "Alpha")
+    commit(first, "docs/a.md", "See [ADR 0011](adr/0011-alpha.md).\n")
+    ready(first)
+    second = task(repo, "01-02-b", "2")
+    add_adr(second, "0011", "beta", "Beta", "Builds on ADR 0010 and [0010](0010-ten.md).")
+    commit(second, "docs/b.md", "See [ADR 0011](adr/0011-beta.md); ADR 0010 stays.\n")
+    ready(second)
+
+    result = queue(repo)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [e["task_id"] for e in summary(result)["landed"]] == ["01-01", "01-02"]
+    adrs = git(repo, "ls-tree", "--name-only", "main", "docs/adr/").splitlines()
+    assert adrs == [
+        "docs/adr/0010-ten.md",
+        "docs/adr/0011-alpha.md",
+        "docs/adr/0012-beta.md",
+        "docs/adr/README.md",
+    ]
+    assert git(repo, "show", "main:docs/adr/0011-alpha.md") == adr_text("0011", "Alpha").strip()
+    assert (
+        git(repo, "show", "main:docs/adr/0012-beta.md")
+        == adr_text("0012", "Beta", "Builds on ADR 0010 and [0010](0010-ten.md).").strip()
+    )
+    assert git(repo, "show", "main:docs/a.md") == "See [ADR 0011](adr/0011-alpha.md)."
+    b_doc = "See [ADR 0012](adr/0012-beta.md); ADR 0010 stays."
+    assert git(repo, "show", "main:docs/b.md") == b_doc
+    rows = [("0010", "ten", "Ten"), ("0011", "alpha", "Alpha"), ("0012", "beta", "Beta")]
+    index = INDEX_HEAD + "".join(index_row(*row) for row in rows)
+    assert git(repo, "show", f"main:{ADR_INDEX}") + "\n" == index
+    assert subjects(repo, 1) == ["docs(queue): renumber ADR 0011 to 0012"]
+    assert git(repo, "rev-list", "--merges", "main") == ""
+
+
+def test_two_clashing_adrs_in_one_task_are_renumbered_in_order(repo: Path) -> None:
+    earlier = task(repo, "01-01-a", "1")
+    add_adr(earlier, "0011", "main-one", "Main one")
+    ready(earlier)
+    assert queue(repo).returncode == 0
+    wt = task(repo, "01-02-b", "2")
+    git(wt, "reset", "-q", "--keep", "main~1")  # the task started before 0011 landed
+    add_adr(wt, "0011", "first", "First")
+    add_adr(wt, "0012", "second", "Second", "Follows ADR 0011.")
+    links = "[a](adr/0011-first.md) [b](adr/0012-second.md)"
+    commit(wt, "docs/b.md", f"ADR 0011 then ADR 0012: {links}\n")
+    ready(wt)
+
+    result = queue(repo)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    adrs = git(repo, "ls-tree", "--name-only", "main", "docs/adr/").splitlines()
+    assert adrs[1:4] == [
+        "docs/adr/0011-main-one.md",
+        "docs/adr/0012-first.md",
+        "docs/adr/0013-second.md",
+    ]
+    assert git(repo, "show", "main:docs/b.md") == (
+        "ADR 0012 then ADR 0013: [a](adr/0012-first.md) [b](adr/0013-second.md)"
+    )
+    assert (
+        git(repo, "show", "main:docs/adr/0013-second.md")
+        == adr_text("0013", "Second", "Follows ADR 0012.").strip()
+    )
+    rows = git(repo, "show", f"main:{ADR_INDEX}").splitlines()[5:]
+    expected = [
+        ("0011", "main-one", "Main one"),
+        ("0012", "first", "First"),
+        ("0013", "second", "Second"),
+    ]
+    assert rows == [index_row(*row).strip() for row in expected]
+    assert subjects(repo, 1) == ["docs(queue): renumber ADRs 0011, 0012 to 0012, 0013"]
+
+
+def test_an_adr_without_a_clash_lands_without_a_queue_commit(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    add_adr(wt, "0011", "alpha", "Alpha")
+    ready(wt)
+    advance_main(repo)
+
+    result = queue(repo)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert subjects(repo, 2) == ["docs(adr): 0011 Alpha", "earlier landing"]
+    assert git(repo, "show", "main:docs/adr/0011-alpha.md") == adr_text("0011", "Alpha").strip()
+
+
+def test_codegen_runs_after_the_rebase_and_its_output_lands_before_the_gate(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "task.txt", "task\n")
+    ready(wt)
+    advance_main(repo)  # main-only.txt
+    codegen = "cat main-only.txt task.txt > openapi.json"
+    gate = 'test -e openapi.json && test -z "$(git status --porcelain)"'
+
+    result = make(repo, "queue", env={"QUEUE_CODEGEN_CMD": codegen, "QUEUE_GATE_CMD": gate})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert git(repo, "show", "main:openapi.json") == "main\ntask"
+    assert subjects(repo, 3) == REGENERATED
+    assert git(repo, "rev-list", "--merges", "main") == ""
+
+
+def test_codegen_without_changes_adds_no_commit(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    head = commit(wt, "task.txt", "task\n")
+    ready(wt)
+
+    result = make(
+        repo,
+        "queue",
+        env={"QUEUE_CODEGEN_CMD": "cat task.txt > /dev/null", "QUEUE_GATE_CMD": "true"},
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert main_tip(repo) == head
+
+
+def test_a_codegen_failure_is_recorded_and_blocks_the_queue(repo: Path) -> None:
+    wt = task(repo, "01-01-a")
+    commit(wt, "task.txt", "task\n")
+    ready(wt)
+    before = main_tip(repo)
+
+    codegen = "echo half > openapi.json; echo boom; exit 3"
+    result = make(repo, "queue", env={"QUEUE_CODEGEN_CMD": codegen})
+
+    assert result.returncode != 0
+    assert main_tip(repo) == before
+    failed = ticket(repo, "01-01")
+    assert (failed["ready"], failed["attempt_count"]) == (False, 1)
+    assert failed["failure"]["kind"] == "codegen"
+    assert failed["failure"]["exit_code"] == 3
+    assert "boom" in failed["failure"]["output"]
+    assert git(wt, "status", "--porcelain") == ""  # partial output shelved in a stash
+    assert "queue" in git(wt, "stash", "list")
+    assert summary(result)["blocked"] is True
+
+
+def test_crash_after_a_queue_commit_is_resumed(repo: Path, tmp_path: Path) -> None:
+    hooks = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-path", "hooks"))
+    (hooks / "post-commit").rename(hooks / "post-commit.real")
+    when = "git log -1 --format=%s | grep -q '^chore(queue)'"
+    (hooks / "post-commit").write_text(STALL_HOOK.format(hook="post-commit", when=when))
+    (hooks / "post-commit").chmod(0o755)
+    wt = task(repo, "01-01-a")
+    commit(wt, "task.txt", "task\n")
+    ready(wt)
+    before = advance_main(repo)
+    marker = tmp_path / "in-commit"
+    crashed = subprocess.Popen(
+        ["make", "--no-print-directory", "queue"],  # noqa: S607
+        cwd=repo,
+        env={
+            **os.environ,
+            "QUEUE_TEST_STALL": str(marker),
+            "QUEUE_GATE_CMD": "true",
+            "QUEUE_CODEGEN_CMD": "cat task.txt > openapi.json",
+        },
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    wait_for(marker, crashed)
+    kill(crashed)
+    assert main_tip(repo) == before
+    assert ticket(repo, "01-01")["ready"] is False  # the hook withdrew it before the stall
+
+    result = make(
+        repo,
+        "queue",
+        env={"QUEUE_CODEGEN_CMD": "cat task.txt > openapi.json", "QUEUE_GATE_CMD": "true"},
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert summary(result)["landed"][0]["task_id"] == "01-01"
+    assert subjects(repo, 3) == REGENERATED
