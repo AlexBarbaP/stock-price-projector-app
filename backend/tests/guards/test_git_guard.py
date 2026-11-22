@@ -199,6 +199,10 @@ DENIED_EVERYWHERE = {
     "make merge-ff": "merge-ff",
     "make merge-ff BRANCH='x; git status'": "merge-ff",
     "make merge-ff BRANCH=task check": "merge-ff",
+    "make merge-ff BRANCH=task EXPECT=abc123": "merge-ff",
+    "make merge-ff BRANCH=task EXPECT=" + "A" * 40: "merge-ff",
+    "make merge-ff BRANCH=task EXPECT=" + "a" * 41: "merge-ff",
+    "make merge-ff BRANCH=task EXPECT='" + "a" * 40 + "; git push'": "merge-ff",
     "scripts/merge-ff.sh task": "merge-ff",
     "bash scripts/merge-ff.sh": "merge-ff",
     "sh ./merge-ff.sh": "merge-ff",
@@ -356,6 +360,8 @@ def test_subagent_denied_branch_switches_and_ref_writes(repo: Repo, cmd: str) ->
         "git checkout --detach",
         "make merge-ff BRANCH=task",
         "make merge-ff BRANCH=00c-agent-guardrails",
+        "make merge-ff BRANCH=task EXPECT=" + "0123456789abcdef" * 2 + "01234567",
+        "make merge-ff EXPECT=" + "f" * 40 + " BRANCH=task",
     ],
 )
 def test_orchestrator_may_switch_to_existing_branches(repo: Repo, cmd: str) -> None:
@@ -438,6 +444,21 @@ MALFORMED_MAKE = {
     "/usr/bin/python3.9 scripts/merge_queue.py status": "merge-queue",
     "scripts/merge_queue.py run": "merge-queue",
     "bash -c 'python3 scripts/merge_queue.py run'": "merge-queue",
+    # uv / uvx running the script, and interpreters reading it from stdin (W2 review)
+    "uv run scripts/merge_queue.py run": "merge-queue",
+    "uv run --no-project ../scripts/task_stack.py up": "worktree-via-make",
+    "uv run --with pyyaml -- scripts/merge_queue.py run": "merge-queue",
+    "uvx scripts/merge_queue.py run": "merge-queue",
+    "uvx --from x python scripts/task_stack.py up": "worktree-via-make",
+    "python3 - < scripts/merge_queue.py": "merge-queue",
+    "python3 < scripts/merge_queue.py": "merge-queue",
+    "cat scripts/merge_queue.py | python3": "merge-queue",
+    "cat scripts/task_stack.py | python3 - up": "worktree-via-make",
+    "cat scripts/merge_queue.py | uv run python -": "merge-queue",
+    "bash < scripts/merge-ff.sh": "merge-ff",
+    "sh < scripts/merge-ff.sh": "merge-ff",
+    "cat scripts/merge-ff.sh | bash": "merge-ff",
+    'python3 <<< "$(cat scripts/merge_queue.py)"': "merge-queue",
 }
 
 
@@ -460,6 +481,13 @@ def test_task_and_queue_targets_denied_outside_exact_shape(
         "head scripts/merge_queue.py",
         "uv run pytest tests/guards/test_merge_queue.py -q",
         "uv run ruff check ../scripts/task_stack.py",
+        "uv run pyright ../scripts/merge_queue.py",
+        "uv run --directory backend pytest -q",
+        "python3 -c 'print(1)' < scripts/merge_queue.py",
+        "cat scripts/merge_queue.py | wc -l",
+        "python3 - <<'EOF'\nprint('scripts/merge_queue.py')\nEOF",
+        "python3 tools/x.py < scripts/merge_queue.py",
+        "python3 - <<'EOF'\nprint(1)\nEOF\nuv run ruff check ../scripts/merge_queue.py",
     ],
 )
 def test_reading_the_stack_and_queue_scripts_is_allowed(repo: Repo, cmd: str) -> None:
@@ -648,11 +676,16 @@ def test_other_tools_ignored(repo: Repo) -> None:
 MERGE_FF = REPO / "scripts" / "merge-ff.sh"
 
 
-def merge_ff(cwd: Path, branch: str | None) -> subprocess.CompletedProcess[str]:
+def merge_ff(
+    cwd: Path, branch: str | None, expect: str | None = None
+) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, **GIT_ENV}
     env.pop("BRANCH", None)
+    env.pop("EXPECT", None)
     if branch is not None:
         env["BRANCH"] = branch
+    if expect is not None:
+        env["EXPECT"] = expect
     return subprocess.run(  # noqa: S603 (fixed argv, no shell)
         [str(MERGE_FF)], cwd=cwd, capture_output=True, text=True, env=env, check=False
     )
@@ -723,6 +756,37 @@ def test_merge_ff_refuses_missing_or_unknown_branch(fresh_repo: Repo) -> None:
         proc = merge_ff(fresh_repo.task, branch)
         assert proc.returncode != 0, branch
         assert "BRANCH" in proc.stderr or "no-such-branch" in proc.stderr
+
+
+def test_merge_ff_with_expect_moves_main_to_exactly_that_sha(fresh_repo: Repo) -> None:
+    r = fresh_repo
+    new = commit_on_task(r)
+    proc = merge_ff(r.task, "task", expect=new)
+    assert proc.returncode == 0, proc.stderr
+    assert git(r.main, "rev-parse", MAIN) == new
+
+
+def test_merge_ff_refuses_when_the_branch_tip_is_not_the_expected_sha(fresh_repo: Repo) -> None:
+    """The queue gates one SHA; a commit added to the branch after the gate must not land."""
+    r = fresh_repo
+    gated = commit_on_task(r, "gated.txt")
+    commit_on_task(r, "ungated.txt")
+    old = git(r.main, "rev-parse", MAIN)
+    proc = merge_ff(r.task, "task", expect=gated)
+    assert proc.returncode != 0
+    assert "EXPECT" in proc.stderr
+    assert git(r.main, "rev-parse", MAIN) == old
+
+
+@pytest.mark.parametrize("expect", ["abc", "A" * 40, "g" * 40, "a" * 41])
+def test_merge_ff_refuses_a_malformed_expect(fresh_repo: Repo, expect: str) -> None:
+    r = fresh_repo
+    commit_on_task(r)
+    old = git(r.main, "rev-parse", MAIN)
+    proc = merge_ff(r.task, "task", expect=expect)
+    assert proc.returncode != 0
+    assert "EXPECT" in proc.stderr
+    assert git(r.main, "rev-parse", MAIN) == old
 
 
 MAKE_TARGETS: dict[str, Any] = {

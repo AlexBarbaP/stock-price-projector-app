@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# make merge-ff BRANCH=<name>: fast-forward main to the tip of BRANCH. Refuses anything that is
-# not a fast-forward. The only sanctioned way to move main (spec 00c, Grill Decision 6); the 00d
+# make merge-ff BRANCH=<name> [EXPECT=<sha>]: fast-forward main to the tip of BRANCH. Refuses
+# anything that is not a fast-forward. With EXPECT (a full 40-hex commit SHA) it also refuses
+# unless the branch tip is exactly EXPECT, and moves main to exactly that commit: the merge queue
+# passes the SHA it gated, so a commit added to the branch after the gate never lands. The only sanctioned way to move main (spec 00c, Grill Decision 6); the 00d
 # merge queue reuses it after `make check`. Runs in the current clone or worktree.
 #   * main checked out nowhere: atomic `git update-ref` (old value checked); no worktree is touched,
 #     so the caller's uncommitted and untracked files stay as they are.
 #   * main checked out in some worktree (here or elsewhere): `git merge --ff-only` there, which
 #     refuses if local changes to tracked files would be overwritten; other changes survive.
-# BRANCH comes from the environment (make exports command-line variables), never from the recipe
+# BRANCH and EXPECT come from the environment (make exports command-line variables), never from the recipe
 # text, so a hostile value cannot inject shell.
 set -euo pipefail
 
@@ -18,7 +20,15 @@ BRANCH="${BRANCH:-}"
 git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 || die "BRANCH '$BRANCH' is not a valid branch name"
 [ "$BRANCH" != "$MAIN" ] || die "BRANCH must be a task branch, not $MAIN"
 
+EXPECT="${EXPECT:-}"
+if [ -n "$EXPECT" ]; then
+  [[ "$EXPECT" =~ ^[0-9a-f]{40}$ ]] || die "EXPECT '$EXPECT' is not a full 40-hex commit SHA"
+fi
+
 new=$(git rev-parse -q --verify "refs/heads/$BRANCH^{commit}") || die "no local branch '$BRANCH'"
+if [ -n "$EXPECT" ] && [ "$new" != "$EXPECT" ]; then
+  die "$BRANCH is at ${new:0:12}, not EXPECT ${EXPECT:0:12} (it moved after the gate?); $MAIN not moved"
+fi
 old=$(git rev-parse -q --verify "refs/heads/$MAIN^{commit}") || die "no local branch '$MAIN'"
 
 if [ "$old" = "$new" ]; then

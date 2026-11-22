@@ -136,11 +136,13 @@
       "merge-ff": {
         "rule": "merge-ff",
         "script": "merge-ff.sh",
-        "usage": "make merge-ff BRANCH=<branch-name>",
+        "usage": "make merge-ff BRANCH=<branch-name> [EXPECT=<40-hex sha>]",
         "required": {
           "BRANCH": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
         },
-        "optional": {}
+        "optional": {
+          "EXPECT": "^[0-9a-f]{40}$"
+        }
       },
       "task-up": {
         "rule": "worktree-via-make",

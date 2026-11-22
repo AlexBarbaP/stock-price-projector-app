@@ -46,15 +46,18 @@ Rules (deny; each reason names its rule):
   subagent-branch    subagents only (hook input has agent_id): checkout <branch>/-/--detach,
                      switch (any), update-ref
   merge-ff, worktree-via-make, merge-queue (orchestrator make targets; config: make_targets)
-                     `make merge-ff BRANCH=<name>`, `make task-up TASK=<spec-id>-<NN>-<slug>
+                     `make merge-ff BRANCH=<name> [EXPECT=<40-hex sha>]`, `make task-up
+                     TASK=<spec-id>-<NN>-<slug>
                      SLOT=<1..3>`, `make task-down TASK=<spec-id>-<NN>[-<slug>] [FORCE=1]`,
                      `make task-list|task-clean|queue|queue-status` only in exactly that shape
                      (variables in any order, values matching the config patterns), with nothing
                      wrapped around them and no variable assigned or exported earlier in the same
-                     command (QUEUE_GATE_CMD, FORCE, ...); never from a subagent. The scripts the
+                     command (FORCE, EXPECT, ...); never from a subagent. The scripts the
                      recipes run (scripts/merge-ff.sh, task_stack.py, merge_queue.py) are never
-                     executed directly (as the command, through a wrapper, a shell, `source` or a
-                     python interpreter, `uv run python` included); reading them is fine
+                     executed directly (as the command, through a wrapper, a shell, `source`, a
+                     python interpreter, `uv run [python]` or `uvx`, or fed to a python or shell
+                     on stdin: `python3 - < f`, `cat f | python3`, `bash < f`); reading them is
+                     fine
   gh                 the GitHub CLI, except `gh --version`, `gh version`, `gh help` (W8: agents
                      never write to GitHub; config: gh_allowed_first_args)
   unverifiable       command too deeply nested, update-ref --stdin, shell reading stdin, ext::
@@ -64,7 +67,10 @@ Orchestrator (no agent_id): may switch to an existing branch (`git switch <branc
 <branch>`) to inspect it; that creates nothing and cannot move main (commits on main stay
 denied). It creates or removes worktrees and task branches only through the make targets above.
 
-Known limits (the sandbox and the absence of GitHub write credentials are the backstop): git run
+Known limits (the sandbox and the absence of GitHub write credentials are the backstop): a
+make-only script copied or renamed and then run (`cp scripts/merge_queue.py q.py; python3 q.py`):
+only the three basenames are recognised, so the queue itself must not trust its environment
+(the gate comes from main's scripts/check.sh, merge-ff checks EXPECT; ADR 0012); git run
 from a script file, `python -c`, a Makefile recipe, or a git hook; aliases or config set in an
 earlier tool call outside the denied keys take effect later; `git checkout -- <paths>` / `git
 restore` discarding uncommitted changes is not blocked; `echo git push` and a quoted word such
@@ -90,6 +96,14 @@ SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SOURCING = {"source", "."}
 PYTHON = re.compile(r"^python[0-9.]*$")
 PYTHON_VALUE_OPTIONS = {"-W", "-X", "-c"}
+UV_RUNNERS = {"uv", "uvx"}
+# uv run / uvx options that take a value (so the value is not the program it runs).
+UV_VALUE_OPTIONS = {
+    "--with", "--with-editable", "--with-requirements", "--from", "-p", "--python",
+    "--directory", "--project", "--package", "--env-file", "--extra", "--group", "--only-group",
+    "--index", "--default-index", "--index-url", "--extra-index-url", "-w", "--cache-dir",
+    "--config-file", "--color",
+}  # fmt: skip
 # Builtins that put variables into the environment of later commands (`set` only with -a).
 EXPORTERS = {"export", "declare", "typeset", "readonly", "local"}
 MAX_DEPTH = 8
@@ -255,7 +269,9 @@ def scan(text: str, state: ScanState, depth: int = 0) -> None:
     clean, substitutions = common.split_substitutions(text)
     for substitution in substitutions:
         scan(substitution, state, depth + 1)
-    for segment in common.segments(clean):
+    segments = common.segments(clean)
+    check_scripts_on_stdin(segments, [clean, *substitutions], state)
+    for segment in segments:
         scan_segment(segment.words, state, depth)
 
 
@@ -290,9 +306,27 @@ def python_script(args: Sequence[str]) -> str | None:
     return None
 
 
+def uv_program(runner: str, args: Sequence[str]) -> str | None:
+    """The program `uv run ARGS` / `uvx ARGS` runs (its first operand)."""
+    if runner == "uv":
+        if "run" not in args:
+            return None
+        args = args[list(args).index("run") + 1 :]
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "--":
+            return args[index + 1] if index + 1 < len(args) else None
+        if not arg.startswith("-"):
+            return arg
+        index += 2 if arg in UV_VALUE_OPTIONS else 1
+    return None
+
+
 def executed_scripts(command: Sequence[str]) -> set[str]:
     """Basenames of the programs a segment may run: the command itself, and the script any shell,
-    `source` or python interpreter in it is given (so `uv run python x.py` counts)."""
+    `source`, python interpreter, `uv run` or `uvx` in it is given (so `uv run python x.py` and
+    `uv run x.py` count)."""
     names = {os.path.basename(command[0])}
     for index, word in enumerate(command):
         name = os.path.basename(word)
@@ -302,7 +336,72 @@ def executed_scripts(command: Sequence[str]) -> set[str]:
         elif PYTHON.match(name):
             script = python_script(command[index + 1 :])
             names |= {script} if script else set()
+        elif name in UV_RUNNERS:
+            program = uv_program(name, command[index + 1 :])
+            names |= {os.path.basename(program)} if program else set()
     return names
+
+
+def python_reads_stdin(args: Sequence[str]) -> bool:
+    """True when a python interpreter given ARGS runs code from stdin (no script, -c or -m)."""
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg in ("-c", "-m") or (arg.startswith(("-c", "-m")) and not arg.startswith("--")):
+            return False
+        if arg == "-":
+            return True
+        if not arg.startswith("-"):
+            return False
+        index += 2 if arg in PYTHON_VALUE_OPTIONS else 1
+    return True
+
+
+def shell_reads_stdin(args: Sequence[str]) -> bool:
+    """True when a shell given ARGS runs commands from stdin (no -c body, no script file)."""
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg in ("-o", "+o", "-O", "+O"):
+            index += 2
+            continue
+        if arg.startswith("-") and not arg.startswith("--") and "c" in arg[1:]:
+            return False
+        if not arg.startswith(("-", "+")):
+            return False
+        index += 1
+    return True
+
+
+def interpreter_reads_stdin(segment: common.Segment) -> bool:
+    """A python interpreter or shell that runs code from stdin, unless stdin is a heredoc (its
+    body is data written in the command itself)."""
+    if any(operator.startswith("<<") and operator != "<<<" for operator, _ in segment.redirects):
+        return False
+    command = common.command_words(segment.words)
+    if command and os.path.basename(command[0]) in SHELLS:
+        return shell_reads_stdin(command[1:])
+    return any(
+        PYTHON.match(os.path.basename(word)) and python_reads_stdin(command[index + 1 :])
+        for index, word in enumerate(command)
+    )
+
+
+def check_scripts_on_stdin(
+    segments: Sequence[common.Segment], texts: Sequence[str], state: ScanState
+) -> None:
+    """A make-only script named anywhere in a command (substitutions included) whose python
+    interpreter or shell reads stdin counts as running it: `python3 - < f`, `cat f | python3`,
+    `bash < f`, `python3 <<< "$(cat f)"`."""
+    mentioned = sorted(name for name in state.make_only_scripts if any(name in t for t in texts))
+    if not mentioned:
+        return
+    for segment in segments:
+        if interpreter_reads_stdin(segment):
+            rule, target = state.make_only_scripts[mentioned[0]]
+            usage = state.make_targets[target]["usage"]
+            deny(rule, f"scripts/{mentioned[0]} runs only through make (`{usage}`), never "
+                 "directly (not on an interpreter's stdin either)")  # fmt: skip
 
 
 def check_command(command: Sequence[str], state: ScanState) -> None:
