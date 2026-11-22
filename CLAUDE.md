@@ -62,6 +62,7 @@ Gate tiers and omissions: ADR 0007.
 | `make typecheck` | pyright strict (backend), `tsc` (frontend) | 00b ticket 01 (done) |
 | `make hooks` | Install the pre-commit hook (ruff, Prettier, gitleaks); needs `brew install gitleaks` | 00b ticket 01 (done) |
 | `make check` | Fast gate per task: lint, types, all tests, gitleaks, codegen no-diff; names the failing step. No `.env` or stack needed | 00b ticket 04 (done) |
+| `make merge-ff BRANCH=<name>` | Fast-forward `main` to the branch tip; refuses non-fast-forwards; never touches uncommitted work outside a checkout of `main`. The only allowed way to move `main` (orchestrator only) | 00c ticket 02 (done) |
 | `make gate` | `make check` with coverage, then Playwright (`frontend/e2e/`) against a throwaway Compose project, teardown, writes `gate-report.md` (git-ignored) | 00b ticket 04 (done) |
 
 ## Lint, types, hooks
@@ -90,7 +91,9 @@ Design rules are machine-checked in the backend suite (`backend/tests/architectu
 
 ## Agent hooks
 
-Claude Code PreToolUse guards live in `.claude/hooks/` (stdlib Python, run with `python3`, no app dependency): `write_guard.py` (writes outside the git top level) and `secret_read_guard.py` (`.env*`, credential stores, `private/`). One deny-list config, `.claude/hooks/guard-config.json`, is read by the hooks and by `backend/tests/guards/test_claude_hooks.py`. Hooks fail closed. Registration in `.claude/settings.json` is ticket 04 of spec 00c; never edit the hooks to get past a denial.
+Claude Code PreToolUse guards live in `.claude/hooks/` (stdlib Python, run with `python3`, no app dependency): `write_guard.py` (writes outside the git top level), `secret_read_guard.py` (`.env*`, credential stores, `private/`) and `git_guard.py`. One deny-list config, `.claude/hooks/guard-config.json`, is read by the hooks and by their tests in `backend/tests/guards/`.
+
+Git rules (`git_guard.py`; every denial names its rule): no `git push` in any form; no deleting branches, tags or refs; no `--no-verify` (or `commit -n`) and no `-c core.hooksPath`/alias tricks; no force (`branch -f`, `checkout -f`, `reset --hard`, `clean -f`, forced refspecs); nothing that moves or rewrites `main` (commit, merge, rebase, reset, cherry-pick, pull while on `main`; `update-ref`, `fetch . x:main`, `branch`/`checkout -B`/`rebase … main`). Only `make merge-ff BRANCH=<name>`, in exactly that shape, moves `main`. Subagents (hook input has `agent_id`) may not create or switch branches or add/remove worktrees; the orchestrator may until the 00d scripts exist. Prefer `git -C <dir>` over `cd <dir> &&`: every `cd` target counts when checking for `main`. Hooks fail closed. Registration in `.claude/settings.json` is ticket 04 of spec 00c; never edit the hooks to get past a denial.
 
 ## Commits
 

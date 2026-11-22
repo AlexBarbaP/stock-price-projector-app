@@ -1,5 +1,5 @@
 {
-  "_doc": "Single deny-list config for the PreToolUse guards (write_guard.py, secret_read_guard.py) and their tests (backend/tests/guards/test_claude_hooks.py). Paths starting with ~ are expanded against $HOME.",
+  "_doc": "Single deny-list config for the PreToolUse guards (write_guard.py, secret_read_guard.py, git_guard.py) and their tests (backend/tests/guards/test_claude_hooks.py, test_git_guard.py). Paths starting with ~ are expanded against $HOME.",
   "write_guard": {
     "tools": ["Write", "Edit", "MultiEdit", "NotebookEdit"],
     "path_keys": ["file_path", "notebook_path"],
@@ -20,5 +20,20 @@
       "\\bgit\\s+credential\\s+(fill|approve|reject)\\b",
       "\\bgit\\s+config\\b[^;&|]*\\bcredential\\b"
     ]
+  },
+  "git_guard": {
+    "protected_branches": ["main"],
+    "always_denied_subcommands": {
+      "push": "agents never push; the owner pushes by hand (W8)",
+      "send-pack": "agents never push; the owner pushes by hand (W8)",
+      "http-push": "agents never push; the owner pushes by hand (W8)",
+      "filter-branch": "history rewrite",
+      "filter-repo": "history rewrite"
+    },
+    "denied_subcommand_actions": {"reflog": ["expire", "delete"], "subtree": ["push"], "stash": ["clear"]},
+    "denied_on_protected_branch": ["commit", "merge", "cherry-pick", "revert", "am", "pull", "rebase", "reset"],
+    "abort_flags": ["--abort", "--quit"],
+    "denied_config_key_prefixes": ["alias.", "include.", "includeif.", "core.hookspath", "core.fsmonitor", "core.sshcommand", "protocol.ext.", "rebase.updaterefs"],
+    "merge_ff": {"make_target": "merge-ff", "branch_pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"}
   }
 }

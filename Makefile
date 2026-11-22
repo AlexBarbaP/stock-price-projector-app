@@ -1,4 +1,4 @@
-.PHONY: check gate lint typecheck hooks test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
+.PHONY: check gate merge-ff lint typecheck hooks test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
 
 # Env file for Compose and the db targets. Override: make up ENV_FILE=/path/to/file
 ENV_FILE ?= .env
@@ -18,6 +18,11 @@ check:
 # Full gate: make check with coverage, then Playwright against a throwaway Compose project (torn down after); writes gate-report.md.
 gate:
 	@scripts/gate.sh
+
+# Fast-forward main to BRANCH's tip; refuses non-fast-forwards. The only allowed way to move main.
+# BRANCH reaches the script through the environment, not the recipe text.
+merge-ff:
+	@scripts/merge-ff.sh
 
 # Lint and format checks (no writes): ruff, ESLint, Prettier.
 lint:

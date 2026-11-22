@@ -15,7 +15,14 @@ Hook I/O contract (https://code.claude.com/docs/en/hooks, PreToolUse):
     tool_input.pattern / .glob     Grep/Glob patterns (checked for secret names)
     tool_input.command             Bash
     cwd                            working directory of the hook call; git top level is derived from it
-  Fields present but not relied on: session_id, agent_id/agent_type, permission_mode, tool_use_id.
+    agent_id                       present only when the hook fires inside a subagent (or an
+                                   in-process teammate): "Unique identifier for the subagent or
+                                   in-process teammate the hook fires in." git_guard.py treats a
+                                   non-empty agent_id as "subagent". agent_type is NOT used for
+                                   this: the docs say it is also present when the main session runs
+                                   with --agent. (Verified against the hooks page, "Common input
+                                   fields", 2026-11-22.)
+  Fields present but not relied on: session_id, agent_type, permission_mode, tool_use_id.
   Deny output (stdout, exit 0):
     {"hookSpecificOutput": {"hookEventName": "PreToolUse",
       "permissionDecision": "deny", "permissionDecisionReason": "<why>"}}
