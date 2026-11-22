@@ -7,7 +7,7 @@ modules: [tooling]
 ---
 # 00c — Agent guardrails
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled and approved on 2026-11-22. Decisions are in "Grill Decisions" below. Status and readiness live in docs/BACKLOG.md.
 
 ## Problem Statement
 
@@ -20,7 +20,8 @@ A small set of tested Claude Code hooks, plus committed sandbox and permission s
 - **Write guard:** denies any file write outside the agent's own worktree.
 - **Git guard:** denies `git push`, branch deletion, and any history rewrite of `main` (force operations, resets of `main`, rebases that target `main`, `filter-branch` and similar).
 - **Secret-read guard:** denies reads of `.env` files, `~/.ssh`, and other credential stores (cloud CLI credentials, keychains, git credential helpers, `.netrc`).
-- **Merge-queue ticket hook:** when a task commits with its done check passing, it writes a merge-queue ticket for the queue built in 00d to consume.
+- **Merge-queue ticket hook:** a git post-commit hook writes or replaces a merge-queue ticket (`ready: false`) on every task-branch commit; `make ready` marks it ready for the queue built in 00d.
+- **Fast-forward merge script:** `make merge-ff` is the only allowed way to move `main` (fast-forward only); 00d's queue reuses it.
 - **Secret-scan commit block:** commits with a secret are blocked. This reuses the gitleaks pre-commit hook from 00b and makes it cover agent commits too.
 - **Sandbox settings:** `.claude/settings.json` sets the Claude Code sandbox with writes limited to the worktree and the network limited to the allowed hosts in the agentic workflow PRD's Parameters table.
 - **Real-exports folder:** a gitignored folder for real broker exports, which agents may not read.
@@ -46,9 +47,9 @@ The hooks stay light: pattern checks on the tool call, never builds or tests (W2
 15. As an agent, I want to write freely inside my own worktree, so that guards don't get in the way of building my task.
 16. As an agent, I want committing, rebasing my own task branch and running local git commands to keep working, so that normal TDD work isn't blocked.
 17. As the orchestrator, I want to keep the rights it needs (creating worktrees and task branches from `main`, W5), so that the guards stop subagents without stopping orchestration.
-18. As the merge queue, I want a ticket written automatically when a task commits with its done check passing, so that finished tasks enter the queue without anyone doing it by hand.
+18. As the merge queue, I want a ticket written or refreshed automatically on every task-branch commit, so that the queue always knows each task's latest head.
 19. As the merge queue, I want the ticket to follow one documented format, so that 00d can read it without guessing.
-20. As an agent, I want no ticket written when the done check fails, so that unfinished work never enters the queue.
+20. As the merge queue, I want to take only tickets marked ready by `make ready`, so that half-finished work never enters `main`.
 21. As the owner, I want a hook that is denied or crashes to fail closed (deny), so that a broken guard never silently allows a forbidden action.
 22. As the owner, I want the guard rules written down in an ADR and the user-facing notes in the manual, so that I can see what agents may and may not do.
 23. As the owner, I want to be able to install or reinstall the hooks in a fresh clone with one make target, so that a new worktree is protected from the start.
@@ -61,7 +62,7 @@ The hooks stay light: pattern checks on the tool call, never builds or tests (W2
 - **Secret-read guard:** denies Read, Grep and shell access to `.env*` (except `.env.example`), `~/.ssh`, `~/.aws`, `~/.config/gh`, `~/.docker/config.json`, `~/.netrc`, git credential stores, the macOS keychain CLI, and the real-exports folder. The list lives in one config file used by both the hook and its tests.
 - **Real-exports folder:** a single gitignored folder at the repository root (name confirmed in the grill) where the owner keeps real DEGIRO/IBKR exports. It is denied to agents for reading.
 - **Secret scanning:** gitleaks runs in the git pre-commit hook (built in 00b, Q10/S4). 00c makes sure it also runs for agent commits inside worktrees (hooks are installed per worktree, or via a shared hooks path) and that `--no-verify` is denied to agents.
-- **Merge-queue ticket (interface consumed by 00d):** one file per ticket in `.backlog/queue/`, written when a task branch gets a commit and the done check passes on it. Fields: task id, spec id, branch name, worktree path, head commit SHA, done-check result, timestamp, attempt count (starts at 0). Re-committing on the same branch replaces the ticket (latest head wins). 00d owns reading, ordering and removing tickets. The exact format is written down in an ADR shared by 00c and 00d.
+- **Merge-queue ticket (interface consumed by 00d):** one file per ticket in `.backlog/queue/`, written or replaced by a git post-commit hook on every commit to a task branch (not on `main`). Fields: task id, spec id, branch name, worktree path, head commit SHA, `ready` (false on commit; `make ready` sets true for the current head; a later commit resets it to false), timestamp, attempt count (starts at 0). Re-committing on the same branch replaces the ticket (latest head wins). 00d owns reading, ordering and removing tickets. The exact format is written down in an ADR shared by 00c and 00d.
 - **Sandbox settings:** `.claude/settings.json` turns on the Claude Code sandbox, with filesystem writes limited to the worktree and the network allowlist from the Parameters table: PyPI, npm, Docker Hub/GHCR, GitHub (read only), the Anthropic API, Yahoo Finance (only for recording adapter responses). Permission rules deny `git push`, editing `.claude/settings.json` and editing the hooks themselves.
 - **No GitHub write credentials for agents:** documented in the manual. A check in the hook test suite confirms that `git push` against a dummy remote is denied by the hook even before reaching credentials.
 - **Fail closed:** a hook that errors returns deny with the error in its message.
@@ -72,7 +73,7 @@ The hooks stay light: pattern checks on the tool call, never builds or tests (W2
 
 - A good test runs the hook the way Claude Code calls it, with a JSON tool-call payload on stdin, and checks only the decision (allow or deny) and the reason. It never tests the hook's internals.
 - **Seam (proposed, confirm in grill):** the hook's command-line contract (tool-call JSON in, decision out). One table-driven test suite per hook, holding cases that must be denied and cases that must be allowed. This is the only seam.
-- **Seam (proposed, confirm in grill):** for the ticket hook, a throwaway git repository in a temporary folder. Commit with the done check passing → exactly one ticket with the documented fields; failing → no ticket.
+- **Seam (confirmed in grill):** for the ticket hook, a throwaway git repository in a temporary folder. A task-branch commit → exactly one ticket with the documented fields and `ready: false`; `make ready` → `ready: true`; another commit → replaced, `ready: false`; a commit on `main` → no ticket.
 - Secret scanning is tested by committing a fake secret-shaped value in a throwaway repository and expecting the commit to fail. This proves the guard bites (W25).
 - Sandbox settings are tested by a schema check of `.claude/settings.json`: the allowlist equals the Parameters table, and the deny rules are present.
 - Every test is part of `make check` (from 00b), so a broken guard fails the fast gate.
@@ -85,11 +86,13 @@ The hooks stay light: pattern checks on the tool call, never builds or tests (W2
 - [ ] Writes outside the worktree, including via `..` and symlinks, are denied; writes inside are allowed. Tests prove both.
 - [ ] Reads of `.env`, `~/.ssh`, the listed credential stores and the real-exports folder are denied; `.env.example` is readable. Tests prove both.
 - [ ] A commit containing a fake secret is blocked, and `--no-verify` is denied to agents.
-- [ ] A commit with the done check passing writes one merge-queue ticket in the documented format; a failing done check writes none.
+- [ ] Every task-branch commit writes or replaces one merge-queue ticket in the documented format with `ready: false`; `make ready` sets `ready: true`; commits on `main` write none.
+- [ ] `make merge-ff BRANCH=…` fast-forwards `main` and refuses anything that isn't a fast-forward; the git guard allows it and denies every other way of moving `main`.
+- [ ] `make check` (uv, pnpm, Docker/testcontainers) still passes inside the sandbox.
 - [ ] `.claude/settings.json` turns on the sandbox with exactly the allowed hosts from the Parameters table, and a test checks it.
 - [ ] A hook that crashes denies the action.
 - [ ] The real-exports folder exists, is gitignored, and is listed in the manual.
-- [ ] The ADRs listed above are written, and the done check passes.
+- [ ] The ADRs listed above are written and indexed.
 - [ ] All hook tests run in `make check`.
 
 ## Out of Scope
@@ -100,13 +103,18 @@ The hooks stay light: pattern checks on the tool call, never builds or tests (W2
 - Creating worktrees and branches → 00d (scripts) and 00e (orchestrator).
 - Deployment hardening of the app itself (H1–H5) → 99.
 
-## Open Questions for the Grill
+## Grill Decisions
 
-1. **Where do tickets live?** Recommendation: `.backlog/queue/`, one file per ticket, since `.backlog/` is already the gitignored run-state folder (W4).
-2. **What triggers the ticket: a git post-commit hook, or a Claude Code `PostToolUse` hook on `git commit`?** Recommendation: a git post-commit hook, because it also fires for commits made by tools the agent calls, and it's easy to test in a throwaway repository.
-3. **Name of the real-exports folder.** Recommendation: `private/exports/` at the repository root, gitignored as a whole.
-4. **Should auth-related decisions become a hard stop now?** The agentic workflow PRD lists that as a later option. Recommendation: not now; keep it as the PRD says.
-5. **Does the orchestrator run under the same hooks as subagents?** Recommendation: yes, the same hooks, with one exception: creating worktrees and branches through the 00d scripts is allowed (W5). Subagents are denied branch creation and switching.
+Grilled on 2026-11-22. 00b dropped the done check, which reshaped the ticket design.
+
+1. **Ticket on every task-branch commit**, latest head wins. The 00d queue runs `make check` itself before merging.
+2. **Trigger:** a git post-commit hook, installed by `make hooks` alongside pre-commit (shared hooks path so worktrees get it too).
+3. **Ready flag:** tickets start `ready: false`; the implementer's last step is `make ready`, which sets `ready: true` for the current head. The queue takes only ready tickets.
+4. **Auth hard stop:** not now, as the PRD says.
+5. **Orchestrator:** same hooks as subagents. Exception: creating worktrees and branches through the 00d scripts. Subagents may not create or switch branches.
+6. **Moving `main`:** only via `make merge-ff` (fast-forward only), allowed by exact command match in the git guard. 00d's queue reuses it. Until 00d, the supervised orchestrator merges Foundation specs with it.
+7. **Scope:** the committed `.claude/settings.json` (sandbox, network allowlist, hooks, permission denies) applies to every Claude Code session in this repo, including the owner's; local overrides go in the git-ignored `.claude/settings.local.json`. uv, pnpm, Docker and testcontainers must keep working under the sandbox.
+8. **Real-exports folder:** `private/exports/` (decided in 00a).
 
 ## Further Notes
 
