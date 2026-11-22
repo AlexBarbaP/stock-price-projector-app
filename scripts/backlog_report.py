@@ -10,7 +10,8 @@
   backlog_report.py mark-built <spec> <n>[,<n>..] --task NN
                                               mark leftovers as built by task NN (the cleanup
                                               task made from them), so `leftovers` no longer
-                                              offers them
+                                              offers them; refuses one built by another task;
+                                              lines it cannot parse are kept as they are
   backlog_report.py decision <spec> --task NN --question Q --options O --choice C --reason R
              [--adr N]                        append a decision to decisions.jsonl
   backlog_report.py status [<spec>] [--json]  progress, in flight, parked, open hard stops,
@@ -87,20 +88,28 @@ def append_jsonl(spec: str, name: str, item: Item) -> None:
         handle.write(json.dumps(item) + "\n")
 
 
-def read_jsonl(spec: str, name: str) -> list[Item]:
+def read_lines(spec: str, name: str) -> list[str]:
     try:
-        lines = (backlog.state_dir(spec) / name).read_text().splitlines()
+        return (backlog.state_dir(spec) / name).read_text().splitlines()
     except OSError:
         return []
-    items: list[Item] = []
-    for line in lines:
+
+
+def parsed_lines(lines: list[str]) -> list[tuple[int, Item]]:
+    """(line index, object) of every line that is a JSON object; other lines are skipped."""
+    found: list[tuple[int, Item]] = []
+    for index, line in enumerate(lines):
         try:
             item = json.loads(line)
         except ValueError:
             continue
         if isinstance(item, dict):
-            items.append(cast(Item, item))
-    return items
+            found.append((index, cast(Item, item)))
+    return found
+
+
+def read_jsonl(spec: str, name: str) -> list[Item]:
+    return [item for _, item in parsed_lines(read_lines(spec, name))]
 
 
 def read_leftovers(spec: str) -> list[Item]:
@@ -358,15 +367,21 @@ def cmd_mark_built(args: argparse.Namespace) -> tuple[int, Item | None]:
     plan = backlog.parse_plan(backlog.find_plan(spec))
     with backlog.state_lock(spec):
         backlog.task_by_id(backlog.run_tasks(plan, backlog.require_state(spec)), task)
-        items = read_jsonl(spec, "leftovers.jsonl")
+        lines = read_lines(spec, "leftovers.jsonl")
+        items = parsed_lines(lines)
         missing = [n for n in numbers if n > len(items)]
         if missing:
             raise InputError(f"no leftover {', '.join(map(str, missing))}; {len(items)} recorded")
+        taken = [f"{n} already built by {items[n - 1][1]['built']}" for n in numbers
+                 if items[n - 1][1].get("built") not in (None, task)]  # fmt: skip
+        if taken:
+            raise InputError(f"leftover {'; '.join(taken)}")
         for n in numbers:
-            items[n - 1]["built"] = task
+            index, item = items[n - 1]
+            lines[index] = json.dumps({**item, "built": task})  # unreadable lines stay as they are
         path = backlog.state_dir(spec) / "leftovers.jsonl"
         tmp = path.with_name(f"{path.name}.tmp")
-        tmp.write_text("".join(json.dumps(item) + "\n" for item in items))
+        tmp.write_text("".join(line + "\n" for line in lines))
         tmp.replace(path)
     return 0, {"spec": spec, "task": task, "marked": numbers}
 

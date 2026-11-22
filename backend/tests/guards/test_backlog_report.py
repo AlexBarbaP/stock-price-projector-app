@@ -587,3 +587,22 @@ def test_end_of_spec_lists_every_leftover_not_built_by_a_landed_task(repo: Path)
     assert "| never built | a.py | why | 10 |  |  |" in plan
     assert "| built by abandoned |" in plan
     assert "| built |" not in plan
+
+
+def test_mark_built_keeps_unreadable_lines_and_refuses_another_task(repo: Path) -> None:
+    backlog(repo, "init", SPEC)
+    leftover(repo, "one", 5)
+    path = run_dir(repo) / "leftovers.jsonl"
+    with path.open("a") as handle:
+        handle.write("not json\n")
+    leftover(repo, "two", 5)
+    ok(repo, "mark-built", SPEC, "2", "--task", "01")
+    lines = path.read_text().splitlines()
+    assert lines[1] == "not json"
+    assert json.loads(lines[2])["built"] == "01"
+    ok(repo, "mark-built", SPEC, "2", "--task", "01")  # same task again: no change
+    before = path.read_text()
+    code, data = run(repo, "mark-built", SPEC, "1,2", "--task", "02")
+    assert code == 2
+    assert "already built by 01" in data["error"]
+    assert path.read_text() == before

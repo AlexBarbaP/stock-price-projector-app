@@ -74,7 +74,7 @@ Task states: `pending` → `implementing` → `reviewing` → `documenting` → 
 | --- | --- |
 | `leftover <spec> --what --where --why --lines N [--schema] [--dependency] [--task NN]` | Append a leftover. |
 | `leftovers <spec>` | Split the leftovers not marked built into `auto` (≤ 200 lines, no schema, no dependency) and `owner`; marked ones are listed under `built`. Each item carries its number `n` (1 = first recorded). |
-| `mark-built <spec> <n>[,<n>..] --task NN` | Mark leftovers as built by task NN (the cleanup task made from them, marked when it is added), so a resumed `/build` does not add them again. An unknown number or task is exit 2. |
+| `mark-built <spec> <n>[,<n>..] --task NN` | Mark leftovers as built by task NN (the cleanup task made from them, marked when it is added), so a resumed `/build` does not add them again. An unknown number or task, or a leftover already built by another task, is exit 2; lines it cannot parse are kept. |
 | `decision <spec> --task NN --question --options --choice --reason [--adr N]` | Append a decision. |
 | `status [<spec>] [--json]` | Per spec with state: progress per milestone, in flight, parked, open hard stops, leftovers, the last full gate (milestone, SHA, result) and whether that SHA is the current `main`; leftovers as `{total, auto, owner, built}`; the live status (`building` while any task isn't settled). Without a spec: every spec with a state dir. |
 | `report <spec> --milestone M --gate-report PATH --findings FILE` | Write `reports/M.md`: gate summary (copied from `gate-report.md`, including projection timing and the CVE list when present), review findings, the fix-forward tasks added, actual vs estimated lines. |
