@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.routing import APIRoute
 
 from app.platform.database import create_engine, create_session_factory
 from app.platform.logging import configure_logging
@@ -9,6 +10,12 @@ from app.platform.middleware import CorrelationIdMiddleware
 from app.platform.problems import register_problem_handlers
 from app.platform.settings import Settings
 from app.platform.system import health_router, system_router
+
+
+def _operation_id(route: APIRoute) -> str:
+    """Stable operation IDs: the route function name in camelCase, e.g. getSystemStatus."""
+    head, *rest = route.name.split("_")
+    return head + "".join(w.title() for w in rest)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -21,7 +28,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         await engine.dispose()
 
-    app = FastAPI(title="Stock Price Projector", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="Stock Price Projector",
+        version="0.1.0",
+        lifespan=lifespan,
+        generate_unique_id_function=_operation_id,
+    )
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)

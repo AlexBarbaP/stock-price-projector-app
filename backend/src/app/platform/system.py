@@ -35,7 +35,7 @@ async def ready(request: Request, response: Response) -> dict[str, str]:
     return {"status": "unavailable"}
 
 
-@system_router.get("/status", operation_id="getSystemStatus")
-async def system_status(request: Request) -> SystemStatus:
+@system_router.get("/status")
+async def get_system_status(request: Request) -> SystemStatus:
     ok = await _db_ready(request)
     return SystemStatus(status="ok", database="ready" if ok else "unavailable")

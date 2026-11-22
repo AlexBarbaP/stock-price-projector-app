@@ -6,11 +6,11 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `openapi.json` (3.1) generated from the backend's typed models and committed
-- [ ] Vite + React + TypeScript strict SPA with TanStack Router, TanStack Query, Tailwind, shadcn/ui; pnpm with `packageManager` pinned
-- [ ] TS client generated with `@hey-api/openapi-ts` + TanStack Query plugin; no hand-written API types
-- [ ] Shell page shows readiness from `/api/v1/system/status`
-- [ ] `make codegen` regenerates `openapi.json` and the client; a check proves no diff on a clean tree
-- [ ] ADR: code-first OpenAPI and generated client
+- [x] `openapi.json` (3.1) generated from the backend's typed models and committed
+- [x] Vite + React + TypeScript strict SPA with TanStack Router, TanStack Query, Tailwind, shadcn/ui; pnpm with `packageManager` pinned
+- [x] TS client generated with `@hey-api/openapi-ts` + TanStack Query plugin; no hand-written API types
+- [x] Shell page shows readiness from `/api/v1/system/status`
+- [x] `make codegen` regenerates `openapi.json` and the client; a check proves no diff on a clean tree
+- [x] ADR: code-first OpenAPI and generated client

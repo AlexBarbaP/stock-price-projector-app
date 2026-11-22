@@ -9,7 +9,7 @@ Personal web app that plans ETF sales for withdrawals. One user, runs on the own
   - Each module has `domain/`, `application/` (use cases, ports, published interface) and `adapters/` (inbound: HTTP, scheduler, CLI; outbound: database, APIs, CSV).
   - Shared kernel: only Money, Currency, ISIN, SymbolId, DateRange and the Clock port. Anything else needs an ADR.
   - Modules are generated from one module template; do not hand-build a module.
-- `frontend/`: Vite + React + TypeScript strict, TanStack Router and Query, Tailwind, shadcn/ui. pnpm.
+- `frontend/`: Vite + React + TypeScript strict, TanStack Router (code-based routes) and Query, Tailwind v4, shadcn/ui. pnpm. Generated API client in `src/api/generated/` (never edit; ADR 0006). Tests: Vitest + Testing Library (`make test-frontend`). Dev server proxies `/api` to `API_PORT`.
 - Backend package: `backend/src/app/` (uv project; `make test-backend`). Cross-cutting HTTP plumbing lives in `app/platform/` (app factory, problem details, correlation-ID middleware, JSON logging, cursor page, async SQLAlchemy engine, health and system status); entrypoint `app.main:app`. Bounded-context modules sit beside it as `app/<module>/`, each with its own `migrations/` (Alembic env, schema = module name).
   - New module: `cd backend && uv run python -m tools.new_module <name>` (refuses to overwrite). Never edit one module's template output without changing `backend/tools/new_module.py`; a test compares them.
   - Migrate/seed: `make db-migrate` / `make db-seed` (`python -m app.platform.migrate|seed`, fixed order). Tables use `module_base` and `relationship` from `app.platform.persistence`.
@@ -53,7 +53,8 @@ Available as their tickets land (spec 00a); `make check` and `make gate` arrive 
 | --- | --- | --- |
 | `make up` / `make down` | Start or stop the Compose stack (db, api, web) | 00a ticket 06 |
 | `make dev` | Stack with hot reload | 00a ticket 06 |
-| `make codegen` | Regenerate `openapi.json` and the TS client | 00a ticket 05 |
+| `make codegen` / `make codegen-check` | Regenerate `openapi.json` and the TS client; the check fails on any diff | 00a ticket 05 (done) |
+| `make test-frontend` | Vitest | 00a ticket 05 (done) |
 | `make db-migrate` / `make db-seed` | Per-module migrations in fixed order; small seed | 00a ticket 04 (done) |
 | `make db-backup` / `make db-restore FILE=...` | Compressed `pg_dump` to `BACKUP_DIR`; restore | 00a ticket 06 |
 | `make check` | Fast gate per task | spec 00b |
@@ -61,7 +62,7 @@ Available as their tickets land (spec 00a); `make check` and `make gate` arrive 
 
 ## Versions and config
 
-- Python 3.14 (`.python-version`), Node 26 (`.nvmrc`). `packageManager` (pnpm) is pinned in `package.json` when that file lands in ticket 05.
+- Python 3.14 (`.python-version`), Node 26 (`.nvmrc`). `packageManager` (pnpm 12.21.0) is pinned in `frontend/package.json`; frontend dependencies are pinned exactly (TypeScript stays on 6.0.x until `@hey-api/openapi-ts` supports 7).
 - Copy `.env.example` to `.env` (git-ignored). Compose project name, volume and ports come from the environment; do not hard-code them.
 
 ## Commits

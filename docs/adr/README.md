@@ -9,5 +9,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0003](0003-shared-kernel-contents.md) | Shared kernel contents | accepted |
 | [0004](0004-rounding-policy.md) | Rounding policy | accepted |
 | [0005](0005-one-schema-per-module.md) | One Postgres schema per module | accepted |
-
-Planned by spec 00a, added by later tickets: code-first OpenAPI and generated client.
+| [0006](0006-code-first-openapi-generated-client.md) | Code-first OpenAPI and a generated TypeScript client | accepted |
