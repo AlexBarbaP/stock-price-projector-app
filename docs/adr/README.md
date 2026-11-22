@@ -14,3 +14,5 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0008](0008-merge-queue-ticket-format.md) | Merge-queue ticket format | accepted |
 | [0009](0009-agent-guardrails.md) | Agent guardrails and what they deny | accepted |
 | [0010](0010-network-allowlist.md) | Network allowlist | accepted |
+| [0011](0011-worktree-stacks-and-port-slots.md) | Worktree stacks and port slots | accepted |
+| [0012](0012-merge-queue-steps-and-failure-handling.md) | Merge queue steps and failure handling | accepted |

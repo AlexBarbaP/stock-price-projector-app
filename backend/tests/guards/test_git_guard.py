@@ -7,6 +7,7 @@ A subagent call carries `agent_id` in the hook input; the orchestrator's does no
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -292,52 +293,178 @@ def test_detached_head_is_not_main(fresh_repo: Repo) -> None:
 
 # ------------------------------------------------------------ subagent vs orchestrator
 
-SUBAGENT_ONLY_DENIED = [
+# Creating or removing worktrees and task branches goes through `make task-up` / `make task-down`
+# (spec 00d, Grill Decision 8): denied for the orchestrator and for subagents alike.
+WORKTREE_VIA_MAKE = [
     "git checkout -b feature",
     "git checkout -B feature",
     "git checkout --orphan feature",
-    "git checkout main",
-    "git checkout -",
-    "git checkout --detach",
     "git switch -c feature",
     "git switch -C feature",
-    "git switch main",
-    "git switch --detach HEAD~0",
+    "git switch --create feature",
+    "git switch --orphan feature",
     "git branch feature",
     "git branch feature main",
     "git worktree add ../wt2 -b feature",
     "git worktree add ../wt2 main",
+    "git worktree add --detach ../wt2",
     "git worktree remove ../wt2",
     "git worktree move ../wt2 ../wt3",
-    "git update-ref refs/heads/feature HEAD",
     "git stash branch feature",
+    "git -C {main} worktree add ../wt2",
+    "bash -c 'git worktree add ../wt2'",
+]
+
+
+@pytest.mark.parametrize("cmd", WORKTREE_VIA_MAKE)
+def test_orchestrator_creates_worktrees_and_branches_only_via_make(repo: Repo, cmd: str) -> None:
+    denied, reason = run_guard(repo, fill(repo, cmd))
+    assert denied, cmd
+    assert "rule 'worktree-via-make'" in reason and "make task-up" in reason, reason
+
+
+@pytest.mark.parametrize("cmd", WORKTREE_VIA_MAKE)
+def test_subagent_denied_worktree_and_branch_creation(repo: Repo, cmd: str) -> None:
+    denied, reason = run_guard(repo, fill(repo, cmd), subagent=True)
+    assert denied, cmd
+    assert "rule 'worktree-via-make'" in reason or "subagent" in reason, reason
+
+
+SUBAGENT_ONLY_DENIED = [
+    "git checkout main",
+    "git checkout -",
+    "git checkout --detach",
+    "git switch main",
+    "git switch --detach HEAD~0",
+    "git update-ref refs/heads/feature HEAD",
     "make merge-ff BRANCH=task",
 ]
 
 
 @pytest.mark.parametrize("cmd", SUBAGENT_ONLY_DENIED)
-def test_subagent_denied_branch_and_worktree_changes(repo: Repo, cmd: str) -> None:
+def test_subagent_denied_branch_switches_and_ref_writes(repo: Repo, cmd: str) -> None:
     denied, reason = run_guard(repo, cmd, subagent=True)
     assert denied, cmd
-    assert "subagent" in reason, reason
+    assert "subagent" in reason or "only the orchestrator" in reason, reason
 
 
 @pytest.mark.parametrize(
     "cmd",
     [
-        "git checkout -b feature",
-        "git switch -c feature",
-        "git branch feature",
-        "git worktree add ../wt2 -b feature",
-        "git worktree remove ../wt2",
         "git checkout main",
         "git switch task",
+        "git checkout --detach",
         "make merge-ff BRANCH=task",
         "make merge-ff BRANCH=00c-agent-guardrails",
     ],
 )
-def test_orchestrator_may_create_branches_and_worktrees(repo: Repo, cmd: str) -> None:
+def test_orchestrator_may_switch_to_existing_branches(repo: Repo, cmd: str) -> None:
     assert run_guard(repo, cmd) == (False, ""), cmd
+
+
+# ------------------------------------------------- task stacks and merge queue via make
+
+ORCHESTRATOR_MAKE_ALLOWED = [
+    "make task-up TASK=00d-04-guard-narrowing SLOT=1",
+    "make task-up SLOT=3 TASK=01-02-record-a-sale",
+    "make task-up TASK=00e-12-x SLOT=2",
+    "make task-down TASK=00d-04",
+    "make task-down TASK=00d-04-guard-narrowing",
+    "make task-down TASK=00d-04 FORCE=1",
+    "make task-list",
+    "make task-clean",
+    "make queue",
+    "make queue-status",
+    "make queue 2>&1 | tail -20",
+    "cd {main} && make queue",
+    "set -e; make queue-status",
+]
+
+
+@pytest.mark.parametrize("cmd", ORCHESTRATOR_MAKE_ALLOWED)
+def test_orchestrator_may_run_task_and_queue_targets_in_exact_shape(repo: Repo, cmd: str) -> None:
+    assert run_guard(repo, fill(repo, cmd)) == (False, ""), cmd
+
+
+@pytest.mark.parametrize("cmd", ORCHESTRATOR_MAKE_ALLOWED)
+def test_subagent_never_runs_task_or_queue_targets(repo: Repo, cmd: str) -> None:
+    denied, reason = run_guard(repo, fill(repo, cmd), subagent=True)
+    assert denied, cmd
+    assert "only the orchestrator" in reason, reason
+
+
+MALFORMED_MAKE = {
+    "make task-up": "worktree-via-make",
+    "make task-up TASK=00d-04-x": "worktree-via-make",
+    "make task-up SLOT=1": "worktree-via-make",
+    "make task-up TASK=00d-04-x SLOT=0": "worktree-via-make",
+    "make task-up TASK=00d-04-x SLOT=4": "worktree-via-make",
+    "make task-up TASK=00d-04-x SLOT=12": "worktree-via-make",
+    "make task-up TASK=00d-04 SLOT=1": "worktree-via-make",
+    "make task-up TASK=00d-4-x SLOT=1": "worktree-via-make",
+    "make task-up TASK=00d-04-Bad_Slug SLOT=1": "worktree-via-make",
+    "make task-up TASK='00d-04-x; git push' SLOT=1": "worktree-via-make",
+    "make task-up TASK=task/00d-04-x SLOT=1": "worktree-via-make",
+    "make task-up TASK=00d-04-x SLOT=1 FORCE=1": "worktree-via-make",
+    "make task-up TASK=00d-04-x TASK=00d-05-y SLOT=1": "worktree-via-make",
+    "make task-up TASK=00d-04-x SLOT=1 check": "worktree-via-make",
+    "make -C /tmp task-up TASK=00d-04-x SLOT=1": "worktree-via-make",
+    "make TASK=00d-04-x task-up SLOT=1": "worktree-via-make",
+    "make task-down": "worktree-via-make",
+    "make task-down TASK=00d": "worktree-via-make",
+    "make task-down TASK=00d-04 FORCE=yes": "worktree-via-make",
+    "make task-down TASK=00d-04 SLOT=1": "worktree-via-make",
+    "make task-list TASK=00d-04": "worktree-via-make",
+    "make task-clean -j2": "worktree-via-make",
+    "make queue QUEUE_GATE_CMD=true": "merge-queue",
+    "make queue check": "merge-queue",
+    "make -n queue": "merge-queue",
+    "make queue-status FOO=1": "merge-queue",
+    "FORCE=1 make task-down TASK=00d-04": "worktree-via-make",
+    "env FORCE=1 make task-down TASK=00d-04": "worktree-via-make",
+    "export FORCE=1; make task-down TASK=00d-04": "worktree-via-make",
+    "QUEUE_GATE_CMD=true make queue": "merge-queue",
+    "export QUEUE_GATE_CMD=true && make queue": "merge-queue",
+    "QUEUE_CODEGEN_CMD=true make queue": "merge-queue",
+    "source vars.sh; make queue": "merge-queue",
+    "set -a; QUEUE_GATE_CMD=true; make queue": "merge-queue",
+    "timeout 600 make queue": "merge-queue",
+    "bash -c 'make queue check'": "merge-queue",
+    "python3 scripts/task_stack.py up": "worktree-via-make",
+    "TASK=00d-04-x SLOT=1 python3 scripts/task_stack.py up": "worktree-via-make",
+    "./scripts/task_stack.py down": "worktree-via-make",
+    "uv run python ../scripts/task_stack.py clean": "worktree-via-make",
+    "python3 -I scripts/merge_queue.py run": "merge-queue",
+    "/usr/bin/python3.9 scripts/merge_queue.py status": "merge-queue",
+    "scripts/merge_queue.py run": "merge-queue",
+    "bash -c 'python3 scripts/merge_queue.py run'": "merge-queue",
+}
+
+
+@pytest.mark.parametrize("subagent", [False, True])
+@pytest.mark.parametrize("cmd", sorted(MALFORMED_MAKE))
+def test_task_and_queue_targets_denied_outside_exact_shape(
+    repo: Repo, cmd: str, subagent: bool
+) -> None:
+    denied, reason = run_guard(repo, cmd, subagent=subagent)
+    assert denied, cmd
+    assert f"rule '{MALFORMED_MAKE[cmd]}'" in reason, reason
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "cat scripts/task_stack.py",
+        "grep -n TASK scripts/task_stack.py",
+        "sed -n '1,40p' scripts/merge_queue.py",
+        "head scripts/merge_queue.py",
+        "uv run pytest tests/guards/test_merge_queue.py -q",
+        "uv run ruff check ../scripts/task_stack.py",
+    ],
+)
+def test_reading_the_stack_and_queue_scripts_is_allowed(repo: Repo, cmd: str) -> None:
+    for subagent in (False, True):
+        assert run_guard(repo, cmd, subagent=subagent) == (False, ""), cmd
 
 
 ALLOWED_EVERYWHERE = [
@@ -598,18 +725,62 @@ def test_merge_ff_refuses_missing_or_unknown_branch(fresh_repo: Repo) -> None:
         assert "BRANCH" in proc.stderr or "no-such-branch" in proc.stderr
 
 
-def test_makefile_merge_ff_recipe_calls_the_script() -> None:
-    """Drift guard: the exact-shape allowance for `make merge-ff` is only safe while the recipe
-    runs scripts/merge-ff.sh (BRANCH from the environment) and nothing else."""
+MAKE_TARGETS: dict[str, Any] = {
+    k: v for k, v in GIT_CFG["make_targets"].items() if not k.startswith("_")
+}
+RECIPES = {
+    "merge-ff": "@scripts/merge-ff.sh",
+    "task-up": "@python3 scripts/task_stack.py up",
+    "task-down": "@python3 scripts/task_stack.py down",
+    "task-list": "@python3 scripts/task_stack.py list",
+    "task-clean": "@python3 scripts/task_stack.py clean",
+    "queue": "@python3 scripts/merge_queue.py run",
+    "queue-status": "@python3 scripts/merge_queue.py status",
+}
+
+
+def test_every_orchestrator_make_target_has_a_known_recipe() -> None:
+    assert set(MAKE_TARGETS) == set(RECIPES)
+
+
+@pytest.mark.parametrize("target", sorted(RECIPES))
+def test_makefile_recipe_only_calls_the_script(target: str) -> None:
+    """Drift guard: the exact-shape allowance for an orchestrator make target is only safe while
+    its recipe runs the configured script (inputs from the environment) and nothing else."""
     lines = (REPO / "Makefile").read_text().splitlines()
-    target = GIT_CFG["merge_ff"]["make_target"]
     start = lines.index(f"{target}:")
     recipe: list[str] = []
     for line in lines[start + 1 :]:
         if not line.startswith("\t"):
             break
         recipe.append(line.strip())
-    assert recipe == ["@scripts/merge-ff.sh"]
+    assert recipe == [RECIPES[target]]
+    assert MAKE_TARGETS[target]["script"] in RECIPES[target]
+
+
+TASK_SAMPLES = [
+    "00d-04-guard-narrowing", "01-02-record-a-sale", "00e-12-x", "00d-04", "00d", "00d-4-x",
+    "00d-04-", "00d-04-Bad", "00d-04-a_b", "task/00d-04-x", "000-04-x", "00dd-04-x", "",
+    "00d-04-x\n", "00d-04-x y",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("task", TASK_SAMPLES)
+def test_guard_task_shapes_agree_with_the_task_stack_script(task: str) -> None:
+    """Drift guard: the guard accepts exactly the TASK values scripts/task_stack.py accepts."""
+    script = REPO / "scripts" / "task_stack.py"
+    namespace: dict[str, Any] = {}
+    source = script.read_text()
+    exec(  # noqa: S102 (our own script's regex definitions only)
+        "\n".join(line for line in source.splitlines() if line.startswith(("import re", "TASK"))),
+        namespace,
+    )
+    up = MAKE_TARGETS["task-up"]["required"]["TASK"]
+    down = MAKE_TARGETS["task-down"]["required"]["TASK"]
+    script_up = bool(namespace["TASK_RE"].match(task))
+    script_down = script_up or bool(namespace["TASK_ID_RE"].match(task))
+    assert bool(re.fullmatch(up, task)) == script_up, task
+    assert bool(re.fullmatch(down, task)) == script_down, task
 
 
 def test_make_merge_ff_target_passes_branch(fresh_repo: Repo) -> None:

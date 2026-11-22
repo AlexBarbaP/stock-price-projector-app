@@ -41,3 +41,17 @@ Spec 00c writes a ticket for every task-branch commit; spec 00d's merge queue re
 ## Consequences
 
 The queue has one directory to scan and a stable schema. A new commit always withdraws readiness, so half-finished work never lands. Branches that do not follow the convention are invisible to the queue, so the worktree script in 00d must create branches with this naming. Extra fields added by the queue are dropped when a commit rewrites the ticket, which is intended: the new head starts a clean round, except the attempt count.
+
+## Update 2026-11-22: fields and markers the merge queue adds (spec 00d)
+
+The queue ([ADR 0012](0012-merge-queue-steps-and-failure-handling.md)) extends the schema with one optional field:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `failure` | object, only after a failed attempt | `{kind, at, files?, output?, exit_code?}`: `kind` is `conflict`, `gate`, `dirty`, `codegen` or `renumber`; `at` UTC ISO 8601; `files` the conflicted paths; `output` the last 200 lines of the failing command; `exit_code` its exit code |
+
+- A failure also sets `ready: false` and increments `attempt_count`. The writer drops `failure` on the next commit (the repair) and keeps `attempt_count`, so **`attempt_count > 0` marks the ticket that blocks the queue**, not `failure`.
+- **Re-marking.** After its own rebase and its own commits (`chore(queue): ...`, `docs(queue): ...`), which make the post-rewrite and post-commit hooks write `ready: false`, the queue rewrites the ticket under the ticket lock with `head_sha` = the new tip and `ready: true`. This is the only writer other than `make ready` that sets `ready: true`.
+- **Parking.** A ticket that fails after 2 repair rounds moves, with its `failure`, to `.backlog/parked/<task-id>.json`; `make task-down` refuses a parked task without `FORCE=1`.
+- **In-flight marker.** `.backlog/queue-inflight.json` (`task_id`, `branch`, `worktree`, pre-rebase head) exists only while the queue processes a ticket; a leftover marker on start means a crash, and the queue recovers that ticket first.
+- The queue takes the ticket lock (`.backlog/queue/.lock`) for every ticket read-modify-write, as point 4 requires.

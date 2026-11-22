@@ -21,3 +21,5 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | Deployment and hardening | TBD by spec 99 |
 | `make` targets, backups, running the stack | [README](README.md): "Running the app" and "Backups" sections |
 | `scripts/task_stack.py`, `make task-up` / `task-down` / `task-list` / `task-clean` | [README](README.md): "Task worktrees" section |
+| `scripts/merge_queue.py`, `make queue` / `queue-status`, `.backlog/landing.log`, `.backlog/parked/` | [README](README.md): "Merge queue" section |
+| `.claude/hooks/`, `.claude/settings.json` (agent guardrails) | [README](README.md): "Agent guardrails" section |

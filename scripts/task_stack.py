@@ -10,7 +10,7 @@
 `main`, writes the worktree's git-ignored `.env` from `.env.example` (compose project and volume
 named after the task, every *_PORT = default + 100 x slot) and records the slot. It starts no
 stack. `down` stops the task's Compose stack if one exists, removes its volume, the worktree and
-the slot entry. It never deletes the branch: the merge queue (00d ticket 02) decides.
+the slot entry. It never deletes the branch (agents never delete refs; the owner prunes, ADR 0011).
 
 Inputs come from the environment (make exports command-line variables), never from the recipe
 text, so a hostile value cannot inject shell. Stdlib only, Python 3.9+ (system python3).
@@ -34,8 +34,8 @@ from pathlib import Path
 from typing import Any, Optional, cast
 
 # <spec-id>-<NN>-<slug>: ADR 0008's branch convention without the `task/` prefix.
-TASK_RE = re.compile(r"^(?P<id>[0-9]{2}[a-z]?-[0-9]{2})-(?P<slug>[a-z0-9][a-z0-9-]*)$")
-TASK_ID_RE = re.compile(r"^(?P<id>[0-9]{2}[a-z]?-[0-9]{2})$")
+TASK_RE = re.compile(r"^(?P<id>[0-9]{2}[a-z]?-[0-9]{2})-(?P<slug>[a-z0-9][a-z0-9-]*)\Z")
+TASK_ID_RE = re.compile(r"^(?P<id>[0-9]{2}[a-z]?-[0-9]{2})\Z")
 SLOTS = ("1", "2", "3")
 PORT_STEP = 100
 MAIN = "main"
@@ -264,7 +264,7 @@ def down() -> str:
         remove_worktree(root, worktree)
         if slot is not None:
             del slots[slot]
-    return f"{task_id} torn down (branch kept; the merge queue decides about it)"
+    return f"{task_id} torn down (branch kept; the owner prunes landed task/ branches)"
 
 
 def check_clean(worktree: Path) -> None:

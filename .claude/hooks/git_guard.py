@@ -40,24 +40,37 @@ Rules (deny; each reason names its rule):
                      rebase with --update-refs (or rebase.updateRefs set) unless --no-update-refs;
                      symbolic-ref writes; branch -m/-M/-c/-C (rename/copy)
   irreversible       gc --prune=now|all, git prune (they make dangling commits unrecoverable)
-  subagent-branch    subagents only (hook input has agent_id): checkout -b/-B/--orphan/<branch>/-,
-                     switch (any), branch <new>, stash branch, worktree add|remove|move, update-ref
-  merge-ff           `make merge-ff` only in the exact shape `make merge-ff BRANCH=<name>`, and
-                     never from a subagent; scripts/merge-ff.sh is never executed directly (as the
-                     command, through a wrapper, a shell or `source`); reading it is fine
+  worktree-via-make  everyone (orchestrator too): checkout -b/-B/--orphan, switch -c/-C/--orphan,
+                     branch <new>, stash branch, worktree add|remove|move. Task worktrees and
+                     branches come only from `make task-up` / `make task-down` (spec 00d)
+  subagent-branch    subagents only (hook input has agent_id): checkout <branch>/-/--detach,
+                     switch (any), update-ref
+  merge-ff, worktree-via-make, merge-queue (orchestrator make targets; config: make_targets)
+                     `make merge-ff BRANCH=<name>`, `make task-up TASK=<spec-id>-<NN>-<slug>
+                     SLOT=<1..3>`, `make task-down TASK=<spec-id>-<NN>[-<slug>] [FORCE=1]`,
+                     `make task-list|task-clean|queue|queue-status` only in exactly that shape
+                     (variables in any order, values matching the config patterns), with nothing
+                     wrapped around them and no variable assigned or exported earlier in the same
+                     command (QUEUE_GATE_CMD, FORCE, ...); never from a subagent. The scripts the
+                     recipes run (scripts/merge-ff.sh, task_stack.py, merge_queue.py) are never
+                     executed directly (as the command, through a wrapper, a shell, `source` or a
+                     python interpreter, `uv run python` included); reading them is fine
   gh                 the GitHub CLI, except `gh --version`, `gh version`, `gh help` (W8: agents
                      never write to GitHub; config: gh_allowed_first_args)
   unverifiable       command too deeply nested, update-ref --stdin, shell reading stdin, ext::
                      remote URLs
 
-Orchestrator (no agent_id): may create branches and worktrees (checkout -b, switch -c, branch
-<new>, worktree add). TODO(00d): narrow this to the 00d worktree/branch scripts once they exist.
+Orchestrator (no agent_id): may switch to an existing branch (`git switch <branch>`, `git checkout
+<branch>`) to inspect it; that creates nothing and cannot move main (commits on main stay
+denied). It creates or removes worktrees and task branches only through the make targets above.
 
 Known limits (the sandbox and the absence of GitHub write credentials are the backstop): git run
 from a script file, `python -c`, a Makefile recipe, or a git hook; aliases or config set in an
 earlier tool call outside the denied keys take effect later; `git checkout -- <paths>` / `git
 restore` discarding uncommitted changes is not blocked; `echo git push` and a quoted word such
-as "SKIP=x" are denied (over-approximation); cd inside a subshell is treated as if it persisted.
+as "SKIP=x" are denied (over-approximation); cd inside a subshell is treated as if it persisted;
+variables already in the session's environment reach the orchestrator make targets (an agent
+cannot set them across tool calls: shell state does not persist).
 """
 
 from __future__ import annotations
@@ -75,7 +88,10 @@ UNKNOWN = "<unknown>"
 DETACHED = "<detached>"
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SOURCING = {"source", "."}
-MERGE_FF_SCRIPT = "merge-ff.sh"
+PYTHON = re.compile(r"^python[0-9.]*$")
+PYTHON_VALUE_OPTIONS = {"-W", "-X", "-c"}
+# Builtins that put variables into the environment of later commands (`set` only with -a).
+EXPORTERS = {"export", "declare", "typeset", "readonly", "local"}
 MAX_DEPTH = 8
 # Builtins with no rule of their own: skip the alias lookup for speed (git ignores aliases
 # that shadow builtins anyway).
@@ -115,6 +131,10 @@ class ScanState:
         self.protected: set[str] = set(self.config["protected_branches"])
         self.directories = common.WorkingDirectories(call.cwd)
         self.switched_to: dict[str, str] = {}  # dir -> branch after a switch in this command
+        self.exports = False  # an earlier segment assigned or exported a variable
+        targets: dict[str, Any] = self.config["make_targets"]
+        self.make_targets = {k: v for k, v in targets.items() if not k.startswith("_")}
+        self.make_only_scripts = {v["script"]: (v["rule"], k) for k, v in self.make_targets.items()}
 
     def git(self, directory: str, *args: str) -> str | None:
         return self.call.git.output(directory, *args)
@@ -254,20 +274,44 @@ def check_environment(words: Sequence[str], config: dict[str, Any]) -> None:
             )
 
 
-def executed_script(command: Sequence[str]) -> str | None:
-    """Basename of the program a segment runs: the command itself, or the script a shell or
-    `source` is given."""
-    name = os.path.basename(command[0])
-    if name in SHELLS or name in SOURCING:
-        operand = common.first_operand(command[1:])
-        return os.path.basename(operand) if operand else None
-    return name
+def python_script(args: Sequence[str]) -> str | None:
+    """The script (or `-m` module, as `<name>.py`) a python interpreter is given."""
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "-m" and index + 1 < len(args):
+            return args[index + 1].rsplit(".", 1)[-1] + ".py"
+        if arg in PYTHON_VALUE_OPTIONS:
+            index += 2
+            continue
+        if not arg.startswith("-") or arg == "-":
+            return os.path.basename(arg)
+        index += 1
+    return None
+
+
+def executed_scripts(command: Sequence[str]) -> set[str]:
+    """Basenames of the programs a segment may run: the command itself, and the script any shell,
+    `source` or python interpreter in it is given (so `uv run python x.py` counts)."""
+    names = {os.path.basename(command[0])}
+    for index, word in enumerate(command):
+        name = os.path.basename(word)
+        if name in SHELLS or name in SOURCING:
+            operand = common.first_operand(command[index + 1 :])
+            names |= {os.path.basename(operand)} if operand else set()
+        elif PYTHON.match(name):
+            script = python_script(command[index + 1 :])
+            names |= {script} if script else set()
+    return names
 
 
 def check_command(command: Sequence[str], state: ScanState) -> None:
     """Rules on the command a segment runs (not on words that merely mention a name)."""
-    if executed_script(command) == MERGE_FF_SCRIPT:
-        deny("merge-ff", "run `make merge-ff BRANCH=<name>`, not the script directly")
+    for script in sorted(executed_scripts(command)):
+        if script in state.make_only_scripts:
+            rule, target = state.make_only_scripts[script]
+            usage = state.make_targets[target]["usage"]
+            deny(rule, f"scripts/{script} runs only through make (`{usage}`), never directly")
     if os.path.basename(command[0]) == "gh":
         allowed = state.config["gh_allowed_first_args"]
         if len(command) > 1 and command[1] not in allowed:
@@ -278,9 +322,22 @@ def check_command(command: Sequence[str], state: ScanState) -> None:
             )
 
 
+def exports_variables(words: Sequence[str], command: Sequence[str]) -> bool:
+    """True if later commands in this call may inherit a variable this segment sets."""
+    if not command:
+        return any(common.ASSIGNMENT.match(w) for w in words)  # bare VAR=x (maybe set -a)
+    name = os.path.basename(command[0])
+    if name in SOURCING:
+        return True  # a sourced file may export anything
+    if name == "set":
+        return any(a in ("-a", "allexport") for a in command)
+    return name in EXPORTERS and len(command) > 1
+
+
 def scan_segment(words: list[str], state: ScanState, depth: int) -> None:
     check_environment(words, state.config)
     command = common.command_words(words)
+    state.exports = state.exports or exports_variables(words, command)
     if not command or state.directories.track(command):
         return
     check_command(command, state)
@@ -302,7 +359,7 @@ def scan_word(words: list[str], index: int, state: ScanState, depth: int) -> boo
     elif name == "eval":
         scan(" ".join(rest), state, depth + 1)
     elif name == "make":
-        check_make(words[index:], state)
+        check_make(words[index:], words[:index], state)
     elif name == "env":
         return scan_env_split_string(rest, state, depth)
     else:
@@ -344,25 +401,36 @@ def check_shell(words: list[str], state: ScanState, depth: int) -> None:
     )
 
 
-def check_make(words: list[str], state: ScanState) -> None:
-    merge_ff = state.config["merge_ff"]
-    target = merge_ff["make_target"]
-    if target not in words[1:]:
+def check_make(words: list[str], prefix: list[str], state: ScanState) -> None:
+    """Orchestrator-only targets (merge-ff, task-*, queue*): exact shape, no subagents."""
+    named = [target for target in state.make_targets if target in words[1:]]
+    if not named:
         return
+    target = named[0]
+    spec = state.make_targets[target]
     if state.is_subagent:
-        deny("merge-ff", f"only the orchestrator moves main; subagents never run `make {target}`")
-    exact = (
-        len(words) == 3
-        and os.path.basename(words[0]) == "make"
-        and words[1] == target
-        and words[2].startswith("BRANCH=")
-        and re.match(merge_ff["branch_pattern"], words[2][len("BRANCH=") :])
-    )
-    if not exact:
+        deny(spec["rule"], f"only the orchestrator runs `make {target}`; subagents never do")
+    if prefix or state.exports or not exact_make_shape(words, target, spec):
         deny(
-            "merge-ff",
-            f"use exactly `make {target} BRANCH=<branch-name>` (nothing else on that command)",
+            spec["rule"],
+            f"use exactly `{spec['usage']}`: no other targets, options or variables, and no "
+            "variable assigned, exported or wrapped around it in the same command",
         )
+
+
+def exact_make_shape(words: list[str], target: str, spec: dict[str, Any]) -> bool:
+    if os.path.basename(words[0]) != "make" or words[1:2] != [target]:
+        return False
+    patterns: dict[str, str] = {**spec["optional"], **spec["required"]}
+    seen: set[str] = set()
+    for word in words[2:]:
+        name, eq, value = word.partition("=")
+        if not eq or name in seen or name not in patterns:
+            return False
+        if not re.fullmatch(patterns[name], value):
+            return False
+        seen.add(name)
+    return set(spec["required"]) <= seen
 
 
 class GlobalOptions(NamedTuple):
@@ -531,6 +599,15 @@ def subagent_denied(state: ScanState, what: str) -> None:
         )
 
 
+def worktree_via_make(what: str) -> NoReturn:
+    deny(
+        "worktree-via-make",
+        f"{what} is denied for every agent: create a task worktree and branch with "
+        "`make task-up TASK=<spec-id>-<NN>-<slug> SLOT=<1..3>` and remove it with "
+        "`make task-down TASK=<spec-id>-<NN>` (orchestrator only)",
+    )
+
+
 def protected_target(state: ScanState, ref: str | None, what: str) -> None:
     if ref and state.is_protected(ref):
         deny(
@@ -562,7 +639,7 @@ def rule_branch(rest: list[str], state: ScanState, directories: Directories, dep
     if options.positionals:
         new = options.positionals[0]
         protected_target(state, new, f"`git branch {new}`")
-        subagent_denied(state, "create branches")  # TODO(00d): orchestrator via 00d scripts only.
+        worktree_via_make(f"`git branch {new}`")
 
 
 def rule_checkout(rest: list[str], state: ScanState, directories: Directories, depth: int) -> None:
@@ -572,9 +649,7 @@ def rule_checkout(rest: list[str], state: ScanState, directories: Directories, d
     new = first(options.values, "-b", "-B", "--orphan")
     if new is not None:
         protected_target(state, new, f"`git checkout -b/-B/--orphan {new}`")
-        subagent_denied(state, "create or switch branches")
-        state.record_switch(directories, new)  # TODO(00d): orchestrator via 00d scripts only.
-        return
+        worktree_via_make(f"`git checkout -b/-B/--orphan {new}`")
     restoring = options.after_dashes or has(options.flags, "-p", "--patch")
     if restoring or len(options.positionals) > 1:
         return
@@ -605,22 +680,21 @@ def rule_switch(rest: list[str], state: ScanState, directories: Directories, dep
         deny("force", "`git switch --force/--discard-changes` discards uncommitted changes")
     new = first(options.values, "-c", "-C", "--create", "--force-create", "--orphan")
     if new is not None:
-        protected_target(state, new, f"`git switch -c/-C {new}`")
-    subagent_denied(state, "create or switch branches")
-    target = new if new is not None else (options.positionals[0] if options.positionals else None)
-    state.record_switch(directories, target)  # TODO(00d): orchestrator via 00d scripts only.
+        protected_target(state, new, f"`git switch -c/-C/--orphan {new}`")
+        worktree_via_make(f"`git switch -c/-C/--orphan {new}`")
+    subagent_denied(state, "switch branches")
+    state.record_switch(directories, options.positionals[0] if options.positionals else None)
 
 
 def rule_worktree(rest: list[str], state: ScanState, directories: Directories, depth: int) -> None:
     action = rest[0] if rest else ""
-    if action in ("add", "remove", "move"):
-        subagent_denied(state, "add, remove or move worktrees")
     options = parse(rest[1:], short_arg="bB", long_arg=("--reason",))
     if has(options.flags, "-f", "--force"):
         deny("force", f"`git worktree {action} --force` is denied")
     new = first(options.values, "-b", "-B")
     protected_target(state, new, f"`git worktree add -b/-B {new}`")
-    # TODO(00d): orchestrator `worktree add` only through the 00d scripts.
+    if action in ("add", "remove", "move"):
+        worktree_via_make(f"`git worktree {action}`")
 
 
 def rule_reset(rest: list[str], state: ScanState, directories: Directories, depth: int) -> None:
@@ -771,7 +845,7 @@ def rule_am(rest: list[str], state: ScanState, directories: Directories, depth: 
 
 def rule_stash(rest: list[str], state: ScanState, directories: Directories, depth: int) -> None:
     if rest[:1] == ["branch"]:
-        subagent_denied(state, "create branches")
+        worktree_via_make("`git stash branch`")
 
 
 def rule_runs_commands(

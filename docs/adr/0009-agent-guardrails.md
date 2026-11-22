@@ -71,3 +71,11 @@ What still holds:
 - **Permission denies**: still enforced for the Read/Edit/Write tools and `Bash(git push *)`.
 
 Consequences: the notes above about worktree setup, `make hooks` and ticket writes needing an owner process are obsolete; agents can create worktrees (orchestrator only, via `make task-up`), write tickets from worktrees and run `make hooks`. The `filesystem.allowWrite`/`allowRead` entries in `.claude/settings.json` stay harmless and take effect again if the owner re-enables the filesystem layer.
+
+## Update 2026-11-22: worktrees and task branches only through make (spec 00d, ticket 04)
+
+The 00c allowance "the orchestrator may create branches and worktrees until 00d's scripts exist" is closed. The git guard now denies `git worktree add|remove|move`, `git checkout -b/-B/--orphan`, `git switch -c/-C/--orphan`, `git branch <new>` and `git stash branch` to every agent, the orchestrator included (rule `worktree-via-make`); the denial points to `make task-up` / `make task-down` ([ADR 0011](0011-worktree-stacks-and-port-slots.md)).
+
+- **Orchestrator make targets.** `guard-config.json` → `git_guard.make_targets` lists `merge-ff`, `task-up`, `task-down`, `task-list`, `task-clean`, `queue` and `queue-status`, each with its rule, script, and the `VAR=value` words it takes (required, optional, value patterns). Each is allowed only as `make <target>` plus exactly those words, with no wrapper, no inline or `env` assignment and no variable assigned, exported or sourced earlier in the same command (so `QUEUE_GATE_CMD` or `FORCE` can't be slipped in). Subagents never run them. The recipes' scripts (`merge-ff.sh`, `task_stack.py`, `merge_queue.py`) are never executed directly, including through a python interpreter or `uv run python`; reading them is fine. Tests pin each recipe to its script and keep the TASK patterns equal to the script's.
+- **Switching** to an existing branch (`git switch <branch>`, `git checkout <branch>`) stays allowed for the orchestrator: it creates nothing, and committing on `main` stays denied. Subagents still may not switch at all.
+- The scripts run `git worktree`, `git rebase` and `make merge-ff` themselves; the guard does not see inside a recipe (a known limit), which is why the recipes and scripts are edit-protected and the shapes are exact.
