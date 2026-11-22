@@ -26,7 +26,7 @@ Agents are defined in `.claude/agents/`. The orchestrator (the session running `
 
 ## Hard stops
 
-Some changes agents may not decide alone. The build stops only that task (and tasks that depend on it); everything else keeps running and landing.
+Some changes agents may not decide alone. The build stops only that task (and tasks that depend on it); independent tasks of the current milestone keep running and landing; later milestones wait, because a stopped task keeps its milestone open.
 
 - A migration that can lose or rewrite data (drop or rename a table or column, change a column type, `UPDATE`, `DELETE`, `TRUNCATE`).
 - A new dependency that neither the spec nor the technology-stack PRD names.
@@ -47,4 +47,4 @@ Run `/build <spec-id>` again. It reads the saved state, picks up the queue's res
 
 ## When it is safe to push
 
-Agents never push. Push `main` yourself only after a milestone is closed: all its tasks landed (or parked or dropped), the full check (`make gate`) passed, and `/status` shows that check's commit is the current `main`. If `main` has moved since the last passing check, wait for the next milestone or run `make gate` yourself first.
+Agents never push. Push `main` yourself only after a milestone is closed: all its tasks landed (or parked or dropped), the full check (`make gate`) passed, and `/status` shows that check's commit is the current `main`. After the closing task lands, `/build` runs `make gate` once more and records it, so `/status` shows the check on the final `main`. If `main` has moved since the last passing check, wait for the next milestone or run `make gate` yourself first.
