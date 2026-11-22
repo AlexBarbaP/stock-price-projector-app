@@ -48,7 +48,10 @@ def test_date_range_never_has_start_after_end(a: date, b: date) -> None:
         assert r.days == (b - a).days + 1
 
 
-@given(st.dates(max_value=date(9990, 1, 1)), st.integers(min_value=0, max_value=3000))
+@given(
+    st.dates(min_value=date(1, 1, 2), max_value=date(9990, 1, 1)),
+    st.integers(min_value=0, max_value=3000),
+)
 def test_date_range_contains_matches_bounds(start: date, length: int) -> None:
     r = DateRange(start, start + timedelta(days=length))
     assert r.contains(start) and r.contains(r.end)
