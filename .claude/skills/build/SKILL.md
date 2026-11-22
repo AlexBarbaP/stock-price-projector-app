@@ -38,6 +38,6 @@ At least every 20 minutes (schedule a long wakeup as a fallback while agents run
 ## Milestones and end
 
 - When `backlog.py milestone <spec>` shows all tasks of the milestone terminal, run `/milestone <spec>` before starting the next one.
-- At the end: `backlog_report.py leftovers <spec>`. Turn the `auto` list into a cleanup milestone with `add-task` (new milestone `cleanup`, last). Run the loop for it and its `/milestone`. Then add the closing task `<spec>-99-close` via `make task-up`: in its worktree `python3 scripts/backlog_report.py close <spec>`, then commit, `cd .worktrees/<spec>-99-close && make ready`, `make queue`. It writes the decision log into `plan.md`, sets the row to `done` and writes `reports/end-of-spec.md`.
+- At the end: `backlog_report.py leftovers <spec>`. Turn the `auto` list into a cleanup milestone with `add-task` (new milestone `cleanup`, last). Run the loop for it and its `/milestone`. Then add the closing task `<spec>-99-close` via `make task-up`: in its worktree `python3 scripts/backlog_report.py close <spec>`, then commit, `cd .worktrees/<spec>-99 && make ready`, `make queue`. It writes the decision log into `plan.md`, sets the row to `done` and writes `reports/end-of-spec.md`.
 - Show the end-of-spec report in the terminal (parked tasks, owner-sized leftovers, hard stops), then call `mattpocock-skills:retro` through the Skill tool.
 - `building` is never committed; `/status` shows it live.
