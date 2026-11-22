@@ -318,7 +318,14 @@ def validate_graph(tasks: list[Task], where: str) -> None:
 
 def run_tasks(plan: Plan, state: State) -> list[Task]:
     """Plan tasks plus the run-time tasks of the state, validated together."""
-    tasks = [*plan["tasks"], *cast(list[Task], state.get("extra_tasks", []))]
+    # A run-time task the closing task copied into the plan (same ID and slug) is the plan's row.
+    planned = {t["id"]: t["slug"] for t in cast(list[Task], plan["tasks"])}
+    extras = [
+        t
+        for t in cast(list[Task], state.get("extra_tasks", []))
+        if planned.get(t["id"]) != t["slug"]
+    ]
+    tasks = [*plan["tasks"], *extras]
     validate_graph(tasks, "plan.md + run-time tasks")
     return tasks
 
@@ -552,6 +559,17 @@ def changed_lines(old: str, new: str) -> int:
         if added.isdigit() and deleted.isdigit() and counted(path):
             total += int(added) + int(deleted)
     return total
+
+
+def milestone_actual(spec: str, milestone: str, tasks: list[Task],
+                     landed: dict[str, dict[str, Any]]) -> int:  # fmt: skip
+    """Actual changed lines of the landed commits of a milestone's tasks."""
+    actual = 0
+    for task in (t for t in tasks if t["milestone"] == milestone):
+        entry = landed.get(f"{spec}-{task['id']}")
+        if entry and entry.get("old_main") and entry.get("new_main"):
+            actual += changed_lines(str(entry["old_main"]), str(entry["new_main"]))
+    return actual
 
 
 # --- commands --------------------------------------------------------------------------------
@@ -866,11 +884,7 @@ def cmd_milestone(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         raise InputError(f"unknown milestone {milestone!r}; one of {', '.join(order)}")
     landed = landings(spec)
     status = milestone_status(spec, milestone, tasks, state, landed)
-    actual = 0
-    for task in (t for t in tasks if t["milestone"] == milestone):
-        entry = landed.get(f"{spec}-{task['id']}")
-        if entry and entry.get("old_main") and entry.get("new_main"):
-            actual += changed_lines(str(entry["old_main"]), str(entry["new_main"]))
+    actual = milestone_actual(spec, milestone, tasks, landed)
     goals = {m["id"]: m for m in cast(list[Milestone], plan["milestones"])}
     return 0, {
         "spec": spec, **status, "goal": goals.get(milestone, {}).get("goal"),

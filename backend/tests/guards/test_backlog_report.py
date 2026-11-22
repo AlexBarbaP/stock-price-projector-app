@@ -219,9 +219,10 @@ def test_status_reads_open_hard_stops_leniently(repo: Path) -> None:
     write_hard_stop(repo, "02-3.md", "---\nkind: agent\nquestion: Which?\nweird line\n---\n")
     write_hard_stop(repo, "02-4.md", "no front matter at all\n")
     stops = ok(repo, "status", SPEC, "--json")["specs"][0]["hard_stops"]
-    assert [s["file"] for s in stops] == ["02-1.md", "02-3.md", "02-4.md"]
+    assert [s["stop"] for s in stops] == ["02-1.md", "02-3.md", "02-4.md"]
     assert stops[0]["kind"] == "dependency"
     assert stops[0]["detail"] == "adds foo"
+    assert stops[0]["file"] == "backend/pyproject.toml"
     assert stops[1]["status"] == "open"
 
 
@@ -420,3 +421,75 @@ def test_close_with_a_missing_ticket_changes_nothing(closing: Path, repo: Path) 
     code, _ = run(closing, "close", SPEC)
     assert code == 2
     assert plan.read_text() == before
+    assert "planned" in (closing / "docs" / "BACKLOG.md").read_text()
+    assert not (plan.parent / "issues").exists()
+    assert not (run_dir(repo) / "reports" / "end-of-spec.md").exists()
+
+
+def test_after_close_the_other_commands_still_work(closing: Path, repo: Path) -> None:
+    before = backlog(repo, "milestone", SPEC, "--milestone", "cleanup")
+    ok(closing, "close", SPEC)
+    plan = Path("docs") / "plans" / f"{SPEC}-fixture" / "plan.md"
+    (repo / plan).write_text((closing / plan).read_text())  # as if the closing task landed
+    for spec_args in (("status", SPEC, "--json"), ("status", "--json")):
+        item = ok(repo, *spec_args)["specs"][0]
+        assert "error" not in item
+        assert item["progress"] == [
+            {"milestone": "M1", "landed": 1, "total": 2},
+            {"milestone": "cleanup", "landed": 1, "total": 1},
+        ]
+    assert call(BACKLOG_SCRIPT, repo, "sync", SPEC).returncode == 0
+    after = backlog(repo, "milestone", SPEC, "--milestone", "cleanup")
+    assert [t["id"] for t in after["tasks"]] == [t["id"] for t in before["tasks"]] == ["03"]
+    assert after["task_lines"] == before["task_lines"] == 20
+
+
+def test_multi_spec_status_reports_a_broken_spec_as_an_error_entry(repo: Path) -> None:
+    backlog(repo, "init", SPEC)
+    other = repo / ".backlog" / "02"
+    other.mkdir(parents=True)
+    (other / "state.json").write_text('{"spec": "02", "tasks": {}}')
+    specs = {s["spec"]: s for s in ok(repo, "status", "--json")["specs"]}
+    assert "error" in specs["02"]
+    assert "error" not in specs[SPEC]
+    assert "Spec 02: error" in call(SCRIPT, repo, "status").stdout
+    assert run(repo, "status", "02", "--json")[0] == 2
+
+
+def test_report_for_a_milestone_of_run_time_tasks_sums_their_lines(
+    repo: Path,
+    tmp_path: Path,
+) -> None:
+    backlog(repo, "init", SPEC)
+    ticket = make_ticket(repo, tmp_path)
+    for slug, lines in (("one", "7"), ("two", "5")):
+        backlog(repo, "add-task", SPEC, "--slug", slug, "--title", slug, "--milestone", "cleanup",
+                "--new-milestone", "--lines", lines, "--ticket", str(ticket))  # fmt: skip
+    gate = tmp_path / "g.md"
+    gate.write_text("gate\n")
+    data = ok(repo, "report", SPEC, "--milestone", "cleanup", "--gate-report", str(gate),
+              "--findings", str(tmp_path / "none.md"))  # fmt: skip
+    assert data["est_lines"] == 12
+    assert data["fix_forward"] == ["03", "04"]
+
+
+def test_set_status_keeps_empty_cells_and_spacing(repo: Path) -> None:
+    path = repo / "docs" / "BACKLOG.md"
+    line = f"|  9 | [{SPEC} Some spec](specs/x.md) |  | planned |  | | — |"
+    path.write_text(
+        "| Order | Spec | Covers | Status | Readiness | Inputs | Mode |\n"
+        "| --- | --- | --- | --- | --- | --- | --- |\n" + line + "\n"
+    )
+    ok(repo, "set-status", SPEC, "done")
+    assert path.read_text().split("\n")[2] == line.replace("planned", "done")
+
+
+def test_a_non_numeric_lines_in_leftovers_is_an_input_error(repo: Path) -> None:
+    leftover(repo, "ok", 5)
+    with (run_dir(repo) / "leftovers.jsonl").open("a") as handle:
+        handle.write(json.dumps({"what": "bad", "lines": "many"}) + "\n")
+    backlog(repo, "init", SPEC)
+    for args in (("leftovers", SPEC), ("status", SPEC, "--json")):
+        code, data = run(repo, *args)
+        assert code == 2
+        assert "bad lines" in data["error"]

@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, NoReturn, cast
@@ -93,7 +94,10 @@ def split_leftovers(items: list[Item]) -> tuple[list[Item], list[Item]]:
     auto: list[Item] = []
     owner: list[Item] = []
     for item in items:
-        small = int(item.get("lines", 0)) <= AUTO_MAX_LINES
+        try:
+            small = int(item.get("lines", 0)) <= AUTO_MAX_LINES
+        except (TypeError, ValueError) as exc:
+            raise InputError(f"leftovers.jsonl: bad lines in {item.get('what')!r}") from exc
         plain = not item.get("schema") and not item.get("dependency")
         (auto if small and plain else owner).append(item)
     return auto, owner
@@ -144,7 +148,7 @@ def hard_stops(spec: str) -> list[Item]:
             data = parse_front_matter(path.read_text())
         except OSError:
             continue
-        found.append({**data, "file": path.name, "status": data.get("status") or "open"})
+        found.append({**data, "stop": path.name, "status": data.get("status") or "open"})
     return found
 
 
@@ -225,6 +229,8 @@ def gate_line(gate: Item | None) -> str:
 
 
 def render_status(item: Item) -> list[str]:
+    if "error" in item:
+        return [f"Spec {item['spec']}: error: {item['error']}"]
     flying = ", ".join(f"{s['task']} ({s['state']})" for s in item["in_flight"])
     parked = ", ".join(s["task"] for s in item["parked"])
     stops = item["hard_stops"]
@@ -235,7 +241,7 @@ def render_status(item: Item) -> list[str]:
     lines.append(f"  open hard stops: {len(stops)}")
     for h in stops:
         lines.append(
-            f"    {h['file']}: {h.get('kind', '?')} {h.get('detail') or h.get('question', '')}"
+            f"    {h['stop']}: {h.get('kind', '?')} {h.get('detail') or h.get('question', '')}"
         )
     lines.append(
         f"  leftovers: {left['total']} ({left['auto']} auto, {left['owner']} for the owner)"
@@ -246,7 +252,14 @@ def render_status(item: Item) -> list[str]:
 
 def cmd_status(args: argparse.Namespace) -> tuple[int, Item | None]:
     specs = [backlog.check_spec(args.spec)] if args.spec else spec_dirs()
-    items = [spec_status(spec) for spec in specs]
+    items: list[Item] = []
+    for spec in specs:
+        try:
+            items.append(spec_status(spec))
+        except InputError as exc:
+            if args.spec:
+                raise
+            items.append({"spec": spec, "error": str(exc)})
     if args.json:
         return 0, {"specs": items}
     for item in items:
@@ -304,8 +317,21 @@ def cmd_decision(args: argparse.Namespace) -> tuple[int, Item | None]:
 # --- set-status ------------------------------------------------------------------------------
 
 
-def set_backlog_status(root: Path, spec: str, status: str) -> str:
-    """Replace the Status cell of the spec's BACKLOG row; return the old status."""
+def replace_cell(line: str, index: int, value: str) -> str:
+    """`line` with only the text of cell `index` replaced; other cells stay byte for byte."""
+    parts = re.split(r"(?<!\\)\|", line)
+    seg = parts[index + 1]
+    if seg.strip():
+        lead = seg[: len(seg) - len(seg.lstrip())]
+        trail = seg[len(seg.rstrip()) :]
+    else:
+        lead, trail = " ", " "
+    parts[index + 1] = f"{lead}{value}{trail}"
+    return "|".join(parts)
+
+
+def planned_backlog_status(root: Path, spec: str, status: str) -> tuple[Path, str, str]:
+    """(path, new text, old status) with the Status cell of the spec's row replaced; no write."""
     path = root / "docs" / "BACKLOG.md"
     try:
         lines = path.read_text().split("\n")
@@ -324,12 +350,16 @@ def set_backlog_status(root: Path, spec: str, status: str) -> str:
             continue
         match = backlog.BACKLOG_SPEC_RE.match(row[header.index("Spec")])
         if match and match.group(1) == spec:
-            old = row[header.index("Status")]
-            row[header.index("Status")] = status
-            lines[i] = table_row(cast(list[object], row))
-            path.write_text("\n".join(lines))
-            return old
+            lines[i] = replace_cell(line, header.index("Status"), status)
+            return path, "\n".join(lines), row[header.index("Status")]
     raise InputError(f"no row for spec {spec} in {path}")
+
+
+def set_backlog_status(root: Path, spec: str, status: str) -> str:
+    """Replace the Status cell of the spec's BACKLOG row; return the old status."""
+    path, text, old = planned_backlog_status(root, spec, status)
+    path.write_text(text)
+    return old
 
 
 def cmd_set_status(args: argparse.Namespace) -> tuple[int, Item | None]:
@@ -342,16 +372,6 @@ def cmd_set_status(args: argparse.Namespace) -> tuple[int, Item | None]:
 
 
 # --- report ----------------------------------------------------------------------------------
-
-
-def milestone_actual(spec: str, milestone: str, tasks: list[Task]) -> int:
-    landed = backlog.landings(spec)
-    total = 0
-    for task in (t for t in tasks if t["milestone"] == milestone):
-        entry = landed.get(f"{spec}-{task['id']}")
-        if entry and entry.get("old_main") and entry.get("new_main"):
-            total += backlog.changed_lines(str(entry["old_main"]), str(entry["new_main"]))
-    return total
 
 
 def read_text(path: Path, what: str, required: bool) -> str:
@@ -389,8 +409,11 @@ def cmd_report(args: argparse.Namespace) -> tuple[int, Item | None]:
     findings = read_text(Path(args.findings), "findings file", False)
     base = plan_ids(plan)
     extras = [t for t in tasks if t["id"] not in base and t["milestone"] == milestone]
-    estimated = next(int(m["lines"]) for m in plan["milestones"] if m["id"] == milestone)
-    actual = milestone_actual(spec, milestone, tasks)
+    planned = {m["id"]: int(m["lines"]) for m in plan["milestones"]}
+    estimated = planned.get(milestone)
+    if estimated is None:  # a milestone only run-time tasks belong to: sum their Lines
+        estimated = sum(int(t["lines"]) for t in tasks if t["milestone"] == milestone)
+    actual = backlog.milestone_actual(spec, milestone, tasks, backlog.landings(spec))
     parts: Item = {
         "extras": extras,
         "gates": [g for g in state.get("gates", []) if g.get("milestone") == milestone],
@@ -416,8 +439,11 @@ def cmd_report(args: argparse.Namespace) -> tuple[int, Item | None]:
 
 def add_rows(lines: list[str], heading: str, rows: list[str]) -> int:
     """Insert the rows not yet present after the last row of the table under `heading`."""
-    fresh = [r for r in rows if r not in lines]
-    i = lines.index(heading) + 1
+    stripped = [x.rstrip() for x in lines]
+    if heading not in stripped:
+        raise InputError(f"plan.md: no '{heading}' section")
+    fresh = [r for r in dict.fromkeys(rows) if r.rstrip() not in stripped]
+    i = stripped.index(heading) + 1
     while i < len(lines) and not lines[i].startswith("|"):
         i += 1
     while i < len(lines) and lines[i].startswith("|"):
@@ -464,8 +490,6 @@ def task_graph_row(t: Task) -> str:
 
 def apply_plan_changes(spec: str, plan_path: Path, extras: list[Task]) -> Item:
     lines = plan_path.read_text().split("\n")
-    if DECISION_LOG_HEADING not in [x.rstrip() for x in lines]:
-        raise InputError(f"{plan_path}: no '{DECISION_LOG_HEADING}' section")
     known = {m["id"] for m in backlog.parse_plan(plan_path)["milestones"]}
     new = [m for m in dict.fromkeys(t["milestone"] for t in extras) if m not in known]
     milestone_rows = [table_row([m, EXTRA_MILESTONE_GOAL, 0]) for m in new]
@@ -477,19 +501,17 @@ def apply_plan_changes(spec: str, plan_path: Path, extras: list[Task]) -> Item:
     }
 
 
-def copy_tickets(spec: str, plan_path: Path, extras: list[Task]) -> list[str]:
-    sources: list[tuple[str, Path]] = []
+def read_tickets(spec: str, extras: list[Task]) -> dict[str, str]:
+    """Ticket file name -> text of every run-time task's ticket (all must exist)."""
+    tickets: dict[str, str] = {}
     for task in extras:
         name = f"{task['id']}-{task['slug']}.md"
         source = backlog.state_dir(spec) / "tasks" / name
-        if not source.is_file():
-            raise InputError(f"missing ticket {source} for run-time task {task['id']}")
-        sources.append((name, source))
-    issues = plan_path.parent / "issues"
-    issues.mkdir(exist_ok=True)
-    for name, source in sources:
-        (issues / name).write_text(source.read_text())
-    return [name for name, _ in sources]
+        try:
+            tickets[name] = source.read_text()
+        except OSError as exc:
+            raise InputError(f"missing ticket {source} for run-time task {task['id']}") from exc
+    return tickets
 
 
 def end_of_spec_text(spec: str, tasks: list[Task], state: State) -> tuple[str, Item]:
@@ -507,7 +529,7 @@ def end_of_spec_text(spec: str, tasks: list[Task], state: State) -> tuple[str, I
     out += [f"- {x['what']} ({x['where']}; {x['lines']} lines): {x['why']}" for x in owner]
     out += [] if owner else ["None."]
     out += ["", "## Hard stops", ""]
-    out += [f"- {h['file']}: {h.get('kind', '?')}, {h['status']}" for h in stops] or ["None."]
+    out += [f"- {h['stop']}: {h.get('kind', '?')}, {h['status']}" for h in stops] or ["None."]
     out += ["", "## Decisions", "", f"{decisions} recorded; see the Decision log in plan.md.", ""]
     summary: Item = {
         "landed": len(by_state.get("landed", [])),
@@ -533,26 +555,31 @@ def cmd_close(args: argparse.Namespace) -> tuple[int, Item | None]:
     plan_path = backlog.find_plan(spec)
     plan = backlog.parse_plan(plan_path)
     state = backlog.require_state(spec)
-    # Not `run_tasks`: after a first `close` the plan holds the run-time tasks too (a duplicate
-    # ID for it), and closing again must be a no-op.
-    extras = cast(list[Task], state.get("extra_tasks", []))
-    base = plan_ids(plan)
-    tasks = cast(list[Task], plan["tasks"]) + [t for t in extras if t["id"] not in base]
+    tasks = backlog.run_tasks(plan, state)
     reasons = close_refusals(tasks, state)
     if reasons:
         return 1, {"spec": spec, "refused": reasons}
-    copied = copy_tickets(spec, plan_path, extras)
+    base = plan_ids(plan)
+    extras = [t for t in tasks if t["id"] not in base]
+    # Everything is read and checked before the first write.
+    tickets = read_tickets(spec, extras)
     added = apply_plan_changes(spec, plan_path, extras)
-    plan_path.write_text("\n".join(added.pop("_lines")))
-    set_backlog_status(backlog.current_checkout(), spec, "done")
+    new_plan = "\n".join(added.pop("_lines"))
+    backlog_path, backlog_text, _ = planned_backlog_status(backlog.current_checkout(), spec, "done")
     text, summary = end_of_spec_text(spec, tasks, state)
     report = backlog.state_dir(spec) / "reports" / "end-of-spec.md"
+    issues = plan_path.parent / "issues"
+    issues.mkdir(exist_ok=True)
+    for name, ticket in tickets.items():
+        (issues / name).write_text(ticket)
+    plan_path.write_text(new_plan)
+    backlog_path.write_text(backlog_text)
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(text)
     return 0, {
         "spec": spec,
         "added": added,
-        "tickets": copied,
+        "tickets": list(tickets),
         "report": str(report),
         "status": "done",
         **summary,
