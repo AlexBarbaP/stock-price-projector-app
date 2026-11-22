@@ -14,7 +14,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
-from app.platform.settings import Settings
+from app.platform.settings import load_settings
 
 MODULES: tuple[str, ...] = (
     "identity",
@@ -44,7 +44,7 @@ def alembic_config(module: str, url: str) -> Config:
 
 def run_migrations(url: str | None = None) -> None:
     # db_password is required and read from the environment, which pyright cannot see.
-    url = url or Settings().sqlalchemy_url  # pyright: ignore[reportCallIssue]
+    url = url or load_settings().sqlalchemy_url
     for module in MODULES:
         command.upgrade(alembic_config(module, url), "head")
         print(f"migrated {module}", file=sys.stderr)

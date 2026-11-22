@@ -18,7 +18,7 @@ Nobody reviews code before it reaches `main`, and there's no CI. The build has t
 Three local tiers, each guard with a test proving it bites (W25):
 
 - **Pre-commit (Q10):** the `pre-commit` tool runs ruff (lint + format), Prettier and gitleaks. No tests.
-- **Fast gate, `make check` (Q11):** format and lint checks, pyright strict + `tsc` + ESLint, **all** backend and frontend tests (including architecture tests, the N+1 detector and the fake-identifier check), gitleaks over the tree, and the codegen no-diff check. The merge queue (00d) runs it per task.
+- **Fast gate, `make check` (Q11):** format and lint checks, pyright strict + `tsc` + ESLint, **all** backend and frontend tests (including architecture tests, the N+1 detector and the fake-identifier check), gitleaks over committed history (`make check`) and staged changes (pre-commit hook), and the codegen no-diff check. The merge queue (00d) runs it per task.
 - **Full gate, `make gate` (Q12):** `make check`, then the Playwright e2e journeys against a throwaway Compose stack, plus a coverage report with no threshold. Writes `gate-report.md`.
 
 ## User Stories
@@ -40,7 +40,7 @@ Grilled on 2026-11-22.
 1. **Scope: lean.** Keep pre-commit, strict types, pragmatic lint, architecture tests, the N+1 detector and lazy-raise proof, the fake-identifier check, the Playwright smoke, `make check` / `make gate`. **Dropped:** mutation testing, coverage thresholds (coverage is still reported), the missing-index check and query registry, the CVE report, the suppression-reason check, the done check.
 2. **Affected tests: none.** `make check` runs the whole suite (about 3 s today). Revisit by ADR if `make check` goes over ~2 minutes.
 3. **Projection-timing harness: deferred to 08**, built as a normal test with the real projection. F36 still holds.
-4. **Tiers.** `make check` = fast (format/lint, types, all tests, architecture, N+1, fake identifiers, gitleaks, codegen no-diff). `make gate` = `make check` + Playwright e2e against a throwaway Compose stack + coverage report (no threshold) → `gate-report.md`.
+4. **Tiers.** `make check` = fast (format/lint, types, all tests, architecture, N+1, fake identifiers, gitleaks over committed history (`make check`) and staged changes (pre-commit hook), codegen no-diff). `make gate` = `make check` + Playwright e2e against a throwaway Compose stack + coverage report (no threshold) → `gate-report.md`.
 5. **Pre-commit:** the `pre-commit` framework (installed as a uv dev tool) with ruff, Prettier and gitleaks.
 6. **Strictness:** pyright strict and TypeScript strict. ruff with a curated rule set (E, F, I, B, UP, S, SIM, N, RUF, C90 with max complexity 10). ESLint recommended + the TanStack Query plugin. Zero errors; warnings allowed.
 
@@ -48,7 +48,7 @@ Grilled on 2026-11-22.
 
 - **Tools.** ruff, pyright, pytest + pytest-cov (report only), testcontainers, Hypothesis, import-linter; ESLint (+ `@tanstack/eslint-plugin-query`) + Prettier, Vitest + `@vitest/coverage-v8` (report only), Playwright (Chromium); gitleaks; the `pre-commit` framework.
 - **Architecture tests (A2, A3, A6, A8, A9, A10, A4/A5 where feasible).** import-linter contracts: per-module layers (adapters → application → domain), pure domain (no FastAPI, Starlette, SQLAlchemy, Pydantic, HTTP clients, `yfinance`, `datetime.now`-style system clock, `random`, `uuid` generation), shared kernel stdlib-only, and modules importing each other only through `application.api`. Pytest checks for what import-linter can't express: no cross-schema references in models and migrations, the shared-kernel allowlist (exactly Money, Currency, ISIN, SymbolId, DateRange, Clock + errors/rounding per ADR 0003), no `float` annotations in money types, and where feasible CQRS-lite (query side doesn't import repositories) and no public setters on aggregates. Each rule is its own test.
-- **N+1 detector (P2).** A SQLAlchemy `before_cursor_execute` listener normalises SQL to a query shape and fails a test when one shape runs more than 3 times in one request or use case. Always on in integration and e2e-backed backend tests.
+- **N+1 detector (P2).** A SQLAlchemy `before_cursor_execute` listener normalises SQL to a query shape and fails a test when one shape runs more than 3 times in one request or use case. Always on for every test-client HTTP request; use-case tests outside HTTP use `query_budget()`.
 - **Lazy loading (P2).** The 00a test proving lazy access raises stays and is counted as this guard's proof.
 - **Fake identifiers (Q4, W23).** A test scans fixtures, seeds and recorded responses for e-mail, IBAN and broker-account-number shapes, failing on any value not on a committed fake list.
 - **End-to-end.** Playwright, desktop viewport, one journey per file, serial. A smoke journey against the 00a shell ("Backend ready"). `make gate` brings up a throwaway Compose project (distinct name and ports via `ENV_FILE`), runs the journeys, tears it down. The three critical journeys come in 01, 08 and 10.
@@ -69,7 +69,7 @@ Grilled on 2026-11-22.
 ## Acceptance Criteria
 
 - [ ] The pre-commit hook runs ruff (lint + format), Prettier and gitleaks, and blocks a commit containing a planted secret.
-- [ ] `make check` runs format/lint checks, pyright strict, `tsc`, ESLint, all backend and frontend tests, architecture tests, the N+1 detector, the fake-identifier check, gitleaks and the codegen no-diff check, and exits non-zero naming the failing step.
+- [ ] `make check` runs format/lint checks, pyright strict, `tsc`, ESLint, all backend and frontend tests, architecture tests, the N+1 detector, the fake-identifier check, gitleaks over committed history (`make check`) and staged changes (pre-commit hook) and the codegen no-diff check, and exits non-zero naming the failing step.
 - [ ] `make gate` runs `make check`, then Playwright e2e against a throwaway Compose stack, collects coverage (no threshold), and writes `gate-report.md`.
 - [ ] import-linter and pytest architecture tests cover A2, A3, A6, A8, A9 and A10, plus A4/A5 where machine-checkable; each rule fails on a planted violation.
 - [ ] The N+1 detector fails a test running one query shape more than 3 times in a request or use case.

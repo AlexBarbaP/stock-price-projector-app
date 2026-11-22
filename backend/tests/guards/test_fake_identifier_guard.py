@@ -2,7 +2,14 @@
 
 from pathlib import Path
 
-from tests.guards.fake_identifiers import iban_is_valid, load_allowlist, scan_tree
+from tests.guards.fake_identifiers import (
+    INCLUDE_GLOBS,
+    REPO_ROOT,
+    _included_files,  # pyright: ignore[reportPrivateUsage]
+    iban_is_valid,
+    load_allowlist,
+    scan_tree,
+)
 
 # Planted values: not on the allowlist. The IBAN is a mod-97-valid, unpublished-looking one.
 PLANTED_EMAIL = "jan.devries@gmail.com"
@@ -55,5 +62,6 @@ def test_excluded_paths_are_not_scanned(tmp_path: Path):
 
 def test_real_tree_holds_only_fake_identifiers():
     assert load_allowlist()
+    assert _included_files(REPO_ROOT, INCLUDE_GLOBS), "scan covered no files"
     findings = scan_tree()
     assert not findings, "\n".join(str(f) for f in findings)

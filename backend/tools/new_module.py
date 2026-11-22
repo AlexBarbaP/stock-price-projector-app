@@ -59,7 +59,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.schema import SchemaItem
 
-from app.platform.settings import Settings
+from app.platform.settings import load_settings
 
 _database = importlib.import_module("app.{name}.adapters.outbound.database")
 SCHEMA = _database.SCHEMA
@@ -85,8 +85,7 @@ def _database_url() -> str:
     url = config.attributes.get("url")
     if url:
         return str(url)
-    # db_password is required and read from the environment, which pyright cannot see.
-    return Settings().sqlalchemy_url  # pyright: ignore[reportCallIssue]
+    return load_settings().sqlalchemy_url
 
 
 def _configure(**kwargs: Any) -> None:

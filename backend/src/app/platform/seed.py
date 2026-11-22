@@ -13,12 +13,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.platform.database import create_session_factory
 from app.platform.migrate import MODULES
-from app.platform.settings import Settings
+from app.platform.settings import load_settings
 
 
 async def run_seeds(url: str | None = None) -> None:
     # db_password is required and read from the environment, which pyright cannot see.
-    resolved = url or Settings().sqlalchemy_url  # pyright: ignore[reportCallIssue]
+    resolved = url or load_settings().sqlalchemy_url
     engine = create_async_engine(resolved)
     factory = create_session_factory(engine)
     try:

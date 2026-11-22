@@ -8,7 +8,7 @@ from app.platform.database import create_engine, create_session_factory
 from app.platform.logging import configure_logging
 from app.platform.middleware import CorrelationIdMiddleware
 from app.platform.problems import register_problem_handlers
-from app.platform.settings import Settings
+from app.platform.settings import Settings, load_settings
 from app.platform.system import health_router, system_router
 
 
@@ -20,7 +20,7 @@ def _operation_id(route: APIRoute) -> str:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     # db_password is required and read from the environment, which pyright cannot see.
-    settings = settings or Settings()  # pyright: ignore[reportCallIssue]
+    settings = settings or load_settings()
     configure_logging(settings.log_level)
     engine = create_engine(settings)
 

@@ -4,7 +4,14 @@ import tomllib
 from pathlib import Path
 
 from tests.architecture import rules
-from tests.architecture.contracts import build_config, render_toml, run_lint_imports
+from tests.architecture.contracts import (
+    EXTERNALS,
+    MODULES,
+    build_config,
+    build_contracts,
+    render_toml,
+    run_lint_imports,
+)
 
 BACKEND = Path(__file__).resolve().parents[2]
 ROOT = BACKEND / "src" / "app"
@@ -13,7 +20,8 @@ ROOT = BACKEND / "src" / "app"
 def test_import_linter_contracts_hold() -> None:
     result = run_lint_imports(BACKEND)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "11 kept, 0 broken" in result.stdout
+    expected = len(build_contracts("app", MODULES, EXTERNALS))
+    assert f"{expected} kept, 0 broken" in result.stdout
 
 
 def test_committed_contracts_match_generated() -> None:
@@ -62,3 +70,12 @@ def test_query_side_does_not_import_repositories() -> None:
 
 def test_no_public_setters_in_domain() -> None:
     assert rules.check_no_public_setters(ROOT) == []
+
+
+def test_ast_rule_scopes_are_not_empty() -> None:
+    """A rule that scans nothing passes vacuously; prove each scope sees real files."""
+    assert rules.domain_scope(ROOT)
+    assert list(rules._py(ROOT / "shared_kernel"))  # pyright: ignore[reportPrivateUsage]
+    for m in rules.modules(ROOT):
+        assert list(rules._py(m / "adapters" / "outbound")), m.name  # pyright: ignore[reportPrivateUsage]
+        assert list(rules._py(m / "migrations")), m.name  # pyright: ignore[reportPrivateUsage]

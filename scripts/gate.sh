@@ -7,18 +7,24 @@ ROOT=$PWD
 GATE_DIR="$ROOT/.gate"
 ENV_FILE="$GATE_DIR/gate.env"
 LOGS="$GATE_DIR/logs"
-WEB_PORT=18480
+# Overridable so the gate can run beside another stack on the same machine.
+WEB_PORT="${GATE_WEB_PORT:-18480}"
+API_PORT="${GATE_API_PORT:-18400}"
+DB_PORT="${GATE_DB_PORT:-15832}"
+PROJECT="${GATE_PROJECT:-projector-gate}"
+# Throwaway password, generated per run so no credential literal lives in the repo.
+DB_PASSWORD="$(openssl rand -hex 12)"
 
 rm -rf "$GATE_DIR"
 mkdir -p "$LOGS" "$GATE_DIR/backups"
 cat >"$ENV_FILE" <<ENV
-COMPOSE_PROJECT_NAME=projector-gate
+COMPOSE_PROJECT_NAME=$PROJECT
 DB_NAME=projector_gate
 DB_USER=projector
-DB_PASSWORD=gate-throwaway-local-only
-DB_PORT=15832
+DB_PASSWORD=$DB_PASSWORD
+DB_PORT=$DB_PORT
 DB_HOST=127.0.0.1
-API_PORT=18400
+API_PORT=$API_PORT
 WEB_PORT=$WEB_PORT
 BACKUP_DIR=$GATE_DIR/backups
 ENV
@@ -60,6 +66,8 @@ fi
 
 # 3. report
 sha=$(git rev-parse --short HEAD)
+# docs/ is excluded: the owner edits specs and backlog concurrently, which says nothing about
+# whether the code under test matches the commit.
 dirty=$(git status --porcelain -- . ':!docs' | grep -q . && echo " (+uncommitted changes)" || true)
 be_cov=$(grep -E '^TOTAL' "$LOGS/backend-tests.log" 2>/dev/null | awk '{print $NF}')
 fe_cov=$(python3 -c "import json;print(json.load(open('frontend/coverage/coverage-summary.json'))['total']['lines']['pct'])" 2>/dev/null)
@@ -77,7 +85,7 @@ e2e_summary=$(grep -E '^\s+[0-9]+ (passed|failed|skipped|flaky)' "$LOGS/e2e.log"
   echo
   echo "## Coverage (report only, no threshold)"
   echo
-  echo "- Backend branch coverage (pytest-cov TOTAL, statements+branches): ${be_cov:-n/a}"
+  echo "- Backend coverage (statements + branches): ${be_cov:-n/a}"
   echo "- Frontend line coverage: $([ -n "$fe_cov" ] && echo "$fe_cov%" || echo n/a)"
   echo
   echo "## Playwright"

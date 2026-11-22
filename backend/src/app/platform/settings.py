@@ -24,3 +24,9 @@ class Settings(BaseSettings):
             f"postgresql+asyncpg://{self.db_user}:{self.db_password}"
             f"@{self.db_host}:{self.db_port}/{self.db_name}"
         )
+
+
+def load_settings() -> Settings:
+    """Settings from the environment and `.env`; the one place that tolerates pyright's view."""
+    # db_password is required and read from the environment, which pyright cannot see.
+    return Settings()  # pyright: ignore[reportCallIssue]

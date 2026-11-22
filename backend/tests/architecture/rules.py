@@ -11,6 +11,7 @@ import ast
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 FORBIDDEN_DOMAIN_IMPORTS = (
     "fastapi",
@@ -159,7 +160,7 @@ def _exported(tree: ast.Module) -> set[str]:
         ):
             value: object = ast.literal_eval(node.value)
             if isinstance(value, (list, tuple)):
-                return {str(e) for e in value}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+                return {str(e) for e in cast("list[object] | tuple[object, ...]", value)}
     return set()
 
 

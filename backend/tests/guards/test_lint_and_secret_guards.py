@@ -3,12 +3,14 @@
 Each test plants a violation in a temp directory and expects the tool to refuse it.
 """
 
+import shlex
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 # A function with cyclomatic complexity 11 (one base path + ten branches), over the limit of 10.
 OVER_COMPLEX = (
@@ -83,4 +85,43 @@ def test_clean_directory_passes_gitleaks(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def _hook_command() -> list[str]:
+    """The gitleaks entry of the pre-commit hook, read from the config so the test cannot drift."""
+    config = yaml.safe_load((BACKEND.parent / ".pre-commit-config.yaml").read_text())
+    for repo in config["repos"]:
+        for hook in repo["hooks"]:
+            if hook["id"] == "gitleaks":
+                return shlex.split(hook["entry"])
+    raise AssertionError("no gitleaks hook in .pre-commit-config.yaml")
+
+
+def _staged_hook_run(tmp_path: Path, content: str) -> subprocess.CompletedProcess[str]:
+    def git(*args: str) -> None:
+        subprocess.run(  # noqa: S603 (fixed argv, no shell)
+            ["git", "-C", str(tmp_path), *args],  # noqa: S607
+            capture_output=True,
+            check=True,
+        )
+
+    git("init", "-q")
+    (tmp_path / "config.py").write_text(content)
+    git("add", "config.py")
+    return subprocess.run(  # noqa: S603 (argv from the committed hook config)
+        _hook_command(), cwd=tmp_path, capture_output=True, text=True, check=False
+    )
+
+
+@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="gitleaks binary not installed")
+def test_precommit_hook_command_blocks_staged_secret(tmp_path: Path) -> None:
+    fake_key = "AKIA" + "QYLPMST7XKRNZB3D"  # built at runtime, never a literal in the repo
+    result = _staged_hook_run(tmp_path, f'AWS_ACCESS_KEY_ID = "{fake_key}"\n')
+    assert result.returncode != 0, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(shutil.which("gitleaks") is None, reason="gitleaks binary not installed")
+def test_precommit_hook_command_passes_clean_staged_file(tmp_path: Path) -> None:
+    result = _staged_hook_run(tmp_path, 'GREETING = "hello"\n')
     assert result.returncode == 0, result.stdout + result.stderr

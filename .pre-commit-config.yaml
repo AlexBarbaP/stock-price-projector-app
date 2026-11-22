@@ -1,7 +1,7 @@
 # Fast, no-tests commit gate (spec 00b): ruff, Prettier, gitleaks. Install with `make hooks`.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.6  # keep equal to ruff==<ver> in backend/pyproject.toml
     hooks:
       - id: ruff-check
         args: [--fix]
