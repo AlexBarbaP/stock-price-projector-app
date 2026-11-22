@@ -1,0 +1,50 @@
+# Build workflow
+
+How a spec goes from an idea to code on `main` with agents doing the building. You decide what to build and answer the few questions agents may not decide; the rest runs by itself. Background: [ADR 0013](../adr/0013-project-skills-wrap-matt-pocock-skills.md) to [ADR 0017](../adr/0017-backlog-layout-and-run-state.md).
+
+## The commands
+
+Type these in a Claude Code session in the repository root.
+
+| Command | What happens |
+| --- | --- |
+| `/spec` | Claude interviews you ("grilling"), then writes `docs/specs/NN-name.md`. The spec's row in `docs/BACKLOG.md` becomes `grilled`. |
+| `/plan <spec-id>` | After you say "approved", Claude splits the spec into tasks and milestones and writes `docs/plans/<spec-id>-<name>/plan.md` plus one ticket per task. The row becomes `planned`. |
+| `/build <spec-id>` | Starts the build and keeps going until every task has landed, been parked or been dropped. It refuses to start unless the row is `planned` or `building`, the plan carries your approval line and, for specs after 00e, the Foundation specs are done. |
+| `/milestone <spec-id>` | Runs the full check and a fresh review at the end of a milestone. `/build` calls it for you. |
+| `/status [<spec-id>]` | Shows where things are. |
+
+## Approving
+
+After `/spec`, read the spec. Say "approved" in the session when you agree: Claude sets the row to `approved`. After `/plan`, read `plan.md` (the tasks, their order and the milestones) and say "approved" again: Claude writes `Approved by the owner on <date>.` at the top of the plan. `/build` will not start without that line.
+
+Spec and plan files reach `main` through a small docs task and the merge queue, like any other change; you never need to commit them yourself.
+
+## Who does what
+
+Agents are defined in `.claude/agents/`. The orchestrator (the session running `/build`) hands each task to an implementer, then a fresh reviewer, then a doc-writer, then commits and queues it. Complex tasks get the stronger model. A reviewer gets at most 2 rounds; after that the task becomes a hard stop. Roles are checked from the code they changed: an implementer that edits ADRs or manual pages, or a reviewer that edits anything, is sent back.
+
+## Hard stops
+
+Some changes agents may not decide alone. The build stops only that task (and tasks that depend on it); everything else keeps running and landing.
+
+- A migration that can lose or rewrite data (drop or rename a table or column, change a column type, `UPDATE`, `DELETE`, `TRUNCATE`).
+- A new dependency that neither the spec nor the technology-stack PRD names.
+- A new network host.
+- A question an agent raises itself, such as review findings still open after round 2.
+
+The question appears in the session and in `.backlog/<spec-id>/hard-stops/<task>-<n>.md` (no push or desktop notification). Answer it in the session; Claude records the answer in the decision log and the task continues. A stop you already answered is not raised again.
+
+## Reading status
+
+`/status` (or `python3 scripts/backlog_report.py status`) shows, per spec: progress per milestone, tasks in flight, parked tasks, open hard stops, leftovers (work found along the way that was not needed for the spec), and the last full check with its commit and whether that commit is still the tip of `main`. A task is `parked` after it failed the merge queue three times; its worktree is kept (see "Merge queue" in the [README](README.md)).
+
+Milestone reports and the end-of-spec report are in `.backlog/<spec-id>/reports/`. Leftovers marked for you are your backlog; small ones may be built automatically.
+
+## After a stop or sleep
+
+Run `/build <spec-id>` again. It reads the saved state, picks up the queue's results and restarts any agent that went silent for an hour.
+
+## When it is safe to push
+
+Agents never push. Push `main` yourself only after a milestone is closed: all its tasks landed (or parked or dropped), the full check (`make gate`) passed, and `/status` shows that check's commit is the current `main`. If `main` has moved since the last passing check, wait for the next milestone or run `make gate` yourself first.

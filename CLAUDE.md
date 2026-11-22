@@ -68,6 +68,10 @@ Gate tiers and omissions: ADR 0007.
 | `make queue` / `make queue-status` | Land ready merge-queue tickets one at a time (see "Merge queue"); last stdout line is a JSON summary; status shows tickets, parked tasks, the blocker and the lock holder (orchestrator only) | 00d ticket 02 (done) |
 | `make gate` | `make check` with coverage, then Playwright (`frontend/e2e/`) against a throwaway Compose project, teardown, writes `gate-report.md` (git-ignored) | 00b ticket 04 (done) |
 
+## Backlog scripts
+
+Stdlib Python 3.9, run with `python3`, no make target: `scripts/backlog.py` (plan parsing, run state, frontier, milestones), `scripts/backlog_check.py` (hard-stop and role checks on a task diff), `scripts/backlog_report.py` (leftovers, decisions, status, closing a spec). Run state is `.backlog/<spec-id>/`. Formats and rules: ADRs 0013 to 0017.
+
 ## Lint, types, hooks
 
 - Backend: `cd backend && uv run ruff check . ../.claude/hooks ../scripts && uv run ruff format . ../.claude/hooks ../scripts` (rules in `pyproject.toml`, complexity max 10) and `uv run pyright` (strict, src + tests + tools + `.claude/hooks` + `scripts`). The guard hooks and `scripts/*.py` run under the system `python3`: stdlib only, Python 3.9 compatible (their `ruff.toml` and pyright `executionEnvironments` check them as 3.9). Fix types; where a third-party lib or deliberate bad input forces an ignore, use a narrow `# pyright: ignore[rule]` with a reason.

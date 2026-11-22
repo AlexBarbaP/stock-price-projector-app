@@ -16,3 +16,8 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0010](0010-network-allowlist.md) | Network allowlist | accepted |
 | [0011](0011-worktree-stacks-and-port-slots.md) | Worktree stacks and port slots | accepted |
 | [0012](0012-merge-queue-steps-and-failure-handling.md) | Merge queue steps and failure handling | accepted |
+| [0013](0013-project-skills-wrap-matt-pocock-skills.md) | Project skills wrap Matt Pocock's skills for local files | accepted |
+| [0014](0014-plan-file-format.md) | Plan file format | accepted |
+| [0015](0015-orchestrator-roles-and-models.md) | Orchestrator roles and models | accepted |
+| [0016](0016-hard-stop-rules.md) | Hard-stop rules | accepted |
+| [0017](0017-backlog-layout-and-run-state.md) | `.backlog/` layout and run state | accepted |

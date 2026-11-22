@@ -23,3 +23,6 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `scripts/task_stack.py`, `make task-up` / `task-down` / `task-list` / `task-clean` | [README](README.md): "Task worktrees" section |
 | `scripts/merge_queue.py`, `make queue` / `queue-status`, `.backlog/landing.log`, `.backlog/parked/` | [README](README.md): "Merge queue" section |
 | `.claude/hooks/`, `.claude/settings.json` (agent guardrails) | [README](README.md): "Agent guardrails" section |
+| `.claude/skills/` (`/spec`, `/plan`, `/build`, `/milestone`, `/status`) | [build-workflow](build-workflow.md) |
+| `.claude/agents/` (implementer, reviewer, doc-writer, explorer, milestone-reviewer) | [build-workflow](build-workflow.md): "Who does what" section |
+| `scripts/backlog.py`, `scripts/backlog_check.py`, `scripts/backlog_report.py`, `.backlog/<spec-id>/` | [build-workflow](build-workflow.md): "Hard stops", "Reading status" sections |

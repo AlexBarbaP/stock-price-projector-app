@@ -4,7 +4,9 @@ The manual describes the app for its owner, page by page, in plain language. It 
 
 ## Pages
 
-None yet. Each page is `docs/manual/<topic>.md`, listed here when created.
+- [Build workflow](build-workflow.md): `/spec`, `/plan`, `/build`, `/milestone`, `/status`, approving, answering hard stops, when to push.
+
+Each page is `docs/manual/<topic>.md`, listed here when created.
 
 ## Rules
 

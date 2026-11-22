@@ -1,0 +1,25 @@
+# 0013. Project skills wrap Matt Pocock's skills for local files
+
+- **Status:** accepted
+- **Date:** 2026-11-22
+
+## Context
+
+The owner's workflow is grill, spec, plan, build, test, review with Matt Pocock's skills. Those skills assume a hosted tracker, an integration branch and pull requests. This project has local files only ([docs/agents/issue-tracker.md](../agents/issue-tracker.md)), never pushes, and its guards forbid any commit on `main` ([ADR 0009](0009-agent-guardrails.md)); `main` moves only through the merge queue ([ADR 0012](0012-merge-queue-steps-and-failure-handling.md)). Spec 00e, Grill Decisions 10 and 12.
+
+## Decision
+
+Five project skills live in `.claude/skills/`: `spec`, `plan`, `build`, `milestone`, `status`. Each names the Matt Pocock skill it wraps, tells the agent to call that skill through the Skill tool, then lists only the changes for this repo (local files, the queue, role agents, no integration branch or PR). The plugin is not pinned: the project skills follow it as it updates, and the naming makes a breaking update easy to find.
+
+The orchestrator never commits on `main`, so tracked files change only through tasks:
+
+- `/spec` and `/plan` write in one docs task `<spec>-00-docs`, a worktree made with `make task-up`. It stays open from `/spec` to the end of `/plan`, then is committed, `make ready` and `make queue` run once.
+- Run-time additions (fix-forward tasks, cleanup tasks, decisions, the `done` status) are kept in `.backlog/<spec>/` and committed by the closing task `<spec>-99-close` ([ADR 0017](0017-backlog-layout-and-run-state.md)).
+
+`docs/BACKLOG.md` statuses go `grilled` (`/spec`) -> `approved` (the owner says so) -> `planned` (docs task) -> `done` (closing task). `building` is shown live from run state, never committed.
+
+## Consequences
+
+- Nothing on `main` changes outside the queue, so the git guard needs no exception for the orchestrator.
+- A plugin update can change a wrapped skill; fix the wrapper then. Tests do not check prompt wording.
+- Two extra task ids per spec (`00`, `99`) are reserved, so a plan never uses them.
