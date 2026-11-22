@@ -113,9 +113,28 @@ Git rules (`git_guard.py`; every denial names its rule): no `git push` in any fo
 
 Conventional commits: `type(scope): summary`, for example `feat(portfolio): record a sale`. Types: feat, fix, docs, refactor, test, chore, build. Say why in the body when it is not obvious. No hook enforces this.
 
+## Agent skills
+
+Matt Pocock's skills read these files (written as `/setup-matt-pocock-skills` would for a local tracker):
+
+- Issue tracker: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) (local files, no PRs)
+- Triage labels: [docs/agents/triage-labels.md](docs/agents/triage-labels.md)
+- Domain docs: [docs/agents/domain.md](docs/agents/domain.md)
+
+## Workflow
+
+`/spec` (grill, write the spec; row `grilled`) -> owner says "approved" -> `/plan` (plan folder; row `planned`) -> `/build` (orchestrator; role agents implementer, reviewer, doc-writer; `make ready`, `make queue`) -> `/milestone` at each milestone end -> end-of-spec report and `retro`. `/status` shows where things are. The skills wrap Matt Pocock's and live in `.claude/skills/`.
+
+- Conventional commits; glossary terms; never push; the orchestrator never commits on `main` (spec and plan files go through the docs task `<spec>-00-docs`, run-time additions through the closing task `<spec>-99-close`).
+- Scope rule: work found along the way becomes a task only if the acceptance criteria need it; otherwise `python3 scripts/backlog_report.py leftover ...`.
+- An agent that answers a question itself records it: `python3 scripts/backlog_report.py decision ...`. A decision worth an ADR also gets one.
+- Hard stops (destructive migration, unlisted dependency or host) hold only that task and its dependents; the question goes to `.backlog/<spec-id>/hard-stops/` and the terminal. No push or macOS notifications.
+- Models: orchestrator and reviewers Opus; implementer Sonnet (Opus for `complex` tasks); doc-writer Sonnet; explorer Haiku.
+
 ## Where things live
 
-- Specs: `docs/specs/NN-name.md`. Plans and tickets: `docs/plans/<spec>/issues/NN-name.md`. Status and readiness: `docs/BACKLOG.md`.
+- Specs: `docs/specs/NN-name.md`. Plans: folder `docs/plans/<spec-id>-<name>/` with `plan.md` and `issues/NN-slug.md` tickets. Status and readiness: `docs/BACKLOG.md`. Run state (git-ignored): `.backlog/<spec-id>/`.
+- Skills in `.claude/skills/`, role agents in `.claude/agents/`, tracker config in `docs/agents/`.
 - Do not restructure existing specs, PRDs or the backlog unless the task is to edit them.
 - User-facing changes update `docs/manual/` and its `code-area-map.md`.
 
