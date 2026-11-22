@@ -30,7 +30,7 @@ Domain types, methods and tests use the terms in `docs/GLOSSARY.md` as written. 
 
 - Money is `Decimal` amount + `Currency` (ISO 4217). Never `float` where money is stored, summed or compared. Quantities and FX rates are `Decimal`.
 - Model maths may use floats internally. Convert to `Decimal` once, at the use-case boundary.
-- Rounding (to be written as an ADR in ticket 03): money 2 dp, prices 4 dp, share quantities up to 6 dp, `ROUND_HALF_EVEN` only at the boundary when stored or shown.
+- Rounding (ADR 0004, `app.shared_kernel.rounding`): money 2 dp, prices 4 dp, share quantities up to 6 dp, `ROUND_HALF_EVEN` only at the boundary when stored or shown.
 - Time comes from the Clock port, IDs from the ID generator port (UUIDv7, application-level, not shared kernel). Never call `datetime.now()` or `uuid` in the domain.
 
 ## API conventions

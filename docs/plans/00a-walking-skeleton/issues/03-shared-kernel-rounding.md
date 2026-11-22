@@ -6,11 +6,11 @@
 
 **Blocked by:** 01 (built after 02 in the supervised sequence)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Money (Decimal amount + Currency), Currency (ISO 4217), ISIN (format + check digit), SymbolId, DateRange (start ≤ end), Clock port — immutable, validating on construction; no binary floats in money types
-- [ ] Money addition/comparison exact; mixed currencies refused
-- [ ] Rounding helpers: money 2 dp, prices 4 dp, quantities up to 6 dp, ROUND_HALF_EVEN at the boundary
-- [ ] ID generator as an application-level port (not shared kernel) producing UUIDv7
-- [ ] Unit + Hypothesis property tests with independently derived expected values (e.g. real ISINs)
-- [ ] ADRs: shared kernel contents; rounding policy
+- [x] Money (Decimal amount + Currency), Currency (ISO 4217), ISIN (format + check digit), SymbolId, DateRange (start ≤ end), Clock port — immutable, validating on construction; no binary floats in money types
+- [x] Money addition/comparison exact; mixed currencies refused
+- [x] Rounding helpers: money 2 dp, prices 4 dp, quantities up to 6 dp, ROUND_HALF_EVEN at the boundary
+- [x] ID generator as an application-level port (not shared kernel) producing UUIDv7
+- [x] Unit + Hypothesis property tests with independently derived expected values (e.g. real ISINs)
+- [x] ADRs: shared kernel contents; rounding policy
