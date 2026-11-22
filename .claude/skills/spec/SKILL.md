@@ -3,7 +3,7 @@ name: spec
 description: Grill the owner and write a spec for the local-files flow. Use when the owner wants to spec a feature or backlog item (`/spec <spec-id>`).
 ---
 
-Wraps the Matt Pocock skills `grill-with-docs` then `to-spec`, in that order. Both block model invocation: read each SKILL.md from the plugin (glob `~/.claude/plugins/**/mattpocock*/**/skills/engineering/<name>/SKILL.md`, or `~/.claude/plugins/marketplaces/mattpocock/skills/engineering/<name>/SKILL.md`) and follow it inline. For the grill you may instead call the invocable `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling` through the Skill tool.
+Wraps the Matt Pocock skills `grill-with-docs` then `to-spec`, in that order. Both block model invocation: read each SKILL.md from the plugin (glob `~/.claude/plugins/cache/mattpocock/mattpocock-skills/*/skills/engineering/<name>/SKILL.md`, newest version, or the fallback `~/.claude/plugins/marketplaces/mattpocock/skills/engineering/<name>/SKILL.md`) and follow it inline. For the grill you may instead call the invocable `mattpocock-skills:grilling` and `mattpocock-skills:domain-modeling` through the Skill tool.
 
 What differs here:
 
