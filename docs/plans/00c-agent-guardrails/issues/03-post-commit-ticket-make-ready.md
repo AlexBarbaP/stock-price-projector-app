@@ -6,11 +6,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `make hooks` installs pre-commit + post-commit for the clone and all its worktrees (shared hooks path / pre-commit `--hook-type post-commit`)
-- [ ] Ticket fields: task id, spec id, branch, worktree path, head SHA, ready, timestamp, attempt count; task/spec ids derived from the branch naming convention (document it)
-- [ ] No ticket for commits on `main`; a new commit replaces the ticket and resets ready to false
-- [ ] `make ready` sets `ready: true` only if the ticket's head equals the current HEAD
-- [ ] ADR: merge-queue ticket format (shared with 00d)
-- [ ] Tests in a throwaway repo cover all of the above
+- [x] `make hooks` installs pre-commit + post-commit for the clone and all its worktrees (shared hooks path / pre-commit `--hook-type post-commit`)
+- [x] Ticket fields: task id, spec id, branch, worktree path, head SHA, ready, timestamp, attempt count; task/spec ids derived from the branch naming convention (document it)
+- [x] No ticket for commits on `main`; a new commit replaces the ticket and resets ready to false
+- [x] `make ready` sets `ready: true` only if the ticket's head equals the current HEAD
+- [x] ADR: merge-queue ticket format (shared with 00d)
+- [x] Tests in a throwaway repo cover all of the above

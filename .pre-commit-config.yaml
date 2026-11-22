@@ -1,4 +1,6 @@
 # Fast, no-tests commit gate (spec 00b): ruff, Prettier, gitleaks. Install with `make hooks`.
+# Also installs the post-commit hook that writes the merge-queue ticket (spec 00c).
+default_install_hook_types: [pre-commit, post-commit]
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6  # keep equal to ruff==<ver> in backend/pyproject.toml
@@ -21,3 +23,11 @@ repos:
         language: system
         pass_filenames: false
         entry: gitleaks git --pre-commit --staged --redact --no-banner
+      - id: queue-ticket
+        name: merge-queue ticket
+        language: system
+        stages: [post-commit]
+        always_run: true
+        pass_filenames: false
+        verbose: true
+        entry: python3 scripts/queue_ticket.py write

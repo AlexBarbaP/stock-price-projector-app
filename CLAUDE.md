@@ -60,7 +60,8 @@ Gate tiers and omissions: ADR 0007.
 | `make db-backup` / `make db-restore FILE=...` | Compressed `pg_dump -Fc` to `BACKUP_DIR`; restore with `pg_restore --clean` | 00a ticket 06 (done) |
 | `make lint` | ruff check + format check, ESLint, Prettier check | 00b ticket 01 (done) |
 | `make typecheck` | pyright strict (backend), `tsc` (frontend) | 00b ticket 01 (done) |
-| `make hooks` | Install the pre-commit hook (ruff, Prettier, gitleaks); needs `brew install gitleaks` | 00b ticket 01 (done) |
+| `make hooks` | Install the pre-commit and post-commit hooks (ruff, Prettier, gitleaks; merge-queue ticket), shared by all worktrees; needs `brew install gitleaks` | 00b ticket 01, 00c ticket 03 (done) |
+| `make ready` | Mark this task branch's merge-queue ticket `ready: true`; refuses unless the ticket's head is the current HEAD. Last step of every task | 00c ticket 03 (done) |
 | `make check` | Fast gate per task: lint, types, all tests, gitleaks, codegen no-diff; names the failing step. No `.env` or stack needed | 00b ticket 04 (done) |
 | `make merge-ff BRANCH=<name>` | Fast-forward `main` to the branch tip; refuses non-fast-forwards; never touches uncommitted work outside a checkout of `main`. The only allowed way to move `main` (orchestrator only) | 00c ticket 02 (done) |
 | `make gate` | `make check` with coverage, then Playwright (`frontend/e2e/`) against a throwaway Compose project, teardown, writes `gate-report.md` (git-ignored) | 00b ticket 04 (done) |
@@ -70,6 +71,7 @@ Gate tiers and omissions: ADR 0007.
 - Backend: `cd backend && uv run ruff check . && uv run ruff format .` (rules in `pyproject.toml`, complexity max 10) and `uv run pyright` (strict, src + tests + tools). Fix types; where a third-party lib or deliberate bad input forces an ignore, use a narrow `# pyright: ignore[rule]` with a reason.
 - Frontend: `pnpm --dir frontend run lint | format | format:check | typecheck`. The generated client is excluded.
 - `make hooks` installs the git pre-commit hook (`.pre-commit-config.yaml`; `pre-commit` is a backend uv dev dependency). Fix hook failures; never `--no-verify`.
+- Task branches are named `task/<spec-id>-<NN>-<slug>` (for example `task/00c-03-ticket-hook`). Every commit on one writes or replaces a merge-queue ticket in the main repo's `.backlog/queue/<spec-id>-<NN>.json` (`ready: false`); finish a task with `make ready`. Format: [ADR 0008](docs/adr/0008-merge-queue-ticket-format.md). `main` and other branches write no ticket.
 
 ## Versions and config
 

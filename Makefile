@@ -1,4 +1,4 @@
-.PHONY: check gate merge-ff lint typecheck hooks test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
+.PHONY: check gate merge-ff lint typecheck hooks ready test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
 
 # Env file for Compose and the db targets. Override: make up ENV_FILE=/path/to/file
 ENV_FILE ?= .env
@@ -36,10 +36,14 @@ typecheck:
 	cd backend && uv run pyright
 	pnpm --dir frontend run typecheck
 
-# Install the git pre-commit hook (ruff, Prettier, gitleaks). Needs gitleaks: brew install gitleaks
+# Install the git pre-commit and post-commit hooks (ruff, Prettier, gitleaks; merge-queue ticket). Hooks live in the common .git/hooks, so linked worktrees share them. Needs gitleaks: brew install gitleaks
 hooks:
 	@command -v gitleaks >/dev/null || { echo "gitleaks not found: brew install gitleaks"; exit 1; }
 	cd backend && uv run pre-commit install --config ../.pre-commit-config.yaml
+
+# Mark this task branch's merge-queue ticket ready; only valid when the ticket's head is the current HEAD (commit first).
+ready:
+	@python3 scripts/queue_ticket.py ready
 
 # Export openapi.json from the backend, then regenerate the TS client from it.
 codegen:
