@@ -22,12 +22,14 @@ def make_client(settings: Settings) -> AsyncClient:
 
 @pytest.fixture
 async def client(postgres_url):
-    async with make_client(Settings(database_url=postgres_url)) as c:
+    async with make_client(Settings(db_password="test", database_url=postgres_url)) as c:
         yield c
 
 
 @pytest.fixture
 async def broken_db_client():
     url = "postgresql+asyncpg://nobody:nopass@127.0.0.1:1/none"
-    async with make_client(Settings(database_url=url, db_ready_timeout_seconds=1.0)) as c:
+    async with make_client(
+        Settings(db_password="test", database_url=url, db_ready_timeout_seconds=1.0)
+    ) as c:
         yield c

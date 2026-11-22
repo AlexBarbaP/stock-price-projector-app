@@ -19,4 +19,4 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | Baseline comparison, longevity projection | TBD by spec 11 |
 | Daily job and alerts | TBD by spec 12 |
 | Deployment and hardening | TBD by spec 99 |
-| `make` targets, backups, running the stack | TBD by spec 00a (ticket 06) |
+| `make` targets, backups, running the stack | [README](README.md): "Running the app" and "Backups" sections |

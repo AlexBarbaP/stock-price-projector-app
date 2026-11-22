@@ -62,7 +62,9 @@ async def test_method_not_allowed_problem(client):
 async def test_validation_problem():
     from fastapi import APIRouter
 
-    app = create_app(Settings(database_url="postgresql+asyncpg://x:y@127.0.0.1:1/z"))
+    app = create_app(
+        Settings(db_password="test", database_url="postgresql+asyncpg://x:y@127.0.0.1:1/z")
+    )
     router = APIRouter()
 
     @router.get("/api/v1/_probe")
@@ -80,7 +82,9 @@ async def test_validation_problem():
 
 
 async def test_unhandled_exception_hides_internals():
-    app: FastAPI = create_app(Settings(database_url="postgresql+asyncpg://x:y@127.0.0.1:1/z"))
+    app: FastAPI = create_app(
+        Settings(db_password="test", database_url="postgresql+asyncpg://x:y@127.0.0.1:1/z")
+    )
 
     @app.get("/api/v1/_boom")
     async def boom() -> None:

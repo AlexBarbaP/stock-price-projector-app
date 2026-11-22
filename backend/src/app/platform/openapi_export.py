@@ -11,7 +11,9 @@ from app.platform.app_factory import create_app
 from app.platform.settings import Settings
 
 # The schema never touches the database; the engine is lazy and never connects here.
-_OFFLINE_SETTINGS = Settings(database_url="postgresql+asyncpg://export:export@127.0.0.1:1/export")
+_OFFLINE_SETTINGS = Settings(
+    database_url="postgresql+asyncpg://export:export@127.0.0.1:1/export", db_password="offline"
+)
 
 
 def render_openapi() -> str:

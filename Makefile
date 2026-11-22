@@ -21,10 +21,10 @@ codegen-check: codegen
 	@git ls-files --others --exclude-standard -- openapi.json frontend/src/api/generated | grep . && { echo "untracked codegen output"; exit 1; } || true
 
 api:
-	cd backend && uv run uvicorn app.main:app --reload --port $${API_PORT:-8000}
+	$(LOAD_ENV) cd backend && uv run uvicorn app.main:app --no-access-log --reload --port $${API_PORT:-8000}
 
-# Load .env (if present) so DB_* settings reach the backend.
-LOAD_ENV = set -a; if [ -f .env ]; then . ./.env; fi; set +a;
+# Load $(ENV_FILE) (if present) so DB_* settings reach the backend.
+LOAD_ENV = set -a; if [ -f "$(abspath $(ENV_FILE))" ]; then . "$(abspath $(ENV_FILE))"; fi; set +a;
 
 db-migrate:
 	$(LOAD_ENV) cd backend && uv run python -m app.platform.migrate
@@ -47,7 +47,7 @@ dev:
 	$(COMPOSE) up -d --wait db
 	@set -e; set -a; . "$(abspath $(ENV_FILE))"; set +a; \
 	( cd backend && uv run python -m app.platform.migrate ); \
-	( cd backend && exec uv run uvicorn app.main:app --reload --port $$API_PORT ) & api=$$!; \
+	( cd backend && exec uv run uvicorn app.main:app --no-access-log --reload --port $$API_PORT ) & api=$$!; \
 	trap 'kill $$api 2>/dev/null || true' EXIT INT TERM; \
 	pnpm --dir frontend run dev --host 127.0.0.1
 

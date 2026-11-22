@@ -7,6 +7,7 @@ Personal web app that plans ETF sales for withdrawals. One user, runs on the own
 - `backend/`: FastAPI + Pydantic v2, Python 3.14, uv. A modular monolith (ADR 0001).
   - One module per bounded context, named exactly: `identity`, `marketdata`, `portfolio`, `taxation`, `valuation`, `withdrawal`, `notifications`.
   - Each module has `domain/`, `application/` (use cases, ports, published interface) and `adapters/` (inbound: HTTP, scheduler, CLI; outbound: database, APIs, CSV).
+  - Cross-cutting application ports (e.g. `IdGenerator`) live in `backend/src/app/ports/`, not in the kernel or `platform`; their adapters live in `app/platform/`.
   - Shared kernel: only Money, Currency, ISIN, SymbolId, DateRange and the Clock port. Anything else needs an ADR.
   - Modules are generated from one module template; do not hand-build a module.
 - `frontend/`: Vite + React + TypeScript strict, TanStack Router (code-based routes) and Query, Tailwind v4, shadcn/ui. pnpm. Generated API client in `src/api/generated/` (never edit; ADR 0006). Tests: Vitest + Testing Library (`make test-frontend`). Dev server proxies `/api` to `API_PORT`.

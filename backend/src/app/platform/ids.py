@@ -1,12 +1,11 @@
-"""ID generator port (application-level, deliberately not in the shared kernel) and adapters."""
+"""ID generator adapters. The port is `app.ports.ids.IdGenerator`."""
 
 import uuid
-from typing import Protocol
 from uuid import UUID
 
+from app.ports.ids import IdGenerator
 
-class IdGenerator(Protocol):
-    def new_id(self) -> UUID: ...
+__all__ = ["IdGenerator", "SequentialIdGenerator", "Uuid7Generator"]
 
 
 class Uuid7Generator:

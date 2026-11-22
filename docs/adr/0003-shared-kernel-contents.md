@@ -15,7 +15,7 @@ All types are frozen, slotted dataclasses that validate in `__post_init__` and r
 
 **SymbolId** wraps a UUID. A Symbol is an exchange listing (ISIN + exchange + ticker, see glossary), and those attributes can change or be corrected (ticker renames, exchange changes), so the identity other aggregates reference must not be derived from them (aggregates reference each other by ID only). The attributes live in the marketdata module; the kernel only carries the opaque, validated identifier.
 
-The **ID generator** is an application-level port (`app.platform.ids.IdGenerator`), not part of the kernel; its production adapter produces UUIDv7 via the stdlib `uuid.uuid7()`, with a deterministic sequential fake for tests. The Clock port lives in the kernel; its system and fixed adapters are in `app.platform.clock`.
+The **ID generator** is an application-level port (`app.ports.ids.IdGenerator`, in the cross-cutting application ports package `app/ports/`, outside infrastructure and not part of the kernel; adapters live in `app.platform.ids`); its production adapter produces UUIDv7 via the stdlib `uuid.uuid7()`, with a deterministic sequential fake for tests. The Clock port lives in the kernel; its system and fixed adapters are in `app.platform.clock`.
 
 ## Consequences
 

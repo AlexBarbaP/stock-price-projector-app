@@ -14,7 +14,15 @@ from typing import Any
 import structlog
 
 REDACTED = "[REDACTED]"
-SECRET_KEY_PARTS = ("password", "token", "secret", "authorization", "cookie")
+SECRET_KEY_PARTS = (
+    "password",
+    "token",
+    "secret",
+    "authorization",
+    "cookie",
+    "session",
+    "hash",
+)
 
 
 def _is_secret(key: str) -> bool:
@@ -35,18 +43,40 @@ def redact_processor(_logger: Any, _method: str, event_dict: dict[str, Any]) -> 
 
 
 def configure_logging(level: str = "INFO") -> None:
+    shared: list[Any] = [
+        structlog.contextvars.merge_contextvars,
+        structlog.processors.add_log_level,
+        structlog.processors.TimeStamper(fmt="iso", utc=True),
+        structlog.processors.format_exc_info,
+        redact_processor,
+    ]
     structlog.configure(
-        processors=[
-            structlog.contextvars.merge_contextvars,
-            structlog.processors.add_log_level,
-            structlog.processors.TimeStamper(fmt="iso", utc=True),
-            structlog.processors.format_exc_info,
-            redact_processor,
-            structlog.processors.JSONRenderer(),
-        ],
+        processors=[*shared, structlog.processors.JSONRenderer()],
         wrapper_class=structlog.make_filtering_bound_logger(logging.getLevelName(level)),
         logger_factory=structlog.PrintLoggerFactory(file=None),
         cache_logger_on_first_use=False,
     )
-    # Route stdlib logs (uvicorn) through the same stdout stream.
-    logging.basicConfig(stream=sys.stdout, level=level, format="%(message)s", force=True)
+    # Route stdlib logs (uvicorn, libraries) through structlog so every line is JSON
+    # carrying the bound correlation ID. Uvicorn's own access log is disabled at the
+    # command line (--no-access-log); the middleware's `request` line replaces it.
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(
+        structlog.stdlib.ProcessorFormatter(
+            processors=[
+                structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+                structlog.processors.JSONRenderer(),
+            ],
+            foreign_pre_chain=[structlog.stdlib.add_logger_name, *shared],
+        )
+    )
+    root = logging.getLogger()
+    root.handlers[:] = [handler]
+    root.setLevel(level)
+    for name in ("uvicorn", "uvicorn.error"):
+        lg = logging.getLogger(name)
+        lg.handlers[:] = []
+        lg.propagate = True
+    # The `request` line replaces uvicorn's access log (which carries query strings).
+    access = logging.getLogger("uvicorn.access")
+    access.handlers[:] = []
+    access.propagate = False

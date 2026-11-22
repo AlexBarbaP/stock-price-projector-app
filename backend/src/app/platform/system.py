@@ -1,8 +1,9 @@
 """Health probes and the system-status resource."""
 
-from typing import Literal
+from collections.abc import Awaitable, Callable
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 
 from app.platform.database import database_is_ready
@@ -16,10 +17,21 @@ class SystemStatus(BaseModel):
     database: Literal["ready", "unavailable"]
 
 
-async def _db_ready(request: Request) -> bool:
-    return await database_is_ready(
-        request.app.state.engine, request.app.state.settings.db_ready_timeout_seconds
-    )
+ReadinessChecker = Callable[[], Awaitable[bool]]
+
+
+def get_readiness_checker(request: Request) -> ReadinessChecker:
+    """Dependency: a zero-arg async callable that reports whether the database is ready."""
+    engine = request.app.state.engine
+    timeout = request.app.state.settings.db_ready_timeout_seconds
+
+    async def check() -> bool:
+        return await database_is_ready(engine, timeout)
+
+    return check
+
+
+Readiness = Annotated[ReadinessChecker, Depends(get_readiness_checker)]
 
 
 @health_router.get("/health/live")
@@ -28,14 +40,14 @@ async def live() -> dict[str, str]:
 
 
 @health_router.get("/health/ready")
-async def ready(request: Request, response: Response) -> dict[str, str]:
-    if await _db_ready(request):
+async def ready(check: Readiness, response: Response) -> dict[str, str]:
+    if await check():
         return {"status": "ready"}
     response.status_code = 503
     return {"status": "unavailable"}
 
 
 @system_router.get("/status")
-async def get_system_status(request: Request) -> SystemStatus:
-    ok = await _db_ready(request)
+async def get_system_status(check: Readiness) -> SystemStatus:
+    ok = await check()
     return SystemStatus(status="ok", database="ready" if ok else "unavailable")

@@ -5,6 +5,7 @@ import pytest
 
 from app.platform.clock import FixedClock, SystemClock
 from app.platform.ids import SequentialIdGenerator, Uuid7Generator
+from app.ports.ids import IdGenerator
 
 
 def test_uuid7_generator_yields_version_7_unique_time_ordered_ids():
@@ -40,3 +41,8 @@ def test_fixed_clock_returns_fixed_instant_and_can_advance():
 def test_fixed_clock_rejects_naive_datetime():
     with pytest.raises(ValueError):
         FixedClock(datetime(2024, 1, 1))
+
+
+def test_adapters_satisfy_the_id_generator_port():
+    gens: list[IdGenerator] = [Uuid7Generator(), SequentialIdGenerator()]
+    assert all(isinstance(g.new_id(), UUID) for g in gens)
