@@ -17,7 +17,7 @@ from app.shared_kernel import rounding
         ("1.006", "1.01"),
     ],
 )
-def test_money_rounds_half_even_to_two_dp(raw, expected):
+def test_money_rounds_half_even_to_two_dp(raw: str, expected: str):
     assert rounding.round_money(Decimal(raw)) == Decimal(expected)
     assert rounding.round_money(Decimal(raw)).as_tuple().exponent == -2
 
@@ -26,7 +26,7 @@ def test_money_rounds_half_even_to_two_dp(raw, expected):
     ("raw", "expected"),
     [("1.23455", "1.2346"), ("1.23445", "1.2344"), ("10", "10.0000")],
 )
-def test_price_rounds_half_even_to_four_dp(raw, expected):
+def test_price_rounds_half_even_to_four_dp(raw: str, expected: str):
     assert rounding.round_price(Decimal(raw)) == Decimal(expected)
     assert str(rounding.round_price(Decimal(raw))) == expected
 
@@ -35,7 +35,7 @@ def test_price_rounds_half_even_to_four_dp(raw, expected):
     ("raw", "expected"),
     [("1.2345675", "1.234568"), ("1.2345665", "1.234566"), ("3", "3.000000")],
 )
-def test_quantity_rounds_half_even_to_six_dp(raw, expected):
+def test_quantity_rounds_half_even_to_six_dp(raw: str, expected: str):
     assert str(rounding.round_quantity(Decimal(raw))) == expected
 
 
@@ -55,7 +55,7 @@ def test_from_model_float_then_round_money():
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
-def test_from_model_float_rejects_non_finite(bad):
+def test_from_model_float_rejects_non_finite(bad: float):
     with pytest.raises(ValueError):
         rounding.from_model_float(bad)
 

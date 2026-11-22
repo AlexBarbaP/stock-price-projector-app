@@ -173,7 +173,8 @@ class Currency:
     code: str
 
     def __post_init__(self) -> None:
-        if not isinstance(self.code, str) or self.code not in ACTIVE_CODES:
+        # Runtime guard for callers that bypass the type hints.
+        if not isinstance(self.code, str) or self.code not in ACTIVE_CODES:  # pyright: ignore[reportUnnecessaryIsInstance]
             raise InvalidValueError(f"not an active ISO 4217 currency code: {self.code!r}")
 
     def __str__(self) -> str:

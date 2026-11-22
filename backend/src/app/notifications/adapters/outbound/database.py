@@ -1,6 +1,7 @@
-"""Declarative base for the notifications module: every table lives in the `notifications` schema."""
+"""Declarative base for the notifications module: all tables live in the `notifications` schema."""
 
-from app.platform.persistence import module_base, relationship  # noqa: F401
+from app.platform.persistence import module_base
+from app.platform.persistence import relationship as relationship
 
 SCHEMA = "notifications"
 Base = module_base(SCHEMA)

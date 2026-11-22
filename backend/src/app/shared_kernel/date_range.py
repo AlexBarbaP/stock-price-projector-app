@@ -13,7 +13,8 @@ class DateRange:
 
     def __post_init__(self) -> None:
         for d in (self.start, self.end):
-            if not isinstance(d, date) or isinstance(d, datetime):
+            # Runtime guard for callers that bypass the type hints.
+            if not isinstance(d, date) or isinstance(d, datetime):  # pyright: ignore[reportUnnecessaryIsInstance]
                 raise InvalidValueError("DateRange bounds must be dates")
         if self.start > self.end:
             raise InvalidValueError(f"start {self.start} is after end {self.end}")

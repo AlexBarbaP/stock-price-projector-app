@@ -32,7 +32,8 @@ class Money:
     currency: Currency
 
     def __post_init__(self) -> None:
-        if not isinstance(self.currency, Currency):
+        # Runtime guard for callers that bypass the type hints.
+        if not isinstance(self.currency, Currency):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError("currency must be a Currency")
         object.__setattr__(self, "amount", _to_decimal(self.amount))
 

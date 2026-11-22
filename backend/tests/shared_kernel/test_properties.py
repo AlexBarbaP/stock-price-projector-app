@@ -14,7 +14,7 @@ currencies = st.sampled_from([EUR, USD, GBP])
 
 
 @given(amounts, amounts, amounts)
-def test_addition_associative_commutative_exact(a, b, c):
+def test_addition_associative_commutative_exact(a: Decimal, b: Decimal, c: Decimal) -> None:
     x, y, z = (Money(v, EUR) for v in (a, b, c))
     assert x + y == y + x
     assert (x + y) + z == x + (y + z)
@@ -22,23 +22,23 @@ def test_addition_associative_commutative_exact(a, b, c):
 
 
 @given(amounts, amounts)
-def test_add_then_subtract_roundtrips(a, b):
+def test_add_then_subtract_roundtrips(a: Decimal, b: Decimal) -> None:
     x, y = Money(a, EUR), Money(b, EUR)
     assert x + y - y == x
 
 
 @given(amounts, amounts, currencies, currencies)
-def test_mixed_currency_always_raises(a, b, c1, c2):
+def test_mixed_currency_always_raises(a: Decimal, b: Decimal, c1: Currency, c2: Currency) -> None:
     if c1 == c2:
         return
     with pytest.raises(CurrencyMismatchError):
-        Money(a, c1) + Money(b, c2)
+        _ = Money(a, c1) + Money(b, c2)
     with pytest.raises(CurrencyMismatchError):
-        Money(a, c1) - Money(b, c2)
+        _ = Money(a, c1) - Money(b, c2)
 
 
 @given(st.dates(), st.dates())
-def test_date_range_never_has_start_after_end(a, b):
+def test_date_range_never_has_start_after_end(a: date, b: date) -> None:
     try:
         r = DateRange(a, b)
     except InvalidValueError:
@@ -49,7 +49,7 @@ def test_date_range_never_has_start_after_end(a, b):
 
 
 @given(st.dates(max_value=date(9990, 1, 1)), st.integers(min_value=0, max_value=3000))
-def test_date_range_contains_matches_bounds(start, length):
+def test_date_range_contains_matches_bounds(start: date, length: int) -> None:
     r = DateRange(start, start + timedelta(days=length))
     assert r.contains(start) and r.contains(r.end)
     assert not r.contains(start - timedelta(days=1))
@@ -59,7 +59,7 @@ VALID = ["IE00B4L5Y983", "US0378331005", "IE00BK5BQT80", "DE000BAY0017", "GB0002
 
 
 @given(st.sampled_from(VALID), st.integers(min_value=1, max_value=9))
-def test_isin_wrong_check_digit_always_fails(isin, shift):
+def test_isin_wrong_check_digit_always_fails(isin: str, shift: int) -> None:
     wrong = (int(isin[-1]) + shift) % 10
     with pytest.raises(InvalidValueError):
         ISIN(isin[:-1] + str(wrong))

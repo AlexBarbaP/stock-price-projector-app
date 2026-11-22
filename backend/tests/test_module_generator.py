@@ -30,12 +30,12 @@ def test_all_seven_modules_in_fixed_order():
 
 
 @pytest.mark.parametrize("name", EXPECTED)
-def test_committed_module_matches_generator_output(name, tmp_path):
+def test_committed_module_matches_generator_output(name: str, tmp_path: Path):
     generate_module(name, tmp_path)
     assert tree(tmp_path / name) == tree(APP_DIR / name)
 
 
-def test_layout_is_hexagonal_with_migrations(tmp_path):
+def test_layout_is_hexagonal_with_migrations(tmp_path: Path):
     generate_module("identity", tmp_path)
     base = tmp_path / "identity"
     for rel in [
@@ -51,7 +51,7 @@ def test_layout_is_hexagonal_with_migrations(tmp_path):
         assert (base / rel).is_file(), rel
 
 
-def test_trees_identical_modulo_module_name(tmp_path):
+def test_trees_identical_modulo_module_name(tmp_path: Path):
     def normalised(name: str) -> dict[str, str]:
         generate_module(name, tmp_path)
         return {
@@ -62,7 +62,7 @@ def test_trees_identical_modulo_module_name(tmp_path):
     assert normalised("identity") == normalised("valuation") == normalised("notifications")
 
 
-def test_refuses_to_overwrite_existing_module(tmp_path):
+def test_refuses_to_overwrite_existing_module(tmp_path: Path):
     generate_module("identity", tmp_path)
     marker = tmp_path / "identity" / "domain" / "__init__.py"
     marker.write_text("edited")
@@ -71,6 +71,6 @@ def test_refuses_to_overwrite_existing_module(tmp_path):
     assert marker.read_text() == "edited"
 
 
-def test_rejects_invalid_module_name(tmp_path):
+def test_rejects_invalid_module_name(tmp_path: Path):
     with pytest.raises(ValueError):
         generate_module("Bad-Name", tmp_path)

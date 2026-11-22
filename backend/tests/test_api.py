@@ -9,41 +9,41 @@ from app.platform.settings import Settings
 PROBLEM = "application/problem+json"
 
 
-async def test_live(client):
+async def test_live(client: AsyncClient):
     r = await client.get("/health/live")
     assert r.status_code == 200
 
 
-async def test_ready_ok(client):
+async def test_ready_ok(client: AsyncClient):
     r = await client.get("/health/ready")
     assert r.status_code == 200
 
 
-async def test_ready_fails_when_db_unreachable(broken_db_client):
+async def test_ready_fails_when_db_unreachable(broken_db_client: AsyncClient):
     r = await broken_db_client.get("/health/ready")
     assert r.status_code == 503
     assert (await broken_db_client.get("/health/live")).status_code == 200
 
 
-async def test_status_ready(client):
+async def test_status_ready(client: AsyncClient):
     r = await client.get("/api/v1/system/status")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "database": "ready"}
 
 
-async def test_status_db_unavailable_still_200(broken_db_client):
+async def test_status_db_unavailable_still_200(broken_db_client: AsyncClient):
     r = await broken_db_client.get("/api/v1/system/status")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "database": "unavailable"}
 
 
-async def test_openapi_has_status_not_health(client):
+async def test_openapi_has_status_not_health(client: AsyncClient):
     spec = (await client.get("/openapi.json")).json()
     assert "/api/v1/system/status" in spec["paths"]
     assert not any(p.startswith("/health") for p in spec["paths"])
 
 
-async def test_unknown_route_problem(client):
+async def test_unknown_route_problem(client: AsyncClient):
     r = await client.get("/api/v1/nope")
     assert r.status_code == 404
     assert r.headers["content-type"].startswith(PROBLEM)
@@ -52,7 +52,7 @@ async def test_unknown_route_problem(client):
     assert {"type", "title", "detail"} <= body.keys()
 
 
-async def test_method_not_allowed_problem(client):
+async def test_method_not_allowed_problem(client: AsyncClient):
     r = await client.post("/api/v1/system/status")
     assert r.status_code == 405
     assert r.headers["content-type"].startswith(PROBLEM)

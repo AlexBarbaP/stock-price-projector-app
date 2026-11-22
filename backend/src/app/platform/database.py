@@ -1,7 +1,12 @@
 import asyncio
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from app.platform.settings import Settings
 
@@ -14,7 +19,7 @@ def create_engine(settings: Settings) -> AsyncEngine:
     )
 
 
-def create_session_factory(engine: AsyncEngine) -> async_sessionmaker:
+def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(engine, expire_on_commit=False)
 
 
@@ -27,6 +32,6 @@ async def database_is_ready(engine: AsyncEngine, timeout: float) -> bool:
 
     try:
         await asyncio.wait_for(_ping(), timeout=timeout)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return False
     return True

@@ -1,6 +1,8 @@
 import json
 import logging
+from typing import Any
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.platform.app_factory import create_app
@@ -9,12 +11,14 @@ from app.platform.settings import Settings
 from tests.conftest import make_client
 
 
-def _lines(capsys) -> list[dict]:
+def _lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
     out = capsys.readouterr().out
     return [json.loads(line) for line in out.splitlines() if line.startswith("{")]
 
 
-async def test_correlation_id_echoed_and_logged(postgres_url, capsys):
+async def test_correlation_id_echoed_and_logged(
+    postgres_url: str, capsys: pytest.CaptureFixture[str]
+):
     async with make_client(Settings(db_password="test", database_url=postgres_url)) as c:
         r = await c.get("/api/v1/system/status", headers={"X-Correlation-ID": "abc-123"})
     assert r.headers["X-Correlation-ID"] == "abc-123"
@@ -24,7 +28,7 @@ async def test_correlation_id_echoed_and_logged(postgres_url, capsys):
     assert all(line["correlation_id"] == "abc-123" for line in lines)
 
 
-async def test_correlation_id_generated(postgres_url):
+async def test_correlation_id_generated(postgres_url: str):
     async with make_client(Settings(db_password="test", database_url=postgres_url)) as c:
         r = await c.get("/health/live")
     assert len(r.headers["X-Correlation-ID"]) >= 16
@@ -52,7 +56,9 @@ def test_redaction_masks_session_and_hash_keys():
     assert "s-1" not in dumped and "h-1" not in dumped and out["ok"] == 1
 
 
-async def test_stdlib_logger_during_request_is_json_with_correlation_id(postgres_url, capsys):
+async def test_stdlib_logger_during_request_is_json_with_correlation_id(
+    postgres_url: str, capsys: pytest.CaptureFixture[str]
+):
     app = create_app(Settings(db_password="test", database_url=postgres_url))
 
     @app.get("/_stdlib")

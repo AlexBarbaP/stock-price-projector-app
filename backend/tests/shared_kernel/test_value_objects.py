@@ -1,3 +1,6 @@
+# These tests feed int/str/float to Money on purpose, to prove the constructor coerces or
+# rejects them at runtime. The annotated type is the strict Decimal contract.
+# pyright: reportArgumentType=false
 from dataclasses import FrozenInstanceError
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -24,12 +27,12 @@ USD = Currency("USD")
 
 
 @pytest.mark.parametrize("code", ["EUR", "USD", "GBP", "CHF", "JPY", "SEK", "CAD"])
-def test_currency_accepts_active_iso_codes(code):
+def test_currency_accepts_active_iso_codes(code: str):
     assert Currency(code).code == code
 
 
 @pytest.mark.parametrize("code", ["eur", "EU", "EURO", "XXZ", "", "E1R", "DEM", "FRF"])
-def test_currency_rejects_unknown_or_malformed(code):
+def test_currency_rejects_unknown_or_malformed(code: str):
     with pytest.raises(InvalidValueError):
         Currency(code)
 
@@ -55,13 +58,13 @@ def test_money_accepts_decimal_int_str():
 
 
 @pytest.mark.parametrize("bad", [0.1, 1.0, True])
-def test_money_rejects_float_and_bool(bad):
+def test_money_rejects_float_and_bool(bad: object):
     with pytest.raises(TypeError):
         Money(bad, EUR)
 
 
 @pytest.mark.parametrize("bad", ["abc", "", "NaN", "Infinity"])
-def test_money_rejects_non_finite_or_garbage(bad):
+def test_money_rejects_non_finite_or_garbage(bad: object):
     with pytest.raises(InvalidValueError):
         Money(bad, EUR)
 
@@ -102,9 +105,9 @@ def test_money_rejects_float_scalar():
 
 def test_money_mixed_currency_refused():
     with pytest.raises(CurrencyMismatchError):
-        Money(1, EUR) + Money(1, USD)
+        _ = Money(1, EUR) + Money(1, USD)
     with pytest.raises(CurrencyMismatchError):
-        Money(1, EUR) - Money(1, USD)
+        _ = Money(1, EUR) - Money(1, USD)
     with pytest.raises(CurrencyMismatchError):
         _ = Money(1, EUR) < Money(1, USD)
 
@@ -140,7 +143,7 @@ def test_money_has_no_float_conversion():
         "GB0002634946",  # BAE Systems
     ],
 )
-def test_isin_accepts_real_isins(value):
+def test_isin_accepts_real_isins(value: str):
     assert ISIN(value).value == value
 
 
@@ -158,7 +161,7 @@ def test_isin_accepts_real_isins(value):
         "",
     ],
 )
-def test_isin_rejects_invalid(value):
+def test_isin_rejects_invalid(value: str):
     with pytest.raises(InvalidValueError):
         ISIN(value)
 

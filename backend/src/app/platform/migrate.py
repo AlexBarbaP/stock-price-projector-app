@@ -29,7 +29,10 @@ MODULES: tuple[str, ...] = (
 
 def migrations_dir(module: str) -> Path:
     package = importlib.import_module(f"app.{module}")
-    return Path(package.__file__).parent / "migrations"
+    package_file = package.__file__
+    if package_file is None:
+        raise RuntimeError(f"app.{module} is not a regular package")
+    return Path(package_file).parent / "migrations"
 
 
 def alembic_config(module: str, url: str) -> Config:
@@ -40,7 +43,8 @@ def alembic_config(module: str, url: str) -> Config:
 
 
 def run_migrations(url: str | None = None) -> None:
-    url = url or Settings().sqlalchemy_url
+    # db_password is required and read from the environment, which pyright cannot see.
+    url = url or Settings().sqlalchemy_url  # pyright: ignore[reportCallIssue]
     for module in MODULES:
         command.upgrade(alembic_config(module, url), "head")
         print(f"migrated {module}", file=sys.stderr)

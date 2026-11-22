@@ -1,4 +1,4 @@
-.PHONY: test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
+.PHONY: lint typecheck hooks test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
 
 # Env file for Compose and the db targets. Override: make up ENV_FILE=/path/to/file
 ENV_FILE ?= .env
@@ -9,6 +9,23 @@ test-backend:
 
 test-frontend:
 	pnpm --dir frontend run test
+
+# Lint and format checks (no writes): ruff, ESLint, Prettier.
+lint:
+	cd backend && uv run ruff check .
+	cd backend && uv run ruff format --check .
+	pnpm --dir frontend run lint
+	pnpm --dir frontend run format:check
+
+# Strict types: pyright (backend) and tsc (frontend).
+typecheck:
+	cd backend && uv run pyright
+	pnpm --dir frontend run typecheck
+
+# Install the git pre-commit hook (ruff, Prettier, gitleaks). Needs gitleaks: brew install gitleaks
+hooks:
+	@command -v gitleaks >/dev/null || { echo "gitleaks not found: brew install gitleaks"; exit 1; }
+	cd backend && uv run pre-commit install --config ../.pre-commit-config.yaml
 
 # Export openapi.json from the backend, then regenerate the TS client from it.
 codegen:

@@ -22,7 +22,9 @@ describe("shell page", () => {
   it("shows the app name and a loading state first", async () => {
     stubStatusEndpoint(() => new Promise<Response>(() => {}));
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Stock Price Projector" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Stock Price Projector" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Checking backend");
   });
 

@@ -58,8 +58,17 @@ Available as their tickets land (spec 00a); `make check` and `make gate` arrive 
 | `make test-frontend` | Vitest | 00a ticket 05 (done) |
 | `make db-migrate` / `make db-seed` | Per-module migrations in fixed order; small seed | 00a ticket 04 (done) |
 | `make db-backup` / `make db-restore FILE=...` | Compressed `pg_dump -Fc` to `BACKUP_DIR`; restore with `pg_restore --clean` | 00a ticket 06 (done) |
+| `make lint` | ruff check + format check, ESLint, Prettier check | 00b ticket 01 (done) |
+| `make typecheck` | pyright strict (backend), `tsc` (frontend) | 00b ticket 01 (done) |
+| `make hooks` | Install the pre-commit hook (ruff, Prettier, gitleaks); needs `brew install gitleaks` | 00b ticket 01 (done) |
 | `make check` | Fast gate per task | spec 00b |
 | `make gate` | Full milestone gate | spec 00b |
+
+## Lint, types, hooks
+
+- Backend: `cd backend && uv run ruff check . && uv run ruff format .` (rules in `pyproject.toml`, complexity max 10) and `uv run pyright` (strict, src + tests + tools). Fix types; where a third-party lib or deliberate bad input forces an ignore, use a narrow `# pyright: ignore[rule]` with a reason.
+- Frontend: `pnpm --dir frontend run lint | format | format:check | typecheck`. The generated client is excluded.
+- `make hooks` installs the git pre-commit hook (`.pre-commit-config.yaml`; `pre-commit` is a backend uv dev dependency). Fix hook failures; never `--no-verify`.
 
 ## Versions and config
 

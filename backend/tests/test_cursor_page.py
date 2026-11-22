@@ -15,7 +15,7 @@ def test_limit_at_max_is_accepted():
 
 
 @pytest.mark.parametrize("limit", [0, -1, MAX_PAGE_SIZE + 1])
-def test_limit_out_of_bounds_rejected(limit):
+def test_limit_out_of_bounds_rejected(limit: int):
     with pytest.raises(ValidationError):
         PageParams(limit=limit)
 

@@ -12,7 +12,8 @@ from app.platform.settings import Settings
 
 # The schema never touches the database; the engine is lazy and never connects here.
 _OFFLINE_SETTINGS = Settings(
-    database_url="postgresql+asyncpg://export:export@127.0.0.1:1/export", db_password="offline"
+    database_url="postgresql+asyncpg://export:export@127.0.0.1:1/export",
+    db_password="offline",  # noqa: S106  (offline placeholder, never used to connect)
 )
 
 

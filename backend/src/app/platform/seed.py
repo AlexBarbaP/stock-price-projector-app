@@ -17,7 +17,9 @@ from app.platform.settings import Settings
 
 
 async def run_seeds(url: str | None = None) -> None:
-    engine = create_async_engine(url or Settings().sqlalchemy_url)
+    # db_password is required and read from the environment, which pyright cannot see.
+    resolved = url or Settings().sqlalchemy_url  # pyright: ignore[reportCallIssue]
+    engine = create_async_engine(resolved)
     factory = create_session_factory(engine)
     try:
         for module in MODULES:

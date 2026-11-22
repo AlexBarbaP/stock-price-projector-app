@@ -5,7 +5,9 @@ import { router } from "./router";
 
 export function App() {
   // Local single-user app: fail fast instead of retrying.
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  const [queryClient] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  );
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

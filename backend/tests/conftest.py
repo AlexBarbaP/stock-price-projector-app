@@ -21,7 +21,7 @@ def make_client(settings: Settings) -> AsyncClient:
 
 
 @pytest.fixture
-async def client(postgres_url):
+async def client(postgres_url: str):
     async with make_client(Settings(db_password="test", database_url=postgres_url)) as c:
         yield c
 

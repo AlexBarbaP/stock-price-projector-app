@@ -27,7 +27,8 @@ class ISIN:
     value: str
 
     def __post_init__(self) -> None:
-        if not isinstance(self.value, str) or not _SHAPE.fullmatch(self.value):
+        # Runtime guard for callers that bypass the type hints.
+        if not isinstance(self.value, str) or not _SHAPE.fullmatch(self.value):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise InvalidValueError(f"malformed ISIN: {self.value!r}")
         if not _check_digit_valid(self.value):
             raise InvalidValueError(f"ISIN check digit mismatch: {self.value!r}")

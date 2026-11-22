@@ -13,7 +13,8 @@ class SymbolId:
     value: UUID
 
     def __post_init__(self) -> None:
-        if not isinstance(self.value, UUID):
+        # Runtime guard for callers that bypass the type hints.
+        if not isinstance(self.value, UUID):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise InvalidValueError("SymbolId wraps a UUID")
 
     @classmethod

@@ -1,0 +1,4 @@
+dist
+src/api/generated
+pnpm-lock.yaml
+*.tsbuildinfo

@@ -10,7 +10,7 @@ from app.platform.seed import run_seeds
 
 
 @pytest.fixture
-async def fresh_url(postgres_url):
+async def fresh_url(postgres_url: str):
     admin = create_async_engine(postgres_url, isolation_level="AUTOCOMMIT")
     async with admin.connect() as conn:
         await conn.execute(text("DROP DATABASE IF EXISTS migtest"))
@@ -19,7 +19,7 @@ async def fresh_url(postgres_url):
     return make_url(postgres_url).set(database="migtest").render_as_string(hide_password=False)
 
 
-async def _query(url, sql):
+async def _query(url: str, sql: str):
     engine = create_async_engine(url)
     try:
         async with engine.connect() as conn:
@@ -28,7 +28,7 @@ async def _query(url, sql):
         await engine.dispose()
 
 
-async def test_fresh_db_gets_every_schema_with_its_own_version_table(fresh_url):
+async def test_fresh_db_gets_every_schema_with_its_own_version_table(fresh_url: str):
     await asyncio.to_thread(run_migrations, fresh_url)
 
     schemas = {
@@ -47,14 +47,14 @@ async def test_fresh_db_gets_every_schema_with_its_own_version_table(fresh_url):
     assert public == []
 
 
-async def test_running_migrations_twice_is_a_noop(fresh_url):
+async def test_running_migrations_twice_is_a_noop(fresh_url: str):
     await asyncio.to_thread(run_migrations, fresh_url)
     before = await _query(fresh_url, "select version_num from identity.alembic_version")
     await asyncio.to_thread(run_migrations, fresh_url)
     assert await _query(fresh_url, "select version_num from identity.alembic_version") == before
 
 
-async def test_seed_runs_and_is_idempotent(fresh_url):
+async def test_seed_runs_and_is_idempotent(fresh_url: str):
     await asyncio.to_thread(run_migrations, fresh_url)
     await run_seeds(fresh_url)
     await run_seeds(fresh_url)
