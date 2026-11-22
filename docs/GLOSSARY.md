@@ -1,0 +1,27 @@
+# Glossary
+
+The ubiquitous language. Code, tests and docs use these terms exactly as written. Seeded from the key concepts of the functionality and architecture PRDs; each spec's grill adds its own terms. If you need a new domain term, add it here first.
+
+## Domain terms
+
+| Term | Meaning |
+| --- | --- |
+| Symbol | One exchange listing of an ETF: ISIN + exchange + ticker. The same ETF on two exchanges counts as two symbols. |
+| Analysis period | The stretch of past prices the models learn from: a preset (6M, 1Y, 3Y, 5Y, 10Y, Max) or custom dates. A shorter period follows recent moves more closely. |
+| Sell window | How soon the owner wants to sell, in weeks, months or years, counted from today. Targets are projected to the end of the window. |
+| Target prices | Low / fair / high price at the end of the sell window. **High** is the suggested limit sell price. |
+| Valuation score | -100 (very cheap) to +100 (very expensive) for the selected period. It maps to the three labels (overpriced, on price, underpriced) through editable thresholds. |
+| Target source | Where the suggested targets and score come from: a **consensus** (weighted average of the models) or one **default model**. Chosen in settings. |
+| Yearly target | The amount the owner wants to withdraw in a calendar year. It is soft: missing it is allowed. |
+
+## Architecture terms
+
+| Term | Meaning |
+| --- | --- |
+| Bounded context | A part of the domain with its own model and language. Here, one module. |
+| Module | One bounded context in code: domain, application and adapters, with a published interface. |
+| Port | An interface the application defines: inbound (use cases it offers) or outbound (things it needs, such as a repository or the market-data provider). |
+| Adapter | Code that connects a port to the outside world: HTTP, scheduler, database, CSV parser, market-data API. |
+| Shared kernel | The few value objects every module may use (A9): Money, Currency, ISIN, SymbolId, DateRange and the Clock port. |
+| Gate | An automated check that blocks a commit, task or milestone when it fails. |
+| Suppression | An inline exemption from one check, with a comment giving the reason (Q14). |

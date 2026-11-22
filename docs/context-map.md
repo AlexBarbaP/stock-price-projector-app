@@ -1,0 +1,44 @@
+# Context map
+
+The seven bounded contexts, one module each (ADR 0001). Arrows show planned domain events (A6, A7): the publisher writes to its outbox, subscribers react in process. Synchronous calls between modules use only the published application interface. Event names are planned in the specs and may change in their grills. Events need the outbox from spec 02.
+
+```mermaid
+flowchart LR
+    identity["Identity & Access<br/>identity"]
+    marketdata["Market Data<br/>marketdata"]
+    portfolio["Portfolio<br/>portfolio"]
+    taxation["Taxation<br/>taxation"]
+    valuation["Valuation<br/>valuation"]
+    withdrawal["Withdrawal Planning<br/>withdrawal"]
+    notifications["Notifications<br/>notifications"]
+
+    portfolio -- "TransactionRecorded / Edited / Deleted / Imported" --> taxation
+    portfolio -- "TransactionRecorded / Edited / Deleted" --> withdrawal
+    marketdata -- "PricesUpdated" --> valuation
+    valuation -- "ValuationsRecalculated" --> withdrawal
+    valuation -- "ValuationSettingsChanged" --> withdrawal
+    marketdata -- "PriceUpdateFailed / ProviderUnavailable" --> notifications
+    valuation -- "ValuationLabelChanged" --> notifications
+    withdrawal -- "PlanRecalculated / PlanMonthStarted" --> notifications
+```
+
+## Contexts
+
+| Context | Module | Owns |
+| --- | --- | --- |
+| Identity & Access | `identity` | The single account, password, sessions. |
+| Market Data | `marketdata` | Symbols, price history, quotes, the market-data provider port and its adapter. |
+| Portfolio | `portfolio` | Transactions, broker CSV import, holdings, cost, gains, performance. |
+| Taxation | `taxation` | Box 3 estimates and the editable rates per year. |
+| Valuation | `valuation` | The four models, analysis periods, sell windows, target prices, valuation score and label, accuracy check. |
+| Withdrawal Planning | `withdrawal` | Yearly target, rolling monthly plan, recorded sales, plan history. |
+| Notifications | `notifications` | In-app notifications raised by events from the other contexts. |
+
+## Relationships
+
+- **Portfolio to Taxation:** Taxation keeps its own projection of holdings built from Portfolio's transaction events; it never reads the `portfolio` schema.
+- **Market Data to Valuation to Withdrawal:** the daily job calls Market Data; the follow-on recalculation of scores and plans runs through events.
+- **Everything to Notifications:** Notifications subscribes; other modules raise a notification by publishing an event.
+- **Synchronous reads (published interfaces):** Valuation and Portfolio read prices from Market Data; Withdrawal reads holdings from Portfolio and labels and targets from Valuation, and records a sale through Portfolio's published command.
+- **Identity** publishes no events and no module subscribes to it.
+- **Market Data** is an anti-corruption layer over the external provider (A13).

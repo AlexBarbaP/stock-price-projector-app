@@ -1,0 +1,78 @@
+# CLAUDE.md
+
+Personal web app that plans ETF sales for withdrawals. One user, runs on the owner's laptop. Read `docs/prd/` for the why and `docs/specs/` for the what. This file is the baseline for every agent; spec 00e adds the full workflow instructions.
+
+## Layout
+
+- `backend/`: FastAPI + Pydantic v2, Python 3.14, uv. A modular monolith (ADR 0001).
+  - One module per bounded context, named exactly: `identity`, `marketdata`, `portfolio`, `taxation`, `valuation`, `withdrawal`, `notifications`.
+  - Each module has `domain/`, `application/` (use cases, ports, published interface) and `adapters/` (inbound: HTTP, scheduler, CLI; outbound: database, APIs, CSV).
+  - Shared kernel: only Money, Currency, ISIN, SymbolId, DateRange and the Clock port. Anything else needs an ADR.
+  - Modules are generated from one module template; do not hand-build a module.
+- `frontend/`: Vite + React + TypeScript strict, TanStack Router and Query, Tailwind, shadcn/ui. pnpm.
+- The exact package layout is fixed by tickets 02 and 04 of spec 00a; update this section when it lands.
+- `docs/`: `specs/`, `plans/`, `adr/`, `manual/`, `GLOSSARY.md`, `context-map.md`, `prd/`, `BACKLOG.md`.
+
+## Architecture rules
+
+- Dependencies point inward: adapters -> application -> domain. The domain imports no framework, I/O, system clock or randomness.
+- No cross-module imports except through the other module's published application interface. Side effects across modules go through domain events.
+- One database schema per module, each with its own Alembic environment. No foreign keys, joins or queries across schemas. Relationships use `lazy="raise"`.
+- One command changes one aggregate. Aggregates reference each other by ID only. Enforce invariants in constructors and methods; no public setters.
+- Queries read projections into result types; commands load aggregates through repositories.
+- The frontend holds no business logic and calls the API only through the generated client. No hand-written API types.
+
+## Glossary rule
+
+Domain types, methods and tests use the terms in `docs/GLOSSARY.md` as written. Need a new domain term? Add it to the glossary first. Keep `docs/context-map.md` current when events or relationships change. Record each architectural decision as an ADR in `docs/adr/` (template there) and add it to the index.
+
+## Money and numbers
+
+- Money is `Decimal` amount + `Currency` (ISO 4217). Never `float` where money is stored, summed or compared. Quantities and FX rates are `Decimal`.
+- Model maths may use floats internally. Convert to `Decimal` once, at the use-case boundary.
+- Rounding (to be written as an ADR in ticket 03): money 2 dp, prices 4 dp, share quantities up to 6 dp, `ROUND_HALF_EVEN` only at the boundary when stored or shown.
+- Time comes from the Clock port, IDs from the ID generator port (UUIDv7, application-level, not shared kernel). Never call `datetime.now()` or `uuid` in the domain.
+
+## API conventions
+
+- Resource-oriented REST under `/api/v1`. Code-first OpenAPI 3.1 generated from typed models, committed as `openapi.json`. Run `make codegen` after any API change and commit the diff.
+- Errors are RFC 9457 problem details. Lists are cursor-paginated with a maximum page size. Validate input at the inbound adapter with typed request models.
+- `/health/live` and `/health/ready` sit at the top level, unauthenticated, and are not in `openapi.json`.
+
+## Logging
+
+Structured JSON logs with a correlation ID per request. Never log secrets (passwords, hashes, session IDs, tokens) or financial values (amounts, prices, quantities, holdings).
+
+## Make targets
+
+Available as their tickets land (spec 00a); `make check` and `make gate` arrive in spec 00b.
+
+| Target | Purpose | Arrives |
+| --- | --- | --- |
+| `make up` / `make down` | Start or stop the Compose stack (db, api, web) | 00a ticket 06 |
+| `make dev` | Stack with hot reload | 00a ticket 06 |
+| `make codegen` | Regenerate `openapi.json` and the TS client | 00a ticket 05 |
+| `make db-migrate` / `make db-seed` | Per-module migrations in fixed order; small seed | 00a ticket 04 |
+| `make db-backup` / `make db-restore FILE=...` | Compressed `pg_dump` to `BACKUP_DIR`; restore | 00a ticket 06 |
+| `make check` | Fast gate per task | spec 00b |
+| `make gate` | Full milestone gate | spec 00b |
+
+## Versions and config
+
+- Python 3.14 (`.python-version`), Node 26 (`.nvmrc`). `packageManager` (pnpm) is pinned in `package.json` when that file lands in ticket 05.
+- Copy `.env.example` to `.env` (git-ignored). Compose project name, volume and ports come from the environment; do not hard-code them.
+
+## Commits
+
+Conventional commits: `type(scope): summary`, for example `feat(portfolio): record a sale`. Types: feat, fix, docs, refactor, test, chore, build. Say why in the body when it is not obvious. No hook enforces this.
+
+## Where things live
+
+- Specs: `docs/specs/NN-name.md`. Plans and tickets: `docs/plans/<spec>/issues/NN-name.md`. Status and readiness: `docs/BACKLOG.md`.
+- Do not restructure existing specs, PRDs or the backlog unless the task is to edit them.
+- User-facing changes update `docs/manual/` and its `code-area-map.md`.
+
+## Off-limits
+
+- `private/` is git-ignored and holds real broker exports in `private/exports/`. Never read, copy, print or commit anything from it. Tests use fake data only.
+- Never commit `.env` or any secret.

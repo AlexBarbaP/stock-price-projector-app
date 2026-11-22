@@ -1,3 +1,23 @@
 .DS_Store
 .env
 .backlog/
+
+# Real broker exports and other private data (never commit)
+private/
+
+# Build output and dependencies
+node_modules/
+dist/
+build/
+coverage/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Local volumes and database backups
+.volumes/
+backups/
