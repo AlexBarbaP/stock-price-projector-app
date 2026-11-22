@@ -2,7 +2,7 @@
 """Merge-queue ticket writer (spec 00c; format in docs/adr/0008-merge-queue-ticket-format.md).
 
   queue_ticket.py write   post-commit and post-rewrite hooks: write or replace this branch's
-                          ticket (ready=false)
+                          ticket (ready=false); never for a task parked in .backlog/parked/
   queue_ticket.py ready   `make ready`: mark the ticket ready if its head is the current HEAD
 
 Stdlib only, Python 3.9+ (runs under the system python3 from git hooks and make).
@@ -118,6 +118,15 @@ def write() -> int:
 
 
 def write_locked(path: Path, branch: str, spec_id: str, task_id: str) -> None:
+    parked = path.parent.parent / "parked" / path.name
+    if parked.exists():
+        warn(
+            f"{task_id} is parked ({parked}); NO ticket written for {branch}, so this commit "
+            "cannot re-enter the merge queue with a fresh attempt count. The owner decides: "
+            f"`make task-down TASK={task_id} FORCE=1` abandons the task (removes the worktree "
+            "and the parked record; the branch is kept)."
+        )
+        return
     previous = load(path) or {}
     owner = previous.get("branch")
     if owner and owner != branch:

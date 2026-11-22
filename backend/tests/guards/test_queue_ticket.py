@@ -327,3 +327,22 @@ def test_rebase_and_amend_refresh_the_ticket_via_post_rewrite(repo: Path, tmp_pa
     assert ticket["head_sha"] == git(repo, "rev-parse", "HEAD")
     assert ticket["ready"] is False
     assert script(repo, "ready").returncode == 0
+
+
+def test_commit_on_a_parked_task_writes_no_live_ticket(repo: Path) -> None:
+    """A parked task's commits must not re-enter the queue with a fresh attempt count."""
+    commit(repo, "a")
+    queue = repo / ".backlog" / "queue"
+    parked = repo / ".backlog" / "parked"
+    parked.mkdir(parents=True)
+    (queue / "00c-03.json").rename(parked / "00c-03.json")  # what the merge queue does
+
+    (repo / "b").write_text("b")
+    git(repo, "add", "b")
+    git(repo, "commit", "-q", "-m", "b")
+    result = script(repo, "write")
+
+    assert result.returncode == 0  # a post-commit hook never fails the commit
+    assert tickets(repo) == []
+    assert "WARNING" in result.stderr and "parked" in result.stderr
+    assert "task-down" in result.stderr

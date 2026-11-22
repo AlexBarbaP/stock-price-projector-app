@@ -339,6 +339,21 @@ def test_task_down_refuses_a_parked_task_unless_forced(repo: Path) -> None:
     assert (repo / ".worktrees" / "00d-01").is_dir()
     assert make(repo, "task-down", TASK=TASK, FORCE="1").returncode == 0
     assert not (repo / ".worktrees" / "00d-01").exists()
+    assert not (parked / "00d-01.json").exists()  # forced teardown abandons the parked task
+
+
+def test_task_up_rewrites_only_the_project_and_volume_names(tmp_path: Path) -> None:
+    root = init_repo((tmp_path / "main-repo").resolve())
+    example = root / ".env.example"
+    example.write_text(example.read_text() + "BACKUP_LABEL=stock-projector-nightly\n")
+    git(root, "commit", "-q", "-am", "a value that starts with the project name")
+
+    assert up(root).returncode == 0
+
+    env = env_file(root / ".worktrees" / "00d-01" / ".env")
+    assert env["COMPOSE_PROJECT_NAME"] == "stock-projector-00d-01"
+    assert env["DB_VOLUME"] == "stock-projector-00d-01-db-data"
+    assert env["BACKUP_LABEL"] == "stock-projector-nightly"
 
 
 def test_task_down_of_an_unknown_task_fails(repo: Path) -> None:

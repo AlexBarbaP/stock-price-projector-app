@@ -11,6 +11,8 @@
 named after the task, every *_PORT = default + 100 x slot) and records the slot. It starts no
 stack. `down` stops the task's Compose stack if one exists, removes its volume, the worktree and
 the slot entry. It never deletes the branch (agents never delete refs; the owner prunes, ADR 0011).
+A parked task (`.backlog/parked/<task-id>.json`) is refused unless FORCE=1, which abandons it:
+the parked record is removed with the worktree.
 
 Inputs come from the environment (make exports command-line variables), never from the recipe
 text, so a hostile value cannot inject shell. Stdlib only, Python 3.9+ (system python3).
@@ -154,7 +156,7 @@ def stack_env(example: str, task_id: str, slot: int) -> tuple[str, str, str]:
             key = key.strip()
             if key.endswith("_PORT") and value.strip().isdigit():
                 value = str(int(value) + PORT_STEP * slot)
-            elif value.startswith(base):
+            elif key in (PROJECT_KEY, VOLUME_KEY) and value.startswith(base):
                 value = project + value[len(base) :]
             line = f"{key}={value}"
         lines.append(line)
@@ -248,12 +250,13 @@ def down() -> str:
     _, task_id = task_input(allow_bare_id=True)
     root = main_root()
     worktree = root / WORKTREES / task_id
-    if (backlog() / "parked" / f"{task_id}.json").exists() and not forced():
-        raise RefusalError(
-            f"{task_id} is parked (.backlog/parked/{task_id}.json); its worktree is kept for "
-            "inspection. Use FORCE=1 to tear it down anyway"
-        )
+    parked = backlog() / "parked" / f"{task_id}.json"
     with registry() as slots:
+        if parked.exists() and not forced():
+            raise RefusalError(
+                f"{task_id} is parked (.backlog/parked/{task_id}.json); its worktree is kept for "
+                "inspection. Use FORCE=1 to tear it down anyway (abandons the task)"
+            )
         slot = slot_of(slots, task_id)
         entry: Entry = slots.get(slot, {}) if slot else {}
         if slot is None and not worktree.exists():
@@ -264,6 +267,7 @@ def down() -> str:
         remove_worktree(root, worktree)
         if slot is not None:
             del slots[slot]
+        parked.unlink(missing_ok=True)  # forced: the parked task is abandoned
     return f"{task_id} torn down (branch kept; the owner prunes landed task/ branches)"
 
 
