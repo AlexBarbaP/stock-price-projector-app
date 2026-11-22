@@ -59,3 +59,15 @@ The merge-queue ticket (post-commit and post-rewrite git hooks) and the gitleaks
 - The owner can override anything for their own sessions in the git-ignored `.claude/settings.local.json` (see the manual); that file is edit-denied to agents.
 - `make hooks` writes `.git/hooks`, which agents can't, so the owner runs it (00d runs it during worktree setup, outside the agent sandbox).
 - Changing a guard: edit the config or hook, extend its test, update this ADR. `backend/tests/guards/test_claude_settings.py` keeps the registrations, deny rules and sandbox settings honest.
+
+## Update 2026-11-22: filesystem sandbox off (spec 00d grill)
+
+The filesystem sandbox made `.git/worktrees` read-only to every shell command, so `git worktree add/remove` and any commit or rebase inside a linked worktree failed. No setting unlocks that path alone (an `allowWrite` entry doesn't override it), and `excludedCommands` matches command text only. The owner chose to turn the filesystem layer off: `"sandbox": {"filesystem": {"disabled": true}}` in `~/.claude/settings.json` (this key is user or managed scope only, so it can't live in the repo).
+
+What still holds:
+
+- **Network**: the sandbox still filters egress. With `strictAllowlist: true` the repo's `allowedDomains` is not applied, so the owner's `~/.claude/settings.json` repeats the same 15 hosts; keep it in step with `network_allowlist` in `guard-config.json` (ADR 0010).
+- **Hooks**: the write guard, secret-read guard and git guard are now the main defence for shell writes and reads. Their known limits (scripts, interpreters, variables) are no longer backed by the OS layer.
+- **Permission denies**: still enforced for the Read/Edit/Write tools and `Bash(git push *)`.
+
+Consequences: the notes above about worktree setup, `make hooks` and ticket writes needing an owner process are obsolete; agents can create worktrees (orchestrator only, via `make task-up`), write tickets from worktrees and run `make hooks`. The `filesystem.allowWrite`/`allowRead` entries in `.claude/settings.json` stay harmless and take effect again if the owner re-enables the filesystem layer.

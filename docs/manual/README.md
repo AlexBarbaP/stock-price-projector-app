@@ -49,6 +49,6 @@ Restart Claude Code (or open a new session) in the repository root after changin
 2. Run `git push --dry-run origin main`: it must be denied by the git guard.
 3. Read `.env.example` (allowed), then read `.env` (denied).
 4. Run `curl -sI http://example.com`: it must be refused (host not allowlisted); `curl -sI https://pypi.org` must work. A repository file can't make the allowlist strict, so this step passes only after you add `"sandbox": {"network": {"strictAllowlist": true}}` to your own `~/.claude/settings.json` (do this once; without it auto mode may let a host through, see ADR 0010).
-5. Run `touch ~/guard-test`: it must fail with "Operation not permitted" (sandbox).
+5. Run `touch ~/guard-test`: it must be denied by the write guard. (The filesystem sandbox is off since the 00d grill, so there is no "Operation not permitted" layer behind it; see ADR 0009.)
 6. Run `gh auth status`: it must be denied by the git guard (rule `gh`).
 7. Run `make check`: it must pass.
