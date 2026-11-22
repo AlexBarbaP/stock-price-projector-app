@@ -6,10 +6,10 @@
 
 **Blocked by:** 04, 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Compose runs db, api and web (SPA built and served statically), bound to localhost; image tags pinned
-- [ ] Compose project name, volume name and ports come from the environment (prep for 00d; no slot logic)
-- [ ] `make up`, `make down`; `make dev` runs api with reload and Vite dev server on the host
-- [ ] `make db-backup` writes a compressed pg_dump to the folder in `.env`; `make db-restore FILE=…` restores into an empty database
-- [ ] Manual smoke: `make up` → browser on localhost shows "ready"
+- [x] Compose runs db, api and web (SPA built and served statically), bound to localhost; image tags pinned
+- [x] Compose project name, volume name and ports come from the environment (prep for 00d; no slot logic)
+- [x] `make up`, `make down`; `make dev` runs api with reload and Vite dev server on the host
+- [x] `make db-backup` writes a compressed pg_dump to the folder in `.env`; `make db-restore FILE=…` restores into an empty database
+- [x] Manual smoke: `make up` → browser on localhost shows "ready"

@@ -1,4 +1,8 @@
-.PHONY: test-backend test-frontend api db-migrate db-seed codegen codegen-check
+.PHONY: test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
+
+# Env file for Compose and the db targets. Override: make up ENV_FILE=/path/to/file
+ENV_FILE ?= .env
+COMPOSE = docker compose --env-file $(ENV_FILE)
 
 test-backend:
 	cd backend && uv run pytest
@@ -27,3 +31,39 @@ db-migrate:
 
 db-seed:
 	$(LOAD_ENV) cd backend && uv run python -m app.platform.seed
+
+# Start db, api and web in Compose (build, wait for healthy). Creates .env from .env.example if missing.
+up:
+	@if [ ! -f $(ENV_FILE) ]; then cp .env.example $(ENV_FILE); echo "Created $(ENV_FILE) from .env.example; review it."; fi
+	$(COMPOSE) up -d --build --wait
+
+# Stop the stack; the database volume is kept.
+down:
+	$(COMPOSE) down
+
+# Hot reload: db in Compose, api (uvicorn --reload) and Vite on the host. Ctrl-C stops both.
+dev:
+	@if [ ! -f $(ENV_FILE) ]; then cp .env.example $(ENV_FILE); echo "Created $(ENV_FILE) from .env.example; review it."; fi
+	$(COMPOSE) up -d --wait db
+	@set -e; set -a; . "$(abspath $(ENV_FILE))"; set +a; \
+	( cd backend && uv run python -m app.platform.migrate ); \
+	( cd backend && exec uv run uvicorn app.main:app --reload --port $$API_PORT ) & api=$$!; \
+	trap 'kill $$api 2>/dev/null || true' EXIT INT TERM; \
+	pnpm --dir frontend run dev --host 127.0.0.1
+
+# Compressed (pg_dump -Fc) dump of the database to $BACKUP_DIR/<db>-<UTC timestamp>.dump.
+db-backup:
+	@set -e; set -a; . "$(abspath $(ENV_FILE))"; set +a; \
+	[ -n "$$BACKUP_DIR" ] || { echo "BACKUP_DIR is not set in $(ENV_FILE)"; exit 1; }; \
+	mkdir -p "$$BACKUP_DIR"; \
+	file="$$BACKUP_DIR/$$DB_NAME-$$(date -u +%Y%m%dT%H%M%SZ).dump"; \
+	$(COMPOSE) exec -T db pg_dump -Fc -U "$$DB_USER" -d "$$DB_NAME" > "$$file.tmp"; \
+	mv "$$file.tmp" "$$file"; echo "Wrote $$file"
+
+# Restore a dump (FILE=...) into the running db; replaces existing objects.
+db-restore:
+	@set -e; [ -n "$(FILE)" ] || { echo "Usage: make db-restore FILE=path/to/dump"; exit 1; }; \
+	[ -f "$(FILE)" ] || { echo "No such file: $(FILE)"; exit 1; }; \
+	set -a; . "$(abspath $(ENV_FILE))"; set +a; \
+	$(COMPOSE) exec -T db pg_restore --clean --if-exists --no-owner -U "$$DB_USER" -d "$$DB_NAME" < "$(FILE)"; \
+	echo "Restored $(FILE)"

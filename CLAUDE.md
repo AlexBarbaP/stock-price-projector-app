@@ -51,12 +51,12 @@ Available as their tickets land (spec 00a); `make check` and `make gate` arrive 
 
 | Target | Purpose | Arrives |
 | --- | --- | --- |
-| `make up` / `make down` | Start or stop the Compose stack (db, api, web) | 00a ticket 06 |
-| `make dev` | Stack with hot reload | 00a ticket 06 |
+| `make up` / `make down` | Start or stop the Compose stack (db, api, web at `127.0.0.1:WEB_PORT`; api migrates on start); `ENV_FILE=...` overrides `.env` | 00a ticket 06 (done) |
+| `make dev` | db in Compose; api `--reload` and Vite on the host (Vite on :5173) | 00a ticket 06 (done) |
 | `make codegen` / `make codegen-check` | Regenerate `openapi.json` and the TS client; the check fails on any diff | 00a ticket 05 (done) |
 | `make test-frontend` | Vitest | 00a ticket 05 (done) |
 | `make db-migrate` / `make db-seed` | Per-module migrations in fixed order; small seed | 00a ticket 04 (done) |
-| `make db-backup` / `make db-restore FILE=...` | Compressed `pg_dump` to `BACKUP_DIR`; restore | 00a ticket 06 |
+| `make db-backup` / `make db-restore FILE=...` | Compressed `pg_dump -Fc` to `BACKUP_DIR`; restore with `pg_restore --clean` | 00a ticket 06 (done) |
 | `make check` | Fast gate per task | spec 00b |
 | `make gate` | Full milestone gate | spec 00b |
 
