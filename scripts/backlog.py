@@ -6,7 +6,7 @@
   backlog.py next <spec>                     tasks to start now (W9 limits, free slots), held tasks
   backlog.py mark <spec> <NN> <state> [--slot N] [--agent ID] [--note TEXT]
                                              (--slot is required for an in-flight state when
-                                             the task has no slot yet)
+                                             the task has no slot yet, except `hard-stop`)
   backlog.py activity <spec> <NN>            refresh a task's last activity
   backlog.py stale <spec> [--minutes 60]     tasks with a running agent (implementing, reviewing,
                                              documenting; needs-repair with an agent) silent
@@ -15,12 +15,15 @@
   backlog.py add-task <spec> --slug S --title T --milestone M [--blocked-by NN,..]
              [--complexity standard|complex] [--ui] [--schema] [--lines N] [--new-milestone]
              --ticket FILE
-  backlog.py milestone <spec> [--milestone M]  milestone tasks, `closed`, actual changed lines
+  backlog.py milestone <spec> [--milestone M]  milestone tasks, `closed`, actual changed lines,
+                                             commit `range` of its landings
   backlog.py gate-result <spec> --milestone M --sha SHA --pass|--fail [--report PATH]
 
 The contract (state layout, task states, every command) is the "Shared contract for tickets
 02-05" in docs/plans/00e-project-skills-orchestration/plan.md; that plan.md also fixes the plan
-format read here (approval line, Milestones and Task graph tables).
+format read here (approval line, Milestones, Task graph and Decision log tables). Task IDs 00
+(the docs task) and 99 (the closing task) are reserved; a blocker may not sit in a later
+milestone than its task.
 
 Places. Run state lives in the main checkout (the parent of `git rev-parse --git-common-dir`)
 under `.backlog/<spec>/`, whichever worktree runs the script: `state.json`, written atomically
@@ -28,6 +31,8 @@ under `.backlog/<spec>/`, whichever worktree runs the script: `state.json`, writ
 tasks. The plan and `docs/BACKLOG.md` are read from the current checkout (`git rev-parse
 --show-toplevel`). The merge queue's outcomes are read from the main checkout's `.backlog/`:
 `landing.log`, `queue/*.json`, `parked/*.json` (ADR 0008, ADR 0012) and `slots.json` (ADR 0011).
+A landing-log entry or parked file counts for a task only when its `branch` is the task's
+`task/<spec>-<NN>-<slug>`, so a stray record of another branch with the same task id is ignored.
 
 Output. Every command prints one JSON object as its last stdout line; human lines go to stderr.
 Exit 0 ok, 1 refused (`approved` failed; the JSON lists the reasons), 2 usage or input error
@@ -45,11 +50,13 @@ Importable helpers (scripts/backlog_report.py, ticket 04; importing runs no git)
   milestone_order(plan, tasks), milestone_status(spec, m, tasks, state, landings)
   hold_roots(tasks, state), settled(tid, state, roots)  held tasks; settled = terminal or held
                                                        behind a parked or abandoned task
-  read_landing_log(), landings(spec) -> {task_id: last landed entry}
+  read_landing_log(), landings(spec, tasks) -> {task_id: last landed entry of its branch}
   backlog_statuses(root) -> {spec: status}             from docs/BACKLOG.md
   task_name(spec, task) -> "<spec>-<NN>-<slug>"; InputError (exit 2)
-Run-time tasks (`add-task`) live in the state's `extra_tasks`; a plan row whose ID collides
-with a run-time task (the plan gained a row after an `add-task`) is a duplicate ID: exit 2.
+Run-time tasks (`add-task`) live in the state's `extra_tasks`. A plan row with the ID and slug
+of a run-time task is that task (the closing task copied it into the plan) and replaces it; a
+plan row with a run-time task's ID but another slug (the plan gained a row after an `add-task`)
+is a duplicate ID: exit 2.
 
 A Task (plan row) is {"id", "slug", "title", "blocked_by": [ids], "complexity", "ui", "schema",
 "lines", "milestone"}; a Milestone is {"id", "goal", "lines"}.
@@ -94,10 +101,13 @@ COMPLEXITIES = ("standard", "complex")
 MAX_IN_FLIGHT, MAX_UI, MAX_SCHEMA = 3, 1, 1  # W9
 SLOTS = (1, 2, 3)
 CLOSING_ID = 99  # `<spec>-99-close` is the closing task; never a run-time task id
+RESERVED_IDS = ("00", "99")  # `<spec>-00-docs` and `<spec>-99-close`: never plan rows
 STALE_MINUTES = 60
 
 NONE_CELL, CHECK_CELL = "—", "✓"  # em dash, check mark
 MILESTONES_HEADING, TASKS_HEADING = "## Milestones", "## Task graph"
+DECISION_LOG_HEADING = "## Decision log"
+DECISION_HEADER = ("Date", "Task", "Question", "Options", "Choice", "Reason")
 MILESTONE_HEADER = ("Milestone", "Goal", "Est. lines")
 TASK_HEADER = ("ID", "Slug", "Title", "Blocked by", "Complexity", "UI", "Schema", "Lines",
                "Milestone")  # fmt: skip
@@ -258,6 +268,8 @@ def parse_task(cols: list[str], where: str) -> Task:
     tid, slug, title, blocked, complexity, ui, schema, lines, milestone = cols
     if not ID_RE.match(tid):
         raise InputError(f"{where}: ID {tid!r} is not two digits")
+    if tid in RESERVED_IDS:
+        raise InputError(f"{where}: ID {tid} is reserved (00 docs task, 99 closing task)")
     if not SLUG_RE.match(slug):
         raise InputError(f"{where}: slug {slug!r} must match [a-z0-9][a-z0-9-]*")
     if complexity not in COMPLEXITIES:
@@ -290,14 +302,16 @@ def parse_plan(path: Path) -> Plan:
         if task["milestone"] not in seen:
             raise InputError(f"{path}:{n}: milestone {task['milestone']!r} is not in Milestones")
         tasks.append(task)
-    validate_graph(tasks, str(path))
+    validate_graph(tasks, str(path), [m["id"] for m in milestones])
+    table_after(lines, DECISION_LOG_HEADING, DECISION_HEADER, str(path))  # `close` fills it
     approval = APPROVAL_RE.search(text)
     return {"path": str(path), "approved": approval.group(1) if approval else None,
             "milestones": milestones, "tasks": tasks}  # fmt: skip
 
 
-def validate_graph(tasks: list[Task], where: str) -> None:
-    """Duplicate IDs, unknown blockers and cycles are input errors."""
+def validate_graph(tasks: list[Task], where: str, order: list[str]) -> None:
+    """Duplicate IDs, unknown blockers, blockers in a later milestone (by `order`) and cycles
+    are input errors."""
     ids: set[str] = set()
     for task in tasks:
         if task["id"] in ids:
@@ -307,6 +321,14 @@ def validate_graph(tasks: list[Task], where: str) -> None:
         unknown = [b for b in task["blocked_by"] if b not in ids]
         if unknown:
             raise InputError(f"{where}: task {task['id']} has unknown blocker {', '.join(unknown)}")
+    by_id = {t["id"]: t for t in tasks}
+    for task in tasks:
+        milestone = task["milestone"]
+        later = [b for b in task["blocked_by"] if later_milestone(by_id[b], milestone, order)]
+        if later:
+            raise InputError(
+                f"{where}: task {task['id']} is blocked by {', '.join(later)} in a later milestone"
+            )
     remaining = {t["id"]: set(t["blocked_by"]) for t in tasks}
     while remaining:
         free = [tid for tid, blockers in remaining.items() if not blockers & remaining.keys()]
@@ -314,6 +336,17 @@ def validate_graph(tasks: list[Task], where: str) -> None:
             raise InputError(f"{where}: cycle among tasks {', '.join(sorted(remaining))}")
         for tid in free:
             del remaining[tid]
+
+
+def later_milestone(blocker: Task, milestone: str, order: list[str]) -> bool:
+    """Whether `blocker` sits in a milestone after `milestone` (it could never land first)."""
+    return order.index(blocker["milestone"]) > order.index(milestone)
+
+
+def all_milestones(plan: Plan, tasks: list[Task]) -> list[str]:
+    """Plan milestones in table order, then new ones from run-time tasks."""
+    order = [m["id"] for m in cast(list[Milestone], plan["milestones"])]
+    return list(dict.fromkeys(order + [t["milestone"] for t in tasks]))
 
 
 def run_tasks(plan: Plan, state: State) -> list[Task]:
@@ -326,16 +359,14 @@ def run_tasks(plan: Plan, state: State) -> list[Task]:
         if planned.get(t["id"]) != t["slug"]
     ]
     tasks = [*plan["tasks"], *extras]
-    validate_graph(tasks, "plan.md + run-time tasks")
+    validate_graph(tasks, "plan.md + run-time tasks", all_milestones(plan, tasks))
     return tasks
 
 
 def milestone_order(plan: Plan, tasks: list[Task]) -> list[str]:
     """Plan milestones in table order, then new ones from run-time tasks; only those with tasks."""
-    order = [m["id"] for m in cast(list[Milestone], plan["milestones"])]
-    order += [t["milestone"] for t in tasks if t["milestone"] not in order]
     used = {t["milestone"] for t in tasks}
-    return [m for m in dict.fromkeys(order) if m in used]
+    return [m for m in all_milestones(plan, tasks) if m in used]
 
 
 # --- state -----------------------------------------------------------------------------------
@@ -408,6 +439,13 @@ def in_flight(value: str) -> bool:
     return value != "pending" and value not in TERMINAL
 
 
+def holds_place(state: State, tid: str) -> bool:
+    """In flight and counted against W9; a hard stop raised before the task got a slot is not."""
+    value = state_of(state, tid)
+    slot = state["tasks"].get(tid, {}).get("slot")
+    return in_flight(value) and not (value == "hard-stop" and slot is None)
+
+
 def task_by_id(tasks: list[Task], tid: str) -> Task:
     for task in tasks:
         if task["id"] == tid:
@@ -434,12 +472,19 @@ def read_landing_log() -> list[dict[str, Any]]:
     return entries
 
 
-def landings(spec: str) -> dict[str, dict[str, Any]]:
-    """Task id (`<spec>-<NN>`) -> its last `landed` landing-log entry."""
+def task_branch(spec: str, task: Task) -> str:
+    return f"task/{task_name(spec, task)}"
+
+
+def landings(spec: str, tasks: list[Task]) -> dict[str, dict[str, Any]]:
+    """Task id (`<spec>-<NN>`) -> its last `landed` landing-log entry whose `branch` is the
+    task's own branch (a stray entry of another branch with the same task id is ignored)."""
+    branches = {f"{spec}-{t['id']}": task_branch(spec, t) for t in tasks}
     found: dict[str, dict[str, Any]] = {}
     for entry in read_landing_log():
         task_id = str(entry.get("task_id", ""))
-        if entry.get("outcome") == "landed" and task_id.startswith(f"{spec}-"):
+        own = task_id in branches and entry.get("branch") == branches[task_id]
+        if entry.get("outcome") == "landed" and own:
             found[task_id] = entry
     return found
 
@@ -531,7 +576,7 @@ def milestone_status(spec: str, milestone: str, tasks: list[Task], state: State,
 
 
 def current_milestone(spec: str, plan: Plan, tasks: list[Task], state: State) -> str | None:
-    landed = landings(spec)
+    landed = landings(spec, tasks)
     for milestone in milestone_order(plan, tasks):
         if not milestone_status(spec, milestone, tasks, state, landed)["closed"]:
             return milestone
@@ -559,6 +604,17 @@ def changed_lines(old: str, new: str) -> int:
         if added.isdigit() and deleted.isdigit() and counted(path):
             total += int(added) + int(deleted)
     return total
+
+
+def milestone_range(spec: str, milestone: str, tasks: list[Task],
+                    landed: dict[str, dict[str, Any]]) -> dict[str, str] | None:  # fmt: skip
+    """`old_main` of the milestone's first landing to `new_main` of its last, or None."""
+    entries = [landed[f"{spec}-{t['id']}"] for t in tasks
+               if t["milestone"] == milestone and f"{spec}-{t['id']}" in landed]  # fmt: skip
+    if not entries:
+        return None
+    entries.sort(key=lambda e: str(e.get("time", "")))
+    return {"from": str(entries[0].get("old_main", "")), "to": str(entries[-1].get("new_main", ""))}
 
 
 def milestone_actual(spec: str, milestone: str, tasks: list[Task],
@@ -662,7 +718,7 @@ def held_tasks(spec: str, tasks: list[Task], state: State) -> list[dict[str, Any
 
 def frontier(spec: str, tasks: list[Task], state: State, milestone: str | None
              ) -> list[dict[str, Any]]:  # fmt: skip
-    flying = [t for t in tasks if in_flight(state_of(state, t["id"]))]
+    flying = [t for t in tasks if holds_place(state, t["id"])]
     taken = used_slots() | {int(state["tasks"][t["id"]]["slot"]) for t in flying
                             if state["tasks"][t["id"]].get("slot")}  # fmt: skip
     free = [slot for slot in SLOTS if slot not in taken]
@@ -695,7 +751,7 @@ def cmd_next(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     milestone = current_milestone(spec, plan, tasks, state)
     gate_due = False
     if milestone is not None:
-        status = milestone_status(spec, milestone, tasks, state, landings(spec))
+        status = milestone_status(spec, milestone, tasks, state, landings(spec, tasks))
         gate_due = bool(status["all_terminal"])
     start = frontier(spec, tasks, state, milestone)
     roots = hold_roots(tasks, state)
@@ -718,7 +774,8 @@ def cmd_mark(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         task = task_by_id(run_tasks(plan, state), args.id)
         record = state["tasks"].setdefault(args.id, new_task_state())
         before = str(record["state"])
-        if in_flight(args.state) and args.slot is None and record.get("slot") is None:
+        needs_slot = in_flight(args.state) and args.state != "hard-stop"
+        if needs_slot and args.slot is None and record.get("slot") is None:
             raise InputError(f"task {args.id} has no slot yet; pass --slot N to mark {args.state}")
         if args.state == "implementing":  # a replacement agent keeps the first start time
             record["started"] = record.get("started") or now()
@@ -777,7 +834,7 @@ def cmd_stale(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     return 0, {"spec": spec, "minutes": args.minutes, "stale": stale}
 
 
-def queue_outcome(spec: str, tid: str, before: str, landed: dict[str, dict[str, Any]]
+def queue_outcome(spec: str, task: Task, before: str, landed: dict[str, dict[str, Any]]
                   ) -> str | None:  # fmt: skip
     """The state the merge queue's records give a task in state `before`, or None to keep it.
 
@@ -786,7 +843,7 @@ def queue_outcome(spec: str, tid: str, before: str, landed: dict[str, dict[str, 
     and `ready: false`: the post-commit hook drops `failure` on a repair commit and keeps
     `attempt_count`, so a task in a repair round is never pushed back.
     """
-    task_id = f"{spec}-{tid}"
+    task_id = f"{spec}-{task['id']}"
     if before in ("landed", "abandoned"):
         return None
     if task_id in landed:
@@ -794,7 +851,8 @@ def queue_outcome(spec: str, tid: str, before: str, landed: dict[str, dict[str, 
     backlog = backlog_dir()
     if before == "parked":
         return None
-    if (backlog / "parked" / f"{task_id}.json").exists():
+    parked = read_json(backlog / "parked" / f"{task_id}.json")
+    if parked and parked.get("branch") == task_branch(spec, task):
         return "parked"
     ticket = read_json(backlog / "queue" / f"{task_id}.json")
     if before == "ready" and ticket and ticket.get("failure") and ticket.get("ready") is False:
@@ -805,12 +863,13 @@ def queue_outcome(spec: str, tid: str, before: str, landed: dict[str, dict[str, 
 def cmd_sync(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
     spec = check_spec(args.spec)
     plan = parse_plan(find_plan(spec))
-    landed = landings(spec)
     changes: list[dict[str, str]] = []
     with changing_state(spec) as state:
-        for task in sorted(run_tasks(plan, state), key=lambda t: int(t["id"])):
+        tasks = run_tasks(plan, state)
+        landed = landings(spec, tasks)
+        for task in sorted(tasks, key=lambda t: int(t["id"])):
             before = state_of(state, task["id"])
-            after = queue_outcome(spec, task["id"], before, landed)
+            after = queue_outcome(spec, task, before, landed)
             if after is None or after == before:
                 continue
             record = state["tasks"].setdefault(task["id"], new_task_state())
@@ -850,11 +909,19 @@ def cmd_add_task(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         unknown = [b for b in blocked if b not in known]
         if unknown:
             raise InputError(f"unknown blocker {', '.join(unknown)}")
-        milestones = [m["id"] for m in plan["milestones"]] + [t["milestone"] for t in tasks]
-        if args.milestone.strip() not in milestones and not args.new_milestone:
+        milestones = all_milestones(plan, tasks)
+        target_milestone = args.milestone.strip()
+        if target_milestone not in milestones and not args.new_milestone:
             raise InputError(
                 f"unknown milestone {args.milestone!r}; pass --new-milestone to add it after "
                 "the last"
+            )
+        order = [*milestones, target_milestone]
+        by_id = {t["id"]: t for t in tasks}
+        later = [b for b in blocked if later_milestone(by_id[b], target_milestone, order)]
+        if later:
+            raise InputError(
+                f"blocker {', '.join(later)} is in a later milestone than {target_milestone}"
             )
         task: Task = {
             "id": next_task_id(tasks), "slug": args.slug, "title": args.title.strip(),
@@ -882,7 +949,7 @@ def cmd_milestone(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         milestone = order[-1] if order else None
     if milestone is None or milestone not in order:
         raise InputError(f"unknown milestone {milestone!r}; one of {', '.join(order)}")
-    landed = landings(spec)
+    landed = landings(spec, tasks)
     status = milestone_status(spec, milestone, tasks, state, landed)
     actual = milestone_actual(spec, milestone, tasks, landed)
     goals = {m["id"]: m for m in cast(list[Milestone], plan["milestones"])}
@@ -890,7 +957,7 @@ def cmd_milestone(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         "spec": spec, **status, "goal": goals.get(milestone, {}).get("goal"),
         "est_lines": goals.get(milestone, {}).get("lines"),
         "task_lines": sum(int(t["lines"]) for t in tasks if t["milestone"] == milestone),
-        "actual_lines": actual,
+        "actual_lines": actual, "range": milestone_range(spec, milestone, tasks, landed),
     }  # fmt: skip
 
 

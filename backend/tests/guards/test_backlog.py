@@ -27,6 +27,10 @@ DASH, CHECK = "—", "✓"
 # (id, slug, blocked by, complexity, ui, schema, lines, milestone)
 Row = tuple[str, str, str, str, str, str, str, str]
 TWO_MILESTONES = [("M1", "First", "100"), ("M2", "Second", "50")]
+DECISION_LOG = (
+    "## Decision log\n\n| Date | Task | Question | Options | Choice | Reason |\n"
+    "| --- | --- | --- | --- | --- | --- |\n"
+)
 
 
 def row(
@@ -63,7 +67,7 @@ def plan_text(
             f"| {tid} | {slug} | {title} | {blocked} | {complexity} | {ui} | {schema} "
             f"| {lines} | {milestone} |"
         )
-    out += ["", "Table rules: prose after the table.", "", "## Decision log", ""]
+    out += ["", "Table rules: prose after the table.", "", DECISION_LOG]
     return "\n".join(out) + "\n"
 
 
@@ -154,10 +158,21 @@ def iso(minutes_ago: float = 0) -> str:
     return when.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def log_landing(root: Path, tid: str, old: str = "", new: str = "", minutes_ago: float = 5) -> None:
+def branch(tid: str, slug: str | None = None) -> str:
+    return f"task/{SPEC}-{tid}-{slug or f'task-{tid}'}"
+
+
+def log_landing(
+    root: Path,
+    tid: str,
+    old: str = "",
+    new: str = "",
+    minutes_ago: float = 5,
+    slug: str | None = None,
+) -> None:
     entry: dict[str, Any] = {
-        "time": iso(minutes_ago), "task_id": f"{SPEC}-{tid}", "outcome": "landed",
-        "old_main": old, "new_main": new, "commits": [], "gate": "pass",
+        "time": iso(minutes_ago), "task_id": f"{SPEC}-{tid}", "branch": branch(tid, slug),
+        "outcome": "landed", "old_main": old, "new_main": new, "commits": [], "gate": "pass",
     }  # fmt: skip
     path = root / ".backlog" / "landing.log"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -195,6 +210,13 @@ def ids(items: list[dict[str, Any]]) -> list[str]:
         ([row("01", blocked="02"), row("02", blocked="01")], None, "cycle"),
         ([row("01")], [("M1", "x", "lots")], "Est. lines"),
         ([row("01")], [("M1", "x", "1"), ("M1", "y", "2")], "duplicate milestone"),
+        ([row("00")], None, "reserved"),
+        ([row("99")], None, "reserved"),
+        (
+            [row("01", milestone="M2"), row("02", blocked="01")],
+            TWO_MILESTONES,
+            "later milestone",
+        ),
     ],
 )
 def test_init_rejects_a_bad_plan(
@@ -213,6 +235,37 @@ def test_init_rejects_a_changed_table_header(repo: Path) -> None:
     assert code == 2
     assert "Task graph" in data["error"]
     assert path.name in data["error"]
+
+
+@pytest.mark.parametrize(
+    ("log", "needle"),
+    [("", "Decision log"), ("## Decision log\n\nNo table yet.\n", "no table")],
+)
+def test_init_rejects_a_plan_without_the_decision_log_table(
+    repo: Path, log: str, needle: str
+) -> None:
+    write_plan(repo, plan_text([row("01")]).replace(DECISION_LOG, log))
+    code, data = run(repo, "init", SPEC)
+    assert code == 2
+    assert needle in data["error"]
+
+
+def test_a_plan_row_with_a_run_time_task_id_but_another_slug_is_a_duplicate(
+    repo: Path, tmp_path: Path
+) -> None:
+    ok(repo, "init", SPEC)
+    ticket = tmp_path / "t.md"
+    ticket.write_text("x\n")
+    ok(repo, "add-task", SPEC, "--slug", "fix", "--title", "Fix", "--milestone", "M1",
+       "--ticket", str(ticket))  # fmt: skip
+    # The closing task copied it: same ID and slug is the same task, not a duplicate.
+    rows = [row("01"), row("02", blocked="01"), ("03", "fix", DASH, "standard", "", "", "0", "M1")]
+    set_plan(repo, rows)
+    assert ids(ok(repo, "next", SPEC)["start"]) == ["01", "03"]
+    set_plan(repo, [row("01"), row("02", blocked="01"), row("03")])
+    code, data = run(repo, "next", SPEC)
+    assert code == 2
+    assert "duplicate task ID 03" in data["error"]
 
 
 @pytest.mark.parametrize(("spec", "needle"), [("1x", "spec"), ("02", "no plan")])
@@ -454,6 +507,16 @@ def test_mark_rejects_bad_input(repo: Path, args: list[str], needle: str) -> Non
     assert state(repo)["tasks"]["01"]["state"] == "pending"
 
 
+def test_a_pending_task_can_take_a_hard_stop_without_a_slot(repo: Path) -> None:
+    set_plan(repo, [row("01"), row("02"), row("03"), row("04")])
+    ok(repo, "init", SPEC)
+    data = ok(repo, "mark", SPEC, "04", "hard-stop", "--note", "needs a host")
+    assert (data["from"], data["to"]) == ("pending", "hard-stop")
+    assert state(repo)["tasks"]["04"]["slot"] is None
+    # Without a slot it holds no place in flight: three tasks may still start.
+    assert ids(ok(repo, "next", SPEC)["start"]) == ["01", "02", "03"]
+
+
 def backdate(root: Path, tid: str, minutes: float) -> None:
     path = root / ".backlog" / SPEC / "state.json"
     data = json.loads(path.read_text())
@@ -522,7 +585,8 @@ def test_sync_maps_queue_outcomes_to_states(repo: Path) -> None:
         ticket = {**base, "task_id": f"{SPEC}-{tid}", **fields}
         (queue / f"{SPEC}-{tid}.json").write_text(json.dumps(ticket))
     (backlog / "parked").mkdir()
-    (backlog / "parked" / f"{SPEC}-05.json").write_text(json.dumps({"task_id": f"{SPEC}-05"}))
+    parked = {"task_id": f"{SPEC}-05", "branch": branch("05")}
+    (backlog / "parked" / f"{SPEC}-05.json").write_text(json.dumps(parked))
     # Another spec's outcomes are ignored.
     (queue / "02-01.json").write_text(json.dumps({"task_id": "02-01", "ready": False,
                                                   "attempt_count": 2}))  # fmt: skip
@@ -536,6 +600,24 @@ def test_sync_maps_queue_outcomes_to_states(repo: Path) -> None:
     assert states == {"01": "landed", "02": "needs-repair", "03": "ready", "04": "ready",
                       "05": "parked", "06": "abandoned"}  # fmt: skip
     assert ok(repo, "sync", SPEC)["changes"] == []
+
+
+def test_sync_ignores_outcomes_of_another_branch_with_the_same_task_id(repo: Path) -> None:
+    ok(repo, "init", SPEC)
+    # A stray parked ticket and a landing of an older branch `task/01-01-d` (e.g. a test leak).
+    parked = repo / ".backlog" / "parked"
+    parked.mkdir(parents=True)
+    stray = {"task_id": f"{SPEC}-01", "branch": branch("01", "d"), "failure": {"kind": "x"}}
+    (parked / f"{SPEC}-01.json").write_text(json.dumps(stray))
+    log_landing(repo, "02", slug="other")
+    assert ok(repo, "sync", SPEC)["changes"] == []
+    assert ids(ok(repo, "next", SPEC)["start"]) == ["01"]
+    milestone = ok(repo, "milestone", SPEC)
+    assert milestone["last_landing"] is None
+    assert milestone["range"] is None
+    # The plan task's own outcomes still count.
+    (parked / f"{SPEC}-01.json").write_text(json.dumps({**stray, "branch": branch("01")}))
+    assert ok(repo, "sync", SPEC)["changes"] == [{"id": "01", "from": "pending", "to": "parked"}]
 
 
 # --- add-task --------------------------------------------------------------------------------
@@ -586,11 +668,13 @@ def test_add_task_never_takes_id_99(repo: Path, tmp_path: Path) -> None:
         (["--slug", "Bad Slug"], "slug"),
         (["--milestone", "cleanup"], "--new-milestone"),
         (["--lines", "-5"], "negative"),
+        (["--blocked-by", "02"], "later milestone"),
     ],
 )
 def test_add_task_rejects_bad_input(
     repo: Path, tmp_path: Path, extra: list[str], needle: str
 ) -> None:
+    set_plan(repo, [row("01"), row("02", milestone="M2")], milestones=TWO_MILESTONES)
     ok(repo, "init", SPEC)
     ticket = tmp_path / "t.md"
     ticket.write_text("x\n")
@@ -627,7 +711,7 @@ def test_milestone_counts_actual_lines_without_tests_generated_code_and_docs(rep
         "docs/manual/page.md": 50,
         "frontend/src/a.tsx": 3,
     })  # fmt: skip
-    log_landing(repo, "01", old, new)
+    log_landing(repo, "01", old, new, minutes_ago=10)
     old2, new2 = commit_files(repo, {"scripts/tool.py": 5})
     log_landing(repo, "02", old2, new2)
     ok(repo, "sync", SPEC)
@@ -642,6 +726,7 @@ def test_milestone_counts_actual_lines_without_tests_generated_code_and_docs(rep
     ]
     assert data["all_terminal"] is True
     assert data["closed"] is False
+    assert data["range"] == {"from": old, "to": new2}
 
 
 def test_milestone_closes_on_a_gate_record_after_the_last_landing(repo: Path) -> None:
@@ -662,7 +747,7 @@ def test_milestone_closes_on_a_gate_record_after_the_last_landing(repo: Path) ->
     fix = ok(repo, "add-task", SPEC, "--slug", "fix", "--title", "Fix", "--milestone", "M1",
              "--ticket", str(ticket))["id"]  # fmt: skip
     assert ok(repo, "milestone", SPEC)["all_terminal"] is False
-    log_landing(repo, fix, minutes_ago=0)
+    log_landing(repo, fix, minutes_ago=0, slug="fix")
     ok(repo, "sync", SPEC)
     assert ok(repo, "milestone", SPEC)["closed"] is False
     ok(repo, "gate-result", SPEC, "--milestone", "M1", "--sha", head, "--pass")

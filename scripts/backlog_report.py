@@ -3,17 +3,24 @@
 
   backlog_report.py leftover <spec> --what W --where P --why Y --lines N [--schema]
              [--dependency] [--task NN]       append a leftover to leftovers.jsonl
-  backlog_report.py leftovers <spec>          split into `auto` (<= 200 lines, no schema, no
-                                              dependency) and `owner`
+  backlog_report.py leftovers <spec>          split the leftovers not marked built into `auto`
+                                              (<= 200 lines, no schema, no dependency) and
+                                              `owner`; marked ones under `built`; each item
+                                              has its number `n` (1 = first recorded)
+  backlog_report.py mark-built <spec> <n>[,<n>..] --task NN
+                                              mark leftovers as built by task NN (the cleanup
+                                              task made from them), so `leftovers` no longer
+                                              offers them
   backlog_report.py decision <spec> --task NN --question Q --options O --choice C --reason R
              [--adr N]                        append a decision to decisions.jsonl
   backlog_report.py status [<spec>] [--json]  progress, in flight, parked, open hard stops,
                                               leftovers, last gate and live status
   backlog_report.py report <spec> --milestone M --gate-report PATH --findings FILE
                                               write reports/M.md
-  backlog_report.py close <spec>              run in the closing task's worktree: decision log
-                                              and run-time tasks into plan.md, tickets into
-                                              issues/, BACKLOG row `done`, reports/end-of-spec.md
+  backlog_report.py close <spec>              run in the closing task's worktree: decision log,
+                                              run-time tasks and owner leftovers into plan.md,
+                                              tickets into issues/, BACKLOG row `done`,
+                                              reports/end-of-spec.md
   backlog_report.py set-status <spec> <status>  set the spec's BACKLOG row status (current checkout)
 
 The contract is the "Shared contract for tickets 02-05" in
@@ -27,9 +34,13 @@ front matter between `---` lines, `key: value` with JSON-quoted or bare values; 
 readable `status` counts as open.
 
 `report`: the findings file may be missing (no findings were written); the gate report must
-exist. `close` refuses (exit 1) in the main checkout or while a task is not terminal; it is
+exist. `close` refuses (exit 1) in the main checkout or while a task is not settled (terminal,
+or held behind a parked or abandoned task; a hard stop keeps its dependents open); it is
 idempotent: rows, tasks and tickets already present are not added twice. Run-time tasks in a
-new milestone (`cleanup`) also get a row in the plan's Milestones table.
+new milestone (`cleanup`) also get a row in the plan's Milestones table. Leftovers for the
+owner are every leftover not built by a landed task (never marked, or marked by a task that
+did not land); `close` lists them in the end-of-spec report and in a `## Leftovers` table of
+plan.md (added at the end when missing), and lists the held tasks in the report.
 
 Stdlib only, Python 3.9+ (system python3).
 """
@@ -48,7 +59,9 @@ from backlog import InputError, State, Task
 
 AUTO_MAX_LINES = 200
 BACKLOG_STATUSES = ("draft", "grilled", "approved", "planned", "building", "done")
-DECISION_LOG_HEADING = "## Decision log"
+DECISION_LOG_HEADING = backlog.DECISION_LOG_HEADING
+LEFTOVERS_HEADING = "## Leftovers"
+LEFTOVERS_HEADER = ("What", "Where", "Why", "Lines", "Schema", "Dependency")
 EXTRA_MILESTONE_GOAL = "Run-time tasks added during the build"
 
 Item = dict[str, Any]
@@ -90,7 +103,13 @@ def read_jsonl(spec: str, name: str) -> list[Item]:
     return items
 
 
+def read_leftovers(spec: str) -> list[Item]:
+    """Every leftover with its number `n` (1 = first recorded)."""
+    return [{**item, "n": n} for n, item in enumerate(read_jsonl(spec, "leftovers.jsonl"), 1)]
+
+
 def split_leftovers(items: list[Item]) -> tuple[list[Item], list[Item]]:
+    """(`auto`, `owner`) of the given leftovers by size, schema and dependency."""
     auto: list[Item] = []
     owner: list[Item] = []
     for item in items:
@@ -101,6 +120,19 @@ def split_leftovers(items: list[Item]) -> tuple[list[Item], list[Item]]:
         plain = not item.get("schema") and not item.get("dependency")
         (auto if small and plain else owner).append(item)
     return auto, owner
+
+
+def unbuilt(items: list[Item]) -> list[Item]:
+    return [item for item in items if not item.get("built")]
+
+
+def owner_leftovers(items: list[Item], state: State) -> list[Item]:
+    """Leftovers not built by a landed task: never marked, or marked by a task that didn't land."""
+
+    def built(item: Item) -> bool:
+        return bool(item.get("built")) and backlog.state_of(state, str(item["built"])) == "landed"
+
+    return [item for item in items if not built(item)]
 
 
 def cell(value: object) -> str:
@@ -170,8 +202,14 @@ def last_gate(state: State) -> Item | None:
     return gate
 
 
+def unsettled(tasks: list[Task], state: State) -> list[str]:
+    """IDs of tasks neither terminal nor held behind a parked or abandoned task."""
+    roots = backlog.hold_roots(tasks, state)
+    return [t["id"] for t in tasks if not backlog.settled(t["id"], state, roots)]
+
+
 def live_status(spec: str, tasks: list[Task], state: State) -> str:
-    if any(backlog.state_of(state, t["id"]) not in backlog.TERMINAL for t in tasks):
+    if unsettled(tasks, state):
         return "building"
     try:
         return backlog.backlog_statuses(backlog.current_checkout()).get(spec, "unknown")
@@ -200,8 +238,9 @@ def spec_status(spec: str) -> Item:
         members = [s for s, t in zip(summaries, tasks) if t["milestone"] == milestone]
         landed = sum(1 for s in members if s["state"] == "landed")
         progress.append({"milestone": milestone, "landed": landed, "total": len(members)})
-    leftovers = read_jsonl(spec, "leftovers.jsonl")
-    auto, owner = split_leftovers(leftovers)
+    leftovers = read_leftovers(spec)
+    auto, owner = split_leftovers(unbuilt(leftovers))
+    built = len(leftovers) - len(auto) - len(owner)
     return {
         "spec": spec,
         "status": live_status(spec, tasks, state),
@@ -209,7 +248,12 @@ def spec_status(spec: str) -> Item:
         "in_flight": [s for s in summaries if backlog.in_flight(s["state"])],
         "parked": [s for s in summaries if s["state"] == "parked"],
         "hard_stops": open_hard_stops(spec),
-        "leftovers": {"total": len(leftovers), "auto": len(auto), "owner": len(owner)},
+        "leftovers": {
+            "total": len(leftovers),
+            "auto": len(auto),
+            "owner": len(owner),
+            "built": built,
+        },
         "last_gate": last_gate(state),
     }
 
@@ -244,7 +288,8 @@ def render_status(item: Item) -> list[str]:
             f"    {h['stop']}: {h.get('kind', '?')} {h.get('detail') or h.get('question', '')}"
         )
     lines.append(
-        f"  leftovers: {left['total']} ({left['auto']} auto, {left['owner']} for the owner)"
+        f"  leftovers: {left['total']} ({left['auto']} auto, {left['owner']} for the owner, "
+        f"{left['built']} built)"
     )
     lines.append(f"  {gate_line(item['last_gate'])}")
     return lines
@@ -293,8 +338,37 @@ def cmd_leftover(args: argparse.Namespace) -> tuple[int, Item | None]:
 
 def cmd_leftovers(args: argparse.Namespace) -> tuple[int, Item | None]:
     spec = backlog.check_spec(args.spec)
-    auto, owner = split_leftovers(read_jsonl(spec, "leftovers.jsonl"))
-    return 0, {"spec": spec, "auto": auto, "owner": owner}
+    items = read_leftovers(spec)
+    auto, owner = split_leftovers(unbuilt(items))
+    built = [item for item in items if item.get("built")]
+    return 0, {"spec": spec, "auto": auto, "owner": owner, "built": built}
+
+
+def leftover_numbers(value: str) -> list[int]:
+    parts = [part.strip() for part in value.split(",")]
+    if not all(part.isdigit() and int(part) > 0 for part in parts):
+        raise InputError(f"{value!r}: each leftover number must be a whole number from 1")
+    return sorted({int(part) for part in parts})
+
+
+def cmd_mark_built(args: argparse.Namespace) -> tuple[int, Item | None]:
+    spec = backlog.check_spec(args.spec)
+    numbers = leftover_numbers(args.numbers)
+    task = check_task(args.task)
+    plan = backlog.parse_plan(backlog.find_plan(spec))
+    with backlog.state_lock(spec):
+        backlog.task_by_id(backlog.run_tasks(plan, backlog.require_state(spec)), task)
+        items = read_jsonl(spec, "leftovers.jsonl")
+        missing = [n for n in numbers if n > len(items)]
+        if missing:
+            raise InputError(f"no leftover {', '.join(map(str, missing))}; {len(items)} recorded")
+        for n in numbers:
+            items[n - 1]["built"] = task
+        path = backlog.state_dir(spec) / "leftovers.jsonl"
+        tmp = path.with_name(f"{path.name}.tmp")
+        tmp.write_text("".join(json.dumps(item) + "\n" for item in items))
+        tmp.replace(path)
+    return 0, {"spec": spec, "task": task, "marked": numbers}
 
 
 def cmd_decision(args: argparse.Namespace) -> tuple[int, Item | None]:
@@ -413,7 +487,7 @@ def cmd_report(args: argparse.Namespace) -> tuple[int, Item | None]:
     estimated = planned.get(milestone)
     if estimated is None:  # a milestone only run-time tasks belong to: sum their Lines
         estimated = sum(int(t["lines"]) for t in tasks if t["milestone"] == milestone)
-    actual = backlog.milestone_actual(spec, milestone, tasks, backlog.landings(spec))
+    actual = backlog.milestone_actual(spec, milestone, tasks, backlog.landings(spec, tasks))
     parts: Item = {
         "extras": extras,
         "gates": [g for g in state.get("gates", []) if g.get("milestone") == milestone],
@@ -488,15 +562,46 @@ def task_graph_row(t: Task) -> str:
     )
 
 
-def apply_plan_changes(spec: str, plan_path: Path, extras: list[Task]) -> Item:
+def leftover_row(item: Item) -> str:
+    check = backlog.CHECK_CELL
+    return table_row(
+        [
+            item.get("what", ""),
+            item.get("where", ""),
+            item.get("why", ""),
+            item.get("lines", ""),
+            check if item.get("schema") else "",
+            check if item.get("dependency") else "",
+        ]
+    )
+
+
+def ensure_leftovers_table(lines: list[str], where: str) -> None:
+    """Append an empty `## Leftovers` table at the end when the plan has none; check its header
+    when it has one."""
+    if LEFTOVERS_HEADING in (x.rstrip() for x in lines):
+        backlog.table_after(lines, LEFTOVERS_HEADING, LEFTOVERS_HEADER, where)
+        return
+    while lines and not lines[-1].strip():
+        lines.pop()
+    separator = "| " + " | ".join("---" for _ in LEFTOVERS_HEADER) + " |"
+    lines += ["", LEFTOVERS_HEADING, "", table_row(list(LEFTOVERS_HEADER)), separator, ""]
+
+
+def apply_plan_changes(spec: str, plan_path: Path, extras: list[Task], owner: list[Item]) -> Item:
     lines = plan_path.read_text().split("\n")
     known = {m["id"] for m in backlog.parse_plan(plan_path)["milestones"]}
     new = [m for m in dict.fromkeys(t["milestone"] for t in extras) if m not in known]
     milestone_rows = [table_row([m, EXTRA_MILESTONE_GOAL, 0]) for m in new]
+    if owner:
+        ensure_leftovers_table(lines, str(plan_path))
     return {
         "milestones": add_rows(lines, backlog.MILESTONES_HEADING, milestone_rows),
         "tasks": add_rows(lines, backlog.TASKS_HEADING, [task_graph_row(t) for t in extras]),
         "decisions": add_rows(lines, DECISION_LOG_HEADING, decision_rows(spec)),
+        "leftovers": add_rows(lines, LEFTOVERS_HEADING, [leftover_row(x) for x in owner])
+        if owner
+        else 0,
         "_lines": lines,
     }
 
@@ -514,17 +619,21 @@ def read_tickets(spec: str, extras: list[Task]) -> dict[str, str]:
     return tickets
 
 
-def end_of_spec_text(spec: str, tasks: list[Task], state: State) -> tuple[str, Item]:
+def end_of_spec_text(spec: str, tasks: list[Task], state: State, owner: list[Item]
+                     ) -> tuple[str, Item]:  # fmt: skip
     by_state: dict[str, list[str]] = {}
     for t in tasks:
         by_state.setdefault(backlog.state_of(state, t["id"]), []).append(backlog.task_name(spec, t))
-    _, owner = split_leftovers(read_jsonl(spec, "leftovers.jsonl"))
+    roots = backlog.hold_roots(tasks, state)
+    held = [f"- {backlog.task_name(spec, t)} (held by {', '.join(sorted(roots[t['id']]))})"
+            for t in tasks if t["id"] in roots]  # fmt: skip
     stops = hard_stops(spec)
     decisions = len(read_jsonl(spec, "decisions.jsonl"))
     given_up = [f"- {n} ({s})" for s in ("parked", "abandoned") for n in by_state.get(s, [])]
     out = [f"# Spec {spec}: end of spec", "", "## Landed", ""]
     out += [f"- {n}" for n in by_state.get("landed", [])] or ["None."]
     out += ["", "## Parked or abandoned", ""] + (given_up or ["None."])
+    out += ["", "## Held (never started)", ""] + (held or ["None."])
     out += ["", "## Leftovers for the owner", ""]
     out += [f"- {x['what']} ({x['where']}; {x['lines']} lines): {x['why']}" for x in owner]
     out += [] if owner else ["None."]
@@ -533,6 +642,7 @@ def end_of_spec_text(spec: str, tasks: list[Task], state: State) -> tuple[str, I
     out += ["", "## Decisions", "", f"{decisions} recorded; see the Decision log in plan.md.", ""]
     summary: Item = {
         "landed": len(by_state.get("landed", [])),
+        "held": len(held),
         "owner_leftovers": len(owner),
         "hard_stops": len(stops),
         "decisions": decisions,
@@ -544,7 +654,7 @@ def close_refusals(tasks: list[Task], state: State) -> list[str]:
     reasons: list[str] = []
     if backlog.current_checkout() == backlog.main_checkout():
         reasons.append("run `close` in the closing task's worktree, not the main checkout")
-    open_ids = [t["id"] for t in tasks if backlog.state_of(state, t["id"]) not in backlog.TERMINAL]
+    open_ids = unsettled(tasks, state)
     if open_ids:
         reasons.append(f"tasks not settled: {', '.join(open_ids)}")
     return reasons
@@ -563,10 +673,11 @@ def cmd_close(args: argparse.Namespace) -> tuple[int, Item | None]:
     extras = [t for t in tasks if t["id"] not in base]
     # Everything is read and checked before the first write.
     tickets = read_tickets(spec, extras)
-    added = apply_plan_changes(spec, plan_path, extras)
+    owner = owner_leftovers(read_leftovers(spec), state)
+    added = apply_plan_changes(spec, plan_path, extras, owner)
     new_plan = "\n".join(added.pop("_lines"))
     backlog_path, backlog_text, _ = planned_backlog_status(backlog.current_checkout(), spec, "done")
-    text, summary = end_of_spec_text(spec, tasks, state)
+    text, summary = end_of_spec_text(spec, tasks, state, owner)
     report = backlog.state_dir(spec) / "reports" / "end-of-spec.md"
     issues = plan_path.parent / "issues"
     issues.mkdir(exist_ok=True)
@@ -608,6 +719,10 @@ def build_parser() -> Parser:
     leftover.add_argument("--dependency", action="store_true")
     leftover.add_argument("--task")
     sub.add_parser("leftovers").add_argument("spec")
+    mark_built = sub.add_parser("mark-built")
+    mark_built.add_argument("spec")
+    mark_built.add_argument("numbers")
+    mark_built.add_argument("--task", required=True)
     decision = sub.add_parser("decision")
     decision.add_argument("spec")
     for arg in ("--task", "--question", "--options", "--choice", "--reason"):
@@ -630,6 +745,7 @@ def build_parser() -> Parser:
 COMMANDS = {
     "leftover": cmd_leftover,
     "leftovers": cmd_leftovers,
+    "mark-built": cmd_mark_built,
     "decision": cmd_decision,
     "status": cmd_status,
     "report": cmd_report,

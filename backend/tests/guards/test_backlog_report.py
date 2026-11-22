@@ -201,7 +201,7 @@ def test_status_json_reports_progress_in_flight_and_parked(repo: Path) -> None:
     assert item["progress"] == [{"milestone": "M1", "landed": 1, "total": 4}]
     assert [s["id"] for s in item["in_flight"]] == ["02"]
     assert [s["id"] for s in item["parked"]] == ["03"]
-    assert item["leftovers"] == {"total": 2, "auto": 1, "owner": 1}
+    assert item["leftovers"] == {"total": 2, "auto": 1, "owner": 1, "built": 0}
     assert item["last_gate"] is None
     assert item["hard_stops"] == []
 
@@ -346,12 +346,14 @@ def closing(repo: Path, tmp_path: Path) -> Path:
     backlog(repo, "add-task", SPEC, "--slug", "tidy-up", "--title", "Tidy up | now",
             "--milestone", "cleanup", "--new-milestone", "--blocked-by", "01", "--lines", "20",
             "--ticket", str(ticket))  # fmt: skip
-    land_all(repo, "01", "03")
+    log_landing(repo, "03", slug="tidy-up")
+    land_all(repo, "01")
     backlog(repo, "mark", SPEC, "02", "abandoned", "--slot", "1")
     ok(repo, "decision", SPEC, "--task", "01", "--question", "Q | x?", "--options", "a, b",
        "--choice", "a", "--reason", "r", "--adr", "9")  # fmt: skip
     leftover(repo, "owner thing", 900)
     leftover(repo, "auto thing", 10)
+    ok(repo, "mark-built", SPEC, "2", "--task", "03")  # the cleanup task 03 built it
     write_hard_stop(repo, "02-1.md", "---\ntask: 02\nkind: host\nstatus: answered\n---\n")
     worktree = repo / ".worktrees" / f"{SPEC}-99"
     git(repo, "worktree", "add", "-q", "-b", "task/close", str(worktree), "main")
@@ -360,13 +362,17 @@ def closing(repo: Path, tmp_path: Path) -> Path:
 
 def test_close_writes_plan_tickets_backlog_and_end_report(closing: Path, repo: Path) -> None:
     data = ok(closing, "close", SPEC)
-    assert data["added"] == {"milestones": 1, "tasks": 1, "decisions": 1}
+    assert data["added"] == {"milestones": 1, "tasks": 1, "decisions": 1, "leftovers": 1}
     assert data["tickets"] == ["03-tidy-up.md"]
     plan = (closing / "docs" / "plans" / f"{SPEC}-fixture" / "plan.md").read_text()
     assert "| 03 | tidy-up | Tidy up \\| now | 01 | standard |  |  | 20 | cleanup |" in plan
     assert "| cleanup |" in plan
     log = plan.split("## Decision log")[1]
     assert "| Q \\| x? | a, b | a | r (ADR 9) |" in log
+    leftovers = plan.split("## Leftovers")[1]
+    assert "| What | Where | Why | Lines | Schema | Dependency |" in leftovers
+    assert "| owner thing | a.py | why | 900 |  |  |" in leftovers
+    assert "auto thing" not in leftovers
     ticket = closing / "docs" / "plans" / f"{SPEC}-fixture" / "issues" / "03-tidy-up.md"
     assert ticket.read_text() == "# Fix the gate\n\nDo it.\n"
     assert "| done |" in (closing / "docs" / "BACKLOG.md").read_text()
@@ -388,7 +394,7 @@ def test_close_twice_adds_nothing_again(closing: Path) -> None:
     backlog_path = closing / "docs" / "BACKLOG.md"
     backlog_text = backlog_path.read_text()
     data = ok(closing, "close", SPEC)
-    assert data["added"] == {"milestones": 0, "tasks": 0, "decisions": 0}
+    assert data["added"] == {"milestones": 0, "tasks": 0, "decisions": 0, "leftovers": 0}
     assert plan_path.read_text() == first
     assert backlog_path.read_text() == backlog_text
 
@@ -493,3 +499,91 @@ def test_a_non_numeric_lines_in_leftovers_is_an_input_error(repo: Path) -> None:
         code, data = run(repo, *args)
         assert code == 2
         assert "bad lines" in data["error"]
+
+
+# --- settled tasks, built leftovers ----------------------------------------------------------
+
+
+def closing_worktree(repo: Path) -> Path:
+    worktree = repo / ".worktrees" / f"{SPEC}-99"
+    git(repo, "worktree", "add", "-q", "-b", "task/close", str(worktree), "main")
+    return worktree
+
+
+def test_a_task_held_behind_a_parked_task_settles_the_spec(repo: Path) -> None:
+    set_plan(repo, [row("01"), row("02", blocked="01"), row("03", blocked="02"), row("04")])
+    git(repo, "commit", "-q", "-am", "plan")  # the closing worktree reads the committed plan
+    backlog(repo, "init", SPEC)
+    backlog(repo, "mark", SPEC, "01", "parked", "--slot", "1")
+    land_all(repo, "04")
+    # 02 and 03 can never start: the spec is no longer building and close goes ahead.
+    assert ok(repo, "status", SPEC, "--json")["specs"][0]["status"] == "planned"
+    data = ok(closing_worktree(repo), "close", SPEC)
+    assert data["held"] == 2
+    report = (run_dir(repo) / "reports" / "end-of-spec.md").read_text()
+    held = report.split("## Held")[1].split("##")[0]
+    assert f"- {SPEC}-02-task-02 (held by 01)" in held
+    assert f"- {SPEC}-03-task-03 (held by 01)" in held
+
+
+def test_close_refuses_while_a_hard_stop_holds_tasks(repo: Path) -> None:
+    backlog(repo, "init", SPEC)
+    backlog(repo, "mark", SPEC, "01", "hard-stop")
+    code, data = run(closing_worktree(repo), "close", SPEC)
+    assert code == 1
+    assert "not settled: 01, 02" in data["refused"][0]
+    assert ok(repo, "status", SPEC, "--json")["specs"][0]["status"] == "building"
+
+
+def test_mark_built_takes_leftovers_out_of_the_lists(repo: Path) -> None:
+    backlog(repo, "init", SPEC)
+    leftover(repo, "one", 5)
+    leftover(repo, "two", 5)
+    leftover(repo, "big", 900)
+    data = ok(repo, "leftovers", SPEC)
+    assert [(i["n"], i["what"]) for i in data["auto"]] == [(1, "one"), (2, "two")]
+    marked = ok(repo, "mark-built", SPEC, "1,3", "--task", "02")
+    assert marked["marked"] == [1, 3]
+    data = ok(repo, "leftovers", SPEC)
+    assert [i["what"] for i in data["auto"]] == ["two"]
+    assert data["owner"] == []
+    assert [(i["what"], i["built"]) for i in data["built"]] == [("one", "02"), ("big", "02")]
+    left = ok(repo, "status", SPEC, "--json")["specs"][0]["leftovers"]
+    assert left == {"total": 3, "auto": 1, "owner": 0, "built": 2}
+
+
+@pytest.mark.parametrize(
+    ("args", "needle"),
+    [(["4", "--task", "01"], "no leftover 4"), (["1", "--task", "42"], "unknown task"),
+     (["x", "--task", "01"], "leftover number")],
+)  # fmt: skip
+def test_mark_built_rejects_bad_input(repo: Path, args: list[str], needle: str) -> None:
+    backlog(repo, "init", SPEC)
+    leftover(repo, "one", 5)
+    before = (run_dir(repo) / "leftovers.jsonl").read_text()
+    code, data = run(repo, "mark-built", SPEC, *args)
+    assert code == 2
+    assert needle in data["error"]
+    assert (run_dir(repo) / "leftovers.jsonl").read_text() == before
+
+
+def test_end_of_spec_lists_every_leftover_not_built_by_a_landed_task(repo: Path) -> None:
+    backlog(repo, "init", SPEC)
+    land_all(repo, "01")
+    backlog(repo, "mark", SPEC, "02", "abandoned")
+    leftover(repo, "never built", 10)
+    leftover(repo, "built by abandoned", 10)
+    leftover(repo, "built", 10)
+    ok(repo, "mark-built", SPEC, "2", "--task", "02")
+    ok(repo, "mark-built", SPEC, "3", "--task", "01")
+    worktree = closing_worktree(repo)
+    data = ok(worktree, "close", SPEC)
+    assert data["owner_leftovers"] == 2
+    report = (run_dir(repo) / "reports" / "end-of-spec.md").read_text()
+    assert "never built" in report
+    assert "built by abandoned" in report
+    assert "- built (" not in report
+    plan = (worktree / "docs" / "plans" / f"{SPEC}-fixture" / "plan.md").read_text()
+    assert "| never built | a.py | why | 10 |  |  |" in plan
+    assert "| built by abandoned |" in plan
+    assert "| built |" not in plan

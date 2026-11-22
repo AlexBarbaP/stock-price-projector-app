@@ -4,7 +4,7 @@
 
 Approved by the owner on 2026-11-22.
 
-This file is the plan format every later `/plan` writes (Grill Decision 1). `scripts/backlog.py` reads the approval line, the **Task graph** table and the **Milestones** table; keep their headers exactly as here.
+This file is the plan format every later `/plan` writes (Grill Decision 1). `scripts/backlog.py` reads the approval line, the **Task graph** table, the **Milestones** table and the **Decision log** table header; keep their headers exactly as here.
 
 ## Milestones
 
@@ -23,7 +23,7 @@ This file is the plan format every later `/plan` writes (Grill Decision 1). `scr
 | 05 | skills-agents | Project skills, agent definitions, local tracker config, CLAUDE.md | 01 | standard | | | 300 | M1 |
 | 06 | adrs-manual | ADRs, manual and the smoke-run fixture | 02, 03, 04, 05 | standard | | | 100 | M1 |
 
-Table rules (machine-read): `ID` two digits; `Slug` matches `[a-z0-9][a-z0-9-]*` (the task stack name is `<spec-id>-<ID>-<Slug>`); `Blocked by` is `—` or comma-separated IDs; `Complexity` is `standard` or `complex`; `UI` and `Schema` are `✓` or empty; `Lines` is the estimated changed lines without tests, generated code and docs; `Milestone` names a row of the Milestones table. Tickets are `issues/<ID>-<Slug>.md`.
+Table rules (machine-read): `ID` two digits, not `00` (docs task) or `99` (closing task); a blocker is in the same or an earlier milestone; `Slug` matches `[a-z0-9][a-z0-9-]*` (the task stack name is `<spec-id>-<ID>-<Slug>`); `Blocked by` is `—` or comma-separated IDs; `Complexity` is `standard` or `complex`; `UI` and `Schema` are `✓` or empty; `Lines` is the estimated changed lines without tests, generated code and docs; `Milestone` names a row of the Milestones table. Tickets are `issues/<ID>-<Slug>.md`.
 
 ## Shared contract for tickets 02–05
 
@@ -38,25 +38,25 @@ Every command prints one JSON object as its last stdout line (human lines before
 | `state.json` | 02 | `{"spec": id, "tasks": {"<NN>": {"state", "slot", "model", "started", "last_activity", "agent", "review_round", "note"}}, "extra_tasks": [plan-row objects], "gates": [{"milestone", "sha", "result": "pass"/"fail", "time", "report"}]}`; written atomically (temp file + rename) under `flock` on `state.lock` |
 | `tasks/<NN>-<slug>.md` | 02 | Ticket text of run-time tasks (fix-forward, cleanup) until the closing task commits them |
 | `hard-stops/<NN>-<n>.md` | 03 | One question per file; front matter `task`, `kind` (`destructive-migration`, `dependency`, `host`, `agent`), `status: open/answered`, `answer` |
-| `leftovers.jsonl` | 04 | One JSON object per line: `what`, `where`, `why`, `lines`, `schema` (bool), `dependency` (bool), `task`, `time` |
+| `leftovers.jsonl` | 04 | One JSON object per line: `what`, `where`, `why`, `lines`, `schema` (bool), `dependency` (bool), `task`, `time`, and `built` (the task id that built it, set by `mark-built`) |
 | `decisions.jsonl` | 04 | `date`, `task`, `question`, `options`, `choice`, `reason`, `adr` (optional) |
 | `reports/` | 04 | `M<n>.md` milestone reports, `end-of-spec.md` |
 
-Task states: `pending` → `implementing` → `reviewing` → `documenting` → `committed` → `ready` → `landed`; side states `needs-repair` (queue failure, repairable), `parked` (queue gave up), `hard-stop` (waiting for the owner), `abandoned`. **Terminal:** `landed`, `parked`, `abandoned`. **In flight** (holds a slot): every non-terminal state except `pending`.
+Task states: `pending` → `implementing` → `reviewing` → `documenting` → `committed` → `ready` → `landed`; side states `needs-repair` (queue failure, repairable), `parked` (queue gave up), `hard-stop` (waiting for the owner), `abandoned`. **Terminal:** `landed`, `parked`, `abandoned`. **Settled:** terminal, or `pending` and held behind a parked or abandoned task (it can never start; a hard stop keeps its dependents unsettled because the owner's answer can release them). **In flight** (holds a slot): every non-terminal state except `pending`; a `hard-stop` marked before the task got a slot holds no slot and does not count against W9.
 
 ### `scripts/backlog.py` (ticket 02)
 
 | Command | Does |
 | --- | --- |
 | `approved <spec>` | Exit 0 only if the spec's `docs/BACKLOG.md` row status is `planned` or `building`, `plan.md` has the `Approved by the owner on <date>.` line and, for a spec not in 00a–00e, all of 00a–00e are `done`. JSON lists each failed reason. |
-| `init <spec>` | Validate the plan (unknown blocker, cycle, bad cell, duplicate ID → exit 2) and create `state.json` with every task `pending`, or keep the existing state (resume) and add tasks new to the plan. Prints the state summary. |
+| `init <spec>` | Validate the plan (unknown blocker, a blocker in a later milestone, cycle, bad cell, duplicate ID, reserved ID `00` or `99`, missing `## Decision log` table → exit 2) and create `state.json` with every task `pending`, or keep the existing state (resume) and add tasks new to the plan. Prints the state summary. |
 | `next <spec>` | Tasks to start now: `pending`, every blocker `landed`, in the earliest milestone that is not closed, within W9 (≤ 3 in flight, ≤ 1 in-flight `ui`, ≤ 1 in-flight `schema`) and free slots (slots 1–3 minus those used in `.backlog/slots.json`, which also counts parked worktrees). Each item: `id`, `task` (`<spec>-<NN>-<slug>`), `slot`, `model` (`opus` if `complex`, else `sonnet`), `ui`, `schema`. Lowest ID first. Does not change state. Also lists `held` tasks (blocked by a parked, hard-stopped or abandoned task). |
-| `mark <spec> <NN> <state> [--slot N] [--agent ID] [--note TEXT]` | Record a transition; sets `started` when entering `implementing`, refreshes `last_activity`; rejects unknown states (exit 2); entering an in-flight state needs `--slot` when the task has no slot yet. |
+| `mark <spec> <NN> <state> [--slot N] [--agent ID] [--note TEXT]` | Record a transition; sets `started` when entering `implementing`, refreshes `last_activity`; rejects unknown states (exit 2); entering an in-flight state other than `hard-stop` needs `--slot` when the task has no slot yet. |
 | `activity <spec> <NN>` | Refresh `last_activity` to now. |
 | `stale <spec> [--minutes 60]` | Tasks with a running agent (`implementing`, `reviewing`, `documenting`, and `needs-repair` when an agent is recorded) whose last activity (the later of `last_activity` and the newest commit time on the task branch) is older than the limit. |
-| `sync <spec>` | Read `.backlog/landing.log`, `.backlog/queue/*.json` and `.backlog/parked/*.json` for this spec's task ids and update states: `landed` and `parked` (facts: they override any state but `landed` and `abandoned`; a parked task may still become `landed`), `needs-repair` only for a task in state `ready` whose ticket has `failure` and `ready: false` (the post-commit hook drops `failure` on a repair commit and keeps `attempt_count`, so a task in a repair round is never pushed back). Prints the changes. |
-| `add-task <spec> --slug S --title T --milestone M [--blocked-by NN,..] [--complexity standard] [--ui] [--schema] [--lines N] [--new-milestone] --ticket FILE` | Append a run-time task (next free ID after the plan's and earlier extra tasks', never 99) to `extra_tasks`, copy the ticket to `tasks/`, state `pending`. The milestone must exist unless `--new-milestone` (e.g. `cleanup`, added after the last); `--lines` is not negative. A plan row later added with a run-time task's ID is a duplicate (exit 2). |
-| `milestone <spec>` | Current milestone, its tasks and states, `closed` (all its tasks settled, i.e. terminal or held behind a parked or abandoned task (listed as `held`; a hard stop keeps blocking), **and** the newest gate record for it is a pass made after its last landing), and the actual changed lines of its landed commits (`git diff --numstat`, excluding `tests/`, `e2e/`, `*.test.*`, `src/api/generated/`, `openapi.json`, `docs/`). |
+| `sync <spec>` | Read `.backlog/landing.log`, `.backlog/queue/*.json` and `.backlog/parked/*.json` for this spec's task ids (a landing-log entry or parked file counts only when its `branch` is the task's `task/<spec>-<NN>-<slug>`) and update states: `landed` and `parked` (facts: they override any state but `landed` and `abandoned`; a parked task may still become `landed`), `needs-repair` only for a task in state `ready` whose ticket has `failure` and `ready: false` (the post-commit hook drops `failure` on a repair commit and keeps `attempt_count`, so a task in a repair round is never pushed back). Prints the changes. |
+| `add-task <spec> --slug S --title T --milestone M [--blocked-by NN,..] [--complexity standard] [--ui] [--schema] [--lines N] [--new-milestone] --ticket FILE` | Append a run-time task (next free ID after the plan's and earlier extra tasks', never 99) to `extra_tasks`, copy the ticket to `tasks/`, state `pending`. The milestone must exist unless `--new-milestone` (e.g. `cleanup`, added after the last); a blocker in a later milestone is refused; `--lines` is not negative. A plan row later added with a run-time task's ID is a duplicate (exit 2). |
+| `milestone <spec>` | Current milestone, its tasks and states, `closed` (all its tasks settled, i.e. terminal or held behind a parked or abandoned task (listed as `held`; a hard stop keeps blocking), **and** the newest gate record for it is a pass made after its last landing), and the actual changed lines of its landed commits (`git diff --numstat`, excluding `tests/`, `e2e/`, `*.test.*`, `src/api/generated/`, `openapi.json`, `docs/`), and `range` (`{"from": old_main of its first landing, "to": new_main of its last}`, or `null` before any landing) for the milestone-reviewer. |
 | `gate-result <spec> --milestone M --sha SHA --pass\|--fail [--report PATH]` | Append a gate record. A failing record leaves the milestone open until the fix-forward tasks (added with `add-task` to the same milestone) land and a new record exists. |
 
 ### `scripts/backlog_check.py` (ticket 03)
@@ -73,11 +73,12 @@ Task states: `pending` → `implementing` → `reviewing` → `documenting` → 
 | Command | Does |
 | --- | --- |
 | `leftover <spec> --what --where --why --lines N [--schema] [--dependency] [--task NN]` | Append a leftover. |
-| `leftovers <spec>` | Split into `auto` (≤ 200 lines, no schema, no dependency) and `owner`. |
+| `leftovers <spec>` | Split the leftovers not marked built into `auto` (≤ 200 lines, no schema, no dependency) and `owner`; marked ones are listed under `built`. Each item carries its number `n` (1 = first recorded). |
+| `mark-built <spec> <n>[,<n>..] --task NN` | Mark leftovers as built by task NN (the cleanup task made from them, marked when it is added), so a resumed `/build` does not add them again. An unknown number or task is exit 2. |
 | `decision <spec> --task NN --question --options --choice --reason [--adr N]` | Append a decision. |
-| `status [<spec>] [--json]` | Per spec with state: progress per milestone, in flight, parked, open hard stops, leftovers, the last full gate (milestone, SHA, result) and whether that SHA is the current `main`; the live status (`building` while any task isn't terminal). Without a spec: every spec with a state dir. |
+| `status [<spec>] [--json]` | Per spec with state: progress per milestone, in flight, parked, open hard stops, leftovers, the last full gate (milestone, SHA, result) and whether that SHA is the current `main`; leftovers as `{total, auto, owner, built}`; the live status (`building` while any task isn't settled). Without a spec: every spec with a state dir. |
 | `report <spec> --milestone M --gate-report PATH --findings FILE` | Write `reports/M.md`: gate summary (copied from `gate-report.md`, including projection timing and the CVE list when present), review findings, the fix-forward tasks added, actual vs estimated lines. |
-| `close <spec>` | Run inside the closing task's worktree (`<spec>-99-close`): appends the decision log rows from `decisions.jsonl` to `plan.md`, appends run-time tasks to the task graph and copies their tickets into `issues/`, sets the spec's `docs/BACKLOG.md` row to `done`, writes `reports/end-of-spec.md` (landed, parked, leftovers for the owner, hard stops, decisions count). |
+| `close <spec>` | Run inside the closing task's worktree (`<spec>-99-close`): appends the decision log rows from `decisions.jsonl` to `plan.md`, appends run-time tasks to the task graph and copies their tickets into `issues/`, sets the spec's `docs/BACKLOG.md` row to `done`, writes `reports/end-of-spec.md` (landed, parked or abandoned, held, leftovers for the owner, hard stops, decisions count), and adds the leftovers for the owner to a `## Leftovers` table (`What \| Where \| Why \| Lines \| Schema \| Dependency`, added at the end of `plan.md` when missing). Leftovers for the owner: every leftover not built by a landed task. Refuses (exit 1) while a task is not settled. JSON: `added` (`milestones`, `tasks`, `decisions`, `leftovers`), `tickets`, `report`, `status`, `landed`, `held`, `owner_leftovers`, `hard_stops`, `decisions`. |
 | `set-status <spec> <status>` | Set the BACKLOG row status in the current checkout (validated against the status list). |
 
 ## Decisions recorded at planning
