@@ -6,9 +6,9 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] import-linter contracts: per-module layers; pure domain + shared kernel forbidden imports; modules only import each other via `application.api`
-- [ ] pytest checks: no cross-schema references; shared-kernel allowlist; no float in money types; CQRS-lite and no public setters where feasible
-- [ ] Each rule is its own test and fails on a planted violation in a test-only fixture
-- [ ] Runs as part of the backend test suite on the real tree, green
+- [x] import-linter contracts: per-module layers; pure domain + shared kernel forbidden imports; modules only import each other via `application.api`
+- [x] pytest checks: no cross-schema references; shared-kernel allowlist; no float in money types; CQRS-lite and no public setters where feasible
+- [x] Each rule is its own test and fails on a planted violation in a test-only fixture
+- [x] Runs as part of the backend test suite on the real tree, green

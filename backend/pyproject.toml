@@ -24,6 +24,7 @@ dev = [
     "hypothesis>=6.170.17",
     "pyright>=1.1.414",
     "pre-commit>=4.7.0",
+    "import-linter>=2.17",
 ]
 
 [build-system]
@@ -58,3 +59,98 @@ max-complexity = 10
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
 include = ["src", "tests", "tools"]
+
+[tool.importlinter]
+root_packages = ["app", "fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "alembic", "structlog"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "layers"
+type = "layers"
+layers = ["adapters", "application", "domain"]
+containers = ["app.identity", "app.marketdata", "app.portfolio", "app.taxation", "app.valuation", "app.withdrawal", "app.notifications"]
+
+[[tool.importlinter.contracts]]
+name = "domain-purity"
+type = "forbidden"
+source_modules = ["app.identity.domain", "app.marketdata.domain", "app.portfolio.domain", "app.taxation.domain", "app.valuation.domain", "app.withdrawal.domain", "app.notifications.domain"]
+forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "alembic", "structlog", "app.platform"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "application-boundaries"
+type = "forbidden"
+source_modules = ["app.identity.application", "app.marketdata.application", "app.portfolio.application", "app.taxation.application", "app.valuation.application", "app.withdrawal.application", "app.notifications.application"]
+forbidden_modules = ["fastapi", "starlette", "app.platform"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "shared-kernel-purity"
+type = "forbidden"
+source_modules = ["app.shared_kernel"]
+forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "alembic", "structlog", "app.platform", "app.identity", "app.marketdata", "app.portfolio", "app.taxation", "app.valuation", "app.withdrawal", "app.notifications"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "module-isolation-identity"
+type = "forbidden"
+source_modules = ["app.identity"]
+forbidden_modules = ["app.marketdata", "app.portfolio", "app.taxation", "app.valuation", "app.withdrawal", "app.notifications"]
+ignore_imports = ["app.identity.** -> app.*.application.api"]
+unmatched_ignore_imports_alerting = "none"
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "module-isolation-marketdata"
+type = "forbidden"
+source_modules = ["app.marketdata"]
+forbidden_modules = ["app.identity", "app.portfolio", "app.taxation", "app.valuation", "app.withdrawal", "app.notifications"]
+ignore_imports = ["app.marketdata.** -> app.*.application.api"]
+unmatched_ignore_imports_alerting = "none"
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "module-isolation-portfolio"
+type = "forbidden"
+source_modules = ["app.portfolio"]
+forbidden_modules = ["app.identity", "app.marketdata", "app.taxation", "app.valuation", "app.withdrawal", "app.notifications"]
+ignore_imports = ["app.portfolio.** -> app.*.application.api"]
+unmatched_ignore_imports_alerting = "none"
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "module-isolation-taxation"
+type = "forbidden"
+source_modules = ["app.taxation"]
+forbidden_modules = ["app.identity", "app.marketdata", "app.portfolio", "app.valuation", "app.withdrawal", "app.notifications"]
+ignore_imports = ["app.taxation.** -> app.*.application.api"]
+unmatched_ignore_imports_alerting = "none"
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "module-isolation-valuation"
+type = "forbidden"
+source_modules = ["app.valuation"]
+forbidden_modules = ["app.identity", "app.marketdata", "app.portfolio", "app.taxation", "app.withdrawal", "app.notifications"]
+ignore_imports = ["app.valuation.** -> app.*.application.api"]
+unmatched_ignore_imports_alerting = "none"
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "module-isolation-withdrawal"
+type = "forbidden"
+source_modules = ["app.withdrawal"]
+forbidden_modules = ["app.identity", "app.marketdata", "app.portfolio", "app.taxation", "app.valuation", "app.notifications"]
+ignore_imports = ["app.withdrawal.** -> app.*.application.api"]
+unmatched_ignore_imports_alerting = "none"
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "module-isolation-notifications"
+type = "forbidden"
+source_modules = ["app.notifications"]
+forbidden_modules = ["app.identity", "app.marketdata", "app.portfolio", "app.taxation", "app.valuation", "app.withdrawal"]
+ignore_imports = ["app.notifications.** -> app.*.application.api"]
+unmatched_ignore_imports_alerting = "none"
+allow_indirect_imports = true
+
