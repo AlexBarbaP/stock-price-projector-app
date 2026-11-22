@@ -88,6 +88,10 @@ Design rules are machine-checked in the backend suite (`backend/tests/architectu
 - N+1 detector (`backend/tests/support/n_plus_one.py`, test support only): always on. An autouse fixture in `backend/tests/conftest.py` makes every test-client request one scope; a query shape (SQL with literals, params and IN-lists stripped) running more than 3 times (`REPEAT_THRESHOLD`) fails the test and names the shape. For a use case outside HTTP, wrap it: `with query_budget(): ...`. Fix the code (batch with an IN-list or join); never raise the threshold. Lazy relationship access raising is proven in `tests/test_persistence.py`.
 - Fake identifiers (`backend/tests/guards/fake_identifiers.py`): fixtures, seeds, recorded responses, frontend test mocks and `.env.example` may hold no e-mail, IBAN or broker account number except on the committed list `backend/tests/guards/fake_identifiers.allow` (example.com/.org/.net and `.test`/`.invalid` e-mails pass by rule). Add a value there only if it is clearly fake.
 
+## Agent hooks
+
+Claude Code PreToolUse guards live in `.claude/hooks/` (stdlib Python, run with `python3`, no app dependency): `write_guard.py` (writes outside the git top level) and `secret_read_guard.py` (`.env*`, credential stores, `private/`). One deny-list config, `.claude/hooks/guard-config.json`, is read by the hooks and by `backend/tests/guards/test_claude_hooks.py`. Hooks fail closed. Registration in `.claude/settings.json` is ticket 04 of spec 00c; never edit the hooks to get past a denial.
+
 ## Commits
 
 Conventional commits: `type(scope): summary`, for example `feat(portfolio): record a sale`. Types: feat, fix, docs, refactor, test, chore, build. Say why in the body when it is not obvious. No hook enforces this.

@@ -1,0 +1,24 @@
+{
+  "_doc": "Single deny-list config for the PreToolUse guards (write_guard.py, secret_read_guard.py) and their tests (backend/tests/guards/test_claude_hooks.py). Paths starting with ~ are expanded against $HOME.",
+  "write_guard": {
+    "tools": ["Write", "Edit", "MultiEdit", "NotebookEdit"],
+    "path_keys": ["file_path", "notebook_path"],
+    "extra_write_roots": ["/private/tmp/claude-*", "/tmp/claude-*", "$TMPDIR/claude-*"],
+    "always_allowed_paths": ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"],
+    "bash_write_commands": ["tee", "cp", "mv", "rm", "touch", "mkdir", "sed", "ln", "install", "rmdir", "truncate"]
+  },
+  "secret_read_guard": {
+    "read_tools": ["Read", "Grep", "Glob"],
+    "path_keys": ["file_path", "path", "notebook_path"],
+    "pattern_keys": ["pattern", "glob"],
+    "denied_home_paths": ["~/.ssh", "~/.aws", "~/.config/gh", "~/.docker/config.json", "~/.netrc", "~/.git-credentials", "~/.config/git/credentials"],
+    "denied_env_basename": ".env",
+    "allowed_env_files": [".env.example"],
+    "denied_repo_dirs": ["private"],
+    "denied_command_patterns": [
+      "\\bsecurity\\s+(find-[a-z-]+|dump-keychain)\\b",
+      "\\bgit\\s+credential\\s+(fill|approve|reject)\\b",
+      "\\bgit\\s+config\\b[^;&|]*\\bcredential\\b"
+    ]
+  }
+}
