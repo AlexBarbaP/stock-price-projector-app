@@ -2,3 +2,6 @@ dist
 src/api/generated
 pnpm-lock.yaml
 *.tsbuildinfo
+coverage
+test-results
+playwright-report

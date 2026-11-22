@@ -48,7 +48,7 @@ Structured JSON logs with a correlation ID per request. Never log secrets (passw
 
 ## Make targets
 
-Available as their tickets land (spec 00a); `make check` and `make gate` arrive in spec 00b.
+Gate tiers and omissions: ADR 0007.
 
 | Target | Purpose | Arrives |
 | --- | --- | --- |
@@ -61,8 +61,8 @@ Available as their tickets land (spec 00a); `make check` and `make gate` arrive 
 | `make lint` | ruff check + format check, ESLint, Prettier check | 00b ticket 01 (done) |
 | `make typecheck` | pyright strict (backend), `tsc` (frontend) | 00b ticket 01 (done) |
 | `make hooks` | Install the pre-commit hook (ruff, Prettier, gitleaks); needs `brew install gitleaks` | 00b ticket 01 (done) |
-| `make check` | Fast gate per task | spec 00b |
-| `make gate` | Full milestone gate | spec 00b |
+| `make check` | Fast gate per task: lint, types, all tests, gitleaks, codegen no-diff; names the failing step. No `.env` or stack needed | 00b ticket 04 (done) |
+| `make gate` | `make check` with coverage, then Playwright (`frontend/e2e/`) against a throwaway Compose project, teardown, writes `gate-report.md` (git-ignored) | 00b ticket 04 (done) |
 
 ## Lint, types, hooks
 

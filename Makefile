@@ -1,4 +1,4 @@
-.PHONY: lint typecheck hooks test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
+.PHONY: check gate lint typecheck hooks test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
 
 # Env file for Compose and the db targets. Override: make up ENV_FILE=/path/to/file
 ENV_FILE ?= .env
@@ -9,6 +9,15 @@ test-backend:
 
 test-frontend:
 	pnpm --dir frontend run test
+
+# Fast gate for every task: lint, types, all tests, gitleaks, codegen no-diff. Stops at the first failing step and names it.
+# Needs no .env and no running stack (tests use testcontainers, so Docker must be running).
+check:
+	@scripts/check.sh
+
+# Full gate: make check with coverage, then Playwright against a throwaway Compose project (torn down after); writes gate-report.md.
+gate:
+	@scripts/gate.sh
 
 # Lint and format checks (no writes): ruff, ESLint, Prettier.
 lint:

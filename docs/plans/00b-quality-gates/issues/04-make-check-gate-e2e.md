@@ -6,9 +6,9 @@
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `make check`: format/lint checks, pyright, tsc, ESLint, all backend + frontend tests, gitleaks over the tree, codegen no-diff; prints each step and exits non-zero naming the failing one
-- [ ] Playwright (Chromium, desktop viewport, serial, one journey per file) smoke: shell shows "Backend ready"
-- [ ] `make gate`: `make check`, then a throwaway Compose project (own name/ports via ENV_FILE) → e2e → teardown; coverage collected (no threshold); writes `gate-report.md` (git-ignored)
-- [ ] ADR: gate tiers and deliberate omissions; index updated; CLAUDE.md make table updated
+- [x] `make check`: format/lint checks, pyright, tsc, ESLint, all backend + frontend tests, gitleaks over the tree, codegen no-diff; prints each step and exits non-zero naming the failing one
+- [x] Playwright (Chromium, desktop viewport, serial, one journey per file) smoke: shell shows "Backend ready"
+- [x] `make gate`: `make check`, then a throwaway Compose project (own name/ports via ENV_FILE) → e2e → teardown; coverage collected (no threshold); writes `gate-report.md` (git-ignored)
+- [x] ADR: gate tiers and deliberate omissions; index updated; CLAUDE.md make table updated

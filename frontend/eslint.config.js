@@ -5,7 +5,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "src/api/generated"] },
+  { ignores: ["dist", "src/api/generated", "coverage", "test-results", "playwright-report"] },
   js.configs.recommended,
   tseslint.configs.recommended,
   ...queryPlugin.configs["flat/recommended"],

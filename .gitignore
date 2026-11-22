@@ -22,3 +22,13 @@ __pycache__/
 .volumes/
 backups/
 *.tsbuildinfo
+
+# Gates (spec 00b)
+.gate/
+gate-report.md
+frontend/test-results/
+frontend/playwright-report/
+frontend/coverage/
+backend/.coverage
+backend/htmlcov/
+.coverage
