@@ -1,4 +1,4 @@
-.PHONY: check gate merge-ff task-up task-down task-list task-cleanlint typecheck hooks ready test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
+.PHONY: check gate merge-ff task-up task-down task-list task-clean queue queue-status lint typecheck hooks ready test-backend test-frontend api db-migrate db-seed codegen codegen-check up down dev db-backup db-restore
 
 # Env file for Compose and the db targets. Override: make up ENV_FILE=/path/to/file
 ENV_FILE ?= .env
@@ -42,6 +42,17 @@ task-list:
 # Drop slot entries whose worktree no longer exists (after a crash).
 task-clean:
 	@python3 scripts/task_stack.py clean
+
+# Merge queue (spec 00d): land ready tickets one at a time (rebase onto main with rerere off,
+# gate in the worktree, make merge-ff, remove ticket, task-down, landing log). One per machine;
+# a failed ticket blocks the queue until it lands or is parked. Last stdout line: JSON summary.
+# QUEUE_GATE_CMD overrides the gate (default: make check). Exit 1 blocked, 2 error, 3 lock held.
+queue:
+	@python3 scripts/merge_queue.py run
+
+# Show tickets, parked tasks, the blocking ticket and whether a queue is running.
+queue-status:
+	@python3 scripts/merge_queue.py status
 
 # Lint and format checks (no writes): ruff (backend, guard hooks, scripts), ESLint, Prettier.
 lint:
