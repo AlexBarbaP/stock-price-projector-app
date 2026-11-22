@@ -1,9 +1,14 @@
+from collections.abc import Callable, Coroutine
+from typing import Any
+
+import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 from testcontainers.community.postgres import PostgresContainer
 
 from app.platform.app_factory import create_app
 from app.platform.settings import Settings
+from tests.support.n_plus_one import query_budget
 
 
 @pytest.fixture(scope="session")
@@ -33,3 +38,17 @@ async def broken_db_client():
         Settings(db_password="test", database_url=url, db_ready_timeout_seconds=1.0)
     ) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def n_plus_one_per_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Always-on N+1 detector (00b, P2): every test-client request is one query-budget scope."""
+    original: Callable[..., Coroutine[Any, Any, httpx.Response]] = (
+        ASGITransport.handle_async_request
+    )
+
+    async def scoped(self: ASGITransport, request: httpx.Request) -> httpx.Response:
+        with query_budget():
+            return await original(self, request)
+
+    monkeypatch.setattr(ASGITransport, "handle_async_request", scoped)

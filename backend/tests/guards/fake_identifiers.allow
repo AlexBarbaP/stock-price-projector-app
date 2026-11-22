@@ -1,0 +1,15 @@
+# Fake identifiers permitted in fixtures, seeds and recorded responses (spec 00b, W23).
+# One value per line; `#` starts a comment; spaces and case are ignored when matching.
+# E-mail on example.com/.org/.net and .test/.invalid/.example/.localhost needs no entry.
+
+# Widely published example IBANs (valid check digits, belong to no one)
+NL91ABNA0417164300
+GB82WEST12345698765432
+DE89370400440532013000
+
+# Placeholder e-mail on a non-reserved domain, kept for tests
+owner@projector.local.example.com
+
+# Obviously fake broker account numbers
+U0000001
+12345678

@@ -83,6 +83,11 @@ Design rules are machine-checked in the backend suite (`backend/tests/architectu
 - AST rules in `tests/architecture/rules.py`: pure-domain imports, no clock/randomness, shared-kernel allowlist, no `float` in the kernel (except `from_model_float`), no cross-schema references, query side imports no repository, no public setters (heuristic: no `@x.setter`, dataclasses `frozen=True`, no public `self.x =` outside `__init__`).
 - `test_guards.py` plants a violation per rule in a temp package; `test_real_tree.py` runs the rules on `src/app`.
 
+## N+1 detector and fake identifiers
+
+- N+1 detector (`backend/tests/support/n_plus_one.py`, test support only): always on. An autouse fixture in `backend/tests/conftest.py` makes every test-client request one scope; a query shape (SQL with literals, params and IN-lists stripped) running more than 3 times (`REPEAT_THRESHOLD`) fails the test and names the shape. For a use case outside HTTP, wrap it: `with query_budget(): ...`. Fix the code (batch with an IN-list or join); never raise the threshold. Lazy relationship access raising is proven in `tests/test_persistence.py`.
+- Fake identifiers (`backend/tests/guards/fake_identifiers.py`): fixtures, seeds, recorded responses, frontend test mocks and `.env.example` may hold no e-mail, IBAN or broker account number except on the committed list `backend/tests/guards/fake_identifiers.allow` (example.com/.org/.net and `.test`/`.invalid` e-mails pass by rule). Add a value there only if it is clearly fake.
+
 ## Commits
 
 Conventional commits: `type(scope): summary`, for example `feat(portfolio): record a sale`. Types: feat, fix, docs, refactor, test, chore, build. Say why in the body when it is not obvious. No hook enforces this.
