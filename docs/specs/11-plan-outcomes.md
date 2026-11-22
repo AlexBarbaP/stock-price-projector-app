@@ -1,7 +1,7 @@
 ---
 id: "11"
 title: "Plan outcomes: baseline and longevity"
-depends_on: ["10"]
+depends_on: ["10", "D09"]
 prd_refs: [F29, F30, F35, F36, P1, A3, A6, A10]
 modules: [withdrawal, portfolio, marketdata, valuation]
 ---

@@ -1,7 +1,7 @@
 ---
 id: "05"
 title: Broker CSV import
-depends_on: ["04"]
+depends_on: ["04", "D06"]
 prd_refs: [F11, F10, F33, S7, Q4, W23, A8, A12]
 modules: [portfolio, marketdata]
 ---

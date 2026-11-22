@@ -1,7 +1,7 @@
 ---
 id: "04"
 title: "Wallet: transactions and holdings"
-depends_on: ["03"]
+depends_on: ["03", "D02", "D05"]
 prd_refs: [F10, F12, F13, F33, F34, F36, A4, A5, A6, A7, A10, P2]
 modules: [portfolio]
 ---

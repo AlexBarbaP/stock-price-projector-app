@@ -1,7 +1,7 @@
 ---
 id: "09"
 title: Model accuracy check
-depends_on: ["08"]
+depends_on: ["08", "D08"]
 prd_refs: [F22, F18, F16, F36, P1, A3, A4, A10]
 modules: [valuation]
 ---

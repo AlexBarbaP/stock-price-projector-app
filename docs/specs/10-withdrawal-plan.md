@@ -1,7 +1,7 @@
 ---
 id: "10"
 title: Withdrawal plan
-depends_on: ["04", "08"]
+depends_on: ["04", "08", "D02", "D09"]
 prd_refs: [F12, F23, F24, F25, F26, F27, F28, F33, F35, F36, A4, A5, A6, A7, A10]
 modules: [withdrawal, portfolio, valuation]
 ---

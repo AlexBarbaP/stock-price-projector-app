@@ -1,7 +1,7 @@
 ---
 id: "02"
 title: Domain events and notifications
-depends_on: ["01"]
+depends_on: ["01", "D02", "D03"]
 prd_refs: [A6, A7, A14, F32, F33, F34, F36, F4]
 modules: [notifications]
 ---

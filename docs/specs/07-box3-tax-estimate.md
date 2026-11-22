@@ -1,7 +1,7 @@
 ---
 id: "07"
 title: Box 3 tax estimate
-depends_on: ["04"]
+depends_on: ["04", "D02", "D07"]
 prd_refs: [F15, F35, A6, A7, A8, A10]
 modules: [taxation, portfolio, marketdata]
 ---

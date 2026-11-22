@@ -1,7 +1,7 @@
 ---
 id: "08"
 title: Valuation and projections
-depends_on: ["03"]
+depends_on: ["03", "D02", "D08"]
 prd_refs: [F16, F17, F18, F19, F20, F21, F33, F35, F36, A3, A4, A10, P1, P2]
 modules: [valuation, marketdata]
 ---

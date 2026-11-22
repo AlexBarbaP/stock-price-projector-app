@@ -1,7 +1,7 @@
 ---
 id: "03"
 title: Symbols and market data
-depends_on: ["02"]
+depends_on: ["02", "D02", "D04"]
 prd_refs: [F5, F6, F7, F8, F9, F31, F33, F34, F36, A13, A14, A10, P2]
 modules: [marketdata, notifications]
 ---

@@ -1,7 +1,7 @@
 ---
 id: "01"
 title: Account and access
-depends_on: ["00e"]
+depends_on: ["00e", "D01", "D02"]
 prd_refs: [F1, F2, F3, F4, F33, F34, F36, S1, S2, S3, A2, A3, A5, A11, A12]
 modules: [identity]
 ---

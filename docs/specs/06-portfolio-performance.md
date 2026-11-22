@@ -1,7 +1,7 @@
 ---
 id: "06"
 title: Portfolio performance
-depends_on: ["04"]
+depends_on: ["04", "D07"]
 prd_refs: [F14, F13, F36, A4, A10, P2, Q9]
 modules: [portfolio, marketdata]
 ---

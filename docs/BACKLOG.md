@@ -6,13 +6,16 @@ The ordered list of specs for the ETF sell-planning app, with their dependencies
 
 Build order: first **the system that builds the app** (Foundation, 00a–00e, built under supervision), then **the app** (01–12, High-autonomy runs).
 
+Alongside the Foundation runs the **design track** (D00–D09): screen designs made with Claude as claude.ai Design artifacts and validated by the owner. **No screen is built before its design is `approved`.** Each UI app spec lists its designs as dependencies, so `/build` can't start it earlier. Design work needs no code, so it runs in parallel with the Foundation and should be ahead of 01 by the start gate.
+
 ## Readiness attributes
 
 | Attribute | Values | Meaning |
 | --- | --- | --- |
 | Status | `draft` → `grilled` → `approved` → `planned` → `building` → `done` | Where the spec is in the flow `/spec` (grill + to-spec) → owner approval → `/plan` (to-tickets) → `/build`. Every spec below starts as a `draft` synthesised from the PRDs; none has been grilled yet (W2). |
 | Readiness | `ready-to-grill`, `waiting-on-deps`, `needs-input` | `ready-to-grill`: all blocking specs are at least `approved`, so its grill can start. `waiting-on-deps`: a blocking spec isn't there yet. `needs-input`: something only the owner can provide is missing (see Inputs). A spec may be `ready-to-grill` before its blockers are `done`, but `/build` starts only when they are `done`. |
-| Mode | `supervised`, `high` | `supervised`: built sequentially in a session the owner watches (W26). `high`: built unattended by `/build` (W1). |
+| Design status | `draft` → `designing` → `in-review` → `approved` | For design specs (D00–D09) only. `designing`: Claude is producing the artifact from the spec's prompt. `in-review`: the artifact link is in the spec and the owner is validating it against the spec's checklist (comments on the artifact, revisions). `approved`: the owner signed it off; the spec records the link and date, and the app specs it blocks may be built. |
+| Mode | `supervised`, `high`, `with-claude` | `supervised`: built sequentially in a session the owner watches (W26). `high`: built unattended by `/build` (W1). `with-claude`: a design made interactively with Claude and validated by the owner. |
 | Complexity | `standard`, `complex` | `complex` tasks run their implementer on Opus (W12): projection maths, authentication, merge-queue tooling. |
 | UI / Schema | ✓ or blank | Whether the spec touches the UI or changes the database schema. Feeds the in-flight limits (W9: at most 1 UI task and 1 schema task in flight). |
 
@@ -27,27 +30,44 @@ These are Rollout step 1 in the agentic workflow PRD. They aren't specs.
 | P3 | Docker + Compose, uv, pnpm, Node 26, Python 3.14, make and the Playwright browsers installed on the Mac | Owner | Open (to be checked) |
 | P4 | `/setup-matt-pocock-skills` configured with a local-files tracker (specs in `docs/specs/`, plans in `docs/plans/`) | Owner + agent | Open |
 
+## Design track (in parallel with the Foundation)
+
+| Order | Design spec | Screens | Depends on | Blocks | Mode | Status | Readiness |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| D-1 | [D00 Design system](specs/D00-design-system.md) | Tokens, components, chart style, notice, layouts | — | D01–D09 | with-claude | approved | — |
+| D-2 | [D01 Login and Register](specs/D01-login-register.md) | Register, Login, session expired | D00 | 01 | with-claude | approved | — |
+| D-3 | [D02 App shell, Dashboard and Settings](specs/D02-shell-dashboard-settings.md) | Shell, finished Dashboard, all Settings sections | D00 | 01, 02, 03, 04, 07, 08, 10 | with-claude | approved | — |
+| D-4 | [D03 Notifications](specs/D03-notifications.md) | Notifications list | D00, D02 | 02 | with-claude | approved | — |
+| D-5 | [D04 Symbols search and basic Symbol](specs/D04-symbols-search-symbol-basic.md) | Symbols list/search, Symbol (price only) | D00, D02 | 03 | with-claude | approved | — |
+| D-6 | [D05 Wallet](specs/D05-wallet.md) | Holdings, transactions, add/edit form | D00, D02 | 04 | with-claude | approved | — |
+| D-7 | [D06 Import](specs/D06-import.md) | 5-step import | D00, D02 | 05 | with-claude | approved | — |
+| D-8 | [D07 Performance and Box 3](specs/D07-performance-box3.md) | Wallet performance chart, Box 3 view | D00, D05 | 06, 07 | with-claude | approved | — |
+| D-9 | [D08 Symbol valuation and accuracy](specs/D08-symbol-valuation.md) | Full Symbol screen: controls, bands, table, gauge | D00, D04 | 08, 09 | with-claude | approved | — |
+| D-10 | [D09 Withdrawal plan and outcomes](specs/D09-withdrawal-plan.md) | Plan, record-sale sheet, baseline, longevity | D00, D02 | 10, 11 | with-claude | approved | — |
+
+Design readiness: `ready-to-design` when every design it depends on is `approved`. D00 can start now. Reviewing D08 early is worth it: it's the most important screen and the spec most likely to change after seeing it.
+
 ## The backlog, in build order
 
 | Order | Spec | Covers (PRD refs) | Depends on | Mode | Complexity | UI | Schema | Status | Readiness | Inputs needed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [00a Walking skeleton](specs/00a-walking-skeleton.md) | A1–A3, A8, A9, A10, A11, A12, A14 (logs, health), A15 (docs), Q9 ADR, S8, stack runtime + make up/down/dev/codegen/db-* | P1–P4 | supervised | standard | ✓ | ✓ | building | — | — |
-| 2 | [00b Quality gates](specs/00b-quality-gates.md) | Q1–Q6, Q10–Q14, A4–A6 + A8–A10 as architecture tests, P1 harness, P2, S4–S6, W23, W25, done check, `make check`, `make gate` | 00a | supervised | standard | | | draft | waiting-on-deps | — |
-| 3 | [00c Agent guardrails](specs/00c-agent-guardrails.md) | W8, W21, W22, W24, W25 | 00a | supervised | standard | | | draft | waiting-on-deps | — |
+| 1 | [00a Walking skeleton](specs/00a-walking-skeleton.md) | A1–A3, A8, A9, A10, A11, A12, A14 (logs, health), A15 (docs), Q9 ADR, S8, stack runtime + make up/down/dev/codegen/db-* | P1–P4 | supervised | standard | ✓ | ✓ | done | — | — |
+| 2 | [00b Quality gates](specs/00b-quality-gates.md) | Q3–Q6, Q10–Q12, A4–A6 + A8–A10 as architecture tests, P2, S4–S5, W23, W25, `make check`, `make gate` (lean scope: no mutation, coverage thresholds, missing-index, CVE, done check; P1 harness → 08) | 00a | supervised | standard | | | done | — | — |
+| 3 | [00c Agent guardrails](specs/00c-agent-guardrails.md) | W8, W21, W22, W24, W25 | 00a | supervised | standard | | | building | — | — |
 | 4 | [00d Worktree stacks and merge queue](specs/00d-worktree-stacks-merge-queue.md) | W5–W7, W10, W19, merge-queue machinery | 00b, 00c | supervised | complex | | | draft | waiting-on-deps | Owner choice: queue as script or long-running process |
 | 5 | [00e Project skills and orchestration](specs/00e-project-skills-orchestration.md) | W1–W4, W9, W11–W18, W20, R1–R4, Q7, Q8, `.backlog/` | 00d | supervised | complex | | | draft | waiting-on-deps | — |
 | — | **Start gate: Spec 00 "Foundation" done (00a–00e all `done`, every guard's test passing). High runs begin.** | | | | | | | | | |
-| 6 | [01 Account and access](specs/01-account-access.md) | F1–F4, S1–S3, app shell + Dashboard and Settings shells, e2e journey 1 | 00e | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
-| 7 | [02 Domain events and notifications](specs/02-domain-events-notifications.md) | A7, F32, A14 (unhandled error → notification) | 01 | high | standard | ✓ | ✓ | draft | waiting-on-deps | — |
-| 8 | [03 Symbols and market data](specs/03-symbols-market-data.md) | F5–F9, A13, A14 (job metrics), daily job scheduler + catch-up, F31 (price update, data-failure notification) | 02 | high | standard | ✓ | ✓ | draft | waiting-on-deps | List of the owner's ISINs/exchanges to try on Yahoo early |
-| 9 | [04 Wallet: transactions and holdings](specs/04-wallet-transactions-holdings.md) | F10, F12 (manual add/edit/delete), F13, Wallet screen, Dashboard portfolio-value tile | 03 | high | standard | ✓ | ✓ | draft | waiting-on-deps | — |
-| 10 | [05 Broker CSV import](specs/05-broker-csv-import.md) | F11, S7, Import screen | 04 | high | standard | ✓ | ✓ | draft | needs-input | Exact export formats (PRD open question) + anonymised DEGIRO and IBKR sample files |
-| 11 | [06 Portfolio performance](specs/06-portfolio-performance.md) | F14 | 04 | high | standard | ✓ | | draft | waiting-on-deps | — |
-| 12 | [07 Box 3 tax estimate](specs/07-box3-tax-estimate.md) | F15, Taxation context | 04 | high | standard | ✓ | ✓ | draft | waiting-on-deps | Box 3 rates per year to seed (deemed return, allowance, rate) |
-| 13 | [08 Valuation and projections](specs/08-valuation-projections.md) | F16–F21, F35, model table, P1 timing test (wired), e2e journey 2, Dashboard labels tile | 03 | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
-| 14 | [09 Model accuracy check](specs/09-model-accuracy.md) | F22, timing test extended | 08 | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
-| 15 | [10 Withdrawal plan](specs/10-withdrawal-plan.md) | F23–F28, F12 (record-sale quick action), F35, e2e journey 3, Dashboard plan + yearly-progress tiles | 04, 08 | high | complex | ✓ | ✓ | draft | waiting-on-deps | Owner choice: default valuation scaling (PRD open question, F25) |
-| 16 | [11 Plan outcomes: baseline and longevity](specs/11-plan-outcomes.md) | F29, F30, timing test extended | 10 | high | complex | ✓ | | draft | waiting-on-deps | Owner choice: year-end summary screen or not (PRD open question) |
+| 6 | [01 Account and access](specs/01-account-access.md) | F1–F4, S1–S3, app shell + Dashboard and Settings shells, e2e journey 1 | 00e, D01, D02 | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
+| 7 | [02 Domain events and notifications](specs/02-domain-events-notifications.md) | A7, F32, A14 (unhandled error → notification) | 01, D02, D03 | high | standard | ✓ | ✓ | draft | waiting-on-deps | — |
+| 8 | [03 Symbols and market data](specs/03-symbols-market-data.md) | F5–F9, A13, A14 (job metrics), daily job scheduler + catch-up, F31 (price update, data-failure notification) | 02, D02, D04 | high | standard | ✓ | ✓ | draft | waiting-on-deps | List of the owner's ISINs/exchanges to try on Yahoo early |
+| 9 | [04 Wallet: transactions and holdings](specs/04-wallet-transactions-holdings.md) | F10, F12 (manual add/edit/delete), F13, Wallet screen, Dashboard portfolio-value tile | 03, D02, D05 | high | standard | ✓ | ✓ | draft | waiting-on-deps | — |
+| 10 | [05 Broker CSV import](specs/05-broker-csv-import.md) | F11, S7, Import screen | 04, D06 | high | standard | ✓ | ✓ | draft | needs-input | Exact export formats (PRD open question) + anonymised DEGIRO and IBKR sample files |
+| 11 | [06 Portfolio performance](specs/06-portfolio-performance.md) | F14 | 04, D07 | high | standard | ✓ | | draft | waiting-on-deps | — |
+| 12 | [07 Box 3 tax estimate](specs/07-box3-tax-estimate.md) | F15, Taxation context | 04, D02, D07 | high | standard | ✓ | ✓ | draft | waiting-on-deps | Box 3 rates per year to seed (deemed return, allowance, rate) |
+| 13 | [08 Valuation and projections](specs/08-valuation-projections.md) | F16–F21, F35, model table, P1 timing test (wired), e2e journey 2, Dashboard labels tile | 03, D02, D08 | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
+| 14 | [09 Model accuracy check](specs/09-model-accuracy.md) | F22, timing test extended | 08, D08 | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
+| 15 | [10 Withdrawal plan](specs/10-withdrawal-plan.md) | F23–F28, F12 (record-sale quick action), F35, e2e journey 3, Dashboard plan + yearly-progress tiles | 04, 08, D02, D09 | high | complex | ✓ | ✓ | draft | waiting-on-deps | Owner choice: default valuation scaling (PRD open question, F25) |
+| 16 | [11 Plan outcomes: baseline and longevity](specs/11-plan-outcomes.md) | F29, F30, timing test extended | 10, D09 | high | complex | ✓ | | draft | waiting-on-deps | Owner choice: year-end summary screen or not (PRD open question) |
 | 17 | [12 Daily recalculation and alerts](specs/12-daily-recalculation-alerts.md) | F28 (daily trigger), F31 (recalculation + limit-price, label-change, new-month alerts), hybrid-cache precompute | 10, 09 | high | standard | | ✓ | draft | waiting-on-deps | — |
 | — | [99 Deployment hardening](specs/99-deployment-hardening.md) | H1–H5 | 01 | high | complex | ✓ | ✓ | draft | parked | Not scheduled. Required only before the app is ever deployed. |
 
@@ -85,6 +105,18 @@ graph TD
   10 --> 12
   09 --> 12
   01 -.-> 99[99 Deployment hardening — parked]
+  D00 --> D01 & D02
+  D02 --> D03 & D04 & D05 & D06 & D09
+  D05 --> D07
+  D04 --> D08
+  D01 & D02 --> 01
+  D03 --> 02
+  D04 --> 03
+  D05 --> 04
+  D06 --> 05
+  D07 --> 06 & 07
+  D08 --> 08 & 09
+  D09 --> 10 & 11
 ```
 
 ## Cross-cutting rules every app spec carries
@@ -95,6 +127,7 @@ So they aren't repeated in full in each spec:
 - **F35:** every screen showing targets or plans carries the "estimates, not investment advice" notice.
 - **F36:** every page usable in under 1 s.
 - **F4 / S3:** every new endpoint requires a session, and the API test that checks every endpoint covers it.
+- **Designs:** UI is built to the approved design spec (D00–D09) linked from the spec's dependencies. A deviation found during the build goes into the plan's decision log (W15).
 - **A11 / A12:** no business logic in the UI; every new endpoint goes into the committed `openapi.json` and the generated client.
 - **Settings belong to their module.** Each spec adds its own section to the Settings screen that 01 creates.
 - **The Dashboard is a shell from 01.** Each spec that owns a Dashboard item adds its own tile (04 portfolio value, 02 unread notifications, 08 labels, 10 this month's plan and yearly progress).
