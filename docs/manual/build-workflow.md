@@ -37,9 +37,9 @@ The question appears in the session and in `.backlog/<spec-id>/hard-stops/<task>
 
 ## Reading status
 
-`/status` (or `python3 scripts/backlog_report.py status`) shows, per spec: progress per milestone, tasks in flight, parked tasks, open hard stops, leftovers (work found along the way that was not needed for the spec), and the last full check with its commit and whether that commit is still the tip of `main`. A task is `parked` after it failed the merge queue three times; its worktree is kept (see "Merge queue" in the [README](README.md)).
+`/status` (or `python3 scripts/backlog_report.py status`) shows, per spec: progress per milestone, tasks in flight, parked tasks, open hard stops, leftovers (work found along the way that was not needed for the spec, with a count of those already `built`), and the last full check with its commit and whether that commit is still the tip of `main`. A task is `parked` after it failed the merge queue three times; its worktree is kept (see "Merge queue" in the [README](README.md)).
 
-Milestone reports and the end-of-spec report are in `.backlog/<spec-id>/reports/`. Leftovers are not committed to git. Find yours in the end-of-spec report or with `python3 scripts/backlog_report.py leftovers <spec-id>`. Small ones (up to 200 lines, no schema, no dependency) are built by `/build` in a final `cleanup` milestone; the rest are for you.
+Milestone reports and the end-of-spec report are in `.backlog/<spec-id>/reports/`. Small leftovers (up to 200 lines, no schema, no dependency) are built by `/build` in a final `cleanup` milestone and counted as `built`; the rest are for you. After the closing task lands they are in the `## Leftovers` table of the spec's `plan.md` (committed). Before that, and also afterwards, find them in the end-of-spec report or with `python3 scripts/backlog_report.py leftovers <spec-id>`, which numbers each item and lists the built ones. Tasks that never started because they sit behind a parked or dropped task are listed under `## Held (never started)` in the end-of-spec report.
 
 ## After a stop or sleep
 
