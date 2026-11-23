@@ -31,6 +31,8 @@ Scope rule: found work becomes a task (`add-task`) only if the spec's acceptance
 
 A hard stop holds only the stopped task and its dependents: they never enter the queue; independent tasks keep running and landing. `check` writes the question to `.backlog/<spec>/hard-stops/`; an agent can raise one with `backlog_check.py raise`. On any raised or detected stop, `backlog.py mark <spec> <NN> hard-stop`. Announce it in the terminal (no push or macOS notification) and ask the owner there. On the answer: `backlog_check.py answer <spec> <file> --answer TEXT`, log it with `decision`, `mark <spec> <NN> implementing`, and continue the task (a fix round re-runs the implementer check).
 
+A milestone-level gate stop (from `/milestone`, keyed to a landed task) is never `mark`ed hard-stop or implementing; answer it with `backlog_check.py answer` and rerun the gate.
+
 ## Silence
 
 At least every 20 minutes (schedule a long wakeup as a fallback while agents run), `python3 scripts/backlog.py stale <spec>`. Stop any agent listed (silent 60 minutes) and start a fresh one on the same task from its last commit. Call `backlog.py activity <spec> <NN>` when an agent reports.

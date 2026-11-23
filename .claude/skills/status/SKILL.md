@@ -1,6 +1,6 @@
 ---
 name: status
-description: Show build progress, parked tasks, open hard stops, leftovers and the last full gate result (`/status [<spec-id>]`).
+description: Show build progress, parked tasks, open hard stops, leftovers and the last full gate result (`/status [<spec-id>]`). If typing `/status` opens the built-in, ask for "the project status skill".
 ---
 
 Wraps no Matt Pocock skill.

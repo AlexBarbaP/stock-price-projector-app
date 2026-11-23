@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Turn an approved spec into a plan folder with tickets, task graph and milestones. Use after the owner approves a spec (`/plan <spec-id>`).
+description: Turn an approved spec into a plan folder with tickets, task graph and milestones. Use after the owner approves a spec (`/plan <spec-id>`). If typing `/plan` opens the built-in, ask for "the project plan skill".
 ---
 
 Wraps the Matt Pocock skill `to-tickets`. It blocks model invocation: read its SKILL.md from the plugin (glob `~/.claude/plugins/cache/mattpocock/mattpocock-skills/*/skills/engineering/to-tickets/SKILL.md`, newest version, or the fallback `~/.claude/plugins/marketplaces/mattpocock/skills/engineering/to-tickets/SKILL.md`) and follow it inline.

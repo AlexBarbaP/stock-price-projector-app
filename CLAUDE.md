@@ -127,7 +127,7 @@ Matt Pocock's skills read these files (written as `/setup-matt-pocock-skills` wo
 
 ## Workflow
 
-`/spec` (grill, write the spec; row `grilled`) -> owner says "approved" -> `/plan` (plan folder; row `planned`; commit, `make ready`, `make queue`) -> `/build` (orchestrator; role agents implementer, reviewer, doc-writer; `make ready`, `make queue`) -> `/milestone` at each milestone end -> end-of-spec report and `retro`. `/status` shows where things are. The skills wrap Matt Pocock's and live in `.claude/skills/`.
+`/spec` (grill, write the spec; row `grilled`) -> owner says "approved" -> `/plan` (plan folder; row `planned`; commit, `make ready`, `make queue`) -> `/build` (orchestrator; role agents implementer, reviewer, doc-writer; `make ready`, `make queue`) -> `/milestone` at each milestone end -> end-of-spec report and `retro`. `/status` shows where things are. If typing `/status` or `/plan` opens the Claude Code built-in, ask for "the project status skill" / "the project plan skill" instead (both are reachable through the Skill tool). The skills wrap Matt Pocock's and live in `.claude/skills/`.
 
 - Conventional commits; glossary terms; never push; the orchestrator never commits on `main` (spec and plan files go through one docs task `<spec>-00-docs`, kept open from `/spec` to the end of `/plan`, then committed, `make ready` and `make queue` once; run-time additions through the closing task `<spec>-99-close`).
 - Scope rule: work found along the way becomes a task only if the acceptance criteria need it; otherwise `python3 scripts/backlog_report.py leftover ...`.
