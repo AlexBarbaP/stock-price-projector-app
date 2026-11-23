@@ -4,7 +4,8 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 
 | Code area | Manual page |
 | --- | --- |
-| `identity` module, Register and Login screens | TBD by spec 01 |
+| `identity` module (`app/identity`), Register screen (`src/features/auth`) | [register-account](register-account.md) |
+| Login screen (`src/features/auth`) | TBD by spec 01 (ticket 02) |
 | Settings screen shell | TBD by spec 01 |
 | Dashboard screen | TBD by spec 01 (shell), 06, 12 |
 | `notifications` module, Notifications screen | TBD by spec 02 |

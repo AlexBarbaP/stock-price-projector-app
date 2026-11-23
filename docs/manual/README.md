@@ -5,6 +5,7 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 ## Pages
 
 - [Build workflow](build-workflow.md): `/spec`, `/plan`, `/build`, `/milestone`, `/status`, approving, answering hard stops, when to push.
+- [Register your account](register-account.md): first-time registration, the password rule, why registration closes.
 
 Each page is `docs/manual/<topic>.md`, listed here when created.
 

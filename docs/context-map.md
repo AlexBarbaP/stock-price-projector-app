@@ -40,5 +40,5 @@ flowchart LR
 - **Market Data to Valuation to Withdrawal:** the daily job calls Market Data; the follow-on recalculation of scores and plans runs through events.
 - **Everything to Notifications:** Notifications subscribes; other modules raise a notification by publishing an event.
 - **Synchronous reads (published interfaces):** Valuation and Portfolio read prices from Market Data; Withdrawal reads holdings from Portfolio and labels and targets from Valuation, and records a sale through Portfolio's published command.
-- **Identity** publishes no events and no module subscribes to it.
+- **Identity** publishes no events and no module subscribes to it. It owns the `identity.account` table (at most one row, enforced in the database) and the Argon2id password hashing; no other module reads either.
 - **Market Data** is an anti-corruption layer over the external provider (A13).

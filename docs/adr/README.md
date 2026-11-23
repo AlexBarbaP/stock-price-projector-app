@@ -21,3 +21,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0015](0015-orchestrator-roles-and-models.md) | Orchestrator roles and models | accepted |
 | [0016](0016-hard-stop-rules.md) | Hard-stop rules | accepted |
 | [0017](0017-backlog-layout-and-run-state.md) | `.backlog/` layout and run state | accepted |
+| [0018](0018-per-request-transaction-commits-before-response.md) | One transaction per request, committed before the response | accepted |
