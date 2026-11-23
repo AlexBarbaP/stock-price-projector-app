@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     database_url: str | None = Field(default=None, description="Overrides the DB_* parts")
     db_ready_timeout_seconds: float = 2.0
     log_level: str = "INFO"
+    # The identity domain's IDLE_TIMEOUT (30 min); only tests override it (spec 01, GD 3).
+    session_idle_timeout_seconds: int = Field(default=1800, gt=0)
 
     @property
     def sqlalchemy_url(self) -> str:

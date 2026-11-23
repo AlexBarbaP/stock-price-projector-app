@@ -1,10 +1,14 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
 from app.identity.adapters.inbound.http import public_router as identity_public_router
+from app.identity.adapters.inbound.http import session_router as identity_session_router
+from app.identity.adapters.inbound.lifespan import purge_expired_sessions
+from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
 from app.platform.clock import SystemClock
 from app.platform.database import create_engine, create_session_factory
 from app.platform.ids import Uuid7Generator
@@ -13,6 +17,7 @@ from app.platform.middleware import CorrelationIdMiddleware
 from app.platform.problems import register_problem_handlers
 from app.platform.settings import Settings, load_settings
 from app.platform.system import health_router, system_router
+from app.platform.tokens import SecretsTokenGenerator
 from app.shared_kernel.clock import Clock
 
 
@@ -29,6 +34,13 @@ def _public_v1() -> APIRouter:
     return router
 
 
+def _api_v1() -> APIRouter:
+    """Routes that need a session. Ticket 03 adds `require_session` to this router."""
+    router = APIRouter(prefix="/api/v1")
+    router.include_router(identity_session_router)
+    return router
+
+
 def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
     # db_password is required and read from the environment, which pyright cannot see.
     settings = settings or load_settings()
@@ -37,6 +49,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        await purge_expired_sessions(app)
         yield
         await engine.dispose()
 
@@ -51,10 +64,14 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.state.session_factory = create_session_factory(engine)
     app.state.clock = clock or SystemClock()
     app.state.ids = Uuid7Generator()
+    app.state.tokens = SecretsTokenGenerator()
+    app.state.password_hasher = Argon2idPasswordHasher()
+    app.state.session_idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
 
     register_problem_handlers(app)
     app.include_router(health_router)
     app.include_router(system_router)
     app.include_router(_public_v1())
+    app.include_router(_api_v1())
     app.add_middleware(CorrelationIdMiddleware)
     return app

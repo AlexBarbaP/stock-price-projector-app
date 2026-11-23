@@ -25,3 +25,15 @@ class AccountRow(Base):
     password_hash: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     singleton: Mapped[bool] = mapped_column(Boolean, server_default=true(), default=True)
+
+
+class SessionRow(Base):
+    """A session, keyed by the SHA-256 hash of its token. `account_id` is by ID only."""
+
+    __tablename__ = "session"
+    __table_args__ = (Index("session_last_seen_at_idx", "last_seen_at"),)
+
+    token_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    account_id: Mapped[UUID] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

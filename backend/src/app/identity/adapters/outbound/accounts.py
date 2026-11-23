@@ -1,12 +1,14 @@
 """SQLAlchemy adapters for the Account: the repository and the registration-status reader."""
 
+from uuid import UUID
+
 from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.identity.adapters.outbound.tables import AccountRow
 from app.identity.application.errors import RegistrationClosedError
-from app.identity.domain.account import Account
+from app.identity.domain.account import Account, Identifier
 
 
 async def _account_exists(session: AsyncSession) -> bool:
@@ -36,6 +38,26 @@ class SqlAccountRepository:
                 self._session.add(row)
         except IntegrityError as e:
             raise RegistrationClosedError from e
+
+    async def find(self, identifier: Identifier) -> Account | None:
+        row = await self._session.scalar(
+            select(AccountRow).where(AccountRow.normalised_identifier == identifier.normalised)
+        )
+        if row is None:
+            return None
+        return Account(row.id, Identifier(row.identifier), row.password_hash, row.created_at)
+
+
+class SqlAccountIdentifierReader:
+    """`AccountIdentifierReader` projection: the identifier column only."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def identifier_of(self, account_id: UUID) -> str | None:
+        return await self._session.scalar(
+            select(AccountRow.identifier).where(AccountRow.id == account_id)
+        )
 
 
 class SqlRegistrationStatusReader:

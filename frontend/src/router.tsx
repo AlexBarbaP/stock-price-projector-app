@@ -33,10 +33,23 @@ const registerRoute = createRoute({
   component: RegisterPage,
 });
 
+type LoginSearch = { redirect?: string; expired?: boolean };
+
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
-  component: LoginPage,
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    expired: search.expired === 1 || search.expired === "1" || search.expired === true,
+  }),
+  // No account yet: there is nothing to log in to.
+  beforeLoad: async () => {
+    if ((await registrationOpen()) === true) throw redirect({ to: "/register" });
+  },
+  component: function LoginRoute() {
+    const { redirect: target, expired } = loginRoute.useSearch();
+    return <LoginPage redirect={target} expired={expired} />;
+  },
 });
 
 const routeTree = rootRoute.addChildren([indexRoute, registerRoute, loginRoute]);

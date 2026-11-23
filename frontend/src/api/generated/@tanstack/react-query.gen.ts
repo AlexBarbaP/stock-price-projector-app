@@ -3,8 +3,44 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getRegistrationStatus, getSystemStatus, type Options, registerAccount } from '../sdk.gen';
-import type { GetRegistrationStatusData, GetRegistrationStatusResponse, GetSystemStatusData, GetSystemStatusResponse, RegisterAccountData, RegisterAccountError } from '../types.gen';
+import { getRegistrationStatus, getSession, getSystemStatus, logIn, logOut, type Options, registerAccount } from '../sdk.gen';
+import type { GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSystemStatusData, GetSystemStatusResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutResponse, RegisterAccountData, RegisterAccountError } from '../types.gen';
+
+/**
+ * Log In
+ *
+ * Start a fresh session and set its cookie. A session presented here is ended first.
+ */
+export const logInMutation = (options?: Partial<Options<LogInData>>): UseMutationOptions<LogInResponse, LogInError, Options<LogInData>> => {
+    const mutationOptions: UseMutationOptions<LogInResponse, LogInError, Options<LogInData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await logIn({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Log Out
+ */
+export const logOutMutation = (options?: Partial<Options<LogOutData>>): UseMutationOptions<LogOutResponse, DefaultError, Options<LogOutData>> => {
+    const mutationOptions: UseMutationOptions<LogOutResponse, DefaultError, Options<LogOutData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await logOut({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 /**
  * Register Account
@@ -72,6 +108,26 @@ export const getRegistrationStatusOptions = (options?: Options<GetRegistrationSt
         return data;
     },
     queryKey: getRegistrationStatusQueryKey(options)
+});
+
+export const getSessionQueryKey = (options?: Options<GetSessionData>) => createQueryKey('getSession', options);
+
+/**
+ * Get Session
+ *
+ * The identifier of the logged-in account; touches the session.
+ */
+export const getSessionOptions = (options?: Options<GetSessionData>) => queryOptions<GetSessionResponse, GetSessionError, GetSessionResponse, ReturnType<typeof getSessionQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSession({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSessionQueryKey(options)
 });
 
 export const getSystemStatusQueryKey = (options?: Options<GetSystemStatusData>) => createQueryKey('getSystemStatus', options);

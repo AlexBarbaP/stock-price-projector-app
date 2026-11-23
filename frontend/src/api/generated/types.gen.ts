@@ -25,6 +25,30 @@ export type FieldError = {
 };
 
 /**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
+ * LogInRequest
+ */
+export type LogInRequest = {
+    /**
+     * Identifier
+     */
+    identifier: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
  * ProblemDetails
  *
  * RFC 9457 problem details, as every error response carries them (OpenAPI schema).
@@ -77,6 +101,16 @@ export type RegistrationStatusResponse = {
 };
 
 /**
+ * SessionResponse
+ */
+export type SessionResponse = {
+    /**
+     * Identifier
+     */
+    identifier: string;
+};
+
+/**
  * SystemStatus
  */
 export type SystemStatus = {
@@ -88,6 +122,34 @@ export type SystemStatus = {
      * Status
      */
     status: 'ok';
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
 };
 
 /**
@@ -121,6 +183,51 @@ export type ValidationProblem = {
      */
     type: string;
 };
+
+export type LogInData = {
+    body: LogInRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/login';
+};
+
+export type LogInErrors = {
+    /**
+     * Wrong username or password
+     */
+    401: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LogInError = LogInErrors[keyof LogInErrors];
+
+export type LogInResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type LogInResponse = LogInResponses[keyof LogInResponses];
+
+export type LogOutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/logout';
+};
+
+export type LogOutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type LogOutResponse = LogOutResponses[keyof LogOutResponses];
 
 export type RegisterAccountData = {
     body: RegisterAccountRequest;
@@ -164,6 +271,31 @@ export type GetRegistrationStatusResponses = {
 };
 
 export type GetRegistrationStatusResponse = GetRegistrationStatusResponses[keyof GetRegistrationStatusResponses];
+
+export type GetSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/session';
+};
+
+export type GetSessionErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetSessionError = GetSessionErrors[keyof GetSessionErrors];
+
+export type GetSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: SessionResponse;
+};
+
+export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
 
 export type GetSystemStatusData = {
     body?: never;

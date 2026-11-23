@@ -3,3 +3,7 @@
 
 class RegistrationClosedError(Exception):
     """An account already exists, so registration is closed."""
+
+
+class WrongCredentialsError(Exception):
+    """No account matches the identifier, or the password is wrong. Deliberately one error."""

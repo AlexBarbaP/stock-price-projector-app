@@ -1,5 +1,7 @@
 """Argon2id `PasswordHasher` adapter (pwdlib) with the OWASP minimum parameters."""
 
+import secrets
+
 from pwdlib.exceptions import HashVerificationError
 from pwdlib.hashers.argon2 import Argon2Hasher
 
@@ -16,6 +18,7 @@ class Argon2idPasswordHasher:
             memory_cost=OWASP_MEMORY_COST_KIB,
             parallelism=OWASP_PARALLELISM,
         )
+        self._dummy_hash: str | None = None
 
     def hash(self, password: str) -> str:
         return self._hasher.hash(password)
@@ -25,3 +28,9 @@ class Argon2idPasswordHasher:
             return self._hasher.verify(password, password_hash)
         except HashVerificationError:
             return False
+
+    def dummy_hash(self) -> str:
+        """Same parameters as real hashes, of a random secret nobody knows. Made once, lazily."""
+        if self._dummy_hash is None:
+            self._dummy_hash = self.hash(secrets.token_urlsafe(32))
+        return self._dummy_hash

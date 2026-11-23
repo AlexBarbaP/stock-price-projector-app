@@ -5,7 +5,9 @@ import pytest
 
 from app.platform.clock import FixedClock, SystemClock
 from app.platform.ids import SequentialIdGenerator, Uuid7Generator
+from app.platform.tokens import SecretsTokenGenerator
 from app.ports.ids import IdGenerator
+from app.ports.tokens import TokenGenerator
 
 
 def test_uuid7_generator_yields_version_7_unique_time_ordered_ids():
@@ -46,3 +48,11 @@ def test_fixed_clock_rejects_naive_datetime():
 def test_adapters_satisfy_the_id_generator_port():
     gens: list[IdGenerator] = [Uuid7Generator(), SequentialIdGenerator()]
     assert all(isinstance(g.new_id(), UUID) for g in gens)
+
+
+def test_secrets_token_generator_yields_unique_256_bit_url_safe_tokens():
+    gen: TokenGenerator = SecretsTokenGenerator()
+    tokens = [gen.new_token() for _ in range(200)]
+    assert len(set(tokens)) == 200
+    assert all(len(t) == 43 for t in tokens)  # 32 bytes in unpadded URL-safe base64
+    assert all(t.replace("-", "").replace("_", "").isalnum() for t in tokens)
