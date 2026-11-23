@@ -10,6 +10,7 @@ from app.identity.adapters.inbound.http import require_session
 from app.identity.adapters.inbound.http import session_router as identity_session_router
 from app.identity.adapters.inbound.lifespan import purge_expired_sessions
 from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
+from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
 from app.platform.clock import SystemClock
 from app.platform.database import create_engine, create_session_factory
 from app.platform.events.dispatcher import Dispatcher
@@ -55,12 +56,12 @@ def api_v1_router(*routers: APIRouter) -> APIRouter:
 def collected_event_publishers() -> list[str]:
     """Modules whose schema has event tables (`create_event_tables`); the dispatcher reads their
     outboxes. A module adds itself here with the migration that creates its tables."""
-    return []
+    return ["notifications"]
 
 
 def collected_event_subscriptions() -> list[Subscription]:
     """Every module's `subscriptions()` from its `adapters/inbound/events.py`."""
-    return []
+    return [*notifications_subscriptions()]
 
 
 def create_app(

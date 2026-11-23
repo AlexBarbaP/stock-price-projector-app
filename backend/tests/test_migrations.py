@@ -79,6 +79,21 @@ async def test_notifications_event_tables_apply_and_downgrade_cleanly(fresh_url:
     assert await _query(fresh_url, EVENT_TABLES_SQL) == present
 
 
+async def test_notification_table_has_its_indexes(fresh_url: str):
+    await asyncio.to_thread(run_migrations, fresh_url)
+    rows = await _query(
+        fresh_url,
+        "select indexname, indexdef from pg_indexes "
+        "where schemaname='notifications' and tablename='notification'",
+    )
+    defs = {r[0]: r[1] for r in rows}
+    assert "(created_at, id)" in defs["notification_created_at_id_idx"]
+    assert "WHERE (read_at IS NULL)" in defs["notification_unread_idx"]
+    assert "UNIQUE" in defs["notification_source_event_id_key"]
+    assert "WHERE (source_event_id IS NOT NULL)" in defs["notification_source_event_id_key"]
+    assert "(fingerprint, created_at)" in defs["notification_fingerprint_created_at_idx"]
+
+
 async def test_seed_runs_and_is_idempotent(fresh_url: str):
     await asyncio.to_thread(run_migrations, fresh_url)
     await run_seeds(fresh_url)

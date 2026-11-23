@@ -1,0 +1,83 @@
+"""RaiseNotification against an in-memory repository (seam 2)."""
+
+from datetime import UTC, datetime
+from uuid import UUID
+
+from app.notifications.application.commands.raise_notification import RaiseNotification
+from app.notifications.domain.notification import (
+    LinkScreen,
+    NotificationKind,
+    NotificationLink,
+    Severity,
+)
+from app.platform.clock import FixedClock
+from app.platform.ids import SequentialIdGenerator
+from tests.notifications.fakes import InMemoryNotifications
+
+AT = datetime(2026, 11, 23, 9, 30, tzinfo=UTC)
+SOURCE = UUID(int=900)
+
+
+def _raise_notification(repo: InMemoryNotifications) -> RaiseNotification:
+    return RaiseNotification(repo, FixedClock(AT), SequentialIdGenerator())
+
+
+async def test_it_raises_an_unread_notification():
+    repo = InMemoryNotifications()
+
+    await _raise_notification(repo)(
+        NotificationKind.EVENT_DEAD_LETTERED,
+        Severity.ERROR,
+        "Background task failed after retries",
+        "It failed.",
+        link=NotificationLink(LinkScreen.SETTINGS),
+        source_event_id=SOURCE,
+    )
+
+    [n] = repo.notifications
+    assert (n.id, n.kind, n.severity) == (UUID(int=1), "event_dead_lettered", "error")
+    assert (n.title, n.message) == ("Background task failed after retries", "It failed.")
+    assert n.link == NotificationLink(LinkScreen.SETTINGS)
+    assert (n.created_at, n.read_at, n.occurrences, n.source_event_id) == (AT, None, 1, SOURCE)
+
+
+async def test_raising_twice_with_the_same_source_event_creates_one_notification():
+    repo = InMemoryNotifications()
+    raise_ = _raise_notification(repo)
+
+    for _ in range(2):
+        await raise_(
+            NotificationKind.EVENT_DEAD_LETTERED,
+            Severity.ERROR,
+            "Title",
+            "Message",
+            source_event_id=SOURCE,
+        )
+
+    assert len(repo.notifications) == 1
+
+
+async def test_different_source_events_each_raise_one():
+    repo = InMemoryNotifications()
+    raise_ = _raise_notification(repo)
+
+    for n in (1, 2):
+        await raise_(
+            NotificationKind.EVENT_DEAD_LETTERED,
+            Severity.ERROR,
+            "Title",
+            "Message",
+            source_event_id=UUID(int=n),
+        )
+
+    assert len(repo.notifications) == 2
+
+
+async def test_without_a_source_event_every_call_raises():
+    repo = InMemoryNotifications()
+    raise_ = _raise_notification(repo)
+
+    for _ in range(2):
+        await raise_(NotificationKind.UNEXPECTED_ERROR, Severity.ERROR, "T", "M")
+
+    assert len(repo.notifications) == 2
