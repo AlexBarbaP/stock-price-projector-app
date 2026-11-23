@@ -308,6 +308,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
           }
         },
         "summary": "Log Out",
@@ -383,7 +393,7 @@
     },
     "/api/v1/auth/session": {
       "get": {
-        "description": "The identifier of the logged-in account; touches the session.",
+        "description": "The identifier of the logged-in account (`require_session` has touched the session).",
         "operationId": "getSession",
         "responses": {
           "200": {
@@ -426,6 +436,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
           }
         },
         "summary": "Get System Status",

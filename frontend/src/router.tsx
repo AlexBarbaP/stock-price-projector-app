@@ -1,5 +1,6 @@
+import type { QueryClient } from "@tanstack/react-query";
 import {
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   Outlet,
@@ -9,18 +10,26 @@ import {
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { registrationOpen } from "@/features/auth/registration";
+import { requireSession } from "@/features/auth/session";
 import { ShellPage } from "@/features/system/ShellPage";
 
+export type RouterContext = { queryClient: QueryClient };
+
 // Code-based routes: few pages, so file-based route generation would be overhead.
-const rootRoute = createRootRoute({ component: Outlet });
+const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Outlet });
+
+// Every page except Login and Register sits under this layout and needs a session.
+// Without one the visit goes to Login, which sends a first visit on to Register.
+const authenticatedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "authenticated",
+  beforeLoad: ({ context, location }) => requireSession(context.queryClient, location.href),
+  component: Outlet,
+});
 
 const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => authenticatedRoute,
   path: "/",
-  // First visit: no account yet, so registering is the only thing to do.
-  beforeLoad: async () => {
-    if ((await registrationOpen()) === true) throw redirect({ to: "/register" });
-  },
   component: ShellPage,
 });
 
@@ -52,10 +61,15 @@ const loginRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, registerRoute, loginRoute]);
+const routeTree = rootRoute.addChildren([
+  authenticatedRoute.addChildren([indexRoute]),
+  registerRoute,
+  loginRoute,
+]);
 
 export function createAppRouter(history?: RouterHistory) {
-  return createRouter({ routeTree, history });
+  // The query client is supplied by `App` through `RouterProvider`'s context.
+  return createRouter({ routeTree, history, context: { queryClient: undefined! } });
 }
 
 export const router = createAppRouter();

@@ -1,12 +1,18 @@
-from collections.abc import Callable, Coroutine
+import asyncio
+from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.community.postgres import PostgresContainer
 
 from app.platform.app_factory import create_app
+from app.platform.migrate import run_migrations
 from app.platform.settings import Settings
 from tests.support.n_plus_one import query_budget
 
@@ -15,6 +21,52 @@ from tests.support.n_plus_one import query_budget
 def postgres_url():
     with PostgresContainer("postgres:18.1", driver="asyncpg") as pg:
         yield pg.get_connection_url()
+
+
+MIGRATED_DATABASE = "identitytest"
+# Fixed fake credentials for tests that only need to be logged in.
+OWNER_IDENTIFIER = "owner@example.com"
+OWNER_PASSWORD = "fake-" + "owner-passphrase"
+
+
+@pytest.fixture(scope="session")
+async def migrated_url(postgres_url: str) -> str:
+    """A database in the container with every module's migrations applied."""
+    admin = create_async_engine(postgres_url, isolation_level="AUTOCOMMIT")
+    async with admin.connect() as conn:
+        await conn.execute(text(f"DROP DATABASE IF EXISTS {MIGRATED_DATABASE}"))
+        await conn.execute(text(f"CREATE DATABASE {MIGRATED_DATABASE}"))
+    await admin.dispose()
+    url = make_url(postgres_url).set(database=MIGRATED_DATABASE)
+    rendered = url.render_as_string(hide_password=False)
+    await asyncio.to_thread(run_migrations, rendered)
+    return rendered
+
+
+@pytest.fixture
+async def migrated_app(migrated_url: str) -> FastAPI:
+    """The app on the migrated database, with no account or session yet."""
+    eng = create_async_engine(migrated_url)
+    async with eng.begin() as conn:
+        await conn.execute(text("TRUNCATE identity.account, identity.session"))
+    await eng.dispose()
+    return create_app(Settings(db_password="test", database_url=migrated_url))
+
+
+@pytest.fixture
+async def logged_in_client(migrated_app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """A client holding a live session: the account is registered and logged in.
+
+    https so the `Secure` session cookie is sent back. Use it for any protected endpoint.
+    """
+    credentials = {"identifier": OWNER_IDENTIFIER, "password": OWNER_PASSWORD}
+    async with AsyncClient(
+        transport=ASGITransport(app=migrated_app, raise_app_exceptions=False),
+        base_url="https://test",
+    ) as c:
+        assert (await c.post("/api/v1/auth/register", json=credentials)).status_code == 201
+        assert (await c.post("/api/v1/auth/login", json=credentials)).status_code == 204
+        yield c
 
 
 def make_client(settings: Settings) -> AsyncClient:

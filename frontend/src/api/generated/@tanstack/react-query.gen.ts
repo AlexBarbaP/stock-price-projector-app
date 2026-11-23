@@ -4,7 +4,7 @@ import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanst
 
 import { client } from '../client.gen';
 import { getRegistrationStatus, getSession, getSystemStatus, logIn, logOut, type Options, registerAccount } from '../sdk.gen';
-import type { GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSystemStatusData, GetSystemStatusResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutResponse, RegisterAccountData, RegisterAccountError } from '../types.gen';
+import type { GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, RegisterAccountData, RegisterAccountError } from '../types.gen';
 
 /**
  * Log In
@@ -28,8 +28,8 @@ export const logInMutation = (options?: Partial<Options<LogInData>>): UseMutatio
 /**
  * Log Out
  */
-export const logOutMutation = (options?: Partial<Options<LogOutData>>): UseMutationOptions<LogOutResponse, DefaultError, Options<LogOutData>> => {
-    const mutationOptions: UseMutationOptions<LogOutResponse, DefaultError, Options<LogOutData>> = {
+export const logOutMutation = (options?: Partial<Options<LogOutData>>): UseMutationOptions<LogOutResponse, LogOutError, Options<LogOutData>> => {
+    const mutationOptions: UseMutationOptions<LogOutResponse, LogOutError, Options<LogOutData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await logOut({
                 ...options,
@@ -115,7 +115,7 @@ export const getSessionQueryKey = (options?: Options<GetSessionData>) => createQ
 /**
  * Get Session
  *
- * The identifier of the logged-in account; touches the session.
+ * The identifier of the logged-in account (`require_session` has touched the session).
  */
 export const getSessionOptions = (options?: Options<GetSessionData>) => queryOptions<GetSessionResponse, GetSessionError, GetSessionResponse, ReturnType<typeof getSessionQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -135,7 +135,7 @@ export const getSystemStatusQueryKey = (options?: Options<GetSystemStatusData>) 
 /**
  * Get System Status
  */
-export const getSystemStatusOptions = (options?: Options<GetSystemStatusData>) => queryOptions<GetSystemStatusResponse, DefaultError, GetSystemStatusResponse, ReturnType<typeof getSystemStatusQueryKey>>({
+export const getSystemStatusOptions = (options?: Options<GetSystemStatusData>) => queryOptions<GetSystemStatusResponse, GetSystemStatusError, GetSystemStatusResponse, ReturnType<typeof getSystemStatusQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
         const { data } = await getSystemStatus({
             ...options,

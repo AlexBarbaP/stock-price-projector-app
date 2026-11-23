@@ -5,6 +5,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.platform.app_factory import create_app
 from app.platform.settings import Settings
+from app.platform.system import get_readiness_checker
 
 PROBLEM = "application/problem+json"
 
@@ -25,16 +26,29 @@ async def test_ready_fails_when_db_unreachable(broken_db_client: AsyncClient):
     assert (await broken_db_client.get("/health/live")).status_code == 200
 
 
-async def test_status_ready(client: AsyncClient):
-    r = await client.get("/api/v1/system/status")
+async def test_status_ready(logged_in_client: AsyncClient):
+    r = await logged_in_client.get("/api/v1/system/status")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "database": "ready"}
 
 
-async def test_status_db_unavailable_still_200(broken_db_client: AsyncClient):
-    r = await broken_db_client.get("/api/v1/system/status")
+async def test_status_db_unavailable_still_200(
+    migrated_app: FastAPI, logged_in_client: AsyncClient
+):
+    # The session check needs the database, so only the readiness check reports it down.
+    async def unavailable() -> bool:
+        return False
+
+    migrated_app.dependency_overrides[get_readiness_checker] = lambda: unavailable
+    r = await logged_in_client.get("/api/v1/system/status")
     assert r.status_code == 200
     assert r.json() == {"status": "ok", "database": "unavailable"}
+
+
+async def test_status_without_a_session_is_a_401(client: AsyncClient):
+    r = await client.get("/api/v1/system/status")
+    assert r.status_code == 401
+    assert r.headers["content-type"].startswith(PROBLEM)
 
 
 async def test_openapi_has_status_not_health(client: AsyncClient):

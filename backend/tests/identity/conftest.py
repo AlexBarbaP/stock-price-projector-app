@@ -1,6 +1,5 @@
 """Fixtures for identity tests that need the migrated `identity` schema."""
 
-import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
@@ -8,28 +7,13 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.platform.app_factory import create_app
 from app.platform.clock import FixedClock
-from app.platform.migrate import run_migrations
 from app.platform.settings import Settings
 
-DATABASE = "identitytest"
 START = datetime(2026, 11, 23, 9, 30, tzinfo=UTC)
-
-
-@pytest.fixture(scope="session")
-async def migrated_url(postgres_url: str) -> str:
-    admin = create_async_engine(postgres_url, isolation_level="AUTOCOMMIT")
-    async with admin.connect() as conn:
-        await conn.execute(text(f"DROP DATABASE IF EXISTS {DATABASE}"))
-        await conn.execute(text(f"CREATE DATABASE {DATABASE}"))
-    await admin.dispose()
-    url = make_url(postgres_url).set(database=DATABASE).render_as_string(hide_password=False)
-    await asyncio.to_thread(run_migrations, url)
-    return url
 
 
 @pytest.fixture

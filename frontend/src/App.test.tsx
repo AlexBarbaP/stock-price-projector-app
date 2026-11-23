@@ -2,12 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "./App";
 
-// The account exists (registration closed), so "/" shows the status page.
+// The account exists and the session is live, so "/" shows the status page.
 function stubStatusEndpoint(respond: () => Response | Promise<Response>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = input instanceof Request ? input.url : String(input);
     const path = new URL(url, "http://localhost").pathname;
     if (path === "/api/v1/auth/registration") return json({ open: false });
+    if (path === "/api/v1/auth/session") return json({ identifier: "owner@example.com" });
     expect(path).toBe("/api/v1/system/status");
     return respond();
   });

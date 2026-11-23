@@ -2,10 +2,11 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import timedelta
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.routing import APIRoute
 
 from app.identity.adapters.inbound.http import public_router as identity_public_router
+from app.identity.adapters.inbound.http import require_session
 from app.identity.adapters.inbound.http import session_router as identity_session_router
 from app.identity.adapters.inbound.lifespan import purge_expired_sessions
 from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
@@ -14,7 +15,7 @@ from app.platform.database import create_engine, create_session_factory
 from app.platform.ids import Uuid7Generator
 from app.platform.logging import configure_logging
 from app.platform.middleware import CorrelationIdMiddleware
-from app.platform.problems import register_problem_handlers
+from app.platform.problems import ProblemDetails, register_problem_handlers
 from app.platform.settings import Settings, load_settings
 from app.platform.system import health_router, system_router
 from app.platform.tokens import SecretsTokenGenerator
@@ -34,10 +35,18 @@ def _public_v1() -> APIRouter:
     return router
 
 
-def _api_v1() -> APIRouter:
-    """Routes that need a session. Ticket 03 adds `require_session` to this router."""
-    router = APIRouter(prefix="/api/v1")
-    router.include_router(identity_session_router)
+def api_v1_router(*routers: APIRouter) -> APIRouter:
+    """`/api/v1` with `require_session`: every router mounted here needs a live session.
+
+    Protection is the default; a route is public only on `_public_v1`.
+    """
+    router = APIRouter(
+        prefix="/api/v1",
+        dependencies=[Depends(require_session)],
+        responses={401: {"model": ProblemDetails, "description": "No live session"}},
+    )
+    for r in routers:
+        router.include_router(r)
     return router
 
 
@@ -70,8 +79,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 
     register_problem_handlers(app)
     app.include_router(health_router)
-    app.include_router(system_router)
     app.include_router(_public_v1())
-    app.include_router(_api_v1())
+    app.include_router(api_v1_router(system_router, identity_session_router))
     app.add_middleware(CorrelationIdMiddleware)
     return app

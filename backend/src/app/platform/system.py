@@ -9,7 +9,8 @@ from pydantic import BaseModel
 from app.platform.database import database_is_ready
 
 health_router = APIRouter(include_in_schema=False)
-system_router = APIRouter(prefix="/api/v1/system", tags=["system"])
+# Needs a session: mounted on `api_v1` by the composition root.
+system_router = APIRouter(prefix="/system", tags=["system"])
 
 
 class SystemStatus(BaseModel):

@@ -17,10 +17,10 @@ def _lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
 
 
 async def test_correlation_id_echoed_and_logged(
-    postgres_url: str, capsys: pytest.CaptureFixture[str]
+    logged_in_client: AsyncClient, capsys: pytest.CaptureFixture[str]
 ):
-    async with make_client(Settings(db_password="test", database_url=postgres_url)) as c:
-        r = await c.get("/api/v1/system/status", headers={"X-Correlation-ID": "abc-123"})
+    capsys.readouterr()  # drop the login requests' lines
+    r = await logged_in_client.get("/api/v1/system/status", headers={"X-Correlation-ID": "abc-123"})
     assert r.headers["X-Correlation-ID"] == "abc-123"
     # httpx logs from the test client side, outside the server request context.
     lines = [line for line in _lines(capsys) if line.get("logger") != "httpx"]

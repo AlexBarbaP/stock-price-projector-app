@@ -220,6 +220,15 @@ export type LogOutData = {
     url: '/api/v1/auth/logout';
 };
 
+export type LogOutErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type LogOutError = LogOutErrors[keyof LogOutErrors];
+
 export type LogOutResponses = {
     /**
      * Successful Response
@@ -303,6 +312,15 @@ export type GetSystemStatusData = {
     query?: never;
     url: '/api/v1/system/status';
 };
+
+export type GetSystemStatusErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetSystemStatusError = GetSystemStatusErrors[keyof GetSystemStatusErrors];
 
 export type GetSystemStatusResponses = {
     /**

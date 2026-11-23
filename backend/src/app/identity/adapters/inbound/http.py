@@ -5,10 +5,12 @@ idle timeout) come from `app.state`, set by the composition root (`create_app`).
 """
 
 from typing import Annotated
+from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.identity.adapters.outbound.accounts import (
     SqlAccountIdentifierReader,
@@ -32,13 +34,13 @@ from app.platform.problems import (
     ProblemDetails,
     ProblemError,
     ValidationProblem,
-    problem,
     validation_problem,
 )
 
 log = structlog.get_logger("auth")
 
-# Operation IDs reachable without a session; every other operation requires one (ticket 03).
+# Operation IDs reachable without a session (the routes on `public_router`); every other
+# operation requires one. `tests/identity/test_every_endpoint.py` reads this allowlist.
 PUBLIC_OPERATIONS = frozenset({"getRegistrationStatus", "registerAccount", "logIn"})
 
 SESSION_COOKIE = "spp_session"
@@ -46,7 +48,7 @@ WRONG_CREDENTIALS = "Wrong username or password."
 AUTHENTICATION_REQUIRED = "Authentication required."
 
 public_router = APIRouter(prefix="/auth", tags=["auth"])
-# Needs a session: mounted on `api_v1`, which ticket 03 protects with `require_session`.
+# Needs a session: mounted on `api_v1`, which carries `require_session`.
 session_router = APIRouter(prefix="/auth", tags=["auth"])
 
 
@@ -91,11 +93,30 @@ def _log_out(session: DbSession) -> LogOut:
     return LogOut(SqlSessionRepository(session))
 
 
-def _authenticate_session(request: Request, session: DbSession) -> AuthenticateSession:
+async def require_session(request: Request) -> UUID:
+    """FastAPI dependency: the account ID of the request's live session, else a 401 problem.
+
+    `api_v1` carries it, so every router mounted there is protected without opting in. It
+    runs in its own transaction, committed before the 401 is raised: the touch of a live
+    session and the deletion of an expired one must not roll back with the request.
+    The body is the same for a missing, unknown or expired session.
+    """
     state = request.app.state
-    return AuthenticateSession(
-        SqlSessionRepository(session), state.clock, state.session_idle_timeout
-    )
+    token = _presented_token(request)
+    factory: async_sessionmaker[AsyncSession] = state.session_factory
+    async with factory() as session, session.begin():
+        authenticate = AuthenticateSession(
+            SqlSessionRepository(session), state.clock, state.session_idle_timeout
+        )
+        account_id = await authenticate(token)
+    if isinstance(account_id, NoSession):
+        if token:
+            log.info("auth.session_expired")
+        raise ProblemError(401, AUTHENTICATION_REQUIRED)
+    return account_id
+
+
+CurrentAccountId = Annotated[UUID, Depends(require_session)]
 
 
 def _get_current_account(session: DbSession) -> GetCurrentAccount:
@@ -177,22 +198,13 @@ async def log_out(request: Request, command: Annotated[LogOut, Depends(_log_out)
     return response
 
 
-@session_router.get(
-    "/session",
-    response_model=SessionResponse,
-    responses={401: {"model": ProblemDetails, "description": "No live session"}},
-)
+@session_router.get("/session")
 async def get_session(
-    request: Request,
-    authenticate: Annotated[AuthenticateSession, Depends(_authenticate_session)],
+    account_id: CurrentAccountId,
     current_account: Annotated[GetCurrentAccount, Depends(_get_current_account)],
-) -> Response | SessionResponse:
-    """The identifier of the logged-in account; touches the session."""
-    account_id = await authenticate(_presented_token(request))
-    if account_id is NoSession.EXPIRED:
-        log.info("auth.session_expired")
-    account = None if isinstance(account_id, NoSession) else await current_account(account_id)
+) -> SessionResponse:
+    """The identifier of the logged-in account (`require_session` has touched the session)."""
+    account = await current_account(account_id)
     if account is None:
-        # Returned, not raised: the transaction must commit an expired session's deletion.
-        return problem(request, 401, AUTHENTICATION_REQUIRED)
+        raise ProblemError(401, AUTHENTICATION_REQUIRED)
     return SessionResponse(identifier=account.identifier)

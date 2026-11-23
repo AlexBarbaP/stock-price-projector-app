@@ -37,6 +37,7 @@ function stubApi(routes: Record<string, Handler>) {
 const closed = { "GET /api/v1/auth/registration": () => json({ open: false }) };
 const startPage = {
   ...closed,
+  "GET /api/v1/auth/session": () => json({ identifier: "owner@example.com" }),
   "GET /api/v1/system/status": () => json({ status: "ok", database: "ready" }),
 };
 

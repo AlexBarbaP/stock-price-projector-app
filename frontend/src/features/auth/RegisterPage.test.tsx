@@ -40,6 +40,21 @@ function fillForm(identifier: string, password: string, confirm: string) {
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 }
 
+// No session yet: the guard sends protected pages to Login, which sends a first visit on.
+const noSession = {
+  "GET /api/v1/auth/session": () =>
+    problem(
+      {
+        type: "about:blank",
+        title: "Unauthorized",
+        status: 401,
+        detail: "Authentication required.",
+        instance: "/api/v1/auth/session",
+      },
+      401,
+    ),
+};
+
 describe("Register screen", () => {
   it("shows the password rule and the single-account explanation up front", async () => {
     stubApi({ "GET /api/v1/auth/registration": () => json({ open: true }) });
@@ -95,7 +110,7 @@ describe("Register screen", () => {
     expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("creates the account and goes to the start page", async () => {
+  it("creates the account and goes on to Login (registering starts no session)", async () => {
     let body: unknown;
     stubApi({
       "GET /api/v1/auth/registration": () => json({ open: body === undefined }),
@@ -103,15 +118,15 @@ describe("Register screen", () => {
         body = await request.json();
         return new Response(null, { status: 201 });
       },
-      "GET /api/v1/system/status": () => json({ status: "ok", database: "ready" }),
+      ...noSession,
     });
     const router = renderAt("/register");
     await screen.findByRole("heading", { name: "Create your account" });
 
     fillForm("owner@example.com", PASSWORD, PASSWORD);
 
-    expect(await screen.findByText("Backend ready")).toBeVisible();
-    expect(router.state.location.pathname).toBe("/");
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/login");
     expect(body).toEqual({ identifier: "owner@example.com", password: PASSWORD });
   });
 
@@ -124,7 +139,7 @@ describe("Register screen", () => {
   });
 
   it("is where a first visit to the app lands", async () => {
-    stubApi({ "GET /api/v1/auth/registration": () => json({ open: true }) });
+    stubApi({ "GET /api/v1/auth/registration": () => json({ open: true }), ...noSession });
     const router = renderAt("/");
 
     expect(await screen.findByRole("heading", { name: "Create your account" })).toBeVisible();
