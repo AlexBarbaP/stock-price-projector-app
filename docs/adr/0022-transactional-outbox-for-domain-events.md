@@ -17,9 +17,27 @@ The dispatcher needs a wake-up after events commit. The publisher takes an optio
 
 ## Consequences
 
-- An event is stored if and only if its change commits; delivery is at least once and handled by the dispatcher (ticket 02).
+- An event is stored if and only if its change commits; delivery is at least once and handled by the dispatcher (see "Dispatcher").
 - A module adopting events needs one migration calling `create_event_tables`; publishing without the tables fails.
 - Payloads hold IDs and enums only and are never logged.
 - Use cases that mix publishing with repositories using savepoints still wake the dispatcher only after the real commit.
 - Every `DomainEvent` subclass defines its own `event_type`, so an intermediate abstract event base needs a deliberate change to that rule.
-- Dispatcher, retry and dead-letter design will be added to this ADR or a follow-up by ticket 02.
+- The dispatcher design is described below (ticket 02).
+
+## Dispatcher
+
+One `Dispatcher` (`app/platform/events/dispatcher.py`) runs in the API process and delivers every committed outbox event to each subscribed handler, at least once.
+
+**Flow.** `run_once()` first expands new outbox rows into `outbox_delivery` rows, one per current subscription for the event type, then processes due deliveries. Both steps use set-based queries in batches of 100 per publisher per pass, so a pass stays within the N+1 budget. It returns a `DispatchReport` (delivered, retried, dead-lettered) and logs an `events.dispatch` line only for passes that did work. `start()` runs an asyncio task that waits for the wake event or the poll interval and repeats passes while work was done; `stop()` ends it. Events committed before a crash are found by the first pass after restart.
+
+**Inbox and idempotency.** The dispatcher owns the inbox, not the handlers. For each (event, handler) it inserts a row into the subscriber's `inbox` with `INSERT ... ON CONFLICT DO NOTHING` in the same transaction that runs the handler, so the inbox row and the handler's effect commit together. A conflict means the handler already ran: it is skipped and the delivery is still marked done. A crash after the handler commits but before the delivery is marked therefore does not repeat the effect.
+
+**Retry and dead letter.** A failing handler is caught per delivery and does not block others. The delivery stays `pending` with `attempts + 1` and a `next_attempt_at` of 1 s, 2 s, 4 s and so on, capped at 5 min (`retry.py`: `next_attempt_delay`, `is_dead`). After the fifth failed attempt the delivery is marked `dead` and `EventDeadLettered` is written to the publisher's outbox in the same transaction (its ID comes from the `IdGenerator` port). A dead `EventDeadLettered` is only logged at error level, which ends the chain. `last_error_kind` stores the exception class name only; the log carries the event ID and handler name, never the payload.
+
+**One transaction per subscriber module, a savepoint per handler.** A transaction per delivery would repeat the inbox insert for every delivery (an N+1). Instead each pass opens one transaction per subscriber module, inserts all its inbox rows with one statement, runs each newly inboxed handler call in its own savepoint, and deletes the inbox rows of failed calls with one statement before committing. A failing handler rolls back only its savepoint. Outcomes are then recorded per publisher with one `executemany` UPDATE on `outbox_delivery`. Trade-off: if the subscriber transaction's commit itself fails (for example a deferred constraint or a serialization failure), the dispatcher counts a failed attempt against every delivery in that batch, including ones that had succeeded or were inbox conflicts. After five such passes healthy deliveries could be dead-lettered by one bad handler. This was accepted because commit-time failures are rare and the inbox keeps effects exactly-once either way.
+
+**Handlers must never commit or roll back.** All handlers of one batch share the `HandlerContext` session. A handler that calls `ctx.session.commit()` or `rollback()` would commit or discard the pre-inserted inbox rows of handlers that have not run yet, and a crash afterwards would lose their effects (at-most-once). Transactions belong to the dispatcher; handlers, like use cases, only add changes to the session.
+
+**Single-dispatcher assumption.** The design is one dispatcher in one process (one uvicorn worker). An `asyncio.Lock` serialises passes within an instance. There is no guard against concurrent dispatchers: the outcome UPDATE matches on the key only and collection takes no row lock. A second dispatcher (another process, or a CLI or script instance next to the app's) could overwrite statuses or double-count attempts. The inbox still prevents a double effect. Adding `WHERE status = 'pending' AND attempts = :old` or `FOR UPDATE SKIP LOCKED` is the route if this changes.
+
+**Settings and wiring.** `Settings` holds `events_dispatcher_enabled` (default true; tests turn it off and call `run_once()`), `events_max_attempts` (5), `events_backoff_base_seconds` (1), `events_backoff_cap_seconds` (300) and `events_poll_interval_seconds` (5). `create_app` builds the dispatcher as `app.state.dispatcher` from `collected_event_publishers()` and `collected_event_subscriptions()` (explicit lists, empty until a module adds itself; `create_app` also takes `event_publishers` and `event_subscriptions` overrides for tests), and starts and stops it in the lifespan when enabled. A module builds its publisher with `OutboxEventPublisher(session, schema, on_commit=app.state.dispatcher.wake)`, so a commit that wrote events wakes the dispatcher at once, and the 5 s poll covers anything missed.

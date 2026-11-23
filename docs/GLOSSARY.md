@@ -29,5 +29,6 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Shared kernel | The few value objects every module may use (A9): Money, Currency, ISIN, SymbolId, DateRange and the Clock port. |
 | Domain event | A fact a module publishes after a change, named `<module>.<EventName>` (for example `events.EventDeadLettered`). It is a frozen Pydantic model with an event ID, an occurred-at time and a payload of IDs and enums only, never secrets. Other modules react to it; the publisher does not know who. |
 | Outbox | The `outbox` table in a module's own schema. Publishing a Domain event inserts a row in the same database transaction as the aggregate change: the row exists if the change commits and not if it rolls back. Delivery to subscribers is a separate step. |
+| Dead letter | A delivery of a Domain event to one handler that failed on its fifth attempt. The dispatcher marks it `dead` in the publisher's `outbox_delivery` and publishes `events.EventDeadLettered` to the same outbox in the same transaction. A dead delivery is not retried again. |
 | Gate | An automated check that blocks a commit, task or milestone when it fails. |
 | Suppression | An inline exemption from one check, with a comment giving the reason (Q14). |
