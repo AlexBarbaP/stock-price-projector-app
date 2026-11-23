@@ -6,13 +6,13 @@ unique key, so a repeated effect would show. Time comes from a `FixedClock`.
 """
 
 import asyncio
+import json
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
-from typing import ClassVar
+from typing import Any, ClassVar
 from uuid import UUID
 
 import pytest
-import structlog
 from fastapi import FastAPI
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -30,6 +30,7 @@ from app.platform.events.dispatcher import Dispatcher, DispatchReport
 from app.platform.events.migration import create_event_tables
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.events.tables import tables_for
+from app.platform.logging import configure_logging
 from app.platform.settings import Settings
 from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, Subscription
 from tests.support.n_plus_one import query_budget
@@ -474,19 +475,78 @@ async def test_a_disabled_dispatcher_does_not_run_in_the_app_lifespan(
 
 
 async def test_a_payload_that_fails_validation_is_logged_without_its_values(
-    engine: AsyncEngine, clock: FixedClock
+    engine: AsyncEngine, clock: FixedClock, capsys: pytest.CaptureFixture[str]
 ):
     planted = "planted-secret-value"
     await _publish(engine, _event(1))
     outbox = tables_for(PUBLISHER).outbox
     async with AsyncSession(engine) as session, session.begin():
         await session.execute(update(outbox).values(payload={"thing_id": planted}))
+    configure_logging()
+    capsys.readouterr()
 
-    with structlog.testing.capture_logs(processors=[structlog.processors.format_exc_info]) as logs:
-        await _dispatcher(engine, clock, _recording("sub.ok")).run_once()
+    await _dispatcher(engine, clock, _recording("sub.ok")).run_once()
 
-    failed = [entry for entry in logs if entry["event"] == "events.handler_failed"]
+    out = capsys.readouterr().out
+    assert planted not in out
+    assert "input_value" not in out
+    failed = [e for e in _logged_from(out) if e["event"] == "events.handler_failed"]
     assert len(failed) == 1
-    assert planted not in repr(logs)
-    assert "input_value" not in repr(logs)
+    assert failed[0]["stage"] == "load"
     assert "thing_id" in failed[0]["error_locations"]
+
+
+def _logged_from(out: str) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in out.splitlines() if line.startswith("{")]
+
+
+PLANTED = "planted-row-value"
+_FAILING_STATEMENTS = {
+    # Postgres echoes the failing row in DETAIL; asyncpg puts DETAIL into the exception text.
+    "check-violation": (
+        "INSERT INTO dispatch_sub.guarded (title, amount) VALUES (:title, -1)",
+        {"title": PLANTED},
+    ),
+    # asyncpg echoes the rejected bound value: "invalid input for query argument $1: '...'".
+    "type-mismatch": (
+        "INSERT INTO dispatch_sub.guarded (title, amount) VALUES ('t', :amount)",
+        {"amount": PLANTED},
+    ),
+}
+
+
+_SQLSTATES = {"check-violation": "23514", "type-mismatch": "22000"}
+
+
+@pytest.mark.parametrize("failure", sorted(_FAILING_STATEMENTS))
+async def test_a_database_error_in_a_handler_is_logged_without_row_or_parameter_values(
+    engine: AsyncEngine, clock: FixedClock, capsys: pytest.CaptureFixture[str], failure: str
+):
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                f"CREATE TABLE {SUBSCRIBER}.guarded "
+                "(title text NOT NULL, amount integer NOT NULL CHECK (amount > 0))"
+            )
+        )
+    statement, params = _FAILING_STATEMENTS[failure]
+
+    async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
+        await ctx.session.execute(text(statement), params)
+
+    await _publish(engine, _event(1))
+    configure_logging()
+    capsys.readouterr()
+
+    report = await _dispatcher(
+        engine, clock, Subscription(ThingRecorded, "sub.db", SUBSCRIBER, handle)
+    ).run_once()
+
+    out = capsys.readouterr().out
+    assert report.retried == 1
+    assert PLANTED not in out
+    failed = [e for e in _logged_from(out) if e["event"] == "events.handler_failed"]
+    assert len(failed) == 1
+    assert failed[0]["stage"] == "handle"
+    assert "exception" not in failed[0]
+    assert failed[0]["sqlstate"] == _SQLSTATES[failure]
