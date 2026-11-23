@@ -12,6 +12,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from tests.guards.backlog_isolation import leaks, snapshot
+
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "scripts" / "backlog.py"
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "smoke"
@@ -48,27 +50,69 @@ def test_smoke_plan_parses_and_frontier_respects_limits(tmp_path: Path) -> None:
     assert flags["04"] == (False, True)
 
 
-def test_isolation_guard_detects_overwrites_and_ignores_live_branches(tmp_path: Path) -> None:
-    from tests.guards.conftest import leaks, snapshot
-
+def _repo(tmp_path: Path) -> Path:
     repo = (tmp_path / "repo").resolve()
-    backlog = repo / ".backlog"
-    (backlog / "queue").mkdir(parents=True)
-    (backlog / "parked").mkdir()
+    (repo / ".backlog" / "queue").mkdir(parents=True)
+    (repo / ".backlog" / "parked").mkdir()
     subprocess.run(["git", "-C", str(repo), "init", "-q", "-b", "main"], check=True)  # noqa: S603, S607
     ident = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
     argv = ["git", "-C", str(repo), *ident, "commit", "-q", "--allow-empty", "-m", "x"]
     subprocess.run(argv, check=True)  # noqa: S603
     subprocess.run(["git", "-C", str(repo), "branch", "task/real"], check=True)  # noqa: S603, S607
-    (backlog / "slots.json").write_text("{}")
-    (backlog / "landing.log").write_text("a\n")
+    return repo
+
+
+def _slot(branch: str) -> dict[str, str]:
+    return {"branch": branch, "worktree": "/w"}
+
+
+def test_isolation_guard_tickets(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    backlog = repo / ".backlog"
     (backlog / "queue" / "ghost.json").write_text(json.dumps({"branch": "task/ghost"}))
     before = snapshot(backlog)
     assert leaks(before, backlog) == []
 
     (backlog / "queue" / "ghost.json").write_text(json.dumps({"branch": "task/ghost", "x": 1}))
-    (backlog / "slots.json").write_text('{"1": "t"}')
     (backlog / "parked" / "real.json").write_text(json.dumps({"branch": "task/real"}))
     (backlog / "parked" / "new.json").write_text(json.dumps({"branch": "task/none"}))
     names = sorted(p.name for p in leaks(before, backlog))
-    assert names == ["ghost.json", "new.json", "slots.json"]
+    assert names == ["ghost.json", "new.json"]
+
+
+def test_isolation_guard_ignores_concurrent_landing_and_slot_changes(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    backlog = repo / ".backlog"
+    (backlog / "landing.log").write_text(json.dumps({"branch": "task/real"}) + "\n")
+    slots = {"1": _slot("task/real"), "2": _slot("task/real")}
+    (backlog / "slots.json").write_text(json.dumps(slots))
+    before = snapshot(backlog)
+
+    # A concurrent queue run: a landing appended for a live branch, its slot removed.
+    with (backlog / "landing.log").open("a") as log:
+        log.write(json.dumps({"branch": "task/real", "outcome": "landed"}) + "\n")
+    (backlog / "slots.json").write_text(json.dumps({"1": _slot("task/real")}))
+    assert leaks(before, backlog) == []
+
+    # `task-up` for a live branch adds a slot.
+    (backlog / "slots.json").write_text(
+        json.dumps({"1": _slot("task/real"), "3": _slot("task/real")})
+    )
+    assert leaks(before, backlog) == []
+
+
+def test_isolation_guard_flags_fake_landing_and_slot(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    backlog = repo / ".backlog"
+    (backlog / "landing.log").write_text(json.dumps({"branch": "task/real"}) + "\n")
+    (backlog / "slots.json").write_text(json.dumps({"1": _slot("task/real")}))
+    before = snapshot(backlog)
+
+    with (backlog / "landing.log").open("a") as log:
+        log.write(json.dumps({"branch": "task/ghost"}) + "\n")
+    (backlog / "slots.json").write_text(json.dumps({"1": _slot("task/ghost")}))
+    assert sorted(p.name for p in leaks(before, backlog)) == ["landing.log", "slots.json"]
+
+    (backlog / "landing.log").write_text("not json\n")
+    (backlog / "slots.json").write_text("not json")
+    assert sorted(p.name for p in leaks(before, backlog)) == ["landing.log", "slots.json"]
