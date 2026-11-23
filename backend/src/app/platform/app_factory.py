@@ -12,6 +12,7 @@ from app.identity.adapters.inbound.lifespan import purge_expired_sessions
 from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
 from app.platform.clock import SystemClock
 from app.platform.database import create_engine, create_session_factory
+from app.platform.events.dispatcher import Dispatcher
 from app.platform.ids import Uuid7Generator
 from app.platform.logging import configure_logging
 from app.platform.middleware import CorrelationIdMiddleware
@@ -19,6 +20,7 @@ from app.platform.problems import ProblemDetails, register_problem_handlers
 from app.platform.settings import Settings, load_settings
 from app.platform.system import health_router, system_router
 from app.platform.tokens import SecretsTokenGenerator
+from app.ports.events import Subscription
 from app.shared_kernel.clock import Clock
 
 
@@ -50,7 +52,25 @@ def api_v1_router(*routers: APIRouter) -> APIRouter:
     return router
 
 
-def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
+def collected_event_publishers() -> list[str]:
+    """Modules whose schema has event tables (`create_event_tables`); the dispatcher reads their
+    outboxes. A module adds itself here with the migration that creates its tables."""
+    return []
+
+
+def collected_event_subscriptions() -> list[Subscription]:
+    """Every module's `subscriptions()` from its `adapters/inbound/events.py`."""
+    return []
+
+
+def create_app(
+    settings: Settings | None = None,
+    clock: Clock | None = None,
+    *,
+    event_publishers: list[str] | None = None,
+    event_subscriptions: list[Subscription] | None = None,
+) -> FastAPI:
+    """Build the app. The event arguments default to the collected modules; tests pass their own."""
     # db_password is required and read from the environment, which pyright cannot see.
     settings = settings or load_settings()
     configure_logging(settings.log_level)
@@ -59,8 +79,14 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         await purge_expired_sessions(app)
-        yield
-        await engine.dispose()
+        dispatcher: Dispatcher = app.state.dispatcher
+        if settings.events_dispatcher_enabled:
+            dispatcher.start()
+        try:
+            yield
+        finally:
+            await dispatcher.stop()
+            await engine.dispose()
 
     app = FastAPI(
         title="Stock Price Projector",
@@ -76,6 +102,15 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     app.state.tokens = SecretsTokenGenerator()
     app.state.password_hasher = Argon2idPasswordHasher()
     app.state.session_idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
+    # Modules build their `OutboxEventPublisher` with `on_commit=app.state.dispatcher.wake`.
+    app.state.dispatcher = Dispatcher(
+        app.state.session_factory,
+        app.state.clock,
+        settings,
+        collected_event_publishers() if event_publishers is None else event_publishers,
+        collected_event_subscriptions() if event_subscriptions is None else event_subscriptions,
+        ids=app.state.ids,
+    )
 
     register_problem_handlers(app)
     app.include_router(health_router)

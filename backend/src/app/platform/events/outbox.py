@@ -5,7 +5,7 @@ row is inserted in that transaction, so it commits or rolls back with the aggreg
 Payloads are never logged.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import structlog
@@ -112,12 +112,20 @@ class OutboxEventPublisher:
         self._on_commit = on_commit
 
     async def publish(self, event: DomainEvent) -> None:
+        await self.publish_all([event])
+
+    async def publish_all(self, events: Sequence[DomainEvent]) -> None:
+        """Record several events with one statement (the dispatcher's dead letters)."""
+        if not events:
+            return
         _owe_wake_up(self._session.sync_session, self._on_commit)
-        await self._session.execute(
-            insert(self._outbox).values(
-                event_id=event.event_id,
-                event_type=type(event).event_type,
-                payload=event.model_dump(mode="json"),
-                occurred_at=event.occurred_at,
-            )
-        )
+        await self._session.execute(insert(self._outbox).values([_row(e) for e in events]))
+
+
+def _row(event: DomainEvent) -> dict[str, Any]:
+    return {
+        "event_id": event.event_id,
+        "event_type": type(event).event_type,
+        "payload": event.model_dump(mode="json"),
+        "occurred_at": event.occurred_at,
+    }

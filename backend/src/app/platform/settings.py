@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # The identity domain's IDLE_TIMEOUT (30 min); only tests override it (spec 01, GD 3).
     session_idle_timeout_seconds: int = Field(default=1800, gt=0)
+    # Event dispatcher (spec 02, Grill Decisions 1 and 2): configuration, not owner settings.
+    # Tests turn the background task off and drive `Dispatcher.run_once()` themselves.
+    events_dispatcher_enabled: bool = True
+    events_max_attempts: int = Field(default=5, gt=0)
+    events_backoff_base_seconds: float = Field(default=1, gt=0)
+    events_backoff_cap_seconds: float = Field(default=300, gt=0)
+    events_poll_interval_seconds: float = Field(default=5, gt=0)
 
     @property
     def sqlalchemy_url(self) -> str:

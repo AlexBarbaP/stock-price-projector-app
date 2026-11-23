@@ -1,0 +1,472 @@
+"""Seam 1 (spec 02): delivering outbox events through `Dispatcher.run_once()`, real Postgres.
+
+A throwaway publisher schema and a throwaway subscriber schema get the event tables from
+`create_event_tables`; the subscriber also gets an `effect` table its handlers write to, without a
+unique key, so a repeated effect would show. Time comes from a `FixedClock`.
+"""
+
+import asyncio
+from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime, timedelta
+from typing import ClassVar
+from uuid import UUID
+
+import pytest
+from fastapi import FastAPI
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+from sqlalchemy import Column, Connection, MetaData, Table, Text, Uuid, insert, select, text, update
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+from app.platform.app_factory import create_app
+from app.platform.clock import FixedClock
+from app.platform.events.dispatcher import Dispatcher, DispatchReport
+from app.platform.events.migration import create_event_tables
+from app.platform.events.outbox import OutboxEventPublisher
+from app.platform.events.tables import tables_for
+from app.platform.settings import Settings
+from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, Subscription
+from tests.support.n_plus_one import query_budget
+
+PUBLISHER = "dispatch_pub"
+SUBSCRIBER = "dispatch_sub"
+AT = datetime(2026, 11, 23, 9, 30, tzinfo=UTC)
+SETTINGS = Settings(db_password="test", events_dispatcher_enabled=False)
+
+effect = Table(
+    "effect",
+    MetaData(schema=SUBSCRIBER),
+    Column("event_id", Uuid(), nullable=False),
+    Column("handler_name", Text(), nullable=False),
+)
+
+
+class ThingRecorded(DomainEvent):
+    event_type: ClassVar[str] = "dispatch_pub.ThingRecorded"
+    thing_id: UUID
+
+
+class OtherThing(DomainEvent):
+    event_type: ClassVar[str] = "dispatch_pub.OtherThing"
+
+
+def _event_tables_in(schema: str) -> Callable[[Connection], None]:
+    return lambda conn: create_event_tables(schema, conn)
+
+
+@pytest.fixture
+async def engine(postgres_url: str) -> AsyncIterator[AsyncEngine]:
+    eng = create_async_engine(postgres_url)
+    async with eng.begin() as conn:
+        for schema in (PUBLISHER, SUBSCRIBER):
+            await conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+            await conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+            await conn.run_sync(_event_tables_in(schema))
+        await conn.run_sync(effect.metadata.create_all)
+    yield eng
+    async with eng.begin() as conn:
+        for schema in (PUBLISHER, SUBSCRIBER):
+            await conn.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+    await eng.dispose()
+
+
+@pytest.fixture
+def clock() -> FixedClock:
+    return FixedClock(AT)
+
+
+def _event(n: int) -> ThingRecorded:
+    return ThingRecorded(event_id=UUID(int=n), occurred_at=AT, thing_id=UUID(int=100 + n))
+
+
+async def _record_effect(event: DomainEvent, ctx: HandlerContext, name: str) -> None:
+    await ctx.session.execute(insert(effect).values(event_id=event.event_id, handler_name=name))
+
+
+def _recording(name: str) -> Subscription:
+    async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
+        await _record_effect(event, ctx, name)
+
+    return Subscription(ThingRecorded, name, SUBSCRIBER, handle)
+
+
+class FlakyError(RuntimeError):
+    pass
+
+
+def _failing(name: str, failures: int) -> Subscription:
+    """Writes its effect, then raises on its first `failures` calls (the write is rolled back)."""
+    calls = [0]
+
+    async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
+        calls[0] += 1
+        await _record_effect(event, ctx, name)
+        if calls[0] <= failures:
+            raise FlakyError("handler broke")
+
+    return Subscription(ThingRecorded, name, SUBSCRIBER, handle)
+
+
+def _dispatcher(engine: AsyncEngine, clock: FixedClock, *subs: Subscription) -> Dispatcher:
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    return Dispatcher(factory, clock, SETTINGS, [PUBLISHER, SUBSCRIBER], list(subs))
+
+
+async def _publish(engine: AsyncEngine, *events: DomainEvent) -> None:
+    async with AsyncSession(engine) as session, session.begin():
+        publisher = OutboxEventPublisher(session, PUBLISHER)
+        for event in events:
+            await publisher.publish(event)
+
+
+async def _effects(engine: AsyncEngine) -> list[tuple[UUID, str]]:
+    async with AsyncSession(engine) as session:
+        rows = await session.execute(
+            select(effect.c.event_id, effect.c.handler_name).order_by(
+                effect.c.event_id, effect.c.handler_name
+            )
+        )
+        return [(row.event_id, row.handler_name) for row in rows]
+
+
+async def test_a_committed_event_is_delivered_once(engine: AsyncEngine, clock: FixedClock):
+    await _publish(engine, _event(1))
+    dispatcher = _dispatcher(engine, clock, _recording("sub.a"))
+
+    first = await dispatcher.run_once()
+    second = await dispatcher.run_once()
+
+    assert first == DispatchReport(delivered=1, retried=0, dead_lettered=0)
+    assert second == DispatchReport(delivered=0, retried=0, dead_lettered=0)
+    assert await _effects(engine) == [(UUID(int=1), "sub.a")]
+
+
+async def test_a_rolled_back_event_is_never_delivered(engine: AsyncEngine, clock: FixedClock):
+    class ChangeFailedError(Exception):
+        pass
+
+    with pytest.raises(ChangeFailedError):
+        async with AsyncSession(engine) as session, session.begin():
+            await OutboxEventPublisher(session, PUBLISHER).publish(_event(1))
+            raise ChangeFailedError
+
+    report = await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+
+    assert report == DispatchReport()
+    assert await _effects(engine) == []
+
+
+async def test_an_event_committed_while_no_dispatcher_runs_is_delivered_after_restart(
+    engine: AsyncEngine, clock: FixedClock
+):
+    crashed = _dispatcher(engine, clock, _recording("sub.a"))
+    await _publish(engine, _event(1))
+    del crashed  # the process died between the commit and the dispatch
+
+    report = await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+
+    assert report.delivered == 1
+    assert await _effects(engine) == [(UUID(int=1), "sub.a")]
+
+
+async def test_each_subscribed_handler_gets_the_event(engine: AsyncEngine, clock: FixedClock):
+    await _publish(engine, _event(1))
+
+    report = await _dispatcher(engine, clock, _recording("sub.a"), _recording("sub.b")).run_once()
+
+    assert report.delivered == 2
+    assert await _effects(engine) == [(UUID(int=1), "sub.a"), (UUID(int=1), "sub.b")]
+
+
+async def test_an_event_without_subscribers_is_not_delivered(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, OtherThing(event_id=UUID(int=1), occurred_at=AT))
+
+    report = await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+
+    assert report == DispatchReport()
+
+
+async def test_a_failing_handler_is_retried_only_after_its_backoff(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1))
+    dispatcher = _dispatcher(engine, clock, _failing("sub.flaky", failures=2))
+
+    assert await dispatcher.run_once() == DispatchReport(retried=1)  # attempt 1 fails
+    assert await dispatcher.run_once() == DispatchReport()  # backoff 1 s not passed
+    clock.advance(timedelta(seconds=1))
+    assert await dispatcher.run_once() == DispatchReport(retried=1)  # attempt 2 fails
+    clock.advance(timedelta(seconds=1))
+    assert await dispatcher.run_once() == DispatchReport()  # backoff 2 s not passed
+    clock.advance(timedelta(seconds=1))
+    assert await dispatcher.run_once() == DispatchReport(delivered=1)  # attempt 3 succeeds
+
+    assert await _effects(engine) == [(UUID(int=1), "sub.flaky")]
+
+
+async def test_one_failing_handler_does_not_block_the_others(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1), _event(2))
+    dispatcher = _dispatcher(engine, clock, _failing("sub.broken", 99), _recording("sub.ok"))
+
+    report = await dispatcher.run_once()
+
+    assert report == DispatchReport(delivered=2, retried=2)
+    assert await _effects(engine) == [(UUID(int=1), "sub.ok"), (UUID(int=2), "sub.ok")]
+
+
+async def test_a_failed_delivery_keeps_only_the_error_class_name(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1))
+
+    await _dispatcher(engine, clock, _failing("sub.broken", 99)).run_once()
+
+    delivery = tables_for(PUBLISHER).outbox_delivery
+    async with AsyncSession(engine) as session:
+        kinds = (await session.scalars(select(delivery.c.last_error_kind))).all()
+    assert kinds == ["FlakyError"]
+
+
+async def _run_until_settled(dispatcher: Dispatcher, clock: FixedClock) -> DispatchReport:
+    total = DispatchReport()
+    for _ in range(20):
+        total += await dispatcher.run_once()
+        clock.advance(timedelta(minutes=5))
+    return total
+
+
+async def _dead_letters(engine: AsyncEngine) -> list[DomainEvent]:
+    outbox = tables_for(PUBLISHER).outbox
+    async with AsyncSession(engine) as session:
+        rows = await session.execute(
+            select(outbox.c.payload).where(outbox.c.event_type == EventDeadLettered.event_type)
+        )
+        return [EventDeadLettered.model_validate(row.payload) for row in rows]
+
+
+async def test_an_always_failing_handler_is_dead_lettered_after_five_attempts(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1))
+    dispatcher = _dispatcher(engine, clock, _failing("sub.broken", 99))
+
+    reports: list[DispatchReport] = []
+    for _ in range(5):
+        reports.append(await dispatcher.run_once())
+        clock.advance(timedelta(minutes=5))
+
+    assert reports == [DispatchReport(retried=1)] * 4 + [DispatchReport(dead_lettered=1)]
+    letters = await _dead_letters(engine)
+    assert [
+        (e.publisher_module, e.dead_event_type, e.dead_event_id, e.handler_name, e.attempts)
+        for e in letters
+        if isinstance(e, EventDeadLettered)
+    ] == [(PUBLISHER, ThingRecorded.event_type, UUID(int=1), "sub.broken", 5)]
+    clock.advance(timedelta(days=1))
+    assert await dispatcher.run_once() == DispatchReport()  # dead is never retried
+    assert await _effects(engine) == []
+
+
+async def test_a_dead_lettered_dead_letter_is_not_published_again(
+    engine: AsyncEngine, clock: FixedClock
+):
+    async def broken(event: DomainEvent, ctx: HandlerContext) -> None:
+        raise FlakyError("dead-letter handler broke")
+
+    await _publish(engine, _event(1))
+    dispatcher = _dispatcher(
+        engine,
+        clock,
+        _failing("sub.broken", 99),
+        Subscription(EventDeadLettered, "sub.dead_letters", SUBSCRIBER, broken),
+    )
+
+    total = await _run_until_settled(dispatcher, clock)
+
+    assert total.dead_lettered == 2
+    assert len(await _dead_letters(engine)) == 1
+
+
+async def test_a_crash_after_the_handler_committed_does_not_repeat_its_effect(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1))
+    await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+    # Simulate the crash: the subscriber transaction committed, the delivery was never marked.
+    delivery = tables_for(PUBLISHER).outbox_delivery
+    async with AsyncSession(engine) as session, session.begin():
+        await session.execute(update(delivery).values(status="pending", attempts=0))
+
+    report = await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+
+    assert report == DispatchReport(delivered=1)
+    assert await _effects(engine) == [(UUID(int=1), "sub.a")]
+
+
+async def test_run_once_stays_within_the_query_budget(engine: AsyncEngine, clock: FixedClock):
+    seen: list[tuple[UUID, str]] = []
+
+    def _in_memory(name: str) -> Subscription:
+        async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
+            seen.append((event.event_id, name))
+
+        return Subscription(ThingRecorded, name, SUBSCRIBER, handle)
+
+    await _publish(engine, *(_event(n) for n in range(1, 21)))
+    dispatcher = _dispatcher(engine, clock, _in_memory("sub.a"), _in_memory("sub.b"))
+
+    with query_budget():
+        report = await dispatcher.run_once()
+
+    assert report == DispatchReport(delivered=40)
+    assert len(set(seen)) == 40
+
+
+async def _redeliver(engine: AsyncEngine, event_id: UUID) -> None:
+    """Make the dispatcher see an event again, as after a crash or a duplicate outbox read."""
+    tables = tables_for(PUBLISHER)
+    async with AsyncSession(engine) as session, session.begin():
+        await session.execute(
+            update(tables.outbox)
+            .where(tables.outbox.c.event_id == event_id)
+            .values(dispatched_at=None)
+        )
+        await session.execute(
+            update(tables.outbox_delivery)
+            .where(tables.outbox_delivery.c.event_id == event_id)
+            .values(status="pending", attempts=0)
+        )
+
+
+async def _reset(engine: AsyncEngine) -> None:
+    async with engine.begin() as conn:
+        for schema in (PUBLISHER, SUBSCRIBER):
+            await conn.execute(
+                text(f'TRUNCATE "{schema}".outbox, "{schema}".outbox_delivery, "{schema}".inbox')
+            )
+        await conn.execute(text(f'TRUNCATE "{SUBSCRIBER}".effect'))
+
+
+@settings(
+    max_examples=25,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+@given(redeliveries=st.lists(st.integers(min_value=1, max_value=3), max_size=10))
+async def test_duplicate_deliveries_leave_the_state_of_a_single_delivery(
+    engine: AsyncEngine, redeliveries: list[int]
+):
+    await _reset(engine)
+    clock = FixedClock(AT)
+    await _publish(engine, _event(1), _event(2), _event(3))
+    dispatcher = _dispatcher(engine, clock, _recording("sub.a"), _recording("sub.b"))
+    await dispatcher.run_once()
+
+    for n in redeliveries:
+        await _redeliver(engine, UUID(int=n))
+        await dispatcher.run_once()
+
+    assert await _effects(engine) == [
+        (UUID(int=1), "sub.a"),
+        (UUID(int=1), "sub.b"),
+        (UUID(int=2), "sub.a"),
+        (UUID(int=2), "sub.b"),
+        (UUID(int=3), "sub.a"),
+        (UUID(int=3), "sub.b"),
+    ]
+
+
+async def _eventually_delivered(engine: AsyncEngine) -> list[tuple[UUID, str]]:
+    for _ in range(100):
+        if effects := await _effects(engine):
+            return effects
+        await asyncio.sleep(0.05)
+    return []
+
+
+async def test_the_running_dispatcher_is_woken_by_a_commit_that_wrote_events(
+    engine: AsyncEngine, clock: FixedClock
+):
+    never_polls = SETTINGS.model_copy(update={"events_poll_interval_seconds": 3600})
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    dispatcher = Dispatcher(factory, clock, never_polls, [PUBLISHER], [_recording("sub.a")])
+    dispatcher.start()
+    try:
+        await asyncio.sleep(0.05)  # the first pass found nothing; now it waits
+        async with AsyncSession(engine) as session, session.begin():
+            await OutboxEventPublisher(session, PUBLISHER, on_commit=dispatcher.wake).publish(
+                _event(1)
+            )
+        assert await _eventually_delivered(engine) == [(UUID(int=1), "sub.a")]
+    finally:
+        await dispatcher.stop()
+
+
+async def test_the_running_dispatcher_polls_for_events_without_a_wake_up(
+    engine: AsyncEngine, clock: FixedClock
+):
+    polls_fast = SETTINGS.model_copy(update={"events_poll_interval_seconds": 0.05})
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    dispatcher = Dispatcher(factory, clock, polls_fast, [PUBLISHER], [_recording("sub.a")])
+    dispatcher.start()
+    try:
+        await asyncio.sleep(0.05)
+        await _publish(engine, _event(1))
+        assert await _eventually_delivered(engine) == [(UUID(int=1), "sub.a")]
+    finally:
+        await dispatcher.stop()
+
+
+def _app(postgres_url: str, *, enabled: bool) -> FastAPI:
+    settings = Settings(
+        db_password="test",
+        database_url=postgres_url,
+        events_dispatcher_enabled=enabled,
+        events_poll_interval_seconds=3600,
+    )
+    return create_app(
+        settings,
+        clock=FixedClock(AT),
+        event_publishers=[PUBLISHER],
+        event_subscriptions=[_recording("sub.a")],
+    )
+
+
+async def _publish_waking(engine: AsyncEngine, wake: Callable[[], None]) -> None:
+    async with AsyncSession(engine) as session, session.begin():
+        await OutboxEventPublisher(session, PUBLISHER, on_commit=wake).publish(_event(1))
+
+
+async def test_the_app_lifespan_runs_the_dispatcher_and_a_commit_wakes_it(
+    engine: AsyncEngine, postgres_url: str
+):
+    app = _app(postgres_url, enabled=True)
+
+    async with app.router.lifespan_context(app):
+        await asyncio.sleep(0.05)
+        await _publish_waking(engine, app.state.dispatcher.wake)
+        delivered = await _eventually_delivered(engine)
+
+    assert delivered == [(UUID(int=1), "sub.a")]
+
+
+async def test_a_disabled_dispatcher_does_not_run_in_the_app_lifespan(
+    engine: AsyncEngine, postgres_url: str
+):
+    app = _app(postgres_url, enabled=False)
+
+    async with app.router.lifespan_context(app):
+        await _publish_waking(engine, app.state.dispatcher.wake)
+        await asyncio.sleep(0.3)
+        assert await _effects(engine) == []
+
+    assert await app.state.dispatcher.run_once() == DispatchReport(delivered=1)
