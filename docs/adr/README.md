@@ -23,3 +23,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0017](0017-backlog-layout-and-run-state.md) | `.backlog/` layout and run state | accepted |
 | [0018](0018-per-request-transaction-commits-before-response.md) | One transaction per request, committed before the response | accepted |
 | [0019](0019-server-side-sessions.md) | Server-side sessions | accepted |
+| [0020](0020-endpoints-are-protected-by-default.md) | Endpoints are protected by default | accepted |

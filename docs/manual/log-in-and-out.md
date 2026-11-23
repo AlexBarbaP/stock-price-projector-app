@@ -18,6 +18,12 @@ The app logs you out after **30 minutes without activity**. Each time you use th
 
 When the session has expired, the next thing you do sends you to the Login screen with the message "Your session expired. Log in again to continue." After you log in you return to the page you were on.
 
+## Every page needs a session
+
+Every page except **Login** and **Register** requires a live session. If you open any other address while logged out, you go to Login, and after logging in you return to that page. Behind the pages, every part of the app's interface refuses requests without a session in the same way.
+
+If your session ends while you use the app (the 30 minutes ran out), the next action sends you to Login with the notice "Your session expired. Log in again to continue." That notice means the session ended, not that anything was lost. A plain visit without a session, or a wrong password, shows no notice.
+
 ## Logging out
 
 Use the **Log out** button (for now a temporary button on the home page; the app menu will take it over). The session ends at once, and the old browser cookie no longer works.
@@ -25,4 +31,4 @@ Use the **Log out** button (for now a temporary button on the home page; the app
 ## Behind the scenes
 
 - The browser keeps only a random token in a cookie that scripts and other sites cannot read or send. The server stores a one-way hash of it, so a copy of the database cannot be used to log in.
-- Login, failed login, logout and expiry are logged without your password, identifier or token. See [ADR 0019](../adr/0019-server-side-sessions.md).
+- Login, failed login, logout and expiry are logged without your password, identifier or token. See [ADR 0019](../adr/0019-server-side-sessions.md) and [ADR 0020](../adr/0020-endpoints-are-protected-by-default.md).
