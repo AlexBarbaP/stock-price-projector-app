@@ -1,0 +1,28 @@
+# Log in and log out
+
+The app asks you to log in before it shows anything. There is one account, made on the [Register](register-account.md) screen.
+
+## Logging in
+
+1. Open the app. If you are not logged in, you see the **Login** screen at `/login`. (While no account exists, it sends you to Register instead.)
+2. Enter your **e-mail or username** and your **password**. Capitals in the identifier do not matter.
+3. Submit. The button shows that it is working. You land on the page you were trying to reach, or on the home page.
+
+If the identifier or the password is wrong, the screen says "Wrong username or password." It does not say which one was wrong. Nothing else changes: if you were already logged in, you stay logged in.
+
+Every login starts a new session. A session you already had in that browser is ended.
+
+## Staying logged in
+
+The app logs you out after **30 minutes without activity**. Each time you use the app the clock starts again, so you are not logged out while you work. Closing the tab does not log you out; the session stays valid until the 30 minutes pass or you log out.
+
+When the session has expired, the next thing you do sends you to the Login screen with the message "Your session expired. Log in again to continue." After you log in you return to the page you were on.
+
+## Logging out
+
+Use the **Log out** button (for now a temporary button on the home page; the app menu will take it over). The session ends at once, and the old browser cookie no longer works.
+
+## Behind the scenes
+
+- The browser keeps only a random token in a cookie that scripts and other sites cannot read or send. The server stores a one-way hash of it, so a copy of the database cannot be used to log in.
+- Login, failed login, logout and expiry are logged without your password, identifier or token. See [ADR 0019](../adr/0019-server-side-sessions.md).

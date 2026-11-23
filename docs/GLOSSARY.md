@@ -8,6 +8,7 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | --- | --- |
 | Account | The single owner login of the app, in the `identity` context. It holds an identifier, a normalised identifier, the password hash (never the password) and a created-at time. At most one exists; once registered, registration is closed. |
 | Identifier | The e-mail or username that names the Account: 3 to 254 characters, no spaces. Stored trimmed with its case kept for display; compared case-insensitively through its normalised (trimmed, case-folded) form. |
+| Session | A server-side record that the owner is logged in, in the `identity` context. It holds a token hash (SHA-256 of the opaque token in the `spp_session` cookie; the token itself is never stored), the Account ID, a created-at time and a last-seen-at time. It is idle-expired: rejected and deleted when more than 30 minutes have passed since it was last seen, and each authenticated request touches it. Every login creates a fresh Session; logout deletes it. |
 | Password policy | The password rule: at least 12 and at most 1,024 characters, no composition rules. |
 | Symbol | One exchange listing of an ETF: ISIN + exchange + ticker. The same ETF on two exchanges counts as two symbols. |
 | Analysis period | The stretch of past prices the models learn from: a preset (6M, 1Y, 3Y, 5Y, 10Y, Max) or custom dates. A shorter period follows recent moves more closely. |
