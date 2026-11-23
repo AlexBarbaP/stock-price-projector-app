@@ -15,6 +15,7 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `portfolio` module, Import screen | TBD by spec 05 |
 | `identity` sessions (`LogIn`, `LogOut`, `AuthenticateSession`), `/auth/login`, `/auth/logout`, `/auth/session`, Login screen | [log-in-and-out](log-in-and-out.md) |
 | `require_session`, `api_v1_router`, `PUBLIC_OPERATIONS`, frontend route guard and 401 handler (`src/features/auth/session.ts`, `src/router.tsx`) | [log-in-and-out](log-in-and-out.md): "Every page needs a session" section |
+| `identity` `ChangePassword`, `Account.change_password`, `SessionRepository.delete_all_except`, `PUT /auth/password`, `AccountSection` (`src/features/settings`), `src/lib/problem.ts` | [change-password](change-password.md); [app-shell](app-shell.md): "Settings" |
 | `portfolio` module, performance chart | TBD by spec 06 |
 | `taxation` module, Box 3 estimate | TBD by spec 07 |
 | `valuation` module, Symbol screen, models, valuation settings | TBD by spec 08 |
