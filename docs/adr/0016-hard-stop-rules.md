@@ -18,6 +18,8 @@ A build runs without the owner. Three kinds of change should never land on an ag
 
 **Scope of a stop.** Only the stopped task and the tasks that depend on it wait; they never enter the queue. Independent tasks keep running and landing. The question goes to `.backlog/<spec>/hard-stops/<NN>-<n>.md` and the orchestrator announces it in the terminal; there is no push or macOS notification (`osascript` is blocked by the sandbox).
 
+A flaky or environmental gate failure in `/milestone` is a milestone-level stop: only the hard-stop file is written, keyed to the milestone's last landed task, and no task is marked.
+
 **Answers.** The owner's answer is recorded with `backlog_check.py answer` and in the decision log. A finding identical (task, kind, file, detail) to an open stop is not written twice; one identical to an answered stop is reported as `answered` and does not fail the check, so an answered stop is not raised again.
 
 ## Consequences

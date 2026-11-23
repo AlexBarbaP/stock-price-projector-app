@@ -35,6 +35,8 @@ Some changes agents may not decide alone. The build stops only that task (and ta
 
 The question appears in the session and in `.backlog/<spec-id>/hard-stops/<task>-<n>.md` (no push or desktop notification). Answer it in the session; Claude records the answer in the decision log and the task continues. A stop you already answered is not raised again.
 
+If the full check at the end of a milestone keeps failing for a flaky or environmental reason (twice, with nothing to fix), that is a milestone-level hard stop: Claude writes the hard-stop file, keyed to the milestone's last landed task, and asks you. No task changes state, because a landed task is never moved back (`backlog.py mark` refuses it). After your answer only the full check is rerun.
+
 ## Reading status
 
 `/status` (or `python3 scripts/backlog_report.py status`) shows, per spec: progress per milestone, tasks in flight, parked tasks, open hard stops, leftovers (work found along the way that was not needed for the spec, with a count of those already `built`), and the last full check with its commit and whether that commit is still the tip of `main`. A task is `parked` after it failed the merge queue three times; its worktree is kept (see "Merge queue" in the [README](README.md)).

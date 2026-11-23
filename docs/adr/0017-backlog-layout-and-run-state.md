@@ -22,7 +22,7 @@ The three scripts (`scripts/backlog.py`, `backlog_check.py`, `backlog_report.py`
 
 **Task states:** `pending`, `implementing`, `reviewing`, `documenting`, `committed`, `ready`, `landed`, plus `needs-repair`, `parked`, `hard-stop`, `abandoned`. Terminal: `landed`, `parked`, `abandoned`. `sync` reads the queue's files: `landed` and `parked` are facts that override other states; `needs-repair` applies to a `ready` task whose ticket shows a failure.
 
-**Records.** A landing-log entry or parked file counts for a task only when its `branch` is `task/<spec>-<NN>-<slug>`; a stray leaked record is ignored. `milestone` JSON has `range` (`{from, to}` or null). A `hard-stop` marked on a pending task needs no slot and does not count toward W9.
+**Records.** A landing-log entry or parked file counts for a task only when its `branch` is `task/<spec>-<NN>-<slug>`; a stray leaked record is ignored. `milestone` JSON has `range` (`{from, to}` or null), covering only the milestone's own landings before the first landing of a later milestone). `mark` refuses to move a `landed` task to another state. A `hard-stop` marked on a pending task needs no slot and does not count toward W9.
 
 **Frontier.** `next` starts a `pending` task whose blockers are all `landed`, in the earliest milestone not closed, with at most 3 in flight, 1 `ui` and 1 `schema`, within free slots 1 to 3.
 
