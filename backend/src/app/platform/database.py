@@ -18,6 +18,7 @@ def create_engine(settings: Settings) -> AsyncEngine:
     return create_async_engine(
         settings.sqlalchemy_url,
         pool_pre_ping=True,
+        hide_parameters=True,
         connect_args={"timeout": settings.db_ready_timeout_seconds},
     )
 

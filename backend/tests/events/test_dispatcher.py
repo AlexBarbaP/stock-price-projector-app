@@ -12,6 +12,7 @@ from typing import ClassVar
 from uuid import UUID
 
 import pytest
+import structlog
 from fastapi import FastAPI
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -470,3 +471,22 @@ async def test_a_disabled_dispatcher_does_not_run_in_the_app_lifespan(
         assert await _effects(engine) == []
 
     assert await app.state.dispatcher.run_once() == DispatchReport(delivered=1)
+
+
+async def test_a_payload_that_fails_validation_is_logged_without_its_values(
+    engine: AsyncEngine, clock: FixedClock
+):
+    planted = "planted-secret-value"
+    await _publish(engine, _event(1))
+    outbox = tables_for(PUBLISHER).outbox
+    async with AsyncSession(engine) as session, session.begin():
+        await session.execute(update(outbox).values(payload={"thing_id": planted}))
+
+    with structlog.testing.capture_logs(processors=[structlog.processors.format_exc_info]) as logs:
+        await _dispatcher(engine, clock, _recording("sub.ok")).run_once()
+
+    failed = [entry for entry in logs if entry["event"] == "events.handler_failed"]
+    assert len(failed) == 1
+    assert planted not in repr(logs)
+    assert "input_value" not in repr(logs)
+    assert "thing_id" in failed[0]["error_locations"]

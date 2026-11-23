@@ -30,6 +30,7 @@ from typing import Any
 from uuid import UUID
 
 import structlog
+from pydantic import ValidationError
 from sqlalchemy import Text, bindparam, delete, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -301,6 +302,17 @@ class Dispatcher:
             event = self._registry.load(due.event_type, due.payload)
             async with session.begin_nested():
                 await subscription.handle(event, HandlerContext(session, self._clock))
+        except ValidationError as e:
+            # `str(e)` and the traceback carry `input_value`: log the field locations only.
+            log.error(
+                "events.handler_failed",
+                event_id=str(due.event_id),
+                handler=due.handler_name,
+                attempt=due.attempts + 1,
+                error=type(e).__name__,
+                error_locations=[".".join(str(p) for p in err["loc"]) for err in e.errors()],
+            )
+            return type(e).__name__
         except Exception as e:
             log.exception(
                 "events.handler_failed",

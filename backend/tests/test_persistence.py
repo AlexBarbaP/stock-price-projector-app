@@ -75,3 +75,23 @@ async def test_lazy_relationship_access_raises_against_a_real_database(postgres_
             await conn.execute(text("DROP SCHEMA lazy_proof CASCADE"))
     finally:
         await engine.dispose()
+
+
+async def test_the_engine_hides_bound_parameters_in_database_errors(postgres_url: str):
+    from sqlalchemy.exc import DBAPIError
+
+    from app.platform.database import create_engine
+    from app.platform.settings import Settings
+
+    planted = "planted-parameter-value"
+    engine = create_engine(Settings(db_password="test", database_url=postgres_url))
+    try:
+        async with engine.connect() as conn:
+            with pytest.raises(DBAPIError) as raised:
+                await conn.execute(
+                    text("SELECT 1 FROM no_such_table WHERE name = :name"), {"name": planted}
+                )
+    finally:
+        await engine.dispose()
+
+    assert planted not in str(raised.value)
