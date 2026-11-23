@@ -4,6 +4,9 @@ import { expect, type Page } from "@playwright/test";
 export const OWNER_IDENTIFIER = "owner@example.com";
 export const OWNER_PASSWORD = ["smoke", "test", "pass", "phrase"].join("-");
 
+// Name of the session cookie (SESSION_COOKIE in the identity module's HTTP adapter).
+export const SESSION_COOKIE = "spp_session";
+
 /** Opens `path` with a live session: registers the account if registration is open,
  * then logs in if the app sends the visit to Login. Every page but Login and Register
  * needs a session, so journeys start here. */

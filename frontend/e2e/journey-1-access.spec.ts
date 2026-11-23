@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { OWNER_IDENTIFIER, OWNER_PASSWORD, ensureLoggedIn } from "./support/auth";
+import { OWNER_IDENTIFIER, OWNER_PASSWORD, SESSION_COOKIE, ensureLoggedIn } from "./support/auth";
 
 // Journey 1 (spec 01): register, log out, log in, reach the Dashboard and Settings, then
 // simulate an expired session and return to the page the owner was on.
@@ -39,12 +39,16 @@ test("journey 1: register, log in, session expiry, return to page", async ({ pag
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
 
   // Open Settings.
-  await page.getByRole("link", { name: "Settings" }).click();
+  // Scoped to the sidebar: the first-run card on the Dashboard also links to Settings.
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Settings" })
+    .click();
   await expect(page).toHaveURL(/\/settings/);
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 
   // Simulate expiry: save the cookie, end that session through the API, restore the dead cookie.
-  const saved = (await context.cookies()).filter((c) => c.name === "spp_session");
+  const saved = (await context.cookies()).filter((c) => c.name === SESSION_COOKIE);
   expect(saved).toHaveLength(1);
   const ended = await page.request.post("/api/v1/auth/logout");
   expect(ended.ok()).toBe(true);
@@ -52,7 +56,9 @@ test("journey 1: register, log in, session expiry, return to page", async ({ pag
   await context.addCookies(saved);
 
   // Act on the page: the call answers 401, so the app goes to Login with the notice.
-  await page.getByLabel("Current password").fill(OWNER_PASSWORD);
+  // The current password is deliberately wrong, so even if the session were still live
+  // the submit could not change the real password.
+  await page.getByLabel("Current password").fill(`${OWNER_PASSWORD}-wrong`);
   await page.getByLabel("New password", { exact: true }).fill(`${OWNER_PASSWORD}-new`);
   await page.getByLabel("Confirm new password").fill(`${OWNER_PASSWORD}-new`);
   await page.getByRole("button", { name: "Change password" }).click();
