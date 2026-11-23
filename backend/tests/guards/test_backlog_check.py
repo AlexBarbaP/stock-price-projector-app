@@ -269,6 +269,19 @@ def test_destructive_migration_in_a_path_with_a_space_bites(repo: Path) -> None:
     ]
 
 
+def test_user_submodule_log_config_does_not_misattribute_lines(repo: Path) -> None:
+    git(repo, "config", "diff.submodule", "log")
+    sha = "1" * 40
+    git(repo, "update-index", "--add", "--cacheinfo", f"160000,{sha},backend/aaa-sub")
+    edit_migration(repo, '    op.drop_table("lot")\n')
+    commit(repo)
+    code, payload = check(repo)
+    assert code == 1
+    assert [(s["kind"], s["file"]) for s in payload["hard_stops"]] == [
+        ("destructive-migration", MIGRATION)
+    ]
+
+
 def test_drop_outside_a_migrations_directory_passes(repo: Path) -> None:
     write(repo, "backend/tools/cleanup.py", 'op.drop_table("x")\nSQL = "DELETE FROM x"\n')
     commit(repo)

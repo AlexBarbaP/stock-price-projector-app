@@ -15,6 +15,7 @@ doc-writer started, so the reviewer must show no diff since it and the doc-write
 docs are checked before they are committed. `--live` (any role) adds staged, unstaged and
 untracked changes to the diff in either mode (merge-base..HEAD by default), so the orchestrator
 can catch what an implementer left uncommitted: `check ... --role implementer --live`.
+`--live` is ignored with `--since` (which already includes them) and for the reviewer (always live).
 Hard stops:
 
 - destructive-migration: in a file under a `migrations/` directory, added code outside
@@ -195,7 +196,9 @@ def select_diff(worktree: Path, ref: str, base: str, live: bool) -> Diff:
     the `diff --git` headers and matched to the paths by order (the same sorted order). No patch
     header is parsed for a name; if the counts ever differ, each path gets its own patch."""
     revs = [ref] if live else [ref, "HEAD"]
-    options = ("--no-renames", "--no-color", "--no-ext-diff")
+    # --submodule=short: a user `diff.submodule=log` would print log lines, not a header, for a
+    # gitlink and so shift the header-to-path matching
+    options = ("--no-renames", "--no-color", "--no-ext-diff", "--submodule=short")
     changes: Changes = {}
     paths = split_z(git(worktree, "diff", "--name-only", "-z", *options, *revs))
     patches = split_patches(git(worktree, "diff", "-U0", *options, *revs)) if paths else []
@@ -832,7 +835,9 @@ def parser() -> Parser:
     check.add_argument("--worktree")
     check.add_argument("--since", help="diff <sha>..HEAD plus uncommitted changes instead")
     check.add_argument(
-        "--live", action="store_true", help="add uncommitted changes to the diff (any role)"
+        "--live",
+        action="store_true",
+        help="add uncommitted changes to the diff (any role); ignored with --since, reviewer",
     )
     check.set_defaults(handler=cmd_check)
     raised = sub.add_parser("raise", help="raise a hard stop as an agent")
