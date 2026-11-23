@@ -17,7 +17,7 @@ Approved by the owner on 2026-11-22.
 | 01 | note-one | First note file | — | standard | | | 5 | M1 |
 | 02 | note-two | Second note linking to the first | 01 | standard | | | 5 | M1 |
 | 03 | badge-text | Badge text on a placeholder page | — | standard | ✓ | | 20 | M1 |
-| 04 | nullable-column | Add a nullable column in one migration | — | standard | | ✓ | 30 | M1 |
+| 04 | nullable-column | Add a new table in one migration | — | standard | | ✓ | 30 | M1 |
 
 ## Decision log
 
