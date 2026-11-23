@@ -7,7 +7,7 @@ modules: [identity]
 ---
 # 01 — Account and access
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled on 2026-11-23; see Grill Decisions.
 
 ## Problem Statement
 
@@ -127,6 +127,29 @@ The spec also delivers the authenticated **app shell**: navigation to every F33 
 3. **Is the 30-minute idle timeout an owner setting?** *Recommendation:* no, a constant (S2 fixes it), overridable in the test environment.
 4. **Does a successful login rotate any existing session?** H3 asks for rotation before deployment. *Recommendation:* always create a fresh session ID at login now (it costs nothing). This partly covers H3.
 5. **Should navigation placeholders be visible or hidden?** *Recommendation:* visible with "coming soon", so the shell matches F33 from day one.
+
+## Grill Decisions
+
+Grilled on 2026-11-23. These override conflicting lines above.
+
+1. **Identifier.** One "E-mail or username" field (D01). Stored as entered for display and compared case-insensitively: a normalised (case-folded, trimmed) copy carries the unique index and the login lookup. Length 3–254, no whitespace inside (proposed — owner to confirm at plan review).
+2. **Password policy.** Minimum 12 characters, no composition rules. A maximum of 1,024 characters bounds the Argon2id work per request (maximum proposed — owner to confirm at plan review). The rule lives in the `identity` domain and the Register screen shows it up front.
+3. **Idle timeout.** 30 minutes, a constant in the `identity` domain, not an owner setting. The composition root may pass an override from `Settings` (`SESSION_IDLE_TIMEOUT_SECONDS`), used only by tests.
+4. **Fresh session at every login.** Every successful login creates a new session ID. A session cookie sent with the login request is deleted server-side first (deleting it is proposed — owner to confirm at plan review). This partly covers H3; the absolute timeout stays in spec 99.
+5. **Navigation placeholders.** Visible, marked "coming soon" (D02).
+6. **Test seams.** Confirmed: (1) the HTTP API (`/api/v1/auth/*` plus `/api/v1/system/status` as the protected sample endpoint) against a real Postgres container, with an injectable Clock; (2) the `identity` use cases with in-memory fakes and `FixedClock`. Added: (3) frontend screens and the route guard through Vitest + Testing Library with the generated client mocked; (4) Playwright journey 1 against the gate stack. API tests use an `https://` base URL so the `Secure` cookie is sent back.
+7. **Session token, not a UUID.** UUIDv7 is time-ordered and partly predictable, so the session ID comes from a `TokenGenerator` port in `app/ports/` (256 random bits, `secrets` in the `app/platform/` adapter), not the ID generator. The cookie holds the token; the `session` row stores only its SHA-256 hash, so a leaked database holds no live session (proposed — owner to confirm at plan review). This overrides "opaque random ID (from the ID-generator port)" above.
+8. **Clock injection for API tests.** `create_app` accepts an optional Clock (default `SystemClock`), so API tests can prove expiry at 29:59 and 30:01 with `FixedClock` (proposed — owner to confirm at plan review).
+9. **Protected by default.** Modules mount their routers on one `/api/v1` router that carries the `require_session` dependency. Public routes (`GET /auth/registration`, `POST /auth/register`, `POST /auth/login`) sit on a separate public router, and their operation IDs form an explicit allowlist constant that the every-endpoint test reads. `/api/v1/system/status` becomes protected; the frontend status card and the smoke e2e log in first.
+10. **401 shape.** RFC 9457, `detail` "Authentication required.", the same body for a missing, unknown or expired session (nothing reveals which).
+11. **Session touch.** Every authenticated request updates `last_seen_at` (one UPDATE; single user) (proposed — owner to confirm at plan review).
+12. **Change password.** Needs the current password; a wrong one is a 400 problem "Current password is incorrect." (proposed — owner to confirm at plan review). The new password follows decision 2. The current session survives; every other session of the account is deleted.
+13. **Expired-session cleanup.** At login and at app startup, as the body says.
+14. **Auth log events.** `auth.registered`, `auth.login_succeeded`, `auth.login_failed`, `auth.logged_out`, `auth.session_expired`, `auth.password_changed`, with the correlation ID. They carry no password, hash, token, token hash or identifier (dropping the identifier is proposed — owner to confirm at plan review).
+15. **E2E expiry.** `scripts/gate.sh` writes the gate stack's env and is edit-protected, so the e2e cannot shorten the timeout. Journey 1 simulates expiry instead: it saves the session cookie, ends that session through the API, restores the dead cookie and acts. The server answers exactly as for an expired session (decision 10); real idle expiry is proven at seams 1 and 2 (proposed — owner to confirm at plan review). A shared Playwright helper `e2e/support/auth.ts` (`ensureLoggedIn`) registers or logs in with fake credentials for later journeys.
+16. **Session-expired notice.** A 401 on an API call made after the app had a session redirects to `/login?redirect=<path>&expired=1` and shows D01's notice; a direct visit without a session redirects without the notice.
+17. **Design tokens.** Spec 01 is the first UI spec, so its first UI ticket applies the D00 tokens (colours, type, tabular numerals) to `frontend/src/index.css` (proposed — owner to confirm at plan review).
+18. **No new frontend packages.** Forms use plain elements styled to D00 and existing shadcn pieces; adding any npm package not named in the spec or the stack PRD is a hard stop. `pwdlib` (Argon2id) is named in the stack PRD.
 
 ## Further Notes
 

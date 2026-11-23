@@ -7,7 +7,7 @@ modules: [notifications]
 ---
 # 02 — Domain events and notifications
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled on 2026-11-23; see Grill Decisions.
 
 ## Problem Statement
 
@@ -126,6 +126,28 @@ The `notifications` module receives events from other modules and turns them int
 3. **Do notifications expire or get deleted?** *Recommendation:* keep them all for now. Pagination keeps the list fast.
 4. **Throttling window for repeated unhandled errors?** *Recommendation:* one notification per error fingerprint per hour, with a count.
 5. **One outbox per module or a single shared one?** A8 forbids cross-schema writes. *Recommendation:* one outbox per module schema, read by one dispatcher.
+
+## Grill Decisions
+
+Grilled on 2026-11-23. These override conflicting lines above.
+
+1. **Wake-up and poll.** The dispatcher is woken after each commit that wrote outbox rows, and also polls every 5 seconds as a safety net for restarts. It runs as one asyncio task in the API process lifespan; tests drive it through `Dispatcher.run_once()` instead.
+2. **Retry policy.** 5 attempts. Backoff starts at 1 s and doubles, capped at 5 minutes. After the fifth failure the delivery is dead-lettered. Attempts, base, cap and poll interval are `Settings` values (configuration, not owner settings).
+3. **Retention.** Notifications are kept forever; cursor pagination keeps the list fast.
+4. **Error throttling.** One "Unexpected error" notification per error fingerprint per hour. Repeats inside the hour increase its occurrence count instead of adding a notification.
+5. **One outbox per module.** Each module that publishes or subscribes gets `outbox`, `outbox_delivery` and `inbox` tables in its own schema. One dispatcher reads every registered module's outbox.
+6. **Test seams.** Confirmed: (1) the event infrastructure's public interface against a real Postgres container (publish inside a unit of work, commit or roll back, then `Dispatcher.run_once()` with `FixedClock`), including the Hypothesis property for duplicate deliveries; (2) the notifications HTTP API. Added: (3) the notification screens through Vitest + Testing Library with the generated client mocked. The retry schedule is unit-tested as a pure function.
+7. **Event tables from one helper, not the module template.** `app.platform.events` provides the table definitions and a migration helper; a module adds them with its own migration the first time it publishes or subscribes (spec 02 adds them to `notifications`). `tools/new_module.py` stays unchanged, so existing modules' revision chains are not disturbed (proposed — owner to confirm at plan review).
+8. **Event types and ports.** `app/ports/events.py` holds the application-level `DomainEvent` base (event ID, occurred-at, a stable `event_type` name), the `EventPublisher` port and the `Subscription` type. It is a cross-cutting application port, not the shared kernel (the kernel stays as ADR 0003 lists). Concrete event classes live in each publisher's `application/api.py`. An ADR records this (proposed — owner to confirm at plan review).
+9. **Idempotency through the inbox, owned by the dispatcher.** The dispatcher inserts the `(handler, event ID)` inbox row and runs the handler in one transaction in the subscriber's schema. A duplicate delivery finds the row and does nothing, so handlers need no idempotency code of their own (proposed — owner to confirm at plan review).
+10. **Dead letter.** Delivery state is kept per handler in the publisher's `outbox_delivery`. Dead-lettering a delivery writes `EventDeadLettered` (publisher module, event type, handler, event ID, attempts) to the same outbox in the same transaction. A dead-lettered `EventDeadLettered` is only logged, never re-published, so it cannot loop (proposed — owner to confirm at plan review).
+11. **Unhandled errors go through the published interface, not the outbox.** The platform's error reporter is not a module and has no schema, and the failing request's transaction is already rolled back. So the HTTP exception handler and the job wrapper call `NotificationsApi.report_unhandled_error(...)` in a fresh transaction. No `UnhandledErrorOccurred` outbox event exists. If reporting itself fails, it is only logged (proposed — owner to confirm at plan review).
+12. **Fingerprint.** Exception class plus the innermost frame inside `app` (module and function), never the message, which may hold values. The reference ID shown in the notification is the request's correlation ID, or the job's run ID (proposed — owner to confirm at plan review).
+13. **Notification shape.** Kind, severity (`info`, `warning`, `error`), title, message, link (screen name plus an optional ID), created-at, read-at, source event ID (unique when set), fingerprint and occurrence count. Kinds in this spec: `event_dead_lettered` and `unexpected_error`; later specs add theirs. Titles and messages are never logged (proposed — owner to confirm at plan review).
+14. **Mark all read.** One set-based command updates every unread notification of the owner. This is a deliberate exception to "one command changes one aggregate" because the aggregates are independent and the invariant (read-at never cleared) holds per row (proposed — owner to confirm at plan review).
+15. **Unread badge refresh.** TanStack Query refetches the unread count on window focus and every 60 seconds, and after any mark-read (proposed — owner to confirm at plan review).
+16. **Dashboard tile.** Unread count plus the three latest notifications (D02).
+17. **Nothing leaves the app.** The `notifications` module has no outbound adapter except its database. No e-mail, push or messaging client is added.
 
 ## Further Notes
 

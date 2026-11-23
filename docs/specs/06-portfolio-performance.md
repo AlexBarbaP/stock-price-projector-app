@@ -7,7 +7,7 @@ modules: [portfolio, marketdata]
 ---
 # 06 — Portfolio performance
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled on 2026-11-23; see Grill Decisions.
 
 ## Problem Statement
 
@@ -81,6 +81,21 @@ A good test checks the series a known history produces, not the loops that build
 1. **What counts in net amount invested?** *Recommended:* buys (including their fees) minus sell proceeds (after fees). Dividends aren't added or subtracted; they show in value only if reinvested by a buy.
 2. **Endpoint size.** Return the whole daily series, or downsample for long ranges? *Recommended:* the whole series (about 7,500 points for 30 years is small); ECharts handles it with canvas rendering.
 3. **Should the series be cached?** *Recommended:* no cache at first; add one only if the page misses the 1 s target (F36).
+
+## Grill Decisions
+
+Grilled on 2026-11-23. These override conflicting lines above.
+
+1. **Net amount invested (Q1).** On a day: the sum of buys including their fees (quantity × price + fees) minus the sum of sale proceeds after fees (quantity × price − fees), counted up to and including that day. Dividends are excluded. Fee transactions not tied to a buy or sell (account-level fees) are excluded too (proposed — owner to confirm at plan review).
+2. **Endpoint size (Q2).** The whole daily series, with no downsampling.
+3. **Cache (Q3).** No cache. Add one only if the page misses the 1 s target (F36).
+4. **Range and the last point** (proposed — owner to confirm at plan review). The series runs from the first transaction's date to today (Clock). Each past day uses the last adjusted close on or before it (carry-forward). Today's point uses the latest price from Market Data's latest-price batch, the same price the holdings view uses, so the chart ends where the holdings view does. A held Symbol with no close on or before a day adds nothing to that day's value, and the response lists it under `missing_prices`.
+5. **Result shape** (proposed — owner to confirm at plan review). `GET /api/v1/performance` returns, per day: date, portfolio value, net invested, the difference in € and the difference in %. All are computed on the server, so the UI does no maths. The response also carries the latest price date and the data age. Money and the % are rounded to 2 dp at the boundary (ADR 0004). An empty wallet returns an empty series.
+6. **Price queries** (proposed — owner to confirm at plan review). One batch close-series read for all held Symbols over the needed range (an IN-list), not one query per Symbol. The N+1 detector fails a query shape repeated more than 3 times, and the owner holds more than three Symbols. Spec 03 publishes it as `adjusted_close_series_batch(symbol_ids, period)`. Transactions are read through spec 04's `cash_flows(period)` read model, in one query.
+7. **Adjusted closes** (proposed — owner to confirm at plan review). Values use spec 03's adjusted closes. A split would make the values before it inexact. This is accepted for now, because ETF splits are rare, and is noted in the manual.
+8. **Test seams.** (a) The `PortfolioPerformance` query use case with in-memory fakes of the transaction read adapter and Market Data, run on the hand-worked examples: a buy held over a weekend, a buy then a partial sale, two Symbols with different trading calendars, and a buy with fees alongside a fee and a dividend that don't count. (b) The pure domain series function, with the property tests (last-day net invested = buys with fees − proceeds after fees; value zero on days with no shares). (c) The read adapter against a real database, with the N+1 detector. (d) The HTTP API, including the session check. (e) A frontend component test that the table shows the same points as the chart data.
+9. **Table alternative.** The table pages the returned series on the client (presentation only, no maths).
+10. **Freshness.** The frontend invalidates the performance query after any transaction add, edit or delete and after an import confirm, so the next load shows the change.
 
 ## Further Notes
 

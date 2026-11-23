@@ -7,7 +7,7 @@ modules: [withdrawal, portfolio, valuation]
 ---
 # 10 — Withdrawal plan
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled on 2026-11-23; see Grill Decisions.
 
 ## Problem Statement
 
@@ -147,6 +147,45 @@ The plan recalculates after every recorded sale and when settings change. The da
 4. **Can a recorded sale exceed the month's suggestion?** *Recommendation:* yes, and the surplus reduces later months' amounts.
 5. **Plan history retention.** *Recommendation:* keep every snapshot, which is small. List the latest first.
 6. **Proceeds or gross amount toward the target?** *Recommendation:* net proceeds after fees count as withdrawn.
+
+## Grill Decisions
+
+Grilled on 2026-11-23. These override conflicting lines above.
+
+1. **Scaling (Q1).** A multiplier on the month's base amount by **portfolio label**: overpriced ×1.5, on price ×0.75, underpriced ×0, all three editable (Settings, Withdrawal section). The portfolio label is the **holdings-value-weighted score** of the held ETFs that have a score (weight = shares × latest price), mapped through the F19 thresholds from `valuation` (above +33 overpriced, below −33 underpriced; exactly ±33 is on price). Multipliers are decimals from 0 to 3 with at most 2 decimals (proposed — owner to confirm at plan review). The linear alternative is dropped.
+2. **Portfolio vs ETF (Q2).** The weighted portfolio score scales the month's amount; within a month each ETF is chosen by its own score and label: highest score first, underpriced never. Equal scores: higher holding value first, then SymbolId (proposed — owner to confirm at plan review). An ETF with no score, no 1-month high target or no whole share left is skipped with a reason (`no-valuation`, `no-limit-price`, `no-shares`); an underpriced one with `underpriced`. If no held ETF has a score, every month suggests nothing with reason `no-valuation` (proposed — owner to confirm at plan review).
+3. **Rounding (Q3).** The limit price is the 1-month high target rounded **down** to the cent. Shares are rounded down to whole shares (fractional holdings count only their whole shares), and the euro remainder moves to the next ETF. What no ETF can cover is the month's shortfall.
+4. **Sale above the suggestion (Q4).** Allowed. Everything withdrawn counts, so a surplus reduces the later months' amounts.
+5. **History (Q5).** Every snapshot is kept and listed latest first. A recalculation whose inputs fingerprint (target, flag, scaling, withdrawals, holdings, valuations, plan month) equals the latest snapshot's stores no new snapshot, so a redelivered event or the record-sale request plus its own `TransactionRecorded` gives one snapshot (proposed — owner to confirm at plan review). Each snapshot records its trigger (`sale-recorded`, `transactions-changed`, `target-changed`, `scaling-changed`, `valuation-settings-changed`; spec 12 adds `prices-updated`) for the history timeline.
+6. **Net proceeds (Q6).** A sale counts as withdrawn at its **net proceeds** (quantity × price − fees): the sell's `net_amount` from `PortfolioApi.cash_flows` (spec 04). Planned future sales count at shares × limit price (no fee estimate).
+7. **Dividends.** The toggle exists (F23, default yes). When on, dividends received in the year count as withdrawn in their month. The owner's ETFs pay none today.
+8. **Planning rule (exact).** Dates are local (Europe/Amsterdam) from the Clock port. For the current month `m` (1–12), `n = 13 − m` months are left, including the current one.
+   - `W_before` = withdrawn in months before `m`; `W_now` = withdrawn so far in month `m`; `R = max(0, target − W_before)`.
+   - For each month from `m` to December: `amount = round_money(min(R × multiplier ÷ n, R))` (multiply before dividing; half-even to the cent). For the current month the amount still to sell is `max(0, amount − W_now)`; for a later month it is `amount`.
+   - That amount is split over the eligible ETFs as in decisions 2 and 3; later months use today's labels, scores and limit prices and the holdings left after the earlier months' planned shares.
+   - Next month: `R = max(0, R − (W_now if current month) − planned proceeds of this month)`, `n = n − 1`. So any shortfall is spread over the months left and a surplus shrinks them.
+   - December is the last month: what is not covered is not carried; 1 January starts a new Withdrawal year from zero.
+   - **Projected year-end total** = withdrawn so far + planned proceeds of the remaining months. Past months show what was actually withdrawn, never a suggestion.
+9. **Worked examples (seam 1; expected values by hand).** Common setup unless stated: thresholds ±33; scaling ×1.5 / ×0.75 / ×0; target €12,000; today 2026-10-15 (Oct–Dec, `n = 3`); withdrawn €9,000 before October (`R = €3,000`), nothing in October; one ETF **A**, 1,000 shares, latest price €50, 1-month high target €50.00.
+
+   | # | Case | Inputs that differ | October | November | December | Projected year-end |
+   | --- | --- | --- | --- | --- | --- | --- |
+   | E1 | Even spread at on price | A score 0; on-price multiplier edited to ×1 | €1,000 → 20 A | €1,000 → 20 A | €1,000 → 20 A | €12,000 |
+   | E2 | On price, whole shares with remainder | A score 0 (×0.75) | €750.00 → 15 A (€750) | `R` 2,250: €843.75 → 16 A (€800; €43.75 short) | `R` 1,450: €1,087.50 → 21 A (€1,050) | €11,600 |
+   | E3 | Overpriced | A score +60 (×1.5) | €1,500 → 30 A | `R` 1,500: €1,125 → 22 A (€1,100) | `R` 400: min(600, 400) = €400 → 8 A | €12,000 |
+   | E6 | Portfolio underpriced | A score −40 (×0) | €0, "Nothing to sell this month" (`portfolio-underpriced`) | €0 | €0 | €9,000 |
+   | E7 | Sale above the suggestion | A score +60; €2,000 already withdrawn in October | amount €1,500, still to sell €0 (recorded €2,000) | `R` 1,000: €750 → 15 A | `R` 250: min(375, 250) = €250 → 5 A | €12,000 |
+   | E8a | Dividends on | A score +60; Jan–Sep sales €8,000 net, dividends €1,000; toggle on | as E3 | as E3 | as E3 | €12,000 |
+   | E8b | Dividends off | as E8a, toggle off (`R` = €4,000) | 4,000 × 1.5 ÷ 3 = €2,000 → 40 A | `R` 2,000: €1,500 → 30 A | `R` 500: €500 → 10 A | €12,000 |
+
+   - **E4 — ordering, holdings exhausted, limit rounding, underpriced skipped, December.** Today 2026-12-10 (`n = 1`), target €12,000, withdrawn €11,000 (`R = €1,000`). Holdings: A 10 shares at €60, score +60, high target €61.237; B 100 shares at €40, score +40, high target €41.999; C 10 shares at €40, score −50. Weighted score (600·60 + 4,000·40 + 400·(−50)) ÷ 5,000 = 35.2 → overpriced, ×1.5: min(1,500, 1,000) = €1,000. A first: limit €61.23, 10 shares (all held) = €612.30, €387.70 left. B: limit €41.99, ⌊387.70 ÷ 41.99⌋ = 9 shares = €377.91, €9.79 left. C skipped (`underpriced`). December plans €990.21; projected year-end €11,990.21; the €9.79 shortfall is not carried.
+   - **E5 — December shortfall and 1 January.** Today 2026-12-10, withdrawn €10,000 before December (`R = €2,000`), A score 0 (×0.75): €1,500 → 30 A. Projected year-end €11,500; €500 short. On 2027-01-04 with a 2027 target of €12,000 and nothing withdrawn: January = 12,000 × 0.75 ÷ 12 = €750 → 15 A. The €500 is not added.
+10. **Test seams.** Seam 1: the pure planning function `plan_withdrawals` in `withdrawal.domain` (examples E1–E8 above plus the Hypothesis properties in Testing Decisions). Seam 2: the `withdrawal` HTTP API against a real database with fake `portfolio` and `valuation` published interfaces (`PortfolioApi`, `ValuationApi` fakes injected at the composition root). Seam 3: the full-stack API test and e2e journey 3 (record sale → sell transaction in portfolio → plan recalculated). Event handlers are tested by publishing the event twice and asserting one snapshot.
+11. **Year without a target.** No automatic copy: the plan for a year without a Withdrawal year shows the empty state ("Set a yearly withdrawal target"). The year resource returns the previous year's target as `previous_target` so the Settings form can prefill it (proposed — owner to confirm at plan review).
+12. **Withdrawal settings aggregate.** The scaling multipliers are one `WithdrawalSettings` aggregate (single row), separate from the per-year Withdrawal year (target, dividends flag), so each command changes one aggregate.
+13. **Record sale.** `POST /api/v1/withdrawal/sales` calls `portfolio`'s published `PortfolioApi.record_sell`, then recalculates and returns the new plan. Oversell is `portfolio`'s 422 problem, passed through. The sheet reuses spec 04's `TransactionFormSheet` (`lockedType` sell, `initialValues` from the suggestion).
+14. **Events.** `withdrawal` consumes `TransactionRecorded`, `TransactionEdited`, `TransactionDeleted` (04), `TransactionsImported` (05, if published) and `ValuationSettingsChanged` (08); it publishes `PlanRecalculated` with the snapshot ID, year, plan month (`YYYY-MM`) and the current month's suggested sales (symbol, shares, limit price), so spec 12 can check the limit price without a query. `PlanMonthStarted`, `LimitPriceReached` and the daily trigger belong to spec 12 (its Grill Decisions 12 and 13), built on this spec's snapshots (decided while slicing).
+15. **Empty plan state in the API.** `GET /api/v1/withdrawal/plan` returns 200 with `status: "no-target"` and no months when the year has no target, not an error (decided while slicing).
 
 ## Further Notes
 

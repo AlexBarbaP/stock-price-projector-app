@@ -57,18 +57,18 @@ Design readiness: `ready-to-design` when every design it depends on is `approved
 | 4 | [00d Worktree stacks and merge queue](specs/00d-worktree-stacks-merge-queue.md) | W5–W7, W10, W19, merge-queue machinery | 00b, 00c | supervised | complex | | | done | — | — |
 | 5 | [00e Project skills and orchestration](specs/00e-project-skills-orchestration.md) | W1–W4, W9, W11–W18, W20, R1–R4, Q7, Q8, `.backlog/` | 00d | supervised | complex | | | done | — | — |
 | — | **Start gate: Spec 00 "Foundation" done (00a–00e all `done`, every guard's test passing). High runs begin.** | | | | | | | | | |
-| 6 | [01 Account and access](specs/01-account-access.md) | F1–F4, S1–S3, app shell + Dashboard and Settings shells, e2e journey 1 | 00e, D01, D02 | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
-| 7 | [02 Domain events and notifications](specs/02-domain-events-notifications.md) | A7, F32, A14 (unhandled error → notification) | 01, D02, D03 | high | standard | ✓ | ✓ | draft | waiting-on-deps | — |
-| 8 | [03 Symbols and market data](specs/03-symbols-market-data.md) | F5–F9, A13, A14 (job metrics), daily job scheduler + catch-up, F31 (price update, data-failure notification) | 02, D02, D04 | high | standard | ✓ | ✓ | draft | waiting-on-deps | List of the owner's ISINs/exchanges to try on Yahoo early |
-| 9 | [04 Wallet: transactions and holdings](specs/04-wallet-transactions-holdings.md) | F10, F12 (manual add/edit/delete), F13, Wallet screen, Dashboard portfolio-value tile | 03, D02, D05 | high | standard | ✓ | ✓ | draft | waiting-on-deps | — |
-| 10 | [05 Broker CSV import](specs/05-broker-csv-import.md) | F11, S7, Import screen | 04, D06 | high | standard | ✓ | ✓ | draft | needs-input | Exact export formats (PRD open question) + anonymised DEGIRO and IBKR sample files |
-| 11 | [06 Portfolio performance](specs/06-portfolio-performance.md) | F14 | 04, D07 | high | standard | ✓ | | draft | waiting-on-deps | — |
-| 12 | [07 Box 3 tax estimate](specs/07-box3-tax-estimate.md) | F15, Taxation context | 04, D02, D07 | high | standard | ✓ | ✓ | draft | waiting-on-deps | Box 3 rates per year to seed (deemed return, allowance, rate) |
-| 13 | [08 Valuation and projections](specs/08-valuation-projections.md) | F16–F21, F35, model table, P1 timing test (wired), e2e journey 2, Dashboard labels tile | 03, D02, D08 | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
-| 14 | [09 Model accuracy check](specs/09-model-accuracy.md) | F22, timing test extended | 08, D08 | high | complex | ✓ | ✓ | draft | waiting-on-deps | — |
-| 15 | [10 Withdrawal plan](specs/10-withdrawal-plan.md) | F23–F28, F12 (record-sale quick action), F35, e2e journey 3, Dashboard plan + yearly-progress tiles | 04, 08, D02, D09 | high | complex | ✓ | ✓ | draft | waiting-on-deps | Owner choice: default valuation scaling (PRD open question, F25) |
-| 16 | [11 Plan outcomes: baseline and longevity](specs/11-plan-outcomes.md) | F29, F30, timing test extended | 10, D09 | high | complex | ✓ | | draft | waiting-on-deps | Owner choice: year-end summary screen or not (PRD open question) |
-| 17 | [12 Daily recalculation and alerts](specs/12-daily-recalculation-alerts.md) | F28 (daily trigger), F31 (recalculation + limit-price, label-change, new-month alerts), hybrid-cache precompute | 10, 09 | high | standard | | ✓ | draft | waiting-on-deps | — |
+| 6 | [01 Account and access](specs/01-account-access.md) | F1–F4, S1–S3, app shell + Dashboard and Settings shells, e2e journey 1 | 00e, D01, D02 | high | complex | ✓ | ✓ | planned | waiting-on-deps | — |
+| 7 | [02 Domain events and notifications](specs/02-domain-events-notifications.md) | A7, F32, A14 (unhandled error → notification) | 01, D02, D03 | high | standard | ✓ | ✓ | planned | waiting-on-deps | — |
+| 8 | [03 Symbols and market data](specs/03-symbols-market-data.md) | F5–F9, A13, A14 (job metrics), daily job scheduler + catch-up, F31 (price update, data-failure notification) | 02, D02, D04 | high | standard | ✓ | ✓ | planned | waiting-on-deps | The owner pastes the ISINs when ticket 03-04 (probe) raises its hard stop |
+| 9 | [04 Wallet: transactions and holdings](specs/04-wallet-transactions-holdings.md) | F10, F12 (manual add/edit/delete), F13, Wallet screen, Dashboard portfolio-value tile | 03, D02, D05 | high | standard | ✓ | ✓ | planned | waiting-on-deps | — |
+| 10 | [05 Broker CSV import](specs/05-broker-csv-import.md) | F11, S7, Import screen | 04, D06 | high | standard | ✓ | ✓ | planned | waiting-on-deps | Anonymised samples: the owner runs the anonymiser (ticket 05-01) when tickets 05-06/07/08 raise their hard stop |
+| 11 | [06 Portfolio performance](specs/06-portfolio-performance.md) | F14 | 04, D07 | high | standard | ✓ | | planned | waiting-on-deps | — |
+| 12 | [07 Box 3 tax estimate](specs/07-box3-tax-estimate.md) | F15, Taxation context | 04, D02, D07 | high | standard | ✓ | ✓ | planned | waiting-on-deps | — (rates are entered by the owner in Settings, not seeded) |
+| 13 | [08 Valuation and projections](specs/08-valuation-projections.md) | F16–F21, F35, model table, P1 timing test (wired), e2e journey 2, Dashboard labels tile | 03, D02, D08 | high | complex | ✓ | ✓ | planned | waiting-on-deps | — |
+| 14 | [09 Model accuracy check](specs/09-model-accuracy.md) | F22, timing test extended | 08, D08 | high | complex | ✓ | | planned | waiting-on-deps | — |
+| 15 | [10 Withdrawal plan](specs/10-withdrawal-plan.md) | F23–F28, F12 (record-sale quick action), F35, e2e journey 3, Dashboard plan + yearly-progress tiles | 04, 08, D02, D09 | high | complex | ✓ | ✓ | planned | waiting-on-deps | — |
+| 16 | [11 Plan outcomes: baseline and longevity](specs/11-plan-outcomes.md) | F29, F30, timing test extended | 10, D09 | high | complex | ✓ | | planned | waiting-on-deps | — |
+| 17 | [12 Daily recalculation and alerts](specs/12-daily-recalculation-alerts.md) | F28 (daily trigger), F31 (recalculation + limit-price, label-change, new-month alerts), hybrid-cache precompute | 10, 09 | high | standard | ✓ | ✓ | planned | waiting-on-deps | — |
 | — | [99 Deployment hardening](specs/99-deployment-hardening.md) | H1–H5 | 01 | high | complex | ✓ | ✓ | draft | parked | Not scheduled. Required only before the app is ever deployed. |
 
 ### Swaps allowed in the order
@@ -147,9 +147,9 @@ Every numbered requirement in the PRDs maps to a spec:
 
 | Question | Source | Resolved in |
 | --- | --- | --- |
-| Which exact DEGIRO and IBKR export formats? | Functionality PRD | 05 grill |
-| Default valuation scaling for the withdrawal plan (F25)? | Functionality PRD | 10 grill |
-| A year-end summary screen beyond F29? | Functionality PRD | 11 grill |
+| Which exact DEGIRO and IBKR export formats? | Functionality PRD | 05 grill: DEGIRO Transactions + Account statement, IBKR Flex Query CSV |
+| Default valuation scaling for the withdrawal plan (F25)? | Functionality PRD | 10 grill: by portfolio label, ×1.5 / ×0.75 / ×0, editable |
+| A year-end summary screen beyond F29? | Functionality PRD | 11 grill: no separate screen |
 | Merge queue as a script or a long-running process? | Agentic workflow PRD | 00d grill |
 | Dashboard warning when the last backup is older than N days? | Stack PRD | Leftover. Not in any spec yet. |
 | Tailscale or public host with TLS when deployed? | Stack PRD | 99, when unparked |

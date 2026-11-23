@@ -7,7 +7,7 @@ modules: [portfolio]
 ---
 # 04 — Wallet: transactions and holdings
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled on 2026-11-23; see Grill Decisions.
 
 ## Problem Statement
 
@@ -149,6 +149,50 @@ The `portfolio` module keeps the wallet's transactions and derives holdings:
 4. **Are fees without a Symbol allowed (account-level fees)?** *Recommendation:* yes, with an optional Symbol, counted in portfolio totals only.
 5. **The exact identity for the "gains add up" property?** *Recommendation:* settle it as a worked example in the grill and use it as the property.
 6. **How is a dividend's quantity and price shown?** *Recommendation:* amount only, with quantity and price left empty.
+
+## Grill Decisions
+
+Grilled on 2026-11-23. These override conflicting lines above (including the implementation bullets that add buy fees to the cost basis and the single `Wallet` aggregate).
+
+1. **Buy fees are not in the cost basis.** Average cost = Σ(quantity × price) over the buys / shares held, maintained as a running average:
+   - a buy adds `quantity` to shares and `quantity × price` to the cost basis;
+   - a sell adds `quantity × (price − average cost)` to the realized gain, removes `quantity × average cost` from the cost basis and `quantity` from shares;
+   - when shares reach zero the cost basis is zero, and the next buy starts a fresh average.
+   Fees (on buys, on sells and standalone) are tracked only as **fees paid**. Realized and unrealized gains are before fees. Portfolio totals show fees paid separately.
+2. **"Gains add up" identity**, per Symbol and in total, on unrounded values. With B = Σ buy quantity × price, S = Σ sell quantity × price, V = current value, D = dividends, F = fees paid:
+   - realized gain + unrealized gain = V + S − B;
+   - total result = realized + unrealized + D − F = V + (S − sell fees) + D − (B + buy fees) − standalone fees.
+   **Worked example** (the unit test computes nothing; these numbers are typed in by hand): buy 10 @ €100 (fee €2), buy 10 @ €120 (fee €2), sell 5 @ €130 (fee €1), latest price €125.
+   - Average cost (2,200 / 20) = €110.0000; after the sale, shares 15, cost basis 15 × 110 = €1,650.00.
+   - Realized gain 5 × (130 − 110) = €100.00. Current value 15 × 125 = €1,875.00. Unrealized gain €225.00 = 13.64 % of the cost basis.
+   - Fees paid €5.00. Identity: 100 + 225 = 1,875 + 650 − 2,200 = €325.00; total result 325 − 5 = €320.00.
+   The property test asserts the identity within 10⁻¹² (Decimal division) for any valid sequence.
+3. **One ledger aggregate per Symbol.** `SymbolLedger` holds one Symbol's transactions and enforces "never below zero at any date" over the dated sequence. Account-level fees (no Symbol) live in one `AccountLedger` that holds fees only. Each command loads and saves one ledger. An ADR records the choice.
+4. **Symbol removal guard.** `marketdata`'s `RemoveSymbol` asks `portfolio`'s published `symbol_in_use(symbol_id)` through an outbound port (`SymbolUsage`) whose adapter calls `PortfolioApi`. A Symbol with any transaction is refused with a 409 problem and a reason.
+5. **Account-level fees.** A fee's Symbol is optional. A fee without a Symbol counts in the portfolio totals' fees paid only.
+6. **Dividends.** Amount only: date, Symbol (required) and amount; quantity and price stay empty. No withholding tax handling (the owner's ETFs pay no dividends; the type exists because F10 lists it).
+7. **Same-date order** (proposed — owner to confirm at plan review). Within one trade date the ledger applies buys, then sells, then dividends and fees, then recording order. The negative-holding check and the average cost use this order.
+8. **Edits keep type and Symbol** (proposed — owner to confirm at plan review). Changing either would touch two ledgers. The form shows them read-only when editing; to move a transaction, delete it and add a new one.
+9. **Events carry a snapshot** (proposed — owner to confirm at plan review). `TransactionRecorded` and `TransactionDeleted` carry the transaction (ID, type, Symbol, trade date, quantity, price, amount, fees, source); `TransactionEdited` carries the before and after snapshots. Spec 07's per-day shares projection needs more than "Symbol and affected date". Spec 07's "changed" event is `TransactionEdited`.
+10. **Published interface (`PortfolioApi` in `app.portfolio.application.api`, async)** for 03, 06, 07, 10 and 11:
+    - `holdings() -> HoldingsView`: per-Symbol holdings and totals, as `GET /holdings` serves them.
+    - `record_sell(command: RecordSell) -> TransactionRecordedResult`: records a manual sell through the same use case as `POST /transactions` (spec 10's record sale).
+    - `symbol_in_use(symbol_id) -> bool` (the removal guard).
+    - `cash_flows(period: DateRange | None) -> Sequence[CashFlow]`: one item per transaction with `transaction_id`, `trade_date`, `type`, `symbol_id`, `quantity`, `gross_amount` (quantity × price, or the amount), `fees` and a signed `net_amount` (buy −(gross + fees), sell +(gross − fees), dividend +amount, fee −amount). Spec 06's net invested (buys including fees − sale proceeds after fees) and spec 10's withdrawn (net proceeds after fees, plus dividends when the toggle is on) are sums over it.
+11. **Missing prices and data age** (proposed — owner to confirm at plan review). A Symbol with no price yet (still backfilling) shows no current value or unrealized gain; the totals are then marked `incomplete`. Each row carries its price's as-of and data age; the totals carry the oldest as-of among held Symbols.
+12. **Server-side amount preview** (proposed — owner to confirm at plan review). For trades the amount is quantity × price rounded to the cent, computed on the server. The form shows it through `POST /transactions/preview` (no write), as design D05 asks, so the frontend holds no arithmetic.
+13. **Rounding.** Quantities up to 6 dp, prices and average cost 4 dp, money 2 dp, percentages 2 dp, `ROUND_HALF_EVEN` at the boundary only (ADR 0004). The ledger computes unrounded.
+14. **Test seams.**
+    1. The `portfolio` domain (ledgers, holdings calculation), pure: hand-worked examples and Hypothesis properties (never negative, gains add up, cost basis never negative, delete then re-add restores holdings).
+    2. The `portfolio` application use cases (record, edit, delete, get holdings, the published interface) with in-memory fakes, including fake `LatestPrices` and fake `SymbolCatalog`.
+    3. The HTTP API against real Postgres with the N+1 detector on.
+    Plus Vitest + Testing Library for the screens with the generated client mocked. No Playwright journey in this spec (proposed — owner to confirm at plan review).
+15. **Source and external reference.** Source is `degiro_import`, `ibkr_import` or `manual`. Manual entries have no external reference. A unique partial index on (source, external reference) is ready for spec 05's duplicate fingerprints.
+16. **Symbol must be tracked** (proposed — owner to confirm at plan review). `RecordTransaction` checks the Symbol through `marketdata`'s published `symbol_summaries` (outbound port `SymbolCatalog`); an unknown Symbol is a 422 problem. Holdings take names and ISINs from the same call.
+17. **Concurrency** (proposed — owner to confirm at plan review). A `ledger` row per Symbol (and one for the account ledger) carries a version; a command that loses the race gets a 409 problem.
+18. **Transactions list filters.** Symbol, type, source (design D05) and date range, cursor-paginated with the platform's maximum page size.
+19. **Reusable sell form.** The add/edit sheet is one component, `TransactionFormSheet`, with `lockedType`, `initialValues` and an optional `onSubmit` override, so spec 10's record-sale sheet opens it as a sell with Symbol, quantity and price prefilled and submits through its own endpoint.
+20. **Dependencies named for the hard-stop check.** Frontend: `@tanstack/react-table`, `@radix-ui/react-dialog`, `@radix-ui/react-select`, `@radix-ui/react-alert-dialog` (shadcn/ui sheet, select and confirmation dialog) (proposed — owner to confirm at plan review).
 
 ## Further Notes
 

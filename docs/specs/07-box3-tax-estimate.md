@@ -7,7 +7,7 @@ modules: [taxation, portfolio, marketdata]
 ---
 # 07 — Box 3 tax estimate
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled on 2026-11-23; see Grill Decisions.
 
 ## Problem Statement
 
@@ -84,6 +84,31 @@ A good test checks the estimate a known history and known rates produce.
 2. **Deemed return for which asset class?** Box 3 uses different deemed returns per asset class. *Recommended:* one deemed return per year for "other assets" (investments), since the portfolio is all ETFs.
 3. **Allowance for one person or a fiscal partner?** *Recommended:* one editable allowance per year; the owner enters the share that applies.
 4. **The planned reform toward actual returns.** *Recommended:* no work now. The formula sits behind one domain function, and the reform is a separate spec when its rules are final.
+
+## Grill Decisions
+
+Grilled on 2026-11-23. These override conflicting lines above, including "partner allocation" under Out of Scope and the seeding input in docs/BACKLOG.md.
+
+1. **No seeded rates (Q1).** Nothing is seeded. The owner enters each year's figures in the Taxation section of Settings. A year without rates shows "No Box 3 rates for <year> yet". It still shows the value on 1 January and its breakdown, but no tax.
+2. **Deemed return (Q2).** One deemed return per year, for "other assets" (investments).
+3. **Fiscal partner (Q3): modelled** (proposed — owner to confirm at plan review). Each year's settings hold the deemed return, the tax-free allowance **per person**, the rate, **fiscal partner** (yes/no) and the **owner's allocation** of the Box 3 base. The allocation is 0–100 %; it must be 100 % without a partner and defaults to 50 % when a partner is set. The rule:
+   - household allowance = allowance per person × 2 with a fiscal partner, × 1 without;
+   - Box 3 base = max(0, value on 1 January − household allowance);
+   - household tax = base × deemed return × rate;
+   - owner's share = base × owner's allocation × deemed return × rate.
+
+   The estimate shows the household figures and the owner's share. It assumes this portfolio is the household's only Box 3 investment; the partner's other assets are not modelled.
+4. **Reform (Q4).** No work now. The formula stays behind one domain function.
+5. **Value on 1 January.** Holdings from transactions dated strictly before 1 January × the last close on or before 1 January. The approved D07 design labels the column "Price on first trading day". That is a design deviation; the screen labels it "Last close on or before 1 Jan".
+6. **Projection shape** (proposed — owner to confirm at plan review). Instead of a per-Symbol, per-day table, Taxation keeps one **holding movement** row per Portfolio buy or sell: transaction ID, SymbolId, trade date and signed share change (+ for a buy, − for a sell). Fees and dividends change no shares and are not stored. Recorded and imported transactions insert rows, an edit replaces the row, and a delete removes it and leaves a tombstone. Shares held on 1 January = the sum per Symbol of the movements dated before it. Handlers record processed event IDs in Taxation's inbox (spec 02). An event older than the one that last touched a transaction is a no-op; event IDs are UUIDv7, so they are ordered.
+7. **Events consumed.** `TransactionRecorded`, `TransactionEdited`, `TransactionDeleted` (spec 04) and `TransactionsImported` (spec 05). The recorded, edited and imported events must carry the transaction ID, type, SymbolId, trade date and quantity; the deleted event must carry the transaction ID. Whichever of 05 and 07 lands second adds the `TransactionsImported` handler.
+8. **Prices.** Read through one call to spec 03's `adjusted_close_series_batch(symbol_ids, period)` over the 31 days up to and including 1 January, taking each Symbol's last point (proposed — owner to confirm at plan review). This is one query, where a per-Symbol `adjusted_close_series` call would trip the N+1 detector. A held Symbol with no close on or before 1 January shows "price missing", and no tax is shown for that year (proposed — owner to confirm at plan review).
+9. **Validation.** Deemed return, rate and owner's allocation are decimal fractions between 0 and 1, shown as %. The allowance is ≥ 0 EUR. The owner's allocation must be 1 without a partner. Money rounds to 2 dp, at the boundary only (ADR 0004).
+10. **Years.** The year picker offers every year from the year of the first transaction to the current year. The API answers any year from 2000 to next year (proposed — owner to confirm at plan review).
+11. **API.** `GET /api/v1/box3/estimates/{year}`, `GET /api/v1/box3/rates` and `PUT /api/v1/box3/rates/{year}`. All need a session.
+12. **Hand-worked examples** use made-up rates typed by hand in the tests, never real Belastingdienst figures recalled from memory. Example: value €182,400, allowance €57,000, deemed return 6.04 %, rate 36 % → base €125,400, tax €2,726.70. With a fiscal partner and a 50 % allocation → base €68,400, household tax €1,487.29, owner's share €743.64.
+13. **Test seams.** (a) The Box 3 estimate query use case with fakes of the holdings projection, the rates repository and Market Data. (b) Taxation's event handlers fed Portfolio events give the expected shares on 1 January, including the same event twice and an out-of-order older event. (c) Property tests: the base equals the sum over Symbols of Portfolio's holdings on 1 January × the price used. The test feeds the handlers the events of a generated history and compares the result with spec 04's holdings function on the same history. The tax and the owner's share are never negative, and the share never exceeds the household tax. (d) Repositories and the projection against a real database. (e) The HTTP API, including the session check. (f) Frontend component tests for the Settings section and the Box 3 view.
+14. **Design deviations.** D07's price column label (decision 5), and the fiscal-partner and allocation fields in the D02 Taxation settings table and the D07 calculation card (decision 3). Both are recorded in the plan.
 
 ## Further Notes
 

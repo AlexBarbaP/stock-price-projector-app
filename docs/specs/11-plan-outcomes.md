@@ -7,7 +7,7 @@ modules: [withdrawal, portfolio, marketdata, valuation]
 ---
 # 11 — Plan outcomes: baseline and longevity
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled on 2026-11-23; see Grill Decisions.
 
 ## Problem Statement
 
@@ -102,6 +102,35 @@ Both are estimates and carry the advice notice (F35). The longevity simulation i
 4. **Path count and horizon.** *Recommendation:* 10,000 paths and a 50-year horizon. Show "50+ years" when not depleted.
 5. **Correlation between ETFs.** Most track the S&P 500 or a sector of it, so they move together. *Recommendation:* simulate on the portfolio's combined daily value series (holdings-weighted) over the common history, rather than independent per-symbol paths, which would understate risk.
 6. **Withdrawal timing within a simulated year.** *Recommendation:* monthly withdrawals of target ÷ 12.
+
+## Grill Decisions
+
+Grilled on 2026-11-23. These override conflicting lines above.
+
+1. **No year-end screen (Q1).** The baseline table per year plus the stored yearly lifetime snapshot are the year-end summary. Revisit after the first year.
+2. **Baseline symbol mix (Q2).** The baseline sells each symbol in the same euro proportions as the owner's actual sales that year: symbol `s` gets its own actual total `T_s`.
+3. **Pessimistic case (Q3).** The 10th percentile of years lasted.
+4. **Paths and horizon (Q4).** 10,000 paths, a 50-year (600-month) horizon; a result beyond it shows "50+ years".
+5. **Correlation (Q5).** Longevity simulates **one GBM on the combined portfolio**: the daily value series Σ (current shares × adjusted close) over the common history of the held symbols (from the latest first close among them), not per-ETF paths. Drift and volatility come from that series' daily log returns. The per-symbol wording in Implementation Decisions is replaced.
+6. **Withdrawal timing (Q6).** Monthly withdrawals of target ÷ 12. Each simulated month withdraws first, then grows. A withdrawal is paid in full when the value is at least the withdrawal minus €0.01 (float tolerance); years lasted = full monthly withdrawals paid ÷ 12, shown to 1 decimal (half-even) (proposed — owner to confirm at plan review).
+7. **GBM reuse.** `withdrawal` calls `valuation`'s published seeded GBM primitive (`ValuationApi.simulate_gbm`, see the plan's Contracts section) with the combined series, start value, monthly withdrawal, path count, horizon and seed. It never imports `valuation.domain`. The seed is derived from (holdings fingerprint, target, paths, horizon, last price date): the first 8 bytes of a SHA-256, so the same inputs give the same result (proposed — owner to confirm at plan review).
+8. **Percentiles.** Nearest rank on the per-path months paid, sorted ascending, a non-depleted path counting as beyond the horizon: the p-th percentile is element ⌈p × N⌉ − 1 (0-based). Example: 10 paths paying 12, 24, …, 120 months → pessimistic 12 months = 1.0 year, median element 4 = 60 months = 5.0 years.
+9. **Baseline definition (decided while slicing).** "Same total" means the same euros. For each symbol, the baseline sells `T_s ÷ M` euros in each month of the comparison range at that month's first trading-day close, so it would have sold Σ (`T_s ÷ M` ÷ close) shares; its **average price** is `T_s` ÷ those shares. **Baseline proceeds** = the owner's actual shares × the baseline average price (what the owner's shares would have fetched under the baseline), so the difference is in euros. Actual proceeds and average price are gross (quantity × price, fees excluded on both sides) (proposed — owner to confirm at plan review). The total row sums proceeds; average prices are per symbol only.
+10. **Comparison range.** From the year's first month with a sale to December; for the current year, to the current month (proposed — owner to confirm at plan review). A month with no stored close for a symbol is excluded for that symbol (its `T_s` spread over its other months) and flagged.
+11. **Dividends (story 20).** Dividends never enter the baseline: it compares sale prices only (proposed — owner to confirm at plan review).
+12. **Worked examples (seam 1, baseline).** Year 2025, range October–December (`M = 3`).
+    - Symbol A: sales 10 Oct 10 @ €105 (€1,050), 4 Nov 6 @ €175 (€1,050), 2 Dec 8 @ €112.50 (€900): `T_A` = €3,000, 24 shares, actual average €125.00. First trading-day closes: Oct €100, Nov €200, Dec €100. Baseline sells €1,000 a month: 10 + 5 + 10 = 25 shares, average €120.00. Baseline proceeds 24 × 120 = €2,880; difference +€120.00 (+4.17%).
+    - Symbol B: one sale 5 Nov 12 @ €100: `T_B` = €1,200, actual average €100.00. Closes Oct €100, Nov €100, Dec €50. Baseline €400 a month: 4 + 4 + 8 = 16 shares, average €75.00. Baseline proceeds 12 × 75 = €900; difference +€300.00 (+33.33%).
+    - Total: actual €4,200 against baseline €3,780, +€420.00 (+11.11%).
+    - A year with no sales: no row (the API omits it; the UI shows "no sales yet" when the list is empty or the current year has none). The December close of B missing: B's €1,200 spread over Oct–Nov (€600 each: 6 + 6 = 12 shares, average €100.00, difference €0.00) and December flagged for B.
+13. **Worked examples (seam 2, longevity, zero volatility via a flat combined series).**
+    - €100,000, target €10,000 (€833.33/month) → 120 withdrawals → median = pessimistic = 10.0 years.
+    - €100,000, target €12,000 (€1,000/month) → 100 withdrawals → 8.3 years.
+    - €100,000, target €1,000 → not depleted in 600 months → "50+ years". Target €0 → "50+ years".
+    - No holdings → 0 years.
+    - Combined series: A 10 shares with closes d1 €100, d2 €110, d3 €121; B 5 shares with closes from d2: €200, €220 → common history d2–d3, values €2,100 and €2,310.
+14. **Test seams.** Seam 1: the pure baseline function in `withdrawal.domain` (examples above, properties). Seam 2: the pure longevity functions in `withdrawal.domain` (combined series, seed, percentiles, years lasted) plus the `ProjectLongevity` use case with fake `portfolio` and `marketdata` interfaces and the **real** in-process `ValuationApi.simulate_gbm` (the examples above). Seam 3: the HTTP API against a real database. The P1 timing test includes the longevity projection (10,000 paths, 600 months) on the 30-year fake series.
+15. **Cache and snapshot (decided while slicing).** The longevity result is cached in process (LRU) keyed on (holdings fingerprint, target, paths, horizon, last price date); no cache table. The yearly lifetime snapshot is a `LifetimeSnapshot` aggregate per year in the `withdrawal` schema, refreshed by `withdrawal`'s own handler on `PlanRecalculated` at the saved target (latest value of the year wins). A what-if target is never stored (proposed — owner to confirm at plan review).
 
 ## Further Notes
 

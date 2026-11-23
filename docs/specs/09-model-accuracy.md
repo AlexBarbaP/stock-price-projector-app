@@ -7,7 +7,7 @@ modules: [valuation]
 ---
 # 09 — Model accuracy check
 
-> Draft synthesised from the PRDs. Not grilled yet (W2). Status and readiness live in docs/BACKLOG.md.
+> Grilled on 2026-11-23; see Grill Decisions.
 
 ## Problem Statement
 
@@ -96,6 +96,24 @@ Both appear in the Accuracy column of the comparison table that spec 08 created 
 3. **Trailing period for each evaluation date.** Should it be a period of the same length ending on the date, or everything from the period start up to the date? *Recommendation:* the same length, so that each evaluation mirrors how the model is used today. For Max, use all data up to the date.
 4. **Minimum sample count before showing figures.** *Recommendation:* 20 evaluation dates. Below that, show "not enough history".
 5. **Absolute or signed median error?** *Recommendation:* signed, shown as a percentage, so that bias is visible. Also show the median of absolute errors in a tooltip if it is cheap.
+
+## Grill Decisions
+
+Grilled on 2026-11-23. These override conflicting lines above. For each open question the draft's own recommendation was taken.
+
+1. **Sampling density:** every trading day in the evaluation range, for every model. Monte Carlo moves to a weekly stride only if the P1 timing test fails without it; the implementer measures first and records the outcome as a decision.
+2. **Monte Carlo in the backtest:** 1,000 seeded paths per evaluation date (10,000 stay for live targets), recorded in an ADR. Because accuracy uses only the end-of-window percentiles, each path is one exact GBM draw of the log price at the window end, N(μ·n, σ²·n) with n steps, rather than n daily steps (proposed — owner to confirm at plan review). One generator, seeded from (symbol, period, window, last price date, "backtest"), draws all dates at once.
+3. **Trailing period:** each evaluation date uses a trailing period of the same length as the selected one, ending on that date; for Max, all data up to the date; for a custom period, the custom range's length (custom rule proposed — owner to confirm at plan review).
+4. **Minimum sample count:** 20 evaluation dates. Below that the model shows "not enough history" with its sample count.
+5. **Median error** is signed, shown as a percentage. The median of absolute errors is cheap (same arrays), so it is shown in a tooltip.
+6. **Test seams.** Seam 1: the pure accuracy functions in `valuation.domain` on small hand-built series whose hit rate and median error are worked out on paper (rising, flat, one spike), plus the per-model historical-target functions checked against the live model functions on the same trailing data. Seam 2: the projection endpoint with a real database: accuracy present per model and for the target source, "n/a" for technical indicators on windows over 3 months, "not enough history" on short periods. Property tests: hit rate within 0…1, sample count ≤ trading days in the period, no look-ahead, determinism. The P1 timing test and the N+1 detector as stated.
+7. **Evaluation dates and outcomes (proposed — owner to confirm at plan review).** Evaluation dates are the trading days *d* in the analysis period whose window end (d + window, calendar rules of 08 Grill Decision 11) is on or before the last price date, and whose trailing data meets the model's hard floor (08 Grill Decision 5); other dates are skipped, not counted. Hit: the highest close in (d, window end] ≥ the high target. Actual close at window end: the last close on or before the window end. Fair error = (actual − fair) ÷ fair.
+8. **One load (proposed — owner to confirm at plan review).** The projection loads the series once, from the period start minus the period length (Max: everything) to the last price date, so every evaluation date has its trailing data; no other query is added.
+9. **Target-source accuracy (proposed — owner to confirm at plan review).** For the consensus, per-date consensus targets are built from the per-model historical targets with the current weights and the same re-weighting rule, then scored like a model. For a default model: that model's accuracy, or the consensus's when the live result fell back.
+10. **No migration (proposed — owner to confirm at plan review).** 08 stores cached results as a JSONB payload keyed with a result version (08 Grill Decision 16). 09 adds accuracy to the payload and bumps the version; no schema change.
+11. **Rounding (proposed — owner to confirm at plan review).** Hit rate and errors cross the boundary as decimal ratios at 4 dp; the UI shows them as percentages with one decimal. Sample count is an integer.
+12. **P1 fallback.** Serving accuracy from the cache only is not adopted. If P1 still fails after the weekly Monte Carlo stride, the task raises a hard stop for the owner.
+13. **Slicing.** Scoring core first, then the historical targets per model in two parallel tasks, then the projection extension (API, cache, timing), then the Accuracy column. See plan 09.
 
 ## Further Notes
 
