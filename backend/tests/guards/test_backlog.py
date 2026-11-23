@@ -283,8 +283,8 @@ def test_the_real_00e_plan_parses(tmp_path: Path) -> None:
     source = REPO / "docs" / "plans" / "00e-project-skills-orchestration" / "plan.md"
     write_plan(root, source.read_text(), spec="00e")
     data = ok(root, "init", "00e")
-    assert sorted(data["tasks"]) == ["01", "02", "03", "04", "05", "06"]
-    assert data["milestones"] == ["M1"]
+    assert sorted(data["tasks"]) == [f"{n:02d}" for n in range(1, 16)]
+    assert data["milestones"] == ["M1", "cleanup"]
 
 
 # --- approved --------------------------------------------------------------------------------
