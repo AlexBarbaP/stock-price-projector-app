@@ -1,11 +1,12 @@
 import asyncio
 
 import pytest
+from alembic import command
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.platform.migrate import MODULES, run_migrations
+from app.platform.migrate import MODULES, alembic_config, run_migrations
 from app.platform.seed import run_seeds
 
 
@@ -52,6 +53,30 @@ async def test_running_migrations_twice_is_a_noop(fresh_url: str):
     before = await _query(fresh_url, "select version_num from identity.alembic_version")
     await asyncio.to_thread(run_migrations, fresh_url)
     assert await _query(fresh_url, "select version_num from identity.alembic_version") == before
+
+
+EVENT_TABLES_SQL = (
+    "select table_name from information_schema.tables "
+    "where table_schema='notifications' and table_name in ('outbox','outbox_delivery','inbox') "
+    "order by table_name"
+)
+
+
+async def test_notifications_event_tables_apply_and_downgrade_cleanly(fresh_url: str):
+    await asyncio.to_thread(run_migrations, fresh_url)
+    present = [("inbox",), ("outbox",), ("outbox_delivery",)]
+    assert await _query(fresh_url, EVENT_TABLES_SQL) == present
+    indexes = await _query(
+        fresh_url, "select indexname from pg_indexes where schemaname='notifications' order by 1"
+    )
+    assert {"outbox_undispatched_idx", "outbox_delivery_due_idx"} <= {r[0] for r in indexes}
+
+    cfg = alembic_config("notifications", fresh_url)
+    await asyncio.to_thread(command.downgrade, cfg, "0001")
+    assert await _query(fresh_url, EVENT_TABLES_SQL) == []
+
+    await asyncio.to_thread(command.upgrade, cfg, "head")
+    assert await _query(fresh_url, EVENT_TABLES_SQL) == present
 
 
 async def test_seed_runs_and_is_idempotent(fresh_url: str):
