@@ -133,6 +133,70 @@ async def test_the_wake_up_signal_does_not_fire_on_rollback(engine: AsyncEngine)
     assert woken == []
 
 
+async def test_a_released_savepoint_does_not_fire_the_wake_up_before_the_commit(
+    engine: AsyncEngine,
+):
+    woken: list[str] = []
+
+    async with AsyncSession(engine) as session, session.begin():
+        publisher = OutboxEventPublisher(session, SCHEMA, on_commit=lambda: woken.append("wake"))
+        await publisher.publish(_event(1))
+        async with session.begin_nested():
+            await session.execute(text("SELECT 1"))
+        assert woken == []
+
+    assert woken == ["wake"]
+    assert await _stored(engine) == [_event(1)]
+
+
+async def test_a_rolled_back_savepoint_does_not_drop_the_wake_up(engine: AsyncEngine):
+    woken: list[str] = []
+
+    async with AsyncSession(engine) as session, session.begin():
+        publisher = OutboxEventPublisher(session, SCHEMA, on_commit=lambda: woken.append("wake"))
+        await publisher.publish(_event(1))
+        savepoint = await session.begin_nested()
+        await session.execute(text("SELECT 1"))
+        await savepoint.rollback()
+        assert woken == []
+
+    assert woken == ["wake"]
+    assert await _stored(engine) == [_event(1)]
+
+
+async def test_a_rollback_after_a_savepoint_still_drops_the_wake_up(engine: AsyncEngine):
+    woken: list[str] = []
+
+    async with AsyncSession(engine) as session:
+        async with session.begin():
+            publisher = OutboxEventPublisher(
+                session, SCHEMA, on_commit=lambda: woken.append("wake")
+            )
+            await publisher.publish(_event(1))
+            async with session.begin_nested():
+                await session.execute(text("SELECT 1"))
+            await session.rollback()
+        async with session.begin():
+            pass
+
+    assert woken == []
+    assert await _stored(engine) == []
+
+
+def test_an_event_class_without_an_event_type_fails_when_defined():
+    with pytest.raises(TypeError, match="event_type"):
+
+        class Nameless(DomainEvent):  # pyright: ignore[reportUnusedClass] - must fail at definition
+            thing_id: UUID
+
+
+def test_an_event_class_inheriting_its_event_type_fails_when_defined():
+    with pytest.raises(TypeError, match="event_type"):
+
+        class Child(ThingRecorded):  # pyright: ignore[reportUnusedClass] - must fail at definition
+            pass
+
+
 def test_the_registry_refuses_a_duplicate_event_type():
     class Impostor(DomainEvent):
         event_type: ClassVar[str] = ThingRecorded.event_type

@@ -65,6 +65,10 @@ _LISTENING = "outbox_listening"
 
 
 def _fire_wake_ups(session: Session) -> None:
+    # SQLAlchemy also dispatches `after_commit` when a savepoint is released; the events are
+    # committed only when the outermost transaction is.
+    if session.in_nested_transaction():
+        return
     for wake_up in session.info.pop(_PENDING, []):
         try:
             wake_up()
@@ -74,6 +78,9 @@ def _fire_wake_ups(session: Session) -> None:
 
 
 def _drop_wake_ups(session: Session) -> None:
+    # A savepoint rollback leaves the outer transaction, and the events written before it, alive.
+    if session.in_nested_transaction():
+        return
     session.info.pop(_PENDING, None)
 
 

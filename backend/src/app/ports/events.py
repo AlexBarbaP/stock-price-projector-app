@@ -8,7 +8,7 @@ enums, never secrets or financial values, and are never logged.
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import ClassVar, Protocol
+from typing import Any, ClassVar, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -25,6 +25,14 @@ class DomainEvent(BaseModel):
     event_type: ClassVar[str]
     event_id: UUID
     occurred_at: datetime
+
+    @classmethod
+    def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:
+        """Fail at import, not at publish: each event class names its own `event_type`."""
+        super().__pydantic_init_subclass__(**kwargs)
+        name = cls.__dict__.get("event_type")
+        if not isinstance(name, str) or not name:
+            raise TypeError(f"{cls.__name__} must define its own non-empty event_type")
 
 
 class EventPublisher(Protocol):
