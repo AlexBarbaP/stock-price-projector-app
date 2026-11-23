@@ -44,10 +44,13 @@ async def transaction(request: Request) -> AsyncIterator[AsyncSession]:
     """FastAPI dependency: one session and one transaction per request.
 
     Commits when the endpoint returns, rolls back when it raises. Use cases never commit.
+    `DbSession` gives it `scope="function"`, so the commit (or rollback) finishes before
+    the response is sent: a client never sees a 2xx for data that is not durable, and a
+    follow-up request reads the committed state. Pinned by `tests/test_transaction.py`.
     """
     factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
     async with factory() as session, session.begin():
         yield session
 
 
-DbSession = Annotated[AsyncSession, Depends(transaction)]
+DbSession = Annotated[AsyncSession, Depends(transaction, scope="function")]
