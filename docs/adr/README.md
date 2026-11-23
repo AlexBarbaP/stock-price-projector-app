@@ -25,3 +25,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0019](0019-server-side-sessions.md) | Server-side sessions | accepted |
 | [0020](0020-endpoints-are-protected-by-default.md) | Endpoints are protected by default | accepted |
 | [0021](0021-registries-extend-shell-dashboard-settings.md) | Registries extend the navigation, Dashboard and Settings | accepted |
+| [0022](0022-transactional-outbox-for-domain-events.md) | Transactional outbox for domain events | accepted |
