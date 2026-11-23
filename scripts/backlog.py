@@ -607,10 +607,23 @@ def changed_lines(old: str, new: str) -> int:
 
 
 def milestone_range(spec: str, milestone: str, tasks: list[Task],
-                    landed: dict[str, dict[str, Any]]) -> dict[str, str] | None:  # fmt: skip
-    """`old_main` of the milestone's first landing to `new_main` of its last, or None."""
-    entries = [landed[f"{spec}-{t['id']}"] for t in tasks
-               if t["milestone"] == milestone and f"{spec}-{t['id']}" in landed]  # fmt: skip
+                    landed: dict[str, dict[str, Any]],
+                    order: list[str] | None = None) -> dict[str, str] | None:  # fmt: skip
+    """`old_main` of the milestone's first landing to `new_main` of its last, or None.
+
+    Only landings of the milestone's own tasks count, and only those before the first landing
+    of a later milestone: fix-forward landing after that point never widens the range."""
+
+    def entry_of(task: Task) -> dict[str, Any] | None:
+        return landed.get(f"{spec}-{task['id']}")
+
+    later: set[str] = set()
+    if order and milestone in order:
+        later = set(order[order.index(milestone) + 1 :])
+    cutoff = min((str(e.get("time", "")) for t in tasks
+                  if t["milestone"] in later and (e := entry_of(t))), default=None)  # fmt: skip
+    entries = [e for t in tasks if t["milestone"] == milestone and (e := entry_of(t))
+               and (cutoff is None or str(e.get("time", "")) < cutoff)]  # fmt: skip
     if not entries:
         return None
     entries.sort(key=lambda e: str(e.get("time", "")))
@@ -774,6 +787,11 @@ def cmd_mark(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         task = task_by_id(run_tasks(plan, state), args.id)
         record = state["tasks"].setdefault(args.id, new_task_state())
         before = str(record["state"])
+        if before == "landed" and args.state != "landed":
+            raise InputError(
+                f"task {args.id} has landed; it cannot move to {args.state} "
+                "(a gate problem is a milestone-level hard stop, not a task state)"
+            )
         needs_slot = in_flight(args.state) and args.state != "hard-stop"
         if needs_slot and args.slot is None and record.get("slot") is None:
             raise InputError(f"task {args.id} has no slot yet; pass --slot N to mark {args.state}")
@@ -957,7 +975,7 @@ def cmd_milestone(args: argparse.Namespace) -> tuple[int, dict[str, Any]]:
         "spec": spec, **status, "goal": goals.get(milestone, {}).get("goal"),
         "est_lines": goals.get(milestone, {}).get("lines"),
         "task_lines": sum(int(t["lines"]) for t in tasks if t["milestone"] == milestone),
-        "actual_lines": actual, "range": milestone_range(spec, milestone, tasks, landed),
+        "actual_lines": actual, "range": milestone_range(spec, milestone, tasks, landed, order),
     }  # fmt: skip
 
 

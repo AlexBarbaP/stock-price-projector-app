@@ -699,6 +699,35 @@ def commit_files(root: Path, files: dict[str, int]) -> tuple[str, str]:
     return old, git(root, "rev-parse", "HEAD")
 
 
+def test_mark_refuses_to_move_a_landed_task(repo: Path) -> None:
+    ok(repo, "init", SPEC)
+    land(repo, "01")
+    code, data = run(repo, "mark", SPEC, "01", "hard-stop", "--note", "flaky gate")
+    assert code == 2
+    assert "landed" in data["error"]
+    assert state(repo)["tasks"]["01"]["state"] == "landed"
+
+
+def test_milestone_range_ignores_fix_forward_landing_after_a_later_milestone_started(
+    repo: Path,
+) -> None:
+    set_plan(repo, [row("01"), row("02", milestone="M2")], milestones=TWO_MILESTONES)
+    ok(repo, "init", SPEC)
+    old1, new1 = commit_files(repo, {"scripts/a.py": 1})
+    log_landing(repo, "01", old1, new1, minutes_ago=30)
+    old2, new2 = commit_files(repo, {"scripts/b.py": 1})
+    log_landing(repo, "02", old2, new2, minutes_ago=20)
+    ticket = repo / "fix.md"
+    ticket.write_text("fix\n")
+    fix = ok(repo, "add-task", SPEC, "--slug", "fix", "--title", "Fix", "--milestone", "M1",
+             "--ticket", str(ticket))["id"]  # fmt: skip
+    old3, new3 = commit_files(repo, {"scripts/c.py": 1})
+    log_landing(repo, fix, old3, new3, minutes_ago=10, slug="fix")
+    ok(repo, "sync", SPEC)
+    assert ok(repo, "milestone", SPEC, "--milestone", "M1")["range"] == {"from": old1, "to": new1}
+    assert ok(repo, "milestone", SPEC, "--milestone", "M2")["range"] == {"from": old2, "to": new2}
+
+
 def test_milestone_counts_actual_lines_without_tests_generated_code_and_docs(repo: Path) -> None:
     ok(repo, "init", SPEC)
     old, new = commit_files(repo, {
