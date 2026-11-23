@@ -7,6 +7,7 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 - [Build workflow](build-workflow.md): `/spec`, `/plan`, `/build`, `/milestone`, `/status`, approving, answering hard stops, when to push.
 - [Register your account](register-account.md): first-time registration, the password rule, why registration closes.
 - [Log in and log out](log-in-and-out.md): the Login screen, the 30-minute idle expiry, logging out.
+- [App shell, Dashboard and Settings](app-shell.md): the menu, coming-soon screens, logging out, the Dashboard tiles and first-run message, Settings sections.
 
 Each page is `docs/manual/<topic>.md`, listed here when created.
 

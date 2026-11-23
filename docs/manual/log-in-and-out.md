@@ -26,7 +26,7 @@ If your session ends while you use the app (the 30 minutes ran out), the next ac
 
 ## Logging out
 
-Use the **Log out** button (for now a temporary button on the home page; the app menu will take it over). The session ends at once, and the old browser cookie no longer works.
+Use **Log out** in the app menu (see [App shell](app-shell.md)). The session ends at once, and the old browser cookie no longer works.
 
 ## Behind the scenes
 
