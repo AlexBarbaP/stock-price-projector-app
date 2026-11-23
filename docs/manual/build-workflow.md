@@ -14,6 +14,8 @@ Type these in a Claude Code session in the repository root.
 | `/milestone <spec-id>` | Runs the full check and a fresh review at the end of a milestone. `/build` calls it for you. |
 | `/status [<spec-id>]` | Shows where things are. |
 
+If typing `/status` or `/plan` opens the Claude Code built-in instead of the project skill, ask Claude for "the project status skill" or "the project plan skill". Both are reachable through the Skill tool.
+
 ## Approving
 
 After `/spec`, read the spec. Say "approved" in the session when you agree: Claude sets the row to `approved`. After `/plan`, read `plan.md` (the tasks, their order and the milestones) and say "approved" again: Claude writes `Approved by the owner on <date>.` at the top of the plan. `/build` will not start without that line.
