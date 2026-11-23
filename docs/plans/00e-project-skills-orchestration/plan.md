@@ -11,6 +11,7 @@ This file is the plan format every later `/plan` writes (Grill Decision 1). `scr
 | Milestone | Goal | Est. lines |
 | --- | --- | --- |
 | M1 | Project skills, agent roles and the backlog helpers, tested, with ADRs | 1900 |
+| cleanup | Run-time tasks added during the build | 0 |
 
 ## Task graph
 
@@ -22,6 +23,15 @@ This file is the plan format every later `/plan` writes (Grill Decision 1). `scr
 | 04 | backlog-report | Leftovers, decisions, status and closing a spec (`scripts/backlog_report.py`) | 02 | standard | | | 400 | M1 |
 | 05 | skills-agents | Project skills, agent definitions, local tracker config, CLAUDE.md | 01 | standard | | | 300 | M1 |
 | 06 | adrs-manual | ADRs, manual and the smoke-run fixture | 02, 03, 04, 05 | standard | | | 100 | M1 |
+| 07 | skill-flow-fixes | Skill flow fixes from the M1 review | — | standard |  |  | 60 | M1 |
+| 08 | backlog-state-fixes | backlog.py and backlog_report.py fixes from the M1 review | — | complex |  |  | 150 | M1 |
+| 09 | backlog-check-fixes | backlog_check.py fixes | — | standard |  |  | 60 | M1 |
+| 10 | smoke-and-test-isolation | Smoke fixture that can pass, and test isolation | — | standard |  |  | 60 | M1 |
+| 11 | milestone-stop-and-range | Milestone-level gate stop and milestone range | — | standard |  |  | 40 | cleanup |
+| 12 | diff-submodule-pin | Pin the batched diff format | — | standard |  |  | 15 | cleanup |
+| 13 | isolation-guard-gaps | Test-isolation guard gaps and smoke wording | — | standard |  |  | 30 | cleanup |
+| 14 | skill-name-shadowing | Project skills vs built-in status and plan | — | standard |  |  | 20 | cleanup |
+| 15 | gate-report-isolation | Gate report not polluted by nested check.sh runs | — | standard |  |  | 20 | cleanup |
 
 Table rules (machine-read): `ID` two digits, not `00` (docs task) or `99` (closing task); a blocker is in the same or an earlier milestone; `Slug` matches `[a-z0-9][a-z0-9-]*` (the task stack name is `<spec-id>-<ID>-<Slug>`); `Blocked by` is `—` or comma-separated IDs; `Complexity` is `standard` or `complex`; `UI` and `Schema` are `✓` or empty; `Lines` is the estimated changed lines without tests, generated code and docs; `Milestone` names a row of the Milestones table. Tickets are `issues/<ID>-<Slug>.md`.
 
@@ -94,3 +104,32 @@ Task states: `pending` → `implementing` → `reviewing` → `documenting` → 
 
 | Date | Task | Question | Options | Choice | Reason |
 | --- | --- | --- | --- | --- | --- |
+| 2026-11-22 | 03 | How do reviewer and doc-writer checks see only their own changes? | check diffs vs merge-base; --since <sha>; orchestrator checks by hand | --since <sha>: <sha>..HEAD plus uncommitted | Against the merge-base the implementer's commits always trip the reviewer and doc-writer rules |
+| 2026-11-22 | 02 | Does a failing gate record close a milestone? | any gate record; newest record must pass | newest record for the milestone must be pass, at or after its last landing | A lone fail must not close the milestone before fix-forward tasks exist; /milestone re-runs after they land |
+| 2026-11-22 | 05 | Round-2 re-review found one mechanical regression (worktree paths); hard stop or fix? | hard stop for owner; one more fix verified by orchestrator | fix by implementer, verified by orchestrator with grep | Path rename with no judgement involved; a hard stop would cost owner time for nothing |
+| 2026-11-22 | 06 | Start 06 before its blocker 04 landed? | wait; start in parallel | start in parallel, rebase onto main before its fix round | 06 documents the contract, not 04's internals; saves a serial step |
+| 2026-11-22 | 07 | Separate cleanup milestone for the auto leftovers, or fold them into M1 fix-forward tasks touching the same files? | cleanup milestone after M1; fold into fix-forward | fold into M1 fix-forward tasks 07-10 | Same files as the review fixes; one gate and one review instead of two |
+| 2026-11-22 | 08 | make gate fails twice on e2e-stack-up (Docker TLS through the sandbox proxy); what now? | keep retrying; hard stop for the owner | hard stop: owner runs make gate outside the sandbox | Environmental, not code; every check step passes; the sandbox can't be changed by agents |
+| 2026-11-23 | 08 | Hard stop 08-1: does the M1 gate pass outside the sandbox? | pass; fail | pass | Owner ran make gate on 34534e5 outside the sandbox: PASS |
+| 2026-11-23 | 11 | Milestone-level gate stop: add a task-less form to backlog_check.py raise? | task-less raise; key the stop file to the milestone's last landed task | key to last landed task | Ticket scope covers backlog.py only; mark now refuses landed tasks, so the stop no longer moves state |
+| 2026-11-23 | 14 | Are project skills status and plan reachable despite built-in /status and /plan? | keep names + fallback line; rename | keep names + fallback line | The Skill tool lists both project skills by name; no evidence they are unreachable |
+| 2026-11-23 | 15 | Fix the polluted gate report inside 00e or leave it as a leftover? | task in cleanup \| leftover | task in cleanup | The cleanup milestone gate must be recorded from an accurate report; the fix is a small test-isolation change in backend/tests/guards |
+| 2026-11-23 | 15 | Where does the env-stripping helper live? | test file \| guards conftest autouse | test file | An autouse fixture would strip the variables the regression test sets itself, so the test could not be proven red |
+
+## Leftovers
+
+| What | Where | Why | Lines | Schema | Dependency |
+| --- | --- | --- | --- | --- | --- |
+| Edit denies on scripts/**, Makefile, hooks are root-anchored and did not stop edits under .worktrees/<id>/ (implementers edited scripts/ there; the queue lands them) | .claude/settings.json permissions, write_guard | Protected paths are effectively editable through task worktrees; owner decision since settings are protected | 30 |  | ✓ |
+| Submodule-pin test is not red/green: use diff.submodule=diff with an unchecked-out gitlink before and a checked-out submodule (2 changed files) after the migration; code comment should blame 'diff', not 'log'; terse --live help | backend/tests/guards/test_backlog_check.py:272, scripts/backlog_check.py:199 | Review 12-r1 (non-blocking) | 30 |  |  |
+| milestone_range drops late fix-forward landings of a reopened milestone (after a later milestone started); return late landings separately; make the order parameter required | scripts/backlog.py milestone_range | Review 11-r1 (non-blocking) | 25 |  |  |
+| build/SKILL.md says 'keyed to a landed task'; use milestone/SKILL.md wording ('the milestone's last landed task', 'rerun only the gate') | .claude/skills/build/SKILL.md Hard stops | Review 14-r1 (non-blocking) | 2 |  |  |
+| Isolation guard still flags a stale-blocker the queue parks (branch gone) as parked ticket and landing.log line; rare false failure during a concurrent worktree make check | backend/tests/guards/backlog_isolation.py | Review 13-r2 (non-blocking) | 15 |  |  |
+| Reopened milestone after a parked task lands late: review range omits it while actual_lines counts it | scripts/backlog.py milestone_range | Cleanup milestone review (leftover) | 20 |  |  |
+| After a milestone-level stop, resume reruns /milestone and a second failing gate raises a duplicate stop file; check backlog_check.py open first | .claude/skills/milestone/SKILL.md, build/SKILL.md | Cleanup milestone review (leftover) | 5 |  |  |
+| ADR 0017 line 25 unbalanced parenthesis | docs/adr/0017-backlog-layout-and-run-state.md | Cleanup milestone review (leftover) | 1 |  |  |
+| Smoke fixture task 04 slug still nullable-column while title says new table | backend/tests/guards/fixtures/smoke | Cleanup milestone review (leftover) | 5 |  |  |
+| gate.sh takes no lock on .gate or the projector-gate Compose project; two make gate runs in one checkout delete each other's logs (coverage n/a, duplicated steps.tsv rows, e2e FAIL) | scripts/gate.sh | Review 15-r1; protected script, owner edit | 15 |  | ✓ |
+| test_nested_run test sets BACKEND_TEST/FRONTEND_TEST but the forced lint fail exits first, so only STEP_LOG_DIR stripping is proven | backend/tests/guards/test_check_script.py | Review 15-r1 (non-blocking) | 5 |  |  |
+| milestone and build skills don't say to run make gate bare and one at a time (only ADR 0009 and manual do) | .claude/skills/milestone/SKILL.md:11, .claude/skills/build/SKILL.md:46 | Cleanup milestone review 2 (leftover) | 2 |  |  |
+| clean_env does not strip CHECK_ROOT/CHECK_FAIL_STEP; nested check.sh not fully isolated | backend/tests/guards/test_check_script.py | Cleanup milestone review 2 (nit) | 2 |  |  |
