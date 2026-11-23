@@ -7,3 +7,7 @@ class RegistrationClosedError(Exception):
 
 class WrongCredentialsError(Exception):
     """No account matches the identifier, or the password is wrong. Deliberately one error."""
+
+
+class WrongCurrentPasswordError(Exception):
+    """Changing the password: the current password given is not the account's password."""

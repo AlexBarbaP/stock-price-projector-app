@@ -1,6 +1,6 @@
 """The Account aggregate, its identifier and the password policy (spec 01, Grill Decisions 1-2)."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -70,3 +70,7 @@ class Account:
             raise InvalidValueError("An account needs a password hash.")
         if self.created_at.utcoffset() is None:
             raise InvalidValueError("created_at must be timezone-aware.")
+
+    def change_password(self, new_hash: str) -> Account:
+        """The account with its password hash replaced (the aggregate is immutable)."""
+        return replace(self, password_hash=new_hash)

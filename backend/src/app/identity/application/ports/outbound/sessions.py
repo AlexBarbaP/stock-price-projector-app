@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Protocol
+from uuid import UUID
 
 from app.identity.domain.session import Session
 
@@ -21,4 +22,9 @@ class SessionRepository(Protocol):
 
     async def delete_idle_since(self, cutoff: datetime) -> int:
         """Delete every session last seen before `cutoff`; return how many."""
+        ...
+
+    async def delete_all_except(self, account_id: UUID, current: str) -> int:
+        """Delete every session of the account except the one with token hash `current`;
+        return how many."""
         ...

@@ -22,10 +22,15 @@ from app.identity.application.commands.authenticate_session import (
     AuthenticateSession,
     NoSession,
 )
+from app.identity.application.commands.change_password import ChangePassword
 from app.identity.application.commands.log_in import LogIn
 from app.identity.application.commands.log_out import LogOut
 from app.identity.application.commands.register_account import RegisterAccount
-from app.identity.application.errors import RegistrationClosedError, WrongCredentialsError
+from app.identity.application.errors import (
+    RegistrationClosedError,
+    WrongCredentialsError,
+    WrongCurrentPasswordError,
+)
 from app.identity.application.queries.current_account import GetCurrentAccount
 from app.identity.application.queries.registration_status import GetRegistrationStatus
 from app.identity.domain.account import InvalidIdentifierError, PasswordPolicyError
@@ -46,6 +51,7 @@ PUBLIC_OPERATIONS = frozenset({"getRegistrationStatus", "registerAccount", "logI
 SESSION_COOKIE = "spp_session"
 WRONG_CREDENTIALS = "Wrong username or password."
 AUTHENTICATION_REQUIRED = "Authentication required."
+WRONG_CURRENT_PASSWORD = "Current password is incorrect."  # noqa: S105 - a message, not a secret
 
 public_router = APIRouter(prefix="/auth", tags=["auth"])
 # Needs a session: mounted on `api_v1`, which carries `require_session`.
@@ -68,6 +74,11 @@ class LogInRequest(BaseModel):
 
 class SessionResponse(BaseModel):
     identifier: str
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
 
 
 def _register_account(request: Request, session: DbSession) -> RegisterAccount:
@@ -117,6 +128,14 @@ async def require_session(request: Request) -> UUID:
 
 
 CurrentAccountId = Annotated[UUID, Depends(require_session)]
+
+
+def _change_password(request: Request, session: DbSession) -> ChangePassword:
+    return ChangePassword(
+        SqlAccountRepository(session),
+        SqlSessionRepository(session),
+        request.app.state.password_hasher,
+    )
 
 
 def _get_current_account(session: DbSession) -> GetCurrentAccount:
@@ -196,6 +215,33 @@ async def log_out(request: Request, command: Annotated[LogOut, Depends(_log_out)
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, secure=True, samesite="strict")
     return response
+
+
+@session_router.put(
+    "/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={
+        400: {"model": ProblemDetails, "description": "Current password is incorrect"},
+        422: {"model": ValidationProblem, "description": "New password breaks the policy"},
+    },
+)
+async def change_password(
+    request: Request,
+    body: ChangePasswordRequest,
+    account_id: CurrentAccountId,
+    command: Annotated[ChangePassword, Depends(_change_password)],
+) -> Response:
+    """Replace the password and end every other session; this session stays logged in."""
+    token = _presented_token(request) or ""  # require_session has accepted this cookie
+    try:
+        await command(account_id, token, body.current_password, body.new_password)
+    except WrongCurrentPasswordError as e:
+        raise ProblemError(400, WRONG_CURRENT_PASSWORD) from e
+    except PasswordPolicyError as e:
+        raise validation_problem("new_password", str(e), "password_policy") from e
+    log.info("auth.password_changed")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @session_router.get("/session")

@@ -1,6 +1,7 @@
 """Outbound port: the store of the single Account."""
 
 from typing import Protocol
+from uuid import UUID
 
 from app.identity.domain.account import Account, Identifier
 
@@ -17,4 +18,12 @@ class AccountRepository(Protocol):
 
     async def find(self, identifier: Identifier) -> Account | None:
         """The account with this identifier (compared case-insensitively), if any."""
+        ...
+
+    async def get(self, account_id: UUID) -> Account | None:
+        """The account with this ID, if any."""
+        ...
+
+    async def save(self, account: Account) -> None:
+        """Store the account's new password hash."""
         ...

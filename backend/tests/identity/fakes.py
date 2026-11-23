@@ -25,6 +25,12 @@ class InMemoryAccounts:
     async def find(self, identifier: Identifier) -> Account | None:
         return next((a for a in self.accounts if a.identifier == identifier), None)
 
+    async def get(self, account_id: UUID) -> Account | None:
+        return next((a for a in self.accounts if a.id == account_id), None)
+
+    async def save(self, account: Account) -> None:
+        self.accounts = [account if a.id == account.id else a for a in self.accounts]
+
 
 class FakeHasher:
     """Reversible fake `PasswordHasher`; never used outside tests."""
@@ -81,6 +87,12 @@ class InMemorySessions:
         for h in idle:
             del self.rows[h]
         return len(idle)
+
+    async def delete_all_except(self, account_id: UUID, current: str) -> int:
+        others = [h for h, (a, _, _) in self.rows.items() if a == account_id and h != current]
+        for h in others:
+            del self.rows[h]
+        return len(others)
 
 
 class SequentialTokens:

@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,9 +43,23 @@ class SqlAccountRepository:
         row = await self._session.scalar(
             select(AccountRow).where(AccountRow.normalised_identifier == identifier.normalised)
         )
-        if row is None:
-            return None
-        return Account(row.id, Identifier(row.identifier), row.password_hash, row.created_at)
+        return _account(row)
+
+    async def get(self, account_id: UUID) -> Account | None:
+        return _account(await self._session.get(AccountRow, account_id))
+
+    async def save(self, account: Account) -> None:
+        await self._session.execute(
+            update(AccountRow)
+            .where(AccountRow.id == account.id)
+            .values(password_hash=account.password_hash)
+        )
+
+
+def _account(row: AccountRow | None) -> Account | None:
+    if row is None:
+        return None
+    return Account(row.id, Identifier(row.identifier), row.password_hash, row.created_at)
 
 
 class SqlAccountIdentifierReader:

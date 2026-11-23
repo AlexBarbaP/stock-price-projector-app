@@ -1,7 +1,7 @@
-import type { RegisterAccountError } from "@/api/generated";
+import type { ProblemDetails, ValidationProblem } from "@/api/generated";
 
 /** Splits a problem-details error into per-field messages (by the last `loc` part) and a form message. */
-export function problemMessages(error: RegisterAccountError | null): {
+export function problemMessages(error: ProblemDetails | ValidationProblem | null): {
   fields: Record<string, string>;
   form?: string;
 } {
@@ -14,5 +14,5 @@ export function problemMessages(error: RegisterAccountError | null): {
     }
     return { fields };
   }
-  return { fields: {}, form: error.detail ?? "Something went wrong. Try again." };
+  return { fields: {}, form: error.detail || "Something went wrong. Try again." };
 }

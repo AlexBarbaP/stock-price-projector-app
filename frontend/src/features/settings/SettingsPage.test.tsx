@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("Settings", () => {
-  it("opens the Account section first, a placeholder until it is built", async () => {
+  it("opens the Account section first", async () => {
     renderAt("/settings");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeVisible();

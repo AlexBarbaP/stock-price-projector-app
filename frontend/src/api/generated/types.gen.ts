@@ -5,6 +5,20 @@ export type ClientOptions = {
 };
 
 /**
+ * ChangePasswordRequest
+ */
+export type ChangePasswordRequest = {
+    /**
+     * Current Password
+     */
+    current_password: string;
+    /**
+     * New Password
+     */
+    new_password: string;
+};
+
+/**
  * FieldError
  *
  * One invalid input: `loc` is the path (e.g. ["body", "password"]), `msg` is user-facing.
@@ -237,6 +251,39 @@ export type LogOutResponses = {
 };
 
 export type LogOutResponse = LogOutResponses[keyof LogOutResponses];
+
+export type ChangePasswordData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/password';
+};
+
+export type ChangePasswordErrors = {
+    /**
+     * Current password is incorrect
+     */
+    400: ProblemDetails;
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * New password breaks the policy
+     */
+    422: ValidationProblem;
+};
+
+export type ChangePasswordError = ChangePasswordErrors[keyof ChangePasswordErrors];
+
+export type ChangePasswordResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
 
 export type RegisterAccountData = {
     body: RegisterAccountRequest;

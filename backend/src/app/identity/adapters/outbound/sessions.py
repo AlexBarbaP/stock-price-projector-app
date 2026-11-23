@@ -1,6 +1,7 @@
 """SQLAlchemy `SessionRepository` on the request's session. Never commits."""
 
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,6 +47,14 @@ class SqlSessionRepository:
         deleted = await self._session.scalars(
             delete(SessionRow)
             .where(SessionRow.last_seen_at < cutoff)
+            .returning(SessionRow.token_hash)
+        )
+        return len(deleted.all())
+
+    async def delete_all_except(self, account_id: UUID, current: str) -> int:
+        deleted = await self._session.scalars(
+            delete(SessionRow)
+            .where(SessionRow.account_id == account_id, SessionRow.token_hash != current)
             .returning(SessionRow.token_hash)
         )
         return len(deleted.all())

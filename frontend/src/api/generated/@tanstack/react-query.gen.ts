@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getRegistrationStatus, getSession, getSystemStatus, logIn, logOut, type Options, registerAccount } from '../sdk.gen';
-import type { GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, RegisterAccountData, RegisterAccountError } from '../types.gen';
+import { changePassword, getRegistrationStatus, getSession, getSystemStatus, logIn, logOut, type Options, registerAccount } from '../sdk.gen';
+import type { ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, RegisterAccountData, RegisterAccountError } from '../types.gen';
 
 /**
  * Log In
@@ -32,6 +32,25 @@ export const logOutMutation = (options?: Partial<Options<LogOutData>>): UseMutat
     const mutationOptions: UseMutationOptions<LogOutResponse, LogOutError, Options<LogOutData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await logOut({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Change Password
+ *
+ * Replace the password and end every other session; this session stays logged in.
+ */
+export const changePasswordMutation = (options?: Partial<Options<ChangePasswordData>>): UseMutationOptions<ChangePasswordResponse, ChangePasswordError, Options<ChangePasswordData>> => {
+    const mutationOptions: UseMutationOptions<ChangePasswordResponse, ChangePasswordError, Options<ChangePasswordData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await changePassword({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

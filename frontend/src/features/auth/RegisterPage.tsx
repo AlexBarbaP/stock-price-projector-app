@@ -5,7 +5,7 @@ import { registerAccountMutation } from "@/api/generated/@tanstack/react-query.g
 import { Button } from "@/components/ui/button";
 import { AuthLayout } from "./AuthLayout";
 import { FormField } from "@/components/FormField";
-import { problemMessages } from "./problem";
+import { problemMessages } from "@/lib/problem";
 
 export function RegisterPage() {
   const navigate = useNavigate();
