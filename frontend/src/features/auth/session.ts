@@ -8,6 +8,9 @@ const PUBLIC_PATHS = new Set(["/login", "/register"]);
 /** Query meta of the guard's own session check: its 401 is handled by the guard. */
 const SESSION_CHECK = { sessionCheck: true };
 
+/** Meta of a call that ends the session itself (log out): a 401 there is not an expiry. */
+export const ENDS_SESSION = { endsSession: true };
+
 function isUnauthorized(error: unknown): boolean {
   return typeof error === "object" && error !== null && "status" in error && error.status === 401;
 }
@@ -28,7 +31,13 @@ export function createQueryClient(getRouter: () => AnyRouter): QueryClient {
   const onUnauthorized = (error: unknown, meta: Record<string, unknown> | undefined) => {
     const router = getRouter();
     const { pathname, href } = router.state.location;
-    if (!isUnauthorized(error) || meta?.sessionCheck || PUBLIC_PATHS.has(pathname)) return;
+    if (
+      !isUnauthorized(error) ||
+      meta?.sessionCheck ||
+      meta?.endsSession ||
+      PUBLIC_PATHS.has(pathname)
+    )
+      return;
     queryClient.removeQueries({ queryKey: getSessionOptions().queryKey });
     void router.navigate({ to: "/login", search: { redirect: href, expired: true } });
   };

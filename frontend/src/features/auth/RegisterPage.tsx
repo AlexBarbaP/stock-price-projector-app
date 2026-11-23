@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { registerAccountMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { AuthLayout } from "./AuthLayout";
-import { FormField } from "./FormField";
+import { FormField } from "@/components/FormField";
 import { problemMessages } from "./problem";
 
 export function RegisterPage() {

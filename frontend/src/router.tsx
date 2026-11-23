@@ -11,7 +11,10 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { registrationOpen } from "@/features/auth/registration";
 import { requireSession } from "@/features/auth/session";
-import { ShellPage } from "@/features/system/ShellPage";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { AppShell } from "@/features/shell/AppShell";
+import { PlaceholderPage } from "@/features/shell/PlaceholderPage";
+import { SettingsPage } from "@/features/settings/SettingsPage";
 
 export type RouterContext = { queryClient: QueryClient };
 
@@ -24,13 +27,35 @@ const authenticatedRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "authenticated",
   beforeLoad: ({ context, location }) => requireSession(context.queryClient, location.href),
-  component: Outlet,
+  component: AppShell,
 });
 
 const indexRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: "/",
-  component: ShellPage,
+  component: DashboardPage,
+});
+
+function placeholderRoute(
+  path: "/wallet" | "/withdrawal-plan" | "/import" | "/notifications",
+  title: string,
+) {
+  return createRoute({
+    getParentRoute: () => authenticatedRoute,
+    path,
+    component: () => <PlaceholderPage title={title} />,
+  });
+}
+
+const settingsRoute = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: "/settings",
+  validateSearch: (search: Record<string, unknown>): { section?: string } => ({
+    section: typeof search.section === "string" ? search.section : undefined,
+  }),
+  component: function SettingsRoute() {
+    return <SettingsPage section={settingsRoute.useSearch().section} />;
+  },
 });
 
 const registerRoute = createRoute({
@@ -62,7 +87,14 @@ const loginRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  authenticatedRoute.addChildren([indexRoute]),
+  authenticatedRoute.addChildren([
+    indexRoute,
+    placeholderRoute("/wallet", "Wallet"),
+    placeholderRoute("/withdrawal-plan", "Withdrawal plan"),
+    placeholderRoute("/import", "Import"),
+    placeholderRoute("/notifications", "Notifications"),
+    settingsRoute,
+  ]),
   registerRoute,
   loginRoute,
 ]);

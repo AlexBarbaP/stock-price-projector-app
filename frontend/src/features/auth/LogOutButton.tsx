@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { logOutMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
+import { ENDS_SESSION } from "./session";
 
 /** Ends the session, forgets cached data and goes to Login. */
 export function LogOutButton() {
@@ -9,6 +10,8 @@ export function LogOutButton() {
   const queryClient = useQueryClient();
   const logOut = useMutation({
     ...logOutMutation(),
+    // An already-expired session answers 401; the single navigation below is enough.
+    meta: ENDS_SESSION,
     onSettled: () => {
       queryClient.clear();
       return navigate({ to: "/login" });
