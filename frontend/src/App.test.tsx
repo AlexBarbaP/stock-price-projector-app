@@ -2,10 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "./App";
 
+// The account exists (registration closed), so "/" shows the status page.
 function stubStatusEndpoint(respond: () => Response | Promise<Response>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = input instanceof Request ? input.url : String(input);
-    expect(new URL(url, "http://localhost").pathname).toBe("/api/v1/system/status");
+    const path = new URL(url, "http://localhost").pathname;
+    if (path === "/api/v1/auth/registration") return json({ open: false });
+    expect(path).toBe("/api/v1/system/status");
     return respond();
   });
   vi.stubGlobal("fetch", fetchMock);

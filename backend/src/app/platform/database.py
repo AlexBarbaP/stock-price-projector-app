@@ -1,5 +1,8 @@
 import asyncio
+from collections.abc import AsyncIterator
+from typing import Annotated
 
+from fastapi import Depends, Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -35,3 +38,16 @@ async def database_is_ready(engine: AsyncEngine, timeout: float) -> bool:
     except Exception:
         return False
     return True
+
+
+async def transaction(request: Request) -> AsyncIterator[AsyncSession]:
+    """FastAPI dependency: one session and one transaction per request.
+
+    Commits when the endpoint returns, rolls back when it raises. Use cases never commit.
+    """
+    factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
+    async with factory() as session, session.begin():
+        yield session
+
+
+DbSession = Annotated[AsyncSession, Depends(transaction)]

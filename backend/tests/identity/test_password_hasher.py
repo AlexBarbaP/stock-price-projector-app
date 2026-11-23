@@ -1,0 +1,24 @@
+"""Integration: the pwdlib Argon2id adapter round trip."""
+
+from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
+
+PASSWORD = "correct-horse-" + "battery"
+
+
+def test_hash_verifies_and_rejects_a_wrong_password():
+    hasher = Argon2idPasswordHasher()
+    hashed = hasher.hash(PASSWORD)
+
+    assert hashed.startswith("$argon2id$")
+    assert PASSWORD not in hashed
+    assert hasher.verify(PASSWORD, hashed)
+    assert not hasher.verify(PASSWORD + "x", hashed)
+
+
+def test_uses_the_owasp_parameters():
+    hashed = Argon2idPasswordHasher().hash(PASSWORD)
+    assert "$m=19456,t=2,p=1$" in hashed
+
+
+def test_a_malformed_hash_does_not_verify():
+    assert not Argon2idPasswordHasher().verify(PASSWORD, "not-a-hash")

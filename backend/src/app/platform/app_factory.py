@@ -1,15 +1,19 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
+from app.identity.adapters.inbound.http import public_router as identity_public_router
+from app.platform.clock import SystemClock
 from app.platform.database import create_engine, create_session_factory
+from app.platform.ids import Uuid7Generator
 from app.platform.logging import configure_logging
 from app.platform.middleware import CorrelationIdMiddleware
 from app.platform.problems import register_problem_handlers
 from app.platform.settings import Settings, load_settings
 from app.platform.system import health_router, system_router
+from app.shared_kernel.clock import Clock
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -18,7 +22,14 @@ def _operation_id(route: APIRoute) -> str:
     return head + "".join(w.title() for w in rest)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def _public_v1() -> APIRouter:
+    """Routes reachable without a session: only the identity module's `PUBLIC_OPERATIONS`."""
+    router = APIRouter(prefix="/api/v1")
+    router.include_router(identity_public_router)
+    return router
+
+
+def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
     # db_password is required and read from the environment, which pyright cannot see.
     settings = settings or load_settings()
     configure_logging(settings.log_level)
@@ -38,9 +49,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = create_session_factory(engine)
+    app.state.clock = clock or SystemClock()
+    app.state.ids = Uuid7Generator()
 
     register_problem_handlers(app)
     app.include_router(health_router)
     app.include_router(system_router)
+    app.include_router(_public_v1())
     app.add_middleware(CorrelationIdMiddleware)
     return app

@@ -5,6 +5,78 @@ export type ClientOptions = {
 };
 
 /**
+ * FieldError
+ *
+ * One invalid input: `loc` is the path (e.g. ["body", "password"]), `msg` is user-facing.
+ */
+export type FieldError = {
+    /**
+     * Loc
+     */
+    loc: Array<string | number>;
+    /**
+     * Msg
+     */
+    msg: string;
+    /**
+     * Type
+     */
+    type: string;
+};
+
+/**
+ * ProblemDetails
+ *
+ * RFC 9457 problem details, as every error response carries them (OpenAPI schema).
+ */
+export type ProblemDetails = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: string;
+};
+
+/**
+ * RegisterAccountRequest
+ */
+export type RegisterAccountRequest = {
+    /**
+     * Identifier
+     */
+    identifier: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * RegistrationStatusResponse
+ */
+export type RegistrationStatusResponse = {
+    /**
+     * Open
+     */
+    open: boolean;
+};
+
+/**
  * SystemStatus
  */
 export type SystemStatus = {
@@ -17,6 +89,81 @@ export type SystemStatus = {
      */
     status: 'ok';
 };
+
+/**
+ * ValidationProblem
+ *
+ * A 422 problem listing the invalid fields.
+ */
+export type ValidationProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Errors
+     */
+    errors: Array<FieldError>;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: string;
+};
+
+export type RegisterAccountData = {
+    body: RegisterAccountRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/register';
+};
+
+export type RegisterAccountErrors = {
+    /**
+     * An account already exists
+     */
+    409: ProblemDetails;
+    /**
+     * Invalid identifier or password
+     */
+    422: ValidationProblem;
+};
+
+export type RegisterAccountError = RegisterAccountErrors[keyof RegisterAccountErrors];
+
+export type RegisterAccountResponses = {
+    /**
+     * Successful Response
+     */
+    201: unknown;
+};
+
+export type GetRegistrationStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/registration';
+};
+
+export type GetRegistrationStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: RegistrationStatusResponse;
+};
+
+export type GetRegistrationStatusResponse = GetRegistrationStatusResponses[keyof GetRegistrationStatusResponses];
 
 export type GetSystemStatusData = {
     body?: never;

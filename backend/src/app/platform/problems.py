@@ -9,10 +9,57 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 MEDIA_TYPE = "application/problem+json"
 log = structlog.get_logger("errors")
+
+
+class ProblemDetails(BaseModel):
+    """RFC 9457 problem details, as every error response carries them (OpenAPI schema)."""
+
+    type: str
+    title: str
+    status: int
+    detail: str
+    instance: str
+
+
+class FieldError(BaseModel):
+    """One invalid input: `loc` is the path (e.g. ["body", "password"]), `msg` is user-facing."""
+
+    loc: list[str | int]
+    msg: str
+    type: str
+
+
+class ValidationProblem(ProblemDetails):
+    """A 422 problem listing the invalid fields."""
+
+    errors: list[FieldError]
+
+
+class ProblemError(Exception):
+    """Raise from an inbound adapter to answer with a problem-details response.
+
+    Raising (instead of returning a response) lets the request's transaction roll back.
+    """
+
+    def __init__(self, status: int, detail: str, **extensions: Any) -> None:
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+        self.extensions = extensions
+
+
+def validation_problem(field: str, msg: str, kind: str) -> ProblemError:
+    """A 422 for one request-body field, shaped like the framework's validation problems."""
+    return ProblemError(
+        422,
+        "Request validation failed.",
+        errors=[{"loc": ["body", field], "msg": msg, "type": kind}],
+    )
 
 
 def problem(
@@ -39,6 +86,10 @@ def register_problem_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def http_exc(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         return problem(request, exc.status_code, str(exc.detail), headers=exc.headers)
+
+    @app.exception_handler(ProblemError)
+    async def problem_exc(request: Request, exc: ProblemError) -> JSONResponse:
+        return problem(request, exc.status, exc.detail, **exc.extensions)
 
     @app.exception_handler(RequestValidationError)
     async def validation_exc(request: Request, exc: RequestValidationError) -> JSONResponse:

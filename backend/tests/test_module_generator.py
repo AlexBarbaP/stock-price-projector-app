@@ -31,8 +31,11 @@ def test_all_seven_modules_in_fixed_order():
 
 @pytest.mark.parametrize("name", EXPECTED)
 def test_committed_module_matches_generator_output(name: str, tmp_path: Path):
+    """Every template file is committed unchanged; modules may add their own files beside them."""
     generate_module(name, tmp_path)
-    assert tree(tmp_path / name) == tree(APP_DIR / name)
+    generated = tree(tmp_path / name)
+    committed = tree(APP_DIR / name)
+    assert {path: committed.get(path) for path in generated} == generated
 
 
 def test_layout_is_hexagonal_with_migrations(tmp_path: Path):
