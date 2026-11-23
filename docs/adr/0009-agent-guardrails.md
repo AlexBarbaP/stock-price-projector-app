@@ -86,3 +86,10 @@ The 00c allowance "the orchestrator may create branches and worktrees until 00d'
 - **More ways of running a make-only script are denied:** `uv run <script>`, `uvx <script>`, and a python interpreter or shell reading code from stdin while the command names one of the scripts (`python3 - < f`, `python3 < f`, `cat f | python3`, `bash < f`, `python3 <<< "$(cat f)"`). A heredoc fed to python is data and stays allowed.
 - **Known limit:** a script copied or renamed and then run (`cp scripts/merge_queue.py q.py && python3 q.py`) is not recognised; the guard knows only the three basenames. So the queue itself no longer trusts its environment: it takes no gate or codegen command from variables (`QUEUE_GATE_CMD`/`QUEUE_CODEGEN_CMD` are gone) and runs `main`'s committed `scripts/check.sh` against the task worktree, never the branch's copy ([ADR 0012](0012-merge-queue-steps-and-failure-handling.md)). A rogue copy can still skip the gate, but only by running code the guard would deny by name, and it cannot weaken the gate that the real queue runs.
 - **`.gitattributes` is edit-denied** too: it sets `merge=union` on the ADR index, which the queue relies on.
+
+## Update 2026-11-23: agents can run `make gate`
+
+The owner's git-ignored `.claude/settings.local.json` lists `make gate` under `sandbox.excludedCommands`, so an agent session can run the full gate. Docker image pulls and Chromium need to leave the sandbox.
+
+- **Bare command only.** The exclusion matches only the bare command. Run exactly `make gate`: no `cd ... &&`, no redirection, no wrapper. Compound forms stay sandboxed and fail (x509 OSStatus -26276 on the registry, Chromium MachPort permission denied).
+- **One run at a time.** Two `make gate` runs in one checkout share `.gate/` and the `projector-gate` Compose project, and corrupt each other.
