@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 
 /** D02 "Settings saved" toast: announced politely, dismissed by the owner. */
-export function SavedToast({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SettingsSaved({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (!open) return null;
   return (
     <div

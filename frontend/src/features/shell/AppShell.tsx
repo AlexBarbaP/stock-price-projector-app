@@ -3,7 +3,7 @@ import { Link, Outlet } from "@tanstack/react-router";
 import { getSessionOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Badge } from "@/components/ui/badge";
 import { LogOutButton } from "@/features/auth/LogOutButton";
-import { navItems } from "./navItems";
+import { navItems } from "./nav";
 
 const focusRing =
   "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
@@ -24,12 +24,12 @@ export function AppShell() {
                 <li key={item.id}>
                   <Link
                     to={item.to}
-                    activeOptions={{ exact: true }}
+                    activeOptions={{ exact: true, includeSearch: false }}
                     className={`flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted ${focusRing}`}
                     activeProps={{ className: "bg-secondary text-secondary-foreground" }}
                   >
                     {item.label}
-                    {item.status === "soon" && <Badge variant="outline">Coming soon</Badge>}
+                    {item.status === "coming-soon" && <Badge variant="outline">Coming soon</Badge>}
                   </Link>
                 </li>
               ))}

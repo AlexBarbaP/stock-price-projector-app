@@ -80,6 +80,17 @@ describe("navigation", () => {
     expect(await screen.findByText("owner@example.com")).toBeVisible();
   });
 
+  it("keeps Settings active when a section is selected", async () => {
+    stubApi({});
+    renderAt("/settings?section=account");
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
   it.each([
     ["/wallet", "Wallet"],
     ["/withdrawal-plan", "Withdrawal plan"],

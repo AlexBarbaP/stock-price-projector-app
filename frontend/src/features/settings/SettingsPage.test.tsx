@@ -4,7 +4,7 @@ import { useState } from "react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
-import { SavedToast } from "./SavedToast";
+import { SettingsSaved } from "./SettingsSaved";
 import { settingsSections } from "./sections";
 
 const json = (body: unknown) =>
@@ -81,10 +81,10 @@ describe("Settings", () => {
   });
 });
 
-describe("SavedToast", () => {
+describe("SettingsSaved", () => {
   function Harness() {
     const [open, setOpen] = useState(true);
-    return <SavedToast open={open} onClose={() => setOpen(false)} />;
+    return <SettingsSaved open={open} onClose={() => setOpen(false)} />;
   }
 
   it("announces the save and can be dismissed", () => {
