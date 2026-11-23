@@ -20,6 +20,12 @@ flowchart LR
     marketdata -- "PriceUpdateFailed / ProviderUnavailable" --> notifications
     valuation -- "ValuationLabelChanged" --> notifications
     withdrawal -- "PlanRecalculated / PlanMonthStarted" --> notifications
+    identity -. "EventDeadLettered" .-> notifications
+    marketdata -. "EventDeadLettered" .-> notifications
+    portfolio -. "EventDeadLettered" .-> notifications
+    taxation -. "EventDeadLettered" .-> notifications
+    valuation -. "EventDeadLettered" .-> notifications
+    withdrawal -. "EventDeadLettered" .-> notifications
 ```
 
 ## Contexts
@@ -39,6 +45,7 @@ flowchart LR
 - **Portfolio to Taxation:** Taxation keeps its own projection of holdings built from Portfolio's transaction events; it never reads the `portfolio` schema.
 - **Market Data to Valuation to Withdrawal:** the daily job calls Market Data; the follow-on recalculation of scores and plans runs through events.
 - **Everything to Notifications:** Notifications subscribes; other modules raise a notification by publishing an event.
+- **Every module to Notifications via `EventDeadLettered`:** when any module's handler fails five times, the dispatcher publishes `events.EventDeadLettered` to that publisher's outbox. `notifications` subscribes to it and raises an `error` Notification naming the publisher module and the event type, with the 8-hex short form of the event ID as reference and no link. `RaiseNotification` is idempotent per source event. `notifications` also subscribes to its own outbox, which is safe because a dead `EventDeadLettered` does not loop. The edge is drawn dotted in the diagram.
 - **Synchronous reads (published interfaces):** Valuation and Portfolio read prices from Market Data; Withdrawal reads holdings from Portfolio and labels and targets from Valuation, and records a sale through Portfolio's published command.
 - **Event tables per module:** each publishing or subscribing module owns its `outbox`, `outbox_delivery` and `inbox` tables in its own schema (ADR 0005). A module gets them by calling `create_event_tables(schema)` (from `app.platform.events.migration`) in its own Alembic revision, and `drop_event_tables` on downgrade; the module template is unchanged. `notifications` has them from revision `0002`. A module that publishes without these tables fails at its first publish. See ADR 0022.
 - **Event delivery:** one in-process dispatcher reads each publisher's outbox and delivers to subscribers' handlers at least once, with an inbox in the subscriber's schema for idempotency. A handler that fails five times is a Dead letter and the publisher's outbox gains `events.EventDeadLettered`. A module is read by the dispatcher once it is listed in `collected_event_publishers()` and its subscriptions in `collected_event_subscriptions()` (`app_factory`). See ADR 0022.
