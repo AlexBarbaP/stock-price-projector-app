@@ -20,12 +20,12 @@ flowchart LR
     marketdata -- "PriceUpdateFailed / ProviderUnavailable" --> notifications
     valuation -- "ValuationLabelChanged" --> notifications
     withdrawal -- "PlanRecalculated / PlanMonthStarted" --> notifications
-    identity -. "EventDeadLettered" .-> notifications
     marketdata -. "EventDeadLettered" .-> notifications
     portfolio -. "EventDeadLettered" .-> notifications
     taxation -. "EventDeadLettered" .-> notifications
     valuation -. "EventDeadLettered" .-> notifications
     withdrawal -. "EventDeadLettered" .-> notifications
+    notifications -. "EventDeadLettered (own outbox)" .-> notifications
 ```
 
 ## Contexts

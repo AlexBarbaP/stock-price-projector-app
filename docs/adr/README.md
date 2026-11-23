@@ -26,3 +26,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0020](0020-endpoints-are-protected-by-default.md) | Endpoints are protected by default | accepted |
 | [0021](0021-registries-extend-shell-dashboard-settings.md) | Registries extend the navigation, Dashboard and Settings | accepted |
 | [0022](0022-transactional-outbox-for-domain-events.md) | Transactional outbox for domain events | accepted |
+| [0023](0023-redact-exception-values-in-logs.md) | Redact exception values in logs | accepted |
