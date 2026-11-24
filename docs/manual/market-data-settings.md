@@ -1,6 +1,16 @@
 # Market data settings
 
-Two options control how the app fetches prices. They are kept in the API only for now; a settings screen comes later (spec 03). Every call needs a logged-in session.
+Two options control how the app fetches prices. You change them in the app (below) or through the API. Every call needs a logged-in session.
+
+## Change them in the app
+
+1. Open **Settings** and choose **Market data**.
+2. Edit **Minimum quote refresh interval (minutes)** (1 to 1440) and **Daily job time (Europe/Amsterdam)** (`HH:MM`).
+3. Select **Save**. A "Settings saved" message appears at the bottom right; close it with its x button.
+
+If the API rejects a value, the message shows under that field and nothing is saved. Fix the value and save again. The job time has no effect until the daily job is scheduled (see below).
+
+## API
 
 - `GET /api/v1/settings/market-data` shows them.
 - `PUT /api/v1/settings/market-data` replaces both. Send the whole body:

@@ -36,4 +36,4 @@ At the foot of the Dashboard a small line shows the **system status**: whether t
 
 Settings has a list of sections on the left and the selected section on the right. The address records the choice (`/settings?section=account`), so a reload or a bookmark returns to the same section; an unknown section opens the first one. If no section exists, the page shows "No settings yet."
 
-For now there is one section, **Account**. It holds the **Change password** form (see [Change your password](change-password.md)); other account settings are not built yet. When a setting is saved, a "Settings saved" message appears at the bottom right; close it with its x button.
+There are two sections, **Account** and **Market data**. **Account** holds the **Change password** form (see [Change your password](change-password.md)); other account settings are not built yet. **Market data** holds the quote refresh interval and the daily job time (see [Market data settings](market-data-settings.md)). When a setting is saved, a "Settings saved" message appears at the bottom right; close it with its x button.
