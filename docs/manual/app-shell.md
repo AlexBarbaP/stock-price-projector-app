@@ -6,7 +6,7 @@ After you log in you see the **app shell**: a menu on the left and the page on t
 
 The menu lists six items: **Dashboard**, **Wallet**, **Withdrawal plan**, **Import**, **Notifications** and **Settings**. The page you are on is highlighted. Settings stays highlighted while you move between its sections.
 
-- Wallet, Withdrawal plan and Import are not built yet. They carry a **Coming soon** badge, and opening one shows a page that says "This screen is coming soon." Each item loses its badge when its screen arrives. [Notifications](notifications.md) is built and has no badge.
+- Wallet, Withdrawal plan and Import are not built yet. They carry a **Coming soon** badge, and opening one shows a page that says "This screen is coming soon." Each item loses its badge when its screen arrives. [Notifications](notifications.md) is built and has no "Coming soon" badge. Instead it can show an **unread badge**: a small round number with the count of unread notifications. It is hidden at 0, reads "99+" above 99, refreshes when you return to the browser window and every 60 seconds, and updates at once after you mark notifications read.
 - Below the menu you see the e-mail or username you are logged in with, and the **Log out** button.
 
 ## Logging out
@@ -17,7 +17,12 @@ The menu lists six items: **Dashboard**, **Wallet**, **Withdrawal plan**, **Impo
 
 The Dashboard is the page you land on after login. It is a grid of tiles, one per feature (for example the portfolio value, or the next withdrawal). A tile that is still loading shows a grey placeholder.
 
-No tiles exist yet, so for now the Dashboard shows a first-run message, "Nothing to show yet", with links to **Import** (your transactions from DEGIRO or IBKR) and **Settings** (your yearly target). The message shows when no tile is registered, or when every tile reports that it has no data yet. Registering a tile does not hide it by itself. Each tile receives an `onHasData(hasData)` callback and calls it from an effect, with `true` once it shows real user data (for example, an unread badge reports `false` at 0 unread). A tile that has not reported yet counts as having data, so the message appears only after the tiles have reported. As soon as one tile reports data, the message goes away.
+One tile exists so far, **Unread notifications**:
+
+- It shows the number of unread notifications (for example "3 unread"), the titles of the latest three unread ones, and an **All notifications** link to the [Notifications](notifications.md) screen. A title is a link to the related screen when the notification has one, plain text otherwise.
+- At 0 unread it says "No unread notifications".
+
+The first-run message, "Nothing to show yet", with links to **Import** (your transactions from DEGIRO or IBKR) and **Settings** (your yearly target), shows when no tile is registered, or when every tile reports that it has no data yet. Registering a tile does not hide it by itself. Each tile receives an `onHasData(hasData)` callback and calls it from an effect, with `true` once it shows real user data (the unread tile reports `false` at 0 unread). A tile that has not reported yet counts as having data, so the message appears only after the tiles have reported. As soon as one tile reports data, the message goes away. So with 0 unread, you see the tile saying "No unread notifications" and the first-run message together.
 
 To add a tile, push `{id, order, title, component}` onto `dashboardTiles` and have the component call `onHasData` as described above.
 

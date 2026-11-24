@@ -23,6 +23,11 @@ Notifications are listed newest first. Each one shows:
 - **Mark as read** marks one notification read. The list and the Unread count update at once. Marking one already read changes nothing. Under Unread, the notification leaves the list.
 - **Mark all as read** (top right) marks every unread notification read, including ones on pages you have not loaded. It is disabled when there is nothing unread.
 
+## Unread badge and Dashboard tile
+
+- The **Notifications** menu item shows a badge with the unread count. It is hidden at 0 and reads "99+" above 99. It refreshes when you return to the window and every 60 seconds, and updates at once after Mark as read or Mark all as read.
+- The Dashboard has an **Unread notifications** tile: the count, the latest three unread (linked to their screens when they have one) and an **All notifications** link. See [App shell](app-shell.md).
+
 ## Empty and loading states
 
 - While the list loads you see grey placeholder rows.
