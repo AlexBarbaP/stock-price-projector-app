@@ -21,5 +21,9 @@ A spec pushes an entry from its own feature folder; the pages never import a fea
 
 - Later specs add a screen, tile or section by adding one entry and one component; the shell, Dashboard and Settings code stays untouched.
 - The tile contract has no "has data" signal. The Dashboard shows its first-run state only while the registry is empty, so the first spec to register a tile hides it even without data. Extend the contract (for example an optional `hasData` hook) before then.
-- `NavItem["to"]` is a literal union kept next to the route tree, so a new screen is edited in both places.
+- `NavItem["to"]` is a literal union (`AppPath`, see the Update note below), so a new screen is edited in both places.
 - Registries are frontend-only presentation lists and hold no business logic.
+
+## Update 2026-11-24: nav-path union moved to `features/shell/paths.ts` (spec 01, ticket 10)
+
+The literal union of the shell's own pages is no longer kept next to the route tree. It is the `AppPath` type in `frontend/src/features/shell/paths.ts`, with `PlaceholderPath` (`AppPath` without `/` and `/settings`) for the coming-soon routes. `NavItem["to"]` in `nav.ts` and `placeholderRoute` in `router.tsx` both import from it, so the nav registry and the router share one definition. A new screen still needs its path added there and its route added in `router.tsx`.

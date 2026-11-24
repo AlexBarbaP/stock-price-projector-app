@@ -6,7 +6,7 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | --- | --- |
 | `identity` module (`app/identity`), Register screen (`src/features/auth`) | [register-account](register-account.md) |
 | Login screen (`src/features/auth`) | TBD by spec 01 (ticket 02) |
-| `src/features/shell` (`AppShell`, `PageHeader`, `PlaceholderPage`, `nav.ts`), log-out button | [app-shell](app-shell.md): "The menu", "Logging out". To add a nav item or flip one to `ready`: edit `navItems` in `nav.ts` and add the route in `src/router.tsx`; coming-soon items share `PlaceholderPage` |
+| `src/features/shell` (`AppShell`, `PageHeader`, `PlaceholderPage`, `nav.ts`, `paths.ts`), log-out button | [app-shell](app-shell.md): "The menu", "Logging out". To add a nav item or flip one to `ready`: add the path to `AppPath` in `paths.ts`, edit `navItems` in `nav.ts` and add the route in `src/router.tsx`; coming-soon items share `PlaceholderPage` |
 | `src/features/dashboard` (`DashboardPage`, `tiles.ts`), system status at its foot | [app-shell](app-shell.md): "Dashboard". To add a tile: push `{id, order, title, component}` onto `dashboardTiles` (the component may suspend); spec 06 and 12 extend the page. The first-run state shows only while the registry is empty |
 | `src/features/settings` (`SettingsPage`, `sections.ts`, `SettingsSaved`), `src/components/FormField.tsx` (shared form field, moved from `features/auth`) | [app-shell](app-shell.md): "Settings". To add a section: push `{id, title, order, component}` onto `settingsSections`; it opens at `?section=<id>`. Use `FormField` and `SettingsSaved` for forms. See [ADR 0021](../adr/0021-registries-extend-shell-dashboard-settings.md) |
 | `notifications` module, Notifications screen | TBD by spec 02 |

@@ -16,6 +16,8 @@ Every login starts a new session. A session you already had in that browser is e
 
 The app logs you out after **30 minutes without activity**. Each time you use the app the clock starts again, so you are not logged out while you work. Closing the tab does not log you out; the session stays valid until the 30 minutes pass or you log out.
 
+The app re-checks your session with the server when you move to another page, at most every 30 seconds. Only a refusal with HTTP status 401 counts as an expiry; a server error does not log you out.
+
 When the session has expired, the next thing you do sends you to the Login screen with the message "Your session expired. Log in again to continue." After you log in you return to the page you were on.
 
 ## Every page needs a session
