@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addSymbol, changePassword, deleteTransaction, editTransaction, getMarketDataSettings, getRegistrationStatus, getSession, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, updateMarketDataSettings } from '../sdk.gen';
-import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse } from '../types.gen';
+import { addSymbol, changePassword, getHolding, getMarketDataSettings, getRegistrationStatus, getSession, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, listHoldings, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, updateMarketDataSettings } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse } from '../types.gen';
 
 /**
  * Log In
@@ -147,6 +147,46 @@ export const getSessionOptions = (options?: Options<GetSessionData>) => queryOpt
         return data;
     },
     queryKey: getSessionQueryKey(options)
+});
+
+export const listHoldingsQueryKey = (options?: Options<ListHoldingsData>) => createQueryKey('listHoldings', options);
+
+/**
+ * List Holdings
+ *
+ * Every Holding and the portfolio totals at the Latest prices, with data age.
+ */
+export const listHoldingsOptions = (options?: Options<ListHoldingsData>) => queryOptions<ListHoldingsResponse, ListHoldingsError, ListHoldingsResponse, ReturnType<typeof listHoldingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listHoldings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listHoldingsQueryKey(options)
+});
+
+export const getHoldingQueryKey = (options: Options<GetHoldingData>) => createQueryKey('getHolding', options);
+
+/**
+ * Get Holding
+ *
+ * One Symbol's Holding at its Latest price, with data age.
+ */
+export const getHoldingOptions = (options: Options<GetHoldingData>) => queryOptions<GetHoldingResponse, GetHoldingError, GetHoldingResponse, ReturnType<typeof getHoldingQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getHolding({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getHoldingQueryKey(options)
 });
 
 export const listNotificationsQueryKey = (options?: Options<ListNotificationsData>) => createQueryKey('listNotifications', options);
@@ -590,45 +630,6 @@ export const recordTransactionMutation = (options?: Partial<Options<RecordTransa
     const mutationOptions: UseMutationOptions<RecordTransactionResponse, RecordTransactionError, Options<RecordTransactionData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await recordTransaction({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
-/**
- * Delete Transaction
- *
- * Delete a Transaction; refused if a later sell needs its shares.
- */
-export const deleteTransactionMutation = (options?: Partial<Options<DeleteTransactionData>>): UseMutationOptions<DeleteTransactionResponse, DeleteTransactionError, Options<DeleteTransactionData>> => {
-    const mutationOptions: UseMutationOptions<DeleteTransactionResponse, DeleteTransactionError, Options<DeleteTransactionData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await deleteTransaction({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
-/**
- * Edit Transaction
- *
- * Change a Transaction's date, quantity, price, fees or amount. Its type and Symbol are
- * fixed: delete it and add another instead.
- */
-export const editTransactionMutation = (options?: Partial<Options<EditTransactionData>>): UseMutationOptions<EditTransactionResponse, EditTransactionError, Options<EditTransactionData>> => {
-    const mutationOptions: UseMutationOptions<EditTransactionResponse, EditTransactionError, Options<EditTransactionData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await editTransaction({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

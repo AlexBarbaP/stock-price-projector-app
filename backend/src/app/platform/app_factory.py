@@ -28,6 +28,7 @@ from app.platform.problems import ProblemDetails, register_problem_handlers
 from app.platform.settings import Settings, load_settings
 from app.platform.system import health_router, system_router
 from app.platform.tokens import SecretsTokenGenerator
+from app.portfolio.adapters.inbound.holdings_http import router as holdings_router
 from app.portfolio.adapters.inbound.http import router as portfolio_router
 from app.ports.events import Subscription
 from app.shared_kernel.clock import Clock
@@ -136,6 +137,7 @@ def create_app(
             marketdata_router,
             marketdata_settings_router,
             portfolio_router,
+            holdings_router,
         )
     )
     app.add_middleware(CorrelationIdMiddleware)

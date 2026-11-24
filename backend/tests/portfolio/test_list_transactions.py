@@ -34,6 +34,12 @@ class FixedReader:
     ) -> list[TransactionRow]:
         return self._rows[:limit]
 
+    async def all_ledger_rows(self) -> list[TransactionRow]:
+        raise NotImplementedError
+
+    async def ledger_rows(self, symbol_id: SymbolId) -> list[TransactionRow]:
+        raise NotImplementedError
+
 
 def _row(n: int, symbol_id: SymbolId | None) -> TransactionRow:
     return TransactionRow(

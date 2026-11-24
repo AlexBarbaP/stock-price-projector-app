@@ -200,6 +200,132 @@ export type HttpValidationError = {
 };
 
 /**
+ * HoldingResponse
+ *
+ * One Symbol's Holding. Shares 6 dp; average cost and price 4 dp; money 2 dp; the
+ * percentage 2 dp. Fees are outside the cost basis and the gains (gains are before fees).
+ * Without a price yet, the value, unrealized gain, price, its as-of and data age are null.
+ */
+export type HoldingResponse = {
+    /**
+     * Average Cost
+     */
+    average_cost: string;
+    /**
+     * Cost Basis
+     */
+    cost_basis: string;
+    /**
+     * Current Value
+     */
+    current_value: string | null;
+    /**
+     * Data Age Seconds
+     */
+    data_age_seconds: number | null;
+    /**
+     * Dividends
+     */
+    dividends: string;
+    /**
+     * Fees Paid
+     */
+    fees_paid: string;
+    /**
+     * Isin
+     */
+    isin: string | null;
+    /**
+     * Name
+     */
+    name: string | null;
+    /**
+     * Price
+     */
+    price: string | null;
+    /**
+     * Price As Of
+     */
+    price_as_of: string | null;
+    /**
+     * Realized Gain
+     */
+    realized_gain: string;
+    /**
+     * Shares
+     */
+    shares: string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Unrealized Gain
+     */
+    unrealized_gain: string | null;
+    /**
+     * Unrealized Gain Pct
+     */
+    unrealized_gain_pct: string | null;
+};
+
+/**
+ * HoldingsResponse
+ */
+export type HoldingsResponse = {
+    /**
+     * Incomplete
+     */
+    incomplete: boolean;
+    /**
+     * Prices As Of
+     */
+    prices_as_of: string | null;
+    /**
+     * Rows
+     */
+    rows: Array<HoldingResponse>;
+    totals: HoldingsTotalsResponse;
+};
+
+/**
+ * HoldingsTotalsResponse
+ *
+ * Sums over every Holding, rounded once. Current value and unrealized gain cover the
+ * Holdings that have a value; fees paid include fees without a Symbol.
+ */
+export type HoldingsTotalsResponse = {
+    /**
+     * Cost Basis
+     */
+    cost_basis: string;
+    /**
+     * Current Value
+     */
+    current_value: string;
+    /**
+     * Dividends
+     */
+    dividends: string;
+    /**
+     * Fees Paid
+     */
+    fees_paid: string;
+    /**
+     * Realized Gain
+     */
+    realized_gain: string;
+    /**
+     * Unrealized Gain
+     */
+    unrealized_gain: string;
+    /**
+     * Unrealized Gain Pct
+     */
+    unrealized_gain_pct: string | null;
+};
+
+/**
  * LatestPriceView
  *
  * The newer of the stored quote and the last adjusted close, with its age.
@@ -913,6 +1039,69 @@ export type GetSessionResponses = {
 };
 
 export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type ListHoldingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/holdings';
+};
+
+export type ListHoldingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type ListHoldingsError = ListHoldingsErrors[keyof ListHoldingsErrors];
+
+export type ListHoldingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: HoldingsResponse;
+};
+
+export type ListHoldingsResponse = ListHoldingsResponses[keyof ListHoldingsResponses];
+
+export type GetHoldingData = {
+    body?: never;
+    path: {
+        /**
+         * Symbol Id
+         */
+        symbol_id: string;
+    };
+    query?: never;
+    url: '/api/v1/holdings/{symbol_id}';
+};
+
+export type GetHoldingErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No Transaction references the Symbol
+     */
+    404: ProblemDetails;
+    /**
+     * Malformed Symbol ID
+     */
+    422: ValidationProblem;
+};
+
+export type GetHoldingError = GetHoldingErrors[keyof GetHoldingErrors];
+
+export type GetHoldingResponses = {
+    /**
+     * Successful Response
+     */
+    200: HoldingResponse;
+};
+
+export type GetHoldingResponse = GetHoldingResponses[keyof GetHoldingResponses];
 
 export type ListNotificationsData = {
     body?: never;

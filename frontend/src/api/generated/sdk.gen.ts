@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, EditTransactionData, EditTransactionErrors, EditTransactionResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
+import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, GetHoldingData, GetHoldingErrors, GetHoldingResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -74,6 +74,20 @@ export const getRegistrationStatus = <ThrowOnError extends boolean = false>(opti
  * The identifier of the logged-in account (`require_session` has touched the session).
  */
 export const getSession = <ThrowOnError extends boolean = false>(options?: Options<GetSessionData, ThrowOnError>): RequestResult<GetSessionResponses, GetSessionErrors, ThrowOnError> => (options?.client ?? client).get<GetSessionResponses, GetSessionErrors, ThrowOnError>({ url: '/api/v1/auth/session', ...options });
+
+/**
+ * List Holdings
+ *
+ * Every Holding and the portfolio totals at the Latest prices, with data age.
+ */
+export const listHoldings = <ThrowOnError extends boolean = false>(options?: Options<ListHoldingsData, ThrowOnError>): RequestResult<ListHoldingsResponses, ListHoldingsErrors, ThrowOnError> => (options?.client ?? client).get<ListHoldingsResponses, ListHoldingsErrors, ThrowOnError>({ url: '/api/v1/holdings', ...options });
+
+/**
+ * Get Holding
+ *
+ * One Symbol's Holding at its Latest price, with data age.
+ */
+export const getHolding = <ThrowOnError extends boolean = false>(options: Options<GetHoldingData, ThrowOnError>): RequestResult<GetHoldingResponses, GetHoldingErrors, ThrowOnError> => (options.client ?? client).get<GetHoldingResponses, GetHoldingErrors, ThrowOnError>({ url: '/api/v1/holdings/{symbol_id}', ...options });
 
 /**
  * List Notifications
@@ -202,28 +216,6 @@ export const listTransactions = <ThrowOnError extends boolean = false>(options?:
  */
 export const recordTransaction = <ThrowOnError extends boolean = false>(options: Options<RecordTransactionData, ThrowOnError>): RequestResult<RecordTransactionResponses, RecordTransactionErrors, ThrowOnError> => (options.client ?? client).post<RecordTransactionResponses, RecordTransactionErrors, ThrowOnError>({
     url: '/api/v1/transactions',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Delete Transaction
- *
- * Delete a Transaction; refused if a later sell needs its shares.
- */
-export const deleteTransaction = <ThrowOnError extends boolean = false>(options: Options<DeleteTransactionData, ThrowOnError>): RequestResult<DeleteTransactionResponses, DeleteTransactionErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTransactionResponses, DeleteTransactionErrors, ThrowOnError>({ url: '/api/v1/transactions/{transaction_id}', ...options });
-
-/**
- * Edit Transaction
- *
- * Change a Transaction's date, quantity, price, fees or amount. Its type and Symbol are
- * fixed: delete it and add another instead.
- */
-export const editTransaction = <ThrowOnError extends boolean = false>(options: Options<EditTransactionData, ThrowOnError>): RequestResult<EditTransactionResponses, EditTransactionErrors, ThrowOnError> => (options.client ?? client).put<EditTransactionResponses, EditTransactionErrors, ThrowOnError>({
-    url: '/api/v1/transactions/{transaction_id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

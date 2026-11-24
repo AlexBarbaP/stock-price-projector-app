@@ -1,11 +1,13 @@
 """Result types of the portfolio queries."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
 from app.portfolio.domain.transaction import TransactionSource, TransactionType
+from app.portfolio.domain.valuation import HoldingsTotals
 from app.shared_kernel.symbol_id import SymbolId
 
 
@@ -42,3 +44,37 @@ class TransactionFilters:
 class TransactionPage:
     items: list[TransactionRow]
     next_cursor: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class HoldingRow:
+    """One Symbol's Holding at its Latest price, rounded for showing (ADR 0004): shares 6 dp,
+    average cost and price 4 dp, money 2 dp, percentage 2 dp. Without a price the current
+    value, unrealized gain, price, its as-of and data age are `None`. `name` and `isin` are
+    `None` only if marketdata no longer knows the Symbol."""
+
+    symbol_id: SymbolId
+    name: str | None
+    isin: str | None
+    shares: Decimal
+    average_cost: Decimal
+    cost_basis: Decimal
+    current_value: Decimal | None
+    unrealized_gain: Decimal | None
+    unrealized_gain_pct: Decimal | None
+    realized_gain: Decimal
+    dividends: Decimal
+    fees_paid: Decimal
+    price: Decimal | None
+    price_as_of: datetime | None
+    data_age: timedelta | None
+
+
+@dataclass(frozen=True, slots=True)
+class HoldingsView:
+    rows: Sequence[HoldingRow]
+    totals: HoldingsTotals
+    prices_as_of: datetime | None
+    """The oldest price as-of among the held Symbols."""
+    incomplete: bool
+    """True when a held Symbol has no price yet, so the totals miss its value."""

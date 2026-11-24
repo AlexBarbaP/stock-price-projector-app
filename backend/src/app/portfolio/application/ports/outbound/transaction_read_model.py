@@ -5,6 +5,7 @@ from typing import Protocol
 from uuid import UUID
 
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
+from app.shared_kernel.symbol_id import SymbolId
 
 
 class TransactionReadModel(Protocol):
@@ -13,4 +14,12 @@ class TransactionReadModel(Protocol):
     ) -> list[TransactionRow]:
         """Newest first by (trade date, ID); only rows strictly after `after` in that order.
         One query. `symbol_name` and `ticker` come back `None`: the caller fills them."""
+        ...
+
+    async def all_ledger_rows(self) -> list[TransactionRow]:
+        """Every Transaction of every ledger, in recording order, in one query (for holdings)."""
+        ...
+
+    async def ledger_rows(self, symbol_id: SymbolId) -> list[TransactionRow]:
+        """One Symbol ledger's Transactions, in recording order, in one query."""
         ...

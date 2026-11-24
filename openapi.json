@@ -353,6 +353,237 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HoldingResponse": {
+        "description": "One Symbol's Holding. Shares 6 dp; average cost and price 4 dp; money 2 dp; the\npercentage 2 dp. Fees are outside the cost basis and the gains (gains are before fees).\nWithout a price yet, the value, unrealized gain, price, its as-of and data age are null.",
+        "properties": {
+          "average_cost": {
+            "title": "Average Cost",
+            "type": "string"
+          },
+          "cost_basis": {
+            "title": "Cost Basis",
+            "type": "string"
+          },
+          "current_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Value"
+          },
+          "data_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Age Seconds"
+          },
+          "dividends": {
+            "title": "Dividends",
+            "type": "string"
+          },
+          "fees_paid": {
+            "title": "Fees Paid",
+            "type": "string"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price As Of"
+          },
+          "realized_gain": {
+            "title": "Realized Gain",
+            "type": "string"
+          },
+          "shares": {
+            "title": "Shares",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "unrealized_gain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Gain"
+          },
+          "unrealized_gain_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Gain Pct"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "name",
+          "isin",
+          "shares",
+          "average_cost",
+          "cost_basis",
+          "current_value",
+          "unrealized_gain",
+          "unrealized_gain_pct",
+          "realized_gain",
+          "dividends",
+          "fees_paid",
+          "price",
+          "price_as_of",
+          "data_age_seconds"
+        ],
+        "title": "HoldingResponse",
+        "type": "object"
+      },
+      "HoldingsResponse": {
+        "properties": {
+          "incomplete": {
+            "title": "Incomplete",
+            "type": "boolean"
+          },
+          "prices_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prices As Of"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/HoldingResponse"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/HoldingsTotalsResponse"
+          }
+        },
+        "required": [
+          "rows",
+          "totals",
+          "prices_as_of",
+          "incomplete"
+        ],
+        "title": "HoldingsResponse",
+        "type": "object"
+      },
+      "HoldingsTotalsResponse": {
+        "description": "Sums over every Holding, rounded once. Current value and unrealized gain cover the\nHoldings that have a value; fees paid include fees without a Symbol.",
+        "properties": {
+          "cost_basis": {
+            "title": "Cost Basis",
+            "type": "string"
+          },
+          "current_value": {
+            "title": "Current Value",
+            "type": "string"
+          },
+          "dividends": {
+            "title": "Dividends",
+            "type": "string"
+          },
+          "fees_paid": {
+            "title": "Fees Paid",
+            "type": "string"
+          },
+          "realized_gain": {
+            "title": "Realized Gain",
+            "type": "string"
+          },
+          "unrealized_gain": {
+            "title": "Unrealized Gain",
+            "type": "string"
+          },
+          "unrealized_gain_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Gain Pct"
+          }
+        },
+        "required": [
+          "cost_basis",
+          "current_value",
+          "unrealized_gain",
+          "unrealized_gain_pct",
+          "realized_gain",
+          "dividends",
+          "fees_paid"
+        ],
+        "title": "HoldingsTotalsResponse",
+        "type": "object"
+      },
       "LatestPriceView": {
         "description": "The newer of the stored quote and the last adjusted close, with its age.",
         "properties": {
@@ -1521,6 +1752,102 @@
         "summary": "Get Session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/holdings": {
+      "get": {
+        "description": "Every Holding and the portfolio totals at the Latest prices, with data age.",
+        "operationId": "listHoldings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "List Holdings",
+        "tags": [
+          "holdings"
+        ]
+      }
+    },
+    "/api/v1/holdings/{symbol_id}": {
+      "get": {
+        "description": "One Symbol's Holding at its Latest price, with data age.",
+        "operationId": "getHolding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Symbol Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoldingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No Transaction references the Symbol"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Malformed Symbol ID"
+          }
+        },
+        "summary": "Get Holding",
+        "tags": [
+          "holdings"
         ]
       }
     },

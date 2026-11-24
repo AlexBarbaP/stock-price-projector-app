@@ -1,0 +1,124 @@
+"""Queries: every Holding with totals, or one Symbol's Holding, at the Latest prices.
+
+The ledger rows come from the read model in one query and are replayed by the pure domain
+(no repository on the query side); prices and names come in one batch call each.
+"""
+
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
+
+from app.marketdata.application.api import LatestPrice as MarketPrice
+from app.marketdata.application.api import SymbolSummary
+from app.portfolio.application.errors import HoldingNotFoundError
+from app.portfolio.application.ports.outbound.latest_prices import LatestPrices
+from app.portfolio.application.ports.outbound.symbol_catalog import SymbolCatalog
+from app.portfolio.application.ports.outbound.transaction_read_model import TransactionReadModel
+from app.portfolio.application.queries.views import HoldingRow, HoldingsView, TransactionRow
+from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
+from app.portfolio.domain.transaction import EUR, Transaction
+from app.portfolio.domain.valuation import HoldingValuation, LatestPrice, ValuedHolding
+from app.shared_kernel.money import Money
+from app.shared_kernel.symbol_id import SymbolId
+
+
+def _transaction(row: TransactionRow) -> Transaction:
+    return Transaction(
+        transaction_id=row.id,
+        type=row.type,
+        trade_date=row.trade_date,
+        symbol_id=None if row.symbol_id is None else SymbolId(row.symbol_id),
+        quantity=row.quantity,
+        price=None if row.price is None else Money(row.price, EUR),
+        amount=Money(row.amount, EUR),
+        fees=Money(row.fees, EUR),
+        source=row.source,
+        external_reference=row.external_reference,
+    )
+
+
+def _ledgers(rows: Sequence[TransactionRow]) -> tuple[list[SymbolLedger], AccountLedger]:
+    """Rows in recording order, grouped into their ledgers (recording order kept)."""
+    by_symbol: dict[SymbolId, list[Transaction]] = defaultdict(list)
+    account: list[Transaction] = []
+    for row in rows:
+        tx = _transaction(row)
+        if tx.symbol_id is None:
+            account.append(tx)
+        else:
+            by_symbol[tx.symbol_id].append(tx)
+    return [SymbolLedger(s, txs) for s, txs in by_symbol.items()], AccountLedger(account)
+
+
+def _row(
+    valued: ValuedHolding, summary: SymbolSummary | None, price: MarketPrice | None
+) -> HoldingRow:
+    return HoldingRow(
+        symbol_id=valued.symbol_id,
+        name=None if summary is None else summary.name,
+        isin=None if summary is None else summary.isin.value,
+        shares=valued.shares,
+        average_cost=valued.average_cost,
+        cost_basis=valued.cost_basis,
+        current_value=valued.current_value,
+        unrealized_gain=valued.unrealized_gain,
+        unrealized_gain_pct=valued.unrealized_gain_pct,
+        realized_gain=valued.realized_gain,
+        dividends=valued.dividends,
+        fees_paid=valued.fees_paid,
+        price=valued.price,
+        price_as_of=valued.price_as_of,
+        data_age=None if price is None or valued.price is None else price.data_age,
+    )
+
+
+def _order(row: HoldingRow) -> tuple[bool, str, str]:
+    """By name (unknown names last), then Symbol ID for a stable order."""
+    return (row.name is None, (row.name or "").casefold(), str(row.symbol_id.value))
+
+
+class _Valuer:
+    def __init__(
+        self, reader: TransactionReadModel, prices: LatestPrices, catalog: SymbolCatalog
+    ) -> None:
+        self._reader = reader
+        self._prices = prices
+        self._catalog = catalog
+
+    async def _view(self, rows: Sequence[TransactionRow]) -> HoldingsView:
+        ledgers, account = _ledgers(rows)
+        symbol_ids = [ledger.symbol_id for ledger in ledgers]
+        prices: Mapping[SymbolId, MarketPrice] = {}
+        summaries: Mapping[SymbolId, SymbolSummary] = {}
+        if symbol_ids:
+            prices = await self._prices.latest(symbol_ids)
+            summaries = await self._catalog.summaries(symbol_ids)
+        valued = HoldingValuation.value(
+            [ledger.holding() for ledger in ledgers],
+            {s: LatestPrice(p.price, p.as_of) for s, p in prices.items()},
+            account.fees_paid(),
+        )
+        return HoldingsView(
+            rows=sorted(
+                (_row(v, summaries.get(v.symbol_id), prices.get(v.symbol_id)) for v in valued.rows),
+                key=_order,
+            ),
+            totals=valued.totals,
+            prices_as_of=valued.prices_as_of,
+            incomplete=valued.incomplete,
+        )
+
+
+class GetHoldings(_Valuer):
+    async def __call__(self) -> HoldingsView:
+        """Every Symbol with Transactions, closed positions included, and the totals (account
+        fees in the fees paid). One read-model query, one price call, one catalog call."""
+        return await self._view(await self._reader.all_ledger_rows())
+
+
+class GetHolding(_Valuer):
+    async def __call__(self, symbol_id: SymbolId) -> HoldingRow:
+        """Raises `HoldingNotFoundError` when no Transaction references the Symbol."""
+        rows = await self._reader.ledger_rows(symbol_id)
+        if not rows:
+            raise HoldingNotFoundError
+        return (await self._view(rows)).rows[0]

@@ -11,3 +11,7 @@ class InvalidCursorError(Exception):
 
 class SymbolNotTrackedError(Exception):
     """The Symbol is not tracked in the market data module."""
+
+
+class HoldingNotFoundError(Exception):
+    """No Transaction references the Symbol, so it has no Holding."""
