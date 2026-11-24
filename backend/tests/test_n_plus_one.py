@@ -85,3 +85,13 @@ async def test_request_repeating_a_query_fails_through_the_http_layer(postgres_u
     ) as c:
         with pytest.raises(NPlusOneError, match="4x"):
             await c.get("/_test/n-plus-one")
+
+
+async def test_savepoints_are_not_counted_as_a_repeated_shape(engine: AsyncEngine):
+    # Each new transaction restarts SQLAlchemy's savepoint counter, so the same
+    # `SAVEPOINT sa_savepoint_1` shape recurs by design (one per handler call, per module).
+    with query_budget() as counts:
+        for n in range(REPEAT_THRESHOLD + 2):
+            async with engine.connect() as conn, conn.begin(), conn.begin_nested():
+                await conn.execute(text(f"SELECT 1 AS c{n}"))
+    assert not any("savepoint" in shape for shape in counts)

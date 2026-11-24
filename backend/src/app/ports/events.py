@@ -56,6 +56,9 @@ class HandlerContext:
 
     Adapter-facing: `session` is for the subscribing module's own outbound adapters (its
     repositories), never for domain or application code to query directly.
+
+    Handlers never commit or roll back: the dispatcher owns the transaction. It runs each call in
+    a savepoint, so a handler that raises loses only its own writes and the inbox row.
     """
 
     session: AsyncSession

@@ -12,8 +12,11 @@ One `run_once()`:
    removed again. A conflict means the effect already committed: the handler is skipped and the
    delivery still counts as done (Grill Decision 9).
 4. **Record.** Per publisher, one transaction marks each delivery delivered, retried after its
-   backoff, or dead; a dead delivery writes `EventDeadLettered` to the same outbox in that same
-   transaction (Grill Decision 10). A dead `EventDeadLettered` is only logged.
+   backoff (counted from the failure time), or dead. The UPDATE only touches a delivery still
+   `pending` with the `attempts` it was collected at, so a second dispatcher that handled the same
+   delivery records nothing and counts nothing; a dead delivery writes `EventDeadLettered` to the
+   same outbox in that same transaction (Grill Decision 10). A dead
+   `EventDeadLettered` is only logged.
 
 `start()` runs it in an asyncio task that waits for `wake()` (called after a commit that wrote
 events) or the poll interval. Payloads are never logged; failures log the event ID, the handler
@@ -24,13 +27,25 @@ import asyncio
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
 import structlog
-from sqlalchemy import Text, bindparam, delete, func, select, tuple_, update
+from sqlalchemy import (
+    DateTime,
+    Integer,
+    Text,
+    Uuid,
+    column,
+    delete,
+    func,
+    select,
+    tuple_,
+    update,
+    values,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -56,17 +71,20 @@ class DispatchReport:
     delivered: int = 0
     retried: int = 0
     dead_lettered: int = 0
+    expanded: int = field(default=0, compare=False)
+    """Outbox rows given their deliveries; work, but not part of the delivery outcome."""
 
     def __add__(self, other: DispatchReport) -> DispatchReport:
         return DispatchReport(
             self.delivered + other.delivered,
             self.retried + other.retried,
             self.dead_lettered + other.dead_lettered,
+            self.expanded + other.expanded,
         )
 
     @property
     def work_done(self) -> bool:
-        return bool(self.delivered or self.retried or self.dead_lettered)
+        return bool(self.delivered or self.retried or self.dead_lettered or self.expanded)
 
 
 @dataclass(frozen=True)
@@ -85,6 +103,8 @@ class _Outcome:
     due: _Due
     error_kind: str | None
     """None when delivered; else the exception class name."""
+    at: datetime
+    """When the handler call finished: retry backoff counts from here."""
 
 
 class DuplicateHandlerError(ValueError):
@@ -157,15 +177,16 @@ class Dispatcher:
     async def run_once(self) -> DispatchReport:
         async with self._lock:
             now = self._clock.now()
+            expanded = 0
             for publisher in self._publishers:
-                await self._expand(publisher, now)
+                expanded += await self._expand(publisher, now)
             due: list[_Due] = []
             for publisher in self._publishers:
                 due += await self._collect(publisher, now)
             outcomes: list[_Outcome] = []
             for module, deliveries in _group(due, lambda d: self._module_of(d)).items():
                 outcomes += await self._deliver(module, deliveries, now)
-            report = DispatchReport()
+            report = DispatchReport(expanded=expanded)
             for publisher, results in _group(outcomes, lambda o: o.due.publisher).items():
                 report += await self._record(publisher, results, now)
             if report.work_done:
@@ -180,7 +201,8 @@ class Dispatcher:
     def _module_of(self, due: _Due) -> str:
         return self._subscriptions[due.handler_name].module
 
-    async def _expand(self, publisher: str, now: datetime) -> None:
+    async def _expand(self, publisher: str, now: datetime) -> int:
+        """Give new outbox rows their deliveries; returns how many rows it expanded."""
         tables = tables_for(publisher)
         outbox = tables.outbox
         async with self._session_factory() as session, session.begin():
@@ -194,7 +216,7 @@ class Dispatcher:
                 )
             ).all()
             if not rows:
-                return
+                return 0
             deliveries = [
                 {
                     "event_id": row.event_id,
@@ -215,6 +237,7 @@ class Dispatcher:
                 .where(outbox.c.event_id.in_([row.event_id for row in rows]))
                 .values(dispatched_at=now)
             )
+        return len(rows)
 
     async def _collect(self, publisher: str, now: datetime) -> list[_Due]:
         if not self._subscriptions:
@@ -279,9 +302,9 @@ class Dispatcher:
                 new = {(row.handler_name, row.event_id) for row in inserted}
                 for due in deliveries:
                     if (due.handler_name, due.event_id) in new:
-                        outcomes.append(_Outcome(due, await self._handle(session, due)))
+                        outcomes.append(await self._handle(session, due))
                     else:
-                        outcomes.append(_Outcome(due, None))
+                        outcomes.append(_Outcome(due, None, now))
                 failed = [(o.due.handler_name, o.due.event_id) for o in outcomes if o.error_kind]
                 if failed:
                     await session.execute(
@@ -292,10 +315,11 @@ class Dispatcher:
         except Exception as e:
             # The subscriber transaction itself failed: nothing of this batch committed.
             log.exception("events.subscriber_transaction_failed", module=module)
-            return [_Outcome(due, type(e).__name__) for due in deliveries]
+            failed_at = self._clock.now()
+            return [_Outcome(due, type(e).__name__, failed_at) for due in deliveries]
         return outcomes
 
-    async def _handle(self, session: AsyncSession, due: _Due) -> str | None:
+    async def _handle(self, session: AsyncSession, due: _Due) -> _Outcome:
         subscription = self._subscriptions[due.handler_name]
         # `stage` tells a payload that failed to load apart from a failing handler: the
         # log processor drops the traceback of validation and driver errors (values).
@@ -314,59 +338,85 @@ class Dispatcher:
                 stage=stage,
                 error=type(e).__name__,
             )
-            return type(e).__name__
-        return None
+            return _Outcome(due, type(e).__name__, self._clock.now())
+        return _Outcome(due, None, self._clock.now())
 
     async def _record(
         self, publisher: str, outcomes: list[_Outcome], now: datetime
     ) -> DispatchReport:
         settings = self._settings
-        params: list[dict[str, Any]] = []
-        dead: list[_Due] = []
-        report = DispatchReport()
+        planned: dict[tuple[UUID, str], tuple[_Outcome, str, datetime]] = {}
         for outcome in outcomes:
             due, attempts = outcome.due, outcome.due.attempts + 1
             next_attempt_at = now
             if outcome.error_kind is None:
-                status, report = "delivered", report + DispatchReport(delivered=1)
+                status = "delivered"
             elif is_dead(attempts, settings.events_max_attempts):
-                status, report = "dead", report + DispatchReport(dead_lettered=1)
-                dead.append(due)
+                status = "dead"
             else:
-                status, report = "pending", report + DispatchReport(retried=1)
-                next_attempt_at = now + next_attempt_delay(
+                status = "pending"
+                next_attempt_at = outcome.at + next_attempt_delay(
                     attempts,
                     settings.events_backoff_base_seconds,
                     settings.events_backoff_cap_seconds,
                 )
-            params.append(
-                {
-                    "k_event_id": due.event_id,
-                    "k_handler_name": due.handler_name,
-                    "v_status": status,
-                    "v_attempts": attempts,
-                    "v_next_attempt_at": next_attempt_at,
-                    "v_error_kind": outcome.error_kind,
-                }
-            )
+            planned[(due.event_id, due.handler_name)] = (outcome, status, next_attempt_at)
+        if not planned:
+            return DispatchReport()
+        rows = values(
+            column("event_id", Uuid()),
+            column("handler_name", Text()),
+            column("status", Text()),
+            column("attempts", Integer()),
+            column("old_attempts", Integer()),
+            column("next_attempt_at", DateTime(timezone=True)),
+            column("error_kind", Text()),
+            name="outcome",
+        ).data(
+            [
+                (
+                    o.due.event_id,
+                    o.due.handler_name,
+                    status,
+                    o.due.attempts + 1,
+                    o.due.attempts,
+                    next_attempt_at,
+                    o.error_kind,
+                )
+                for o, status, next_attempt_at in planned.values()
+            ]
+        )
         delivery = tables_for(publisher).outbox_delivery
+        report = DispatchReport()
         async with self._session_factory() as session, session.begin():
-            await session.execute(
+            # Guarded: only a delivery still pending at the attempts it was collected with is
+            # updated, so a concurrent dispatcher's outcome for it is dropped, not repeated.
+            applied = await session.execute(
                 update(delivery)
                 .where(
-                    delivery.c.event_id == bindparam("k_event_id"),
-                    delivery.c.handler_name == bindparam("k_handler_name"),
+                    delivery.c.event_id == rows.c.event_id,
+                    delivery.c.handler_name == rows.c.handler_name,
+                    delivery.c.status == "pending",
+                    delivery.c.attempts == rows.c.old_attempts,
                 )
                 .values(
-                    status=bindparam("v_status"),
-                    attempts=bindparam("v_attempts"),
-                    next_attempt_at=bindparam("v_next_attempt_at"),
-                    last_error_kind=func.coalesce(
-                        bindparam("v_error_kind", type_=Text()), delivery.c.last_error_kind
-                    ),
-                ),
-                params,
+                    status=rows.c.status,
+                    attempts=rows.c.attempts,
+                    next_attempt_at=rows.c.next_attempt_at,
+                    last_error_kind=func.coalesce(rows.c.error_kind, delivery.c.last_error_kind),
+                )
+                .returning(delivery.c.event_id, delivery.c.handler_name)
             )
+            dead: list[_Due] = []
+            for row in applied:
+                outcome, status, _ = planned[(row.event_id, row.handler_name)]
+                if status == "delivered":
+                    report += DispatchReport(delivered=1)
+                elif status == "dead":
+                    report += DispatchReport(dead_lettered=1)
+                    dead.append(outcome.due)
+                else:
+                    report += DispatchReport(retried=1)
             await OutboxEventPublisher(session, publisher, on_commit=self.wake).publish_all(
                 self._dead_letters(publisher, dead, now)
             )

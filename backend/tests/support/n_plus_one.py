@@ -45,6 +45,12 @@ class NPlusOneError(AssertionError):
 _current: ContextVar[Counter[str] | None] = ContextVar("n_plus_one_scope", default=None)
 
 
+# SQLAlchemy numbers savepoints per transaction (`sa_savepoint_1` restarts in each one), so a
+# dispatcher with a savepoint per handler call repeats one shape across modules by design. Savepoint
+# statements are transaction control, never a data query, so they are not counted.
+_SAVEPOINT = re.compile(r"^\s*(?:release\s+)?savepoint\b|^\s*rollback\s+to\s+savepoint\b", re.I)
+
+
 def _record(
     conn: Any,
     cursor: Any,
@@ -54,7 +60,7 @@ def _record(
     executemany: bool,
 ) -> None:
     scope = _current.get()
-    if scope is not None:
+    if scope is not None and not _SAVEPOINT.match(statement):
         scope[normalise_sql(statement)] += 1
 
 

@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import (
 
 from app.platform.app_factory import create_app
 from app.platform.clock import FixedClock
-from app.platform.events.dispatcher import Dispatcher, DispatchReport
+from app.platform.events.dispatcher import BATCH_SIZE, Dispatcher, DispatchReport, _Outcome  # pyright: ignore[reportPrivateUsage]
 from app.platform.events.migration import create_event_tables
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.events.tables import tables_for
@@ -331,6 +331,117 @@ async def test_run_once_stays_within_the_query_budget(engine: AsyncEngine, clock
 
     assert report == DispatchReport(delivered=40)
     assert len(set(seen)) == 40
+
+
+async def test_handlers_in_many_subscriber_modules_stay_within_the_query_budget(
+    engine: AsyncEngine, clock: FixedClock
+):
+    schemas = [f"dispatch_sub_{n}" for n in range(5)]
+    async with engine.begin() as conn:
+        for schema in schemas:
+            await conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+            await conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+            await conn.run_sync(_event_tables_in(schema))
+    seen: list[str] = []
+
+    def _in_memory(schema: str) -> Subscription:
+        async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
+            seen.append(schema)
+
+        return Subscription(ThingRecorded, f"{schema}.h", schema, handle)
+
+    try:
+        await _publish(engine, _event(1))
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+        dispatcher = Dispatcher(
+            factory, clock, SETTINGS, [PUBLISHER, *schemas], [_in_memory(s) for s in schemas]
+        )
+        with query_budget():
+            report = await dispatcher.run_once()
+    finally:
+        async with engine.begin() as conn:
+            for schema in schemas:
+                await conn.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+
+    assert report == DispatchReport(delivered=5)
+    assert sorted(seen) == schemas
+
+
+async def test_a_stale_outcome_is_not_recorded_twice(engine: AsyncEngine, clock: FixedClock):
+    """Two dispatchers that collected the same delivery: only the first outcome counts."""
+    await _publish(engine, _event(1))
+    first = _dispatcher(engine, clock, _failing("sub.broken", failures=99))
+    second = _dispatcher(engine, clock, _failing("sub.broken", failures=99))
+    due = await first._collect(PUBLISHER, clock.now())  # pyright: ignore[reportPrivateUsage]
+    assert due == []  # nothing expanded yet
+    await first._expand(PUBLISHER, clock.now())  # pyright: ignore[reportPrivateUsage]
+    due = await first._collect(PUBLISHER, clock.now())  # pyright: ignore[reportPrivateUsage]
+    assert len(due) == 1
+    outcomes = [_Outcome(d, "FlakyError", clock.now()) for d in due]
+
+    a = await first._record(PUBLISHER, outcomes, clock.now())  # pyright: ignore[reportPrivateUsage]
+    b = await second._record(PUBLISHER, outcomes, clock.now())  # pyright: ignore[reportPrivateUsage]
+
+    assert a == DispatchReport(retried=1)
+    assert b == DispatchReport()
+    async with AsyncSession(engine) as session:
+        attempts = (
+            await session.execute(select(tables_for(PUBLISHER).outbox_delivery.c.attempts))
+        ).scalar_one()
+    assert attempts == 1
+
+
+async def test_a_stale_dead_outcome_publishes_one_dead_letter(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1))
+    first = _dispatcher(engine, clock, _failing("sub.broken", failures=99))
+    second = _dispatcher(engine, clock, _failing("sub.broken", failures=99))
+    await first._expand(PUBLISHER, clock.now())  # pyright: ignore[reportPrivateUsage]
+    async with AsyncSession(engine) as session, session.begin():
+        delivery = tables_for(PUBLISHER).outbox_delivery
+        await session.execute(update(delivery).values(attempts=SETTINGS.events_max_attempts - 1))
+    due = await first._collect(PUBLISHER, clock.now())  # pyright: ignore[reportPrivateUsage]
+    outcomes = [_Outcome(d, "FlakyError", clock.now()) for d in due]
+
+    await first._record(PUBLISHER, outcomes, clock.now())  # pyright: ignore[reportPrivateUsage]
+    await second._record(PUBLISHER, outcomes, clock.now())  # pyright: ignore[reportPrivateUsage]
+
+    assert len(await _dead_letters(engine)) == 1
+
+
+async def test_backoff_runs_from_the_failure_time_not_the_pass_start(
+    engine: AsyncEngine, clock: FixedClock
+):
+    async def slow_failure(event: DomainEvent, ctx: HandlerContext) -> None:
+        clock.advance(timedelta(seconds=10))
+        raise FlakyError("handler broke")
+
+    await _publish(engine, _event(1))
+    dispatcher = _dispatcher(
+        engine, clock, Subscription(ThingRecorded, "sub.slow", SUBSCRIBER, slow_failure)
+    )
+
+    await dispatcher.run_once()
+
+    async with AsyncSession(engine) as session:
+        due_at = (
+            await session.execute(select(tables_for(PUBLISHER).outbox_delivery.c.next_attempt_at))
+        ).scalar_one()
+    assert due_at == AT + timedelta(seconds=10) + timedelta(
+        seconds=SETTINGS.events_backoff_base_seconds
+    )
+
+
+async def test_expanding_an_unsubscribed_backlog_counts_as_work(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, *(_event(n) for n in range(1, BATCH_SIZE + 51)))
+    dispatcher = _dispatcher(engine, clock)
+
+    assert (await dispatcher.run_once()).work_done  # first batch expanded
+    assert (await dispatcher.run_once()).work_done  # the rest
+    assert not (await dispatcher.run_once()).work_done  # drained
 
 
 async def _redeliver(engine: AsyncEngine, event_id: UUID) -> None:

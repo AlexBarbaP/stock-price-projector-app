@@ -11,6 +11,10 @@ input for query argument $1: '...'`), and a Pydantic `ValidationError` carries
 `input_value`. `redact_exception_values` drops the traceback of any exception
 whose chain holds one of those and logs only class names, the SQLSTATE and the
 field locations.
+
+The rule (ADR 0023): never put exception text in a log message or field; log the class name
+(`type(e).__name__`) instead. Tracebacks are kept for ordinary exceptions and dropped only for the
+redacted error types above.
 """
 
 import logging
