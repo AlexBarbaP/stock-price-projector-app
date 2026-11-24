@@ -49,6 +49,10 @@ class EventPublisher(Protocol):
         """Record `event` in the current transaction: it commits or rolls back with the change."""
         ...
 
+    async def publish_all(self, events: Sequence[DomainEvent]) -> None:
+        """Record several events in order with one statement (a use case's per-Symbol events)."""
+        ...
+
 
 @dataclass(frozen=True)
 class HandlerContext:

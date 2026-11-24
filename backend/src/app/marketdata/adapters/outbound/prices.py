@@ -1,8 +1,9 @@
 """SQLAlchemy `PriceStore` on the caller's session. Never commits."""
 
 from collections.abc import Mapping, Sequence
+from datetime import date
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,16 +22,19 @@ class SqlPriceStore:
         self._session = session
 
     async def upsert(self, symbol_id: SymbolId, bars: Sequence[PriceBar]) -> None:
-        # A repeated day within the batch keeps its last close (Postgres refuses two rows for one
-        # key in a single statement); across batches the conflict clause replaces the close.
-        latest = {bar.day: bar.adjusted_close for bar in bars}
+        await self.upsert_many({symbol_id: bars})
+
+    async def upsert_many(self, bars_by_symbol: Mapping[SymbolId, Sequence[PriceBar]]) -> None:
+        # A repeated day within a Symbol's batch keeps its last close (Postgres refuses two rows
+        # for one key in a single statement); across batches the conflict clause replaces it.
         rows = [
             {
                 "symbol_id": symbol_id.value,
                 "day": day,
                 "adjusted_close": round_price(close),
             }
-            for day, close in latest.items()
+            for symbol_id, bars in bars_by_symbol.items()
+            for day, close in {bar.day: bar.adjusted_close for bar in bars}.items()
         ]
         for start in range(0, len(rows), _ROWS_PER_STATEMENT):
             stmt = insert(PriceDailyRow).values(rows[start : start + _ROWS_PER_STATEMENT])
@@ -40,6 +44,16 @@ class SqlPriceStore:
                     set_={"adjusted_close": stmt.excluded.adjusted_close},
                 )
             )
+
+    async def last_days(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, date]:
+        if not symbol_ids:
+            return {}
+        result = await self._session.execute(
+            select(PriceDailyRow.symbol_id, func.max(PriceDailyRow.day))
+            .where(PriceDailyRow.symbol_id.in_([i.value for i in symbol_ids]))
+            .group_by(PriceDailyRow.symbol_id)
+        )
+        return {SymbolId(symbol_id): day for symbol_id, day in result}
 
     async def delete_all(self, symbol_id: SymbolId) -> None:
         await self._session.execute(

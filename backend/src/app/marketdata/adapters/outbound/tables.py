@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    Index,
     Integer,
     Numeric,
     Text,
@@ -76,3 +77,22 @@ class MarketDataSettingsRow(Base):
     id: Mapped[bool] = mapped_column(primary_key=True, default=True)
     min_quote_interval_minutes: Mapped[int] = mapped_column(Integer)
     job_time: Mapped[time] = mapped_column(Time)
+
+
+class JobRunRow(Base):
+    """One finished run of the daily price job for one trading day. Counts only, no prices."""
+
+    __tablename__ = "job_run"
+    __table_args__ = (
+        CheckConstraint("status IN ('succeeded', 'failed')", name="job_run_status_known"),
+        Index("job_run_status_day", "status", "trading_day"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    trading_day: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(Text)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    symbols_updated: Mapped[int] = mapped_column(Integer)
+    symbols_failed: Mapped[int] = mapped_column(Integer)
+    provider_calls: Mapped[int] = mapped_column(Integer)

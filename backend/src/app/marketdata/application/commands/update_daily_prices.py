@@ -1,0 +1,233 @@
+"""Command: the daily price update, with catch-up for missed trading days.
+
+Steps, each its own transaction (ADR 0027: no provider call inside an open transaction):
+resume unfinished backfills; read what is due; fetch history from the provider (once, for the
+first due day: one request per Symbol from its last stored day + 1, none for a Symbol already
+current); then one transaction per due trading day, oldest first, that stores the prices (first
+day only), writes the day's `job_run` and publishes its events. A day that succeeded is never
+run again; a failed day stops the catch-up and is retried at the next start.
+"""
+
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from uuid import UUID
+
+import structlog
+
+from app.marketdata.application.api import DailyPricesUpdated, PricesUpdated, PriceUpdateFailed
+from app.marketdata.application.commands.backfill_price_history import (
+    EARLIEST_HISTORY_DAY,
+    REASON_PROVIDER_ERROR,
+    REASON_PROVIDER_UNAVAILABLE,
+    BackfillPriceHistory,
+)
+from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
+from app.marketdata.application.ports.outbound.daily_price_units import (
+    DailyPriceScope,
+    DailyPriceUnits,
+)
+from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
+from app.marketdata.application.queries.views import SymbolView
+from app.marketdata.domain.job_run import JobRun, JobRunStatus
+from app.marketdata.domain.price import PriceBar
+from app.marketdata.domain.symbol import BackfillState
+from app.marketdata.domain.trading_calendar import TradingCalendar
+from app.ports.events import DomainEvent
+from app.ports.ids import IdGenerator
+from app.shared_kernel.clock import Clock
+from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.symbol_id import SymbolId
+
+log = structlog.get_logger("daily_prices")
+
+
+class _Fetched:
+    """What the provider returned (or failed to) for the Symbols that were due a request."""
+
+    def __init__(self) -> None:
+        self.bars: dict[SymbolId, list[PriceBar]] = {}
+        self.failures: dict[SymbolId, str] = {}
+        self.calls = 0
+
+    @property
+    def reason(self) -> str:
+        if REASON_PROVIDER_UNAVAILABLE in self.failures.values():
+            return REASON_PROVIDER_UNAVAILABLE
+        return REASON_PROVIDER_ERROR
+
+
+@dataclass(frozen=True, slots=True)
+class _Plan:
+    symbols: list[SymbolId]
+    fetched: _Fetched
+    last_days: dict[SymbolId, date]
+    """Each Symbol's newest stored day before the fetch."""
+    fetch_started_at: datetime
+    """The first day's run includes the provider fetch in its duration."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Day:
+    day: date
+    is_latest: bool
+    first: bool
+    """The first day of a catch-up stores the fetched bars and counts the provider calls."""
+
+
+class UpdateDailyPrices:
+    def __init__(
+        self,
+        provider: MarketDataProvider,
+        units: DailyPriceUnits,
+        backfill: BackfillPriceHistory,
+        clock: Clock,
+        ids: IdGenerator,
+        calendar: TradingCalendar,
+    ) -> None:
+        self._provider = provider
+        self._units = units
+        self._backfill = backfill
+        self._clock = clock
+        self._ids = ids
+        self._calendar = calendar
+
+    async def __call__(self) -> None:
+        await self._resume_backfills()
+        async with self._units.begin() as scope:
+            settings = await scope.settings.get()
+            after = await scope.job_runs.last_succeeded_day()
+            views = await self._views(scope)
+            symbols = [SymbolId(v.id) for v in views]
+            last_days = dict(await scope.prices.last_days(symbols))
+        due = self._calendar.due_trading_days(self._clock.now(), settings.job_time, after)
+        if not due:
+            return
+        fetch_started_at = self._clock.now()
+        fetched = await self._fetch(views, last_days, due[-1])
+        plan = _Plan(symbols, fetched, last_days, fetch_started_at)
+        for index, day in enumerate(due):
+            step = _Day(day, index == len(due) - 1, index == 0)
+            if not await self._run_day(step, plan):
+                return
+
+    @staticmethod
+    async def _views(scope: DailyPriceScope) -> list[SymbolView]:
+        views = await scope.symbols.views(await scope.symbols.all_ids())
+        return list(views.values())
+
+    async def _resume_backfills(self) -> None:
+        async with self._units.begin() as scope:
+            views = await self._views(scope)
+        for view in views:
+            if view.backfill_state is not BackfillState.COMPLETE:
+                await self._backfill(SymbolId(view.id))
+
+    async def _fetch(
+        self, views: list[SymbolView], last_days: dict[SymbolId, date], newest_due: date
+    ) -> _Fetched:
+        fetched = _Fetched()
+        unavailable = False
+        for view in views:
+            symbol_id = SymbolId(view.id)
+            last = last_days.get(symbol_id)
+            if last is not None and last >= newest_due:
+                continue
+            if unavailable:
+                fetched.failures[symbol_id] = REASON_PROVIDER_UNAVAILABLE
+                continue
+            from_day = EARLIEST_HISTORY_DAY if last is None else last + timedelta(days=1)
+            fetched.calls += 1
+            try:
+                fetched.bars[symbol_id] = await self._provider.daily_history(view.ticker, from_day)
+            except ProviderUnavailableError:
+                unavailable = True
+                fetched.failures[symbol_id] = REASON_PROVIDER_UNAVAILABLE
+            except ProviderError:
+                fetched.failures[symbol_id] = REASON_PROVIDER_ERROR
+        return fetched
+
+    async def _run_day(self, step: _Day, plan: _Plan) -> bool:
+        """One trading day in one transaction; True when the run succeeded."""
+        started_at = plan.fetch_started_at if step.first else self._clock.now()
+        job_run_id = self._ids.new_id()
+        failures = plan.fetched.failures
+        calls = plan.fetched.calls if step.first else 0
+        async with self._units.begin() as scope:
+            if step.first and plan.fetched.bars:
+                await scope.prices.upsert_many(plan.fetched.bars)
+            healthy = [s for s in plan.symbols if s not in failures]
+            stored = await scope.prices.series(healthy, DateRange(step.day, step.day))
+            updated = [s for s in healthy if s in stored]
+            failed = [s for s in plan.symbols if s in failures]
+            all_failed = bool(plan.symbols) and len(failed) == len(plan.symbols)
+            status = JobRunStatus.FAILED if all_failed else JobRunStatus.SUCCEEDED
+            await scope.job_runs.add(
+                JobRun(
+                    job_run_id,
+                    step.day,
+                    status,
+                    started_at,
+                    self._clock.now(),
+                    len(updated),
+                    len(failed),
+                    calls,
+                )
+            )
+            await self._publish(scope, step, job_run_id, updated, failed, plan)
+        duration = self._clock.now() - started_at
+        log.info(
+            "daily_prices_run",
+            trading_day=step.day.isoformat(),
+            status=status.value,
+            job_run_id=str(job_run_id),
+            duration_ms=int(duration.total_seconds() * 1000),
+            symbols_updated=len(updated),
+            symbols_failed=len(failed),
+            provider_calls=calls,
+        )
+        return status is JobRunStatus.SUCCEEDED
+
+    async def _publish(
+        self,
+        scope: DailyPriceScope,
+        step: _Day,
+        job_run_id: UUID,
+        updated: list[SymbolId],
+        failed: list[SymbolId],
+        plan: _Plan,
+    ) -> None:
+        now = self._clock.now()
+        events: list[DomainEvent] = [
+            PricesUpdated(
+                event_id=self._ids.new_id(),
+                occurred_at=now,
+                symbol_id=symbol_id.value,
+                trading_day=step.day,
+                last_price_date=step.day,
+            )
+            for symbol_id in updated
+        ]
+        if updated:
+            events.append(
+                DailyPricesUpdated(
+                    event_id=self._ids.new_id(),
+                    occurred_at=now,
+                    trading_day=step.day,
+                    symbol_ids=[s.value for s in updated],
+                    is_latest=step.is_latest,
+                    job_run_id=job_run_id,
+                )
+            )
+        if failed:
+            stored_days = [plan.last_days[s] for s in failed if s in plan.last_days]
+            events.append(
+                PriceUpdateFailed(
+                    event_id=self._ids.new_id(),
+                    occurred_at=now,
+                    scope="job_run",
+                    symbol_ids=[s.value for s in failed],
+                    reason=plan.fetched.reason,
+                    data_as_of=min(stored_days, default=None),
+                )
+            )
+        await scope.publisher.publish_all(events)

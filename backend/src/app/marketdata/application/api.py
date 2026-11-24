@@ -94,6 +94,19 @@ class PriceUpdateFailed(DomainEvent):
     data_as_of: date | None
 
 
+class DailyPricesUpdated(DomainEvent):
+    """One trading day's prices were stored for `symbol_ids`.
+
+    `is_latest` is true only for the newest trading day of a catch-up.
+    """
+
+    event_type: ClassVar[str] = "marketdata.DailyPricesUpdated"
+    trading_day: date
+    symbol_ids: list[UUID]
+    is_latest: bool
+    job_run_id: UUID
+
+
 class MarketdataApi(Protocol):
     async def symbol_summaries(
         self, symbol_ids: Sequence[SymbolId]

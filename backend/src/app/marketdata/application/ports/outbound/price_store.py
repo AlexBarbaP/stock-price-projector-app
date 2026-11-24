@@ -1,6 +1,7 @@
 """Outbound port: stored daily adjusted closes (the price history)."""
 
 from collections.abc import Mapping, Sequence
+from datetime import date
 from typing import Protocol
 
 from app.marketdata.domain.price import PriceBar
@@ -14,6 +15,14 @@ class PriceStore(Protocol):
 
         One statement for the whole batch.
         """
+        ...
+
+    async def upsert_many(self, bars_by_symbol: Mapping[SymbolId, Sequence[PriceBar]]) -> None:
+        """`upsert` for several Symbols at once, one statement per batch of rows."""
+        ...
+
+    async def last_days(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, date]:
+        """Each Symbol's newest stored day, one query; Symbols with no rows are absent."""
         ...
 
     async def delete_all(self, symbol_id: SymbolId) -> None:

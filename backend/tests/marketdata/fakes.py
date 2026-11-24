@@ -11,8 +11,10 @@ from decimal import Decimal
 
 from app.marketdata.application.errors import ProviderError
 from app.marketdata.application.ports.outbound.backfill_units import BackfillScope
+from app.marketdata.application.ports.outbound.daily_price_units import DailyPriceScope
 from app.marketdata.application.ports.outbound.price_reader import PriceReading
 from app.marketdata.application.queries.views import SymbolView
+from app.marketdata.domain.job_run import JobRun, JobRunStatus
 from app.marketdata.domain.listing import Listing
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
@@ -60,6 +62,7 @@ class FakeMarketDataProvider:
         self._history_error = history_error
         self._during_history = during_history
         self.history_requests: list[tuple[str, date]] = []
+        self._ticker_errors: dict[str, ProviderError] = {}
         self.quotes = dict(quotes or {})
         self.quote_error = quote_error
         self.quote_requests: list[str] = []
@@ -88,9 +91,24 @@ class FakeMarketDataProvider:
         self.history_requests.append((ticker, from_day))
         if self._during_history is not None:
             await self._during_history()
+        if ticker in self._ticker_errors:
+            raise self._ticker_errors[ticker]
         if self._history_error is not None:
             raise self._history_error
         return [bar for bar in self._history if bar.day >= from_day]
+
+    def clear_history_error(self) -> None:
+        self._history_error = None
+
+    def fail_ticker(self, ticker: str, error: ProviderError) -> None:
+        """`daily_history` for this ticker raises `error`; other tickers are unaffected."""
+        self._ticker_errors[ticker] = error
+
+    def clear_ticker_failures(self) -> None:
+        self._ticker_errors.clear()
+
+    def set_during_history(self, hook: Callable[[], Awaitable[None]]) -> None:
+        self._during_history = hook
 
     async def quote(self, ticker: str) -> Quote:
         self.quote_requests.append(ticker)
@@ -132,10 +150,23 @@ class InMemoryPrices:
 
     def __init__(self) -> None:
         self.rows: dict[tuple[SymbolId, date], Decimal] = {}
+        self.upsert_many_calls = 0
 
     async def upsert(self, symbol_id: SymbolId, bars: Sequence[PriceBar]) -> None:
         for bar in bars:
             self.rows[(symbol_id, bar.day)] = bar.adjusted_close
+
+    async def upsert_many(self, bars_by_symbol: Mapping[SymbolId, Sequence[PriceBar]]) -> None:
+        self.upsert_many_calls += 1
+        for symbol_id, bars in bars_by_symbol.items():
+            await self.upsert(symbol_id, bars)
+
+    async def last_days(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, date]:
+        found: dict[SymbolId, date] = {}
+        for sid, day in self.rows:
+            if sid in symbol_ids and day > found.get(sid, date.min):
+                found[sid] = day
+        return found
 
     async def delete_all(self, symbol_id: SymbolId) -> None:
         self.rows = {key: close for key, close in self.rows.items() if key[0] != symbol_id}
@@ -158,6 +189,9 @@ class RecordingPublisher:
 
     async def publish(self, event: DomainEvent) -> None:
         self.events.append(event)
+
+    async def publish_all(self, events: Sequence[DomainEvent]) -> None:
+        self.events.extend(events)
 
 
 class InMemoryUnits:
@@ -262,3 +296,42 @@ class InMemorySettings:
 
     async def save(self, settings: MarketDataSettings) -> None:
         self.current = settings
+
+
+class InMemoryJobRuns:
+    """Fake `JobRunRepository`."""
+
+    def __init__(self) -> None:
+        self.runs: list[JobRun] = []
+
+    async def add(self, run: JobRun) -> None:
+        self.runs.append(run)
+
+    async def last_succeeded_day(self) -> date | None:
+        days = [r.trading_day for r in self.runs if r.status is JobRunStatus.SUCCEEDED]
+        return max(days, default=None)
+
+
+class InMemoryDailyUnits:
+    """Fake `DailyPriceUnits`: every scope shares the stores; counts the scopes opened."""
+
+    def __init__(
+        self,
+        symbols: InMemorySymbols,
+        prices: InMemoryPrices,
+        job_runs: InMemoryJobRuns,
+        settings: InMemorySettings,
+        publisher: RecordingPublisher,
+    ) -> None:
+        self._scope = DailyPriceScope(
+            InMemorySymbolReader(symbols), prices, job_runs, settings, publisher
+        )
+        self.open_scopes = 0
+
+    @asynccontextmanager
+    async def begin(self) -> AsyncGenerator[DailyPriceScope]:
+        self.open_scopes += 1
+        try:
+            yield self._scope
+        finally:
+            self.open_scopes -= 1
