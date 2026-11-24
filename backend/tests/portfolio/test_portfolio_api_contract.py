@@ -18,12 +18,12 @@ from app.platform.ids import Uuid7Generator
 from app.portfolio.adapters.inbound.api import SqlPortfolioApi
 from app.portfolio.application.api import (
     HoldingsView,
+    NegativeHoldingError,
     PortfolioApi,
     RecordSell,
     TransactionRecordedResult,
+    TransactionType,
 )
-from app.portfolio.domain.errors import NegativeHoldingError
-from app.portfolio.domain.transaction import TransactionType
 from app.shared_kernel import DateRange
 from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL
 from tests.portfolio.conftest import add_tracked_symbol

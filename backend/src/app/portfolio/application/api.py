@@ -15,23 +15,32 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from app.portfolio.application.errors import ConcurrentChangeError, SymbolNotTrackedError
 from app.portfolio.application.queries.views import HoldingRow, HoldingsView
+from app.portfolio.domain.errors import InvalidTransactionError, NegativeHoldingError
 from app.portfolio.domain.transaction import Transaction, TransactionSource, TransactionType
+from app.portfolio.domain.valuation import HoldingsTotals
 from app.ports.events import DomainEvent
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.symbol_id import SymbolId
 
 __all__ = [
     "CashFlow",
+    "ConcurrentChangeError",
     "HoldingRow",
+    "HoldingsTotals",
     "HoldingsView",
+    "InvalidTransactionError",
+    "NegativeHoldingError",
     "PortfolioApi",
     "RecordSell",
+    "SymbolNotTrackedError",
     "TransactionDeleted",
     "TransactionEdited",
     "TransactionRecorded",
     "TransactionRecordedResult",
     "TransactionSnapshot",
+    "TransactionType",
 ]
 
 
@@ -86,7 +95,8 @@ class PortfolioApi(Protocol):
         ...
 
     async def cash_flows(self, period: DateRange | None) -> Sequence[CashFlow]:
-        """Every Transaction in the (inclusive) period, or all, sorted by trade date."""
+        """Every Transaction in the (inclusive) period, or all, sorted by trade date.
+        Rows with the same date come in recording order, not the ledger replay order."""
         ...
 
 
