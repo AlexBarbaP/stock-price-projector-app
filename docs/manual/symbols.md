@@ -2,13 +2,13 @@
 
 A **Symbol** is one ETF listing on one exchange that you track: ISIN + exchange + ticker. The same ETF on two exchanges is two symbols. Only listings priced in EUR are supported.
 
-You manage Symbols on the **Symbols page** (next section) or through the API (the sections after it). Every call needs a logged-in session. The Symbol screen with the price chart comes later (ticket 11).
+You manage Symbols on the **Symbols page** (next section) or through the API (the sections after it). Every call needs a logged-in session. The [Symbol screen](symbol-screen.md) shows one Symbol with its price chart.
 
 ## The Symbols page
 
 Open it from the **Symbols** tile on the Dashboard (link **Search symbols**) or at `/symbols`. There is no menu entry for it yet.
 
-**The list.** One row per tracked listing, in the order you added them, with: name (a link to the Symbol screen, a placeholder until ticket 11), ISIN, exchange, ticker, last price, a data-age badge and the backfill state. One ETF on two exchanges is two rows.
+**The list.** One row per tracked listing, in the order you added them, with: name (a link to the [Symbol screen](symbol-screen.md)), ISIN, exchange, ticker, last price, a data-age badge and the backfill state. One ETF on two exchanges is two rows.
 
 - **Last price** is shown in euro in Dutch format (for example "€ 98,31"); a symbol with no price shows "–".
 - **Data-age badge** reads "Prices as of 21 nov 2026, 18:35 · 2 h old" (Amsterdam time; "just now", "N min old", "N h old" or "N d old"). When the last refresh failed and the price is the stored one, the badge turns amber and starts with "Stale". A symbol with no price yet (for example a new one) shows "No price yet".
