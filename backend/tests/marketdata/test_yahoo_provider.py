@@ -288,10 +288,18 @@ async def test_daily_history_maps_dates_and_adjusted_closes_to_four_places(
 
 
 async def test_a_start_after_today_has_no_bars_and_is_not_an_error(
-    yahoo: YahooMarketDataProvider,
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
 ) -> None:
-    # Real yfinance, no cassette: it refuses a start after today before it asks Yahoo (the case
-    # "last stored day + 1" meets on a day without a new bar). Any HTTP call would fail the test.
+    # The case "last stored day + 1" meets on a day without a new bar. Yahoo answers it with an
+    # "Invalid input - start date cannot be after end date" error (yfinance does not raise it
+    # client-side); the chart call is faked here so the test never reaches the network.
+    def start_after_end(_ticker: str, **_kw: Any) -> None:
+        raise yahoo_module.yf.exceptions.YFPricesMissingError(
+            "EUNL.DE", "range", "Invalid input - start date cannot be after end date."
+        )
+
+    monkeypatch.setattr(yahoo_module, "_chart", start_after_end)
+
     assert await yahoo.daily_history("EUNL.DE", date(2099, 1, 4)) == []
 
 

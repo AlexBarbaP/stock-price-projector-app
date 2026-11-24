@@ -118,7 +118,7 @@ _NO_BARS_REASONS = ("Invalid input - start date", "Data doesn't exist")
 def _is_no_trading_day(cause: BaseException | None) -> bool:
     """True when yfinance says the range holds no bar (not a failure of Yahoo or the ticker).
 
-    That is an empty chart, a start after today (yfinance refuses it before asking Yahoo) or
+    That is an empty chart, a start after today (Yahoo answers "Invalid input - start date ...") or
     Yahoo's "Data doesn't exist" for a range without a trading day.
     """
     if not isinstance(cause, yf.exceptions.YFPricesMissingError):
