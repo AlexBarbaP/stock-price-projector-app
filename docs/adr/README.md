@@ -29,3 +29,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0023](0023-redact-exception-values-in-logs.md) | Redact exception values in logs | accepted |
 | [0024](0024-bulk-session-deletion-in-login-and-change-password.md) | LogIn and ChangePassword delete Sessions in bulk | accepted |
 | [0025](0025-unhandled-errors-reported-through-notifications-interface.md) | Unhandled errors are reported through the notifications interface | accepted |
+| [0026](0026-mark-all-notifications-read-in-one-update.md) | MarkAllRead updates all unread Notifications in one statement | accepted |

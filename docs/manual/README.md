@@ -9,6 +9,7 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 - [Log in and log out](log-in-and-out.md): the Login screen, the 30-minute idle expiry, logging out.
 - [Change your password](change-password.md): Settings, Account, the confirmation field, why other browsers are signed out.
 - [App shell, Dashboard and Settings](app-shell.md): the menu, coming-soon screens, logging out, the Dashboard tiles and first-run message, Settings sections.
+- [Notifications](notifications.md): the list, kinds, unread dot, repeat count, All/Unread filter, Mark as read, Mark all as read, Load more, Open links, empty states.
 - [Browser journeys](e2e-journeys.md): what `make gate` checks in the browser, journey 1 (access), how session expiry is simulated.
 - [When something fails unexpectedly](unexpected-errors.md): the error with a reference, the "Unexpected error" notification, repeats.
 
