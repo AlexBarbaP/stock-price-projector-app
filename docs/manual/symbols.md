@@ -8,7 +8,9 @@ For now Symbols are managed through the API only; the Symbols screen comes later
 
 `POST /api/v1/symbols` with the ISIN, exchange and ticker. The app asks the market-data provider about that listing again, so the name and currency always come from the provider, not from what you typed. On success you get the new symbol back (name, currency, backfill state) and its address in the `Location` header.
 
-A new symbol has the backfill state `pending`: its price history has not been fetched yet. The states are `pending`, `backfilling`, `complete` and `failed`.
+A new symbol has the backfill state `pending`: its price history has not been fetched yet. The states are `pending`, `backfilling`, `complete` and `failed` (see "Price history and backfill" below).
+
+Note: nothing starts the backfill automatically after you add a symbol yet. The scheduler that does so is a later task (13), so for now a new symbol stays `pending`.
 
 Refused additions:
 
@@ -37,4 +39,28 @@ One ISIN on two exchanges shows as two results, each with its own status. Search
 
 ## Removing a symbol
 
-`DELETE /api/v1/symbols/{id}` removes it (204). An unknown ID gives 404. Removing a symbol does not touch anything else yet; price history and holdings arrive in later tickets.
+`DELETE /api/v1/symbols/{id}` removes it (204). An unknown ID gives 404. Removing a symbol also deletes its stored prices. Holdings arrive in later tickets.
+
+## Price history and backfill
+
+A symbol's price history is its daily adjusted closing prices, from its first trading day. Loading all of it is the **backfill**. The backfill state on a symbol tells you where it stands:
+
+- `pending`: just added, nothing fetched.
+- `backfilling`: the app is downloading the history from the provider right now.
+- `complete`: the whole history is stored. The symbol then shows its first trading date and when the backfill finished.
+- `failed`: the provider was unavailable, returned an error, or had no history. Running the backfill again retries it; it never stores a day twice.
+
+Automatic backfill after adding a symbol is not wired yet (task 13).
+
+## Reading prices
+
+`GET /api/v1/symbols/{id}/prices?from=2024-01-01&to=2024-12-31` returns two parallel arrays, sorted by date:
+
+```json
+{"dates": ["2024-01-02", "2024-01-03"], "closes": ["101.2500", "101.8000"]}
+```
+
+- `closes` are adjusted closes, decimal strings with 4 decimal places.
+- `from` and `to` are optional. The range is clamped to the symbol's first trading date and today, so you never get days outside the stored history. A symbol with no history yet gives empty arrays.
+- `from` after `to` gives 422.
+- An unknown symbol ID gives 404 "Symbol not found."

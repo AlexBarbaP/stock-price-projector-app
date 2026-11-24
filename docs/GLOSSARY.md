@@ -13,6 +13,8 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Symbol | One exchange listing of an ETF that the owner added: ISIN + exchange + ticker, EUR only. The same ETF on two exchanges counts as two symbols. It carries a Backfill state. A listing that trades in another currency cannot be added ("Only EUR listings can be added"). |
 | Listing | One security on one exchange as the market-data provider reports it: ISIN, exchange, ticker, name and currency. Adding a Symbol re-resolves its Listing at the provider; a Listing becomes a Symbol only when it is added. |
 | Backfill state | Where a Symbol's price-history download stands: `pending` (just added, nothing fetched), `backfilling`, `complete` or `failed`. |
+| Price history | The daily adjusted closing prices stored for one Symbol, one per trading day, at 4 decimal places, in the `marketdata` context. It is read as two parallel arrays (dates, closes) sorted by date. |
+| Backfill | Loading a Symbol's full Price history from its first trading day. The Symbol's Backfill state moves `pending` -> `backfilling` -> `complete` (it then records its first trading date and finish time), or `failed` (a `PriceUpdateFailed` event with scope `backfill` is published). Running it again stores no duplicate days. |
 | Analysis period | The stretch of past prices the models learn from: a preset (6M, 1Y, 3Y, 5Y, 10Y, Max) or custom dates. A shorter period follows recent moves more closely. |
 | Sell window | How soon the owner wants to sell, in weeks, months or years, counted from today. Targets are projected to the end of the window. |
 | Target prices | Low / fair / high price at the end of the sell window. **High** is the suggested limit sell price. |
