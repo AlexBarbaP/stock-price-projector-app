@@ -713,9 +713,9 @@ export type AddSymbolErrors = {
     /**
      * Invalid input or a non-EUR listing
      */
-    422: ValidationProblem;
+    422: ProblemDetails;
     /**
-     * The provider could not answer
+     * The provider could not answer or returned a different listing
      */
     502: ProblemDetails;
     /**

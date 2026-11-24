@@ -17,5 +17,9 @@ class ProviderError(Exception):
     """The market data provider could not answer (unknown listing, bad response)."""
 
 
+class ListingMismatchError(ProviderError):
+    """The provider resolved a listing with another ISIN than the one requested."""
+
+
 class ProviderUnavailableError(ProviderError):
     """The market data provider cannot be reached right now."""

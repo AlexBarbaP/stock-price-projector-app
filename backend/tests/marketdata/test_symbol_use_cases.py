@@ -9,11 +9,13 @@ from app.marketdata.application.api import SymbolAdded, SymbolRemoved
 from app.marketdata.application.commands.add_symbol import AddSymbol
 from app.marketdata.application.commands.remove_symbol import RemoveSymbol
 from app.marketdata.application.errors import (
+    ListingMismatchError,
     ProviderError,
     SymbolAlreadyAddedError,
     SymbolNotFoundError,
 )
 from app.marketdata.domain.errors import NonEurListingError
+from app.marketdata.domain.listing import Listing
 from app.marketdata.domain.symbol import BackfillState
 from app.platform.clock import FixedClock
 from app.platform.ids import SequentialIdGenerator
@@ -111,6 +113,23 @@ async def test_a_provider_failure_stores_nothing():
 
     with pytest.raises(ProviderError):
         await _add_symbol(provider, symbols, publisher)(ISIN(OTHER_FAKE_ISIN), "XETR", "NOPE.DE")
+
+    assert symbols.stored == {}
+    assert publisher.events == []
+
+
+class _MismatchingProvider(FakeMarketDataProvider):
+    """Answers every resolve with a listing of another ISIN."""
+
+    async def resolve(self, isin: ISIN, exchange: str, ticker: str) -> Listing:
+        return listing(isin=OTHER_FAKE_ISIN)
+
+
+async def test_a_listing_resolved_with_another_isin_is_refused_and_nothing_is_stored():
+    symbols, publisher = InMemorySymbols(), RecordingPublisher()
+
+    with pytest.raises(ListingMismatchError):
+        await _add_symbol(_MismatchingProvider(), symbols, publisher)(FAKE, "XETR", "FAKE.DE")
 
     assert symbols.stored == {}
     assert publisher.events == []

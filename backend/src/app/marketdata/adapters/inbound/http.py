@@ -12,6 +12,7 @@ from app.marketdata.application.commands.add_symbol import AddSymbol
 from app.marketdata.application.commands.remove_symbol import RemoveSymbol
 from app.marketdata.application.errors import (
     InvalidCursorError,
+    ListingMismatchError,
     ProviderError,
     ProviderUnavailableError,
     SymbolAlreadyAddedError,
@@ -90,8 +91,11 @@ def _not_found() -> ProblemError:
     status_code=status.HTTP_201_CREATED,
     responses={
         409: {"model": ProblemDetails, "description": "The listing is already added"},
-        422: {"model": ValidationProblem, "description": "Invalid input or a non-EUR listing"},
-        502: {"model": ProblemDetails, "description": "The provider could not answer"},
+        422: {"model": ProblemDetails, "description": "Invalid input or a non-EUR listing"},
+        502: {
+            "model": ProblemDetails,
+            "description": "The provider could not answer or returned a different listing",
+        },
         503: {"model": ProblemDetails, "description": "The provider is unavailable"},
     },
 )
@@ -114,6 +118,8 @@ async def add_symbol(
         raise ProblemError(409, "This listing is already added.") from e
     except ProviderUnavailableError as e:
         raise ProblemError(503, "The market data provider is unavailable.") from e
+    except ListingMismatchError as e:
+        raise ProblemError(502, "The market data provider returned a different listing.") from e
     except ProviderError as e:
         raise ProblemError(502, "The market data provider could not resolve the listing.") from e
     response.headers["Location"] = f"/api/v1/symbols/{symbol.symbol_id}"

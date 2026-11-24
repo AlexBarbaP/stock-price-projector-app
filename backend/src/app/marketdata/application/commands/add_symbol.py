@@ -1,7 +1,7 @@
 """Command: add a Symbol. Re-resolves the listing at the provider, then stores it."""
 
 from app.marketdata.application.api import SymbolAdded
-from app.marketdata.application.errors import SymbolAlreadyAddedError
+from app.marketdata.application.errors import ListingMismatchError, SymbolAlreadyAddedError
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.marketdata.application.ports.outbound.symbols import SymbolRepository
 from app.marketdata.domain.symbol import Symbol
@@ -31,6 +31,8 @@ class AddSymbol:
         if await self._symbols.listing_exists(isin, exchange, ticker):
             raise SymbolAlreadyAddedError
         listing = await self._provider.resolve(isin, exchange, ticker)
+        if listing.isin != isin:
+            raise ListingMismatchError("The provider returned a different listing.")
         symbol = Symbol(
             SymbolId(self._ids.new_id()),
             listing.isin,

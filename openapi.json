@@ -1122,7 +1122,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationProblem"
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
@@ -1136,7 +1136,7 @@
                 }
               }
             },
-            "description": "The provider could not answer"
+            "description": "The provider could not answer or returned a different listing"
           },
           "503": {
             "content": {

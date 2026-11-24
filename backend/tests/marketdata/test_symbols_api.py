@@ -43,6 +43,8 @@ async def test_adding_a_non_eur_listing_is_a_422_problem_with_the_reason(
     assert r.status_code == 422
     assert r.headers["content-type"].startswith(PROBLEM)
     assert r.json()["detail"] == "Only EUR listings can be added"
+    assert r.json()["status"] == 422
+    assert "errors" not in r.json()
     assert (await symbols_client.get("/api/v1/symbols")).json()["items"] == []
 
 
