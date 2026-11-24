@@ -27,3 +27,14 @@ A spec pushes an entry from its own feature folder; the pages never import a fea
 ## Update 2026-11-24: nav-path union moved to `features/shell/paths.ts` (spec 01, ticket 10)
 
 The literal union of the shell's own pages is no longer kept next to the route tree. It is the `AppPath` type in `frontend/src/features/shell/paths.ts`, with `PlaceholderPath` (`AppPath` without `/` and `/settings`) for the coming-soon routes. `NavItem["to"]` in `nav.ts` and `placeholderRoute` in `router.tsx` both import from it, so the nav registry and the router share one definition. A new screen still needs its path added there and its route added in `router.tsx`.
+
+## Update 2026-11-24: tile "has data" contract (spec 01, ticket 11)
+
+This replaces the Consequences bullet that said the tile contract has no "has data" signal.
+
+- Each tile component receives `onHasData(hasData)`. The callback is stable and a tile calls it from an effect.
+- "Has data" means real user data. For example, an unread badge reports `false` at 0 unread.
+- A tile that has not reported yet counts as having data. The first-run message therefore appears only after the tiles have reported.
+- The first-run state shows when no tile is registered, or when every registered tile has reported `false`.
+
+Registering a tile no longer hides the first-run state by itself.
