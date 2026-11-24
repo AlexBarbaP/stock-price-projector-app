@@ -5,8 +5,9 @@ the rest of the module sees `Listing`, `PriceBar` and `Quote`. `yfinance` is blo
 runs in a worker thread under a 10 second timeout. Retries, circuit breaker and budget wrap this
 adapter in ticket 08.
 
-Yahoo gives no ISIN for a listing, so `search` answers an ISIN query (the ISIN is the query) and
-nothing else; `resolve` trusts the caller's ISIN and checks exchange and currency only.
+Yahoo gives no ISIN for a listing: `search` gets it from the query (an ISIN) or from yfinance's
+lookup on markets.businessinsider.com; `resolve` trusts the caller's ISIN and checks exchange and
+currency only.
 """
 
 import asyncio
@@ -38,6 +39,7 @@ yf.config.debug.hide_exceptions = False  # failures raise, and map to `ProviderE
 
 CALL_TIMEOUT_SECONDS = 10
 MAX_SEARCH_RESULTS = 20
+MAX_ENRICHED_RESULTS = 8  # each result costs an ISIN lookup and a chart call
 _LISTED_TYPES = frozenset({"ETF", "EQUITY"})
 
 # Yahoo's exchange codes to ISO 10383 market identifier codes (unknown codes pass through).
@@ -96,6 +98,20 @@ def _metadata(ticker: str) -> dict[str, Any]:
     return _chart(ticker, period="5d")[1]
 
 
+def _isin_for(ticker: str) -> ISIN | None:
+    """The ISIN `yfinance` finds for a ticker, or None.
+
+    The lookup (markets.businessinsider.com) matches by name and is wrong for many European
+    tickers, so an ISIN counts only if Yahoo's own ISIN search lists this ticker under it.
+    """
+    try:
+        isin = ISIN(str(yf.Ticker(ticker).get_isin()))  # "-" when nothing matched
+    except InvalidValueError:
+        return None
+    listed = YahooMarketDataProvider.search_quotes(isin.value)
+    return isin if any(q["symbol"] == ticker for q in listed) else None
+
+
 def _listing(isin: ISIN, ticker: str, meta: dict[str, Any]) -> Listing:
     try:
         currency = Currency(str(meta.get("currency")))
@@ -110,14 +126,24 @@ class YahooMarketDataProvider:
         self._clock = clock
 
     async def search(self, query: str) -> list[Listing]:
+        """Listings matching a name, ticker or ISIN, each with its ISIN, exchange and currency.
+
+        An ISIN query is the ISIN of every result. For a name or ticker, the ISIN comes from
+        `yfinance`'s ISIN lookup (markets.businessinsider.com, experimental); a result whose ISIN
+        the lookup does not find is left out, because a Listing always has one.
+        """
+        text = query.strip()
         try:
-            isin = ISIN(query.strip().upper())
+            known: ISIN | None = ISIN(text.upper())
         except InvalidValueError:
-            return []
-        quotes = await _call(lambda: self._search_quotes(isin.value))
+            known = None
+        quotes = await _call(lambda: self.search_quotes(known.value if known else text))
         listings: list[Listing] = []
-        for quote in quotes:
+        for quote in quotes[:MAX_ENRICHED_RESULTS]:
             ticker = str(quote["symbol"])
+            isin = known or await _call(lambda t=ticker: _isin_for(t))
+            if isin is None:
+                continue
             try:
                 listings.append(_listing(isin, ticker, await _call(lambda t=ticker: _metadata(t))))
             except ProviderUnavailableError:
@@ -127,7 +153,7 @@ class YahooMarketDataProvider:
         return listings
 
     @staticmethod
-    def _search_quotes(query: str) -> list[dict[str, Any]]:
+    def search_quotes(query: str) -> list[dict[str, Any]]:
         found = yf.Search(
             query,
             max_results=MAX_SEARCH_RESULTS,

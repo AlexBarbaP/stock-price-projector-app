@@ -1,0 +1,1663 @@
+interactions:
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://fc.yahoo.com/
+  response:
+    body:
+      string: "<!DOCTYPE html>\n<html lang=\"en-us\">\n  <head>\n    <meta http-equiv=\"content-type\"
+        content=\"text/html; charset=UTF-8\">\n    <meta charset=\"utf-8\">\n    <title>Yahoo</title>\n
+        \   <meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimal-ui\">\n
+        \   <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\">\n    <style>\n
+        \     html {\n          height: 100%;\n      }\n      body {\n          background:
+        #fafafc url(https://s.yimg.com/nn/img/sad-panda-201402200631.png) 50% 50%;\n
+        \         background-size: cover;\n          height: 100%;\n          text-align:
+        center;\n          font: 300 18px \"helvetica neue\", helvetica, verdana,
+        tahoma, arial, sans-serif;\n          margin: 0;\n      }\n      table {\n
+        \         height: 100%;\n          width: 100%;\n          table-layout: fixed;\n
+        \         border-collapse: collapse;\n          border-spacing: 0;\n          border:
+        none;\n      }\n      h1 {\n          font-size: 42px;\n          font-weight:
+        400;\n          color: #400090;\n      }\n      p {\n          color: #1A1A1A;\n
+        \     }\n      #message-1 {\n          font-weight: bold;\n          margin:
+        0;\n      }\n      #message-2 {\n          display: inline-block;\n          *display:
+        inline;\n          zoom: 1;\n          max-width: 17em;\n          _width:
+        17em;\n      }\n      </style>\n      <script>\n      !function(){if(window==window.top){var
+        o=window.location.host;o.endsWith(\".yahoo.com\")&&window.location.replace(\"https://www.yahoo.com/\"),o.endsWith(\".aol.com\")&&window.location.replace(\"https://www.aol.com/\")}}();\n
+        \     </script>\n  </head>\n  <body>\n  <!-- status code : 404 -->\n  <!--
+        Not Found on Accelerator -->\n  <!-- host machine: e15.ycpi.amb.yahoo.com
+        -->\n  <!-- timestamp: 1795543018.402 -->\n  <!-- url: https://fc.yahoo.com/-->\n
+        \ <script type=\"text/javascript\">\n    function buildUrl(url, parameters){\n
+        \     var qs = [];\n      for(var key in parameters) {\n        var value
+        = parameters[key];\n        qs.push(encodeURIComponent(key) + \"=\" + encodeURIComponent(value));\n
+        \     }\n      url = url + \"?\" + qs.join('&');\n      return url;\n    }\n\n
+        \   function generateBRBMarkup(site) {\n      params.source = 'brb';\n      generateBeaconMarkup(params);\n
+        \     var englishHeader = 'Will be right back...';\n      var englishMessage1
+        = 'Thank you for your patience.';\n      var englishMessage2 = 'Our engineers
+        are working quickly to resolve the issue.';\n      var defaultLogoStyle =
+        '';\n      var siteDataMap = {\n        'default': {\n          logo: 'https://s.yimg.com/rz/p/yahoo_frontpage_en-US_s_f_p_205x58_frontpage.png',\n
+        \         logoAlt: 'Yahoo Logo',\n          logoStyle: defaultLogoStyle,\n
+        \         header: englishHeader,\n          message1: englishMessage1,\n          message2:
+        englishMessage2\n        }\n      };\n\n      var siteDetails = siteDataMap['default'];\n\n
+        \     document.write('<table><tbody><tr><td>');\n      document.write('<div
+        id=\"content\">');\n      document.write('<img src=\"' + siteDetails['logo']
+        + '\" alt=\"' + siteDetails['logoAlt'] + '\" style=\"' + siteDetails['logoStyle']
+        + '\">');\n      document.write('<h1 style=\"margin-top:20px;\">' + siteDetails['header']
+        + '</h1>');\n      document.write('<p id=\"message-1\">' + siteDetails['message1']
+        + '</p>');\n      document.write('<p id=\"message-2\">' + siteDetails['message2']
+        + '</p>');\n      document.write('</div>');\n      document.write('</td></tr></tbody></table>');\n
+        \   }\n\n    function generateBeaconMarkup(params) {\n        document.write('<img
+        src=\"' + buildUrl('//geo.yahoo.com/b', params) + '\" style=\"display:none;\"
+        width=\"0px\" height=\"0px\"/>');\n        var beacon = new Image();\n        beacon.src
+        = buildUrl('//bcn.fp.yahoo.com/p', params);\n    }\n\n    var hostname = window.location.hostname;\n
+        \   var device = 'desktop';\n    var ynet = ('-' === '1');\n    var time =
+        new Date().getTime();\n    var params = {\n        s: '1197757129',\n        t:
+        time,\n        err_url: document.URL,\n        err: '404',\n        test:
+        '-',\n        ats_host: 'e15.ycpi.amb.yahoo.com',\n        rid: '-',\n        message:
+        'Not Found on Accelerator'\n    };\n\n    if(ynet) {\n        document.write('<div
+        style=\"height: 5px; background-color: red;\"></div>');\n    }\n    generateBRBMarkup(hostname,
+        params);\n\n  </script>\n  <noscript>\n  <table>\n    <tbody>\n      <tr>\n
+        \       <td>\n          <div id=\"englishContent\">\n            <h1 style=\"margin-top:20px;\">Will
+        be right back...</h1>\n            <p id=\"message-1\">Thank you for your
+        patience.</p>\n            <p id=\"message-2\">Our engineers are working quickly
+        to resolve the issue.</p>\n          </div>\n        </td>\n      </tr>\n
+        \   </tbody>\n  </table>\n  </noscript>\n  </body>\n</html>\n"
+    headers:
+      Cache-Control:
+      - no-store
+      Connection:
+      - keep-alive
+      Content-Language:
+      - en
+      Content-Length:
+      - '4580'
+      Content-Type:
+      - text/html
+      Date:
+      - Tue, 24 Nov 2026 17:56:58 GMT
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Server:
+      - ATS
+      X-Content-Type-Options:
+      - nosniff
+    status:
+      code: 404
+      message: Not Found on Accelerator
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/v1/test/getcrumb
+  response:
+    body:
+      string: REDACTEDCRUMB
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - private, max-age=60, stale-while-revalidate=30
+      content-length:
+      - '11'
+      content-type:
+      - text/plain;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:58 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-external-services-api--mtls-production-use1.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '0'
+      y-rid:
+      - 6lohph5lgbjva
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v1/finance/search?enableCb=True&enableCulturalAssets=False&enableFuzzyQuery=False&enableNavLinks=False&enableResearchReports=False&listsCount=8&newsCount=0&newsQueryId=news_cie_vespa&q=Apple+Inc&quotesCount=20&quotesQueryId=tss_match_phrase_query&recommendedCount=8
+  response:
+    body:
+      string: '{"explains":[],"count":7,"quotes":[{"exchange":"NMS","shortname":"Apple
+        Inc.","quoteType":"EQUITY","symbol":"AAPL","index":"quotes","score":366131.0,"typeDisp":"Equity","longname":"Apple
+        Inc.","exchDisp":"NASDAQ","sector":"Technology","sectorDisp":"Technology","industry":"Consumer
+        Electronics","industryDisp":"Consumer Electronics","dispSecIndFlag":true,"isYahooFinance":true},{"exchange":"CME","shortname":"Apple
+        Inc Stock Futures,Dec-202","quoteType":"FUTURE","symbol":"SAAPL=F","index":"quotes","score":30133.0,"typeDisp":"Futures","longname":"Apple
+        Inc Single Stock futures","exchDisp":"Chicago Mercantile Exchange","isYahooFinance":true},{"exchange":"CME","shortname":"BTIC
+        Apple Inc Stock Futures,De","quoteType":"FUTURE","symbol":"TAAPL=F","index":"quotes","score":30015.0,"typeDisp":"Futures","exchDisp":"Chicago
+        Mercantile Exchange","isYahooFinance":true},{"exchange":"CME","shortname":"Micro
+        Apple Inc Stock Futures,D","quoteType":"FUTURE","symbol":"XAAPL=F","index":"quotes","score":30002.0,"typeDisp":"Futures","exchDisp":"Chicago
+        Mercantile Exchange","isYahooFinance":true},{"exchange":"TOR","shortname":"APPLE
+        CDR (CAD HEDGED)","quoteType":"EQUITY","symbol":"AAPL.TO","index":"quotes","score":20148.0,"typeDisp":"Equity","longname":"Apple
+        Inc.","exchDisp":"Toronto","sector":"Technology","sectorDisp":"Technology","industry":"Consumer
+        Electronics","industryDisp":"Consumer Electronics","isYahooFinance":true},{"exchange":"MEX","shortname":"APPLE
+        INC","quoteType":"EQUITY","symbol":"AAPL.MX","index":"quotes","score":20131.0,"typeDisp":"Equity","longname":"Apple
+        Inc.","exchDisp":"Mexico","sector":"Technology","sectorDisp":"Technology","industry":"Consumer
+        Electronics","industryDisp":"Consumer Electronics","isYahooFinance":true},{"exchange":"GER","shortname":"Apple
+        Inc.                    R","quoteType":"EQUITY","symbol":"APC.DE","index":"quotes","score":20093.0,"typeDisp":"Equity","longname":"Apple
+        Inc.","exchDisp":"XETRA","sector":"Technology","sectorDisp":"Technology","industry":"Consumer
+        Electronics","industryDisp":"Consumer Electronics","isYahooFinance":true}],"news":[],"nav":[],"lists":[],"researchReports":[],"screenerFieldResults":[],"totalTime":22,"timeTakenForQuotes":415,"timeTakenForNews":0,"timeTakenForAlgowatchlist":400,"timeTakenForPredefinedScreener":400,"timeTakenForCrunchbase":400,"timeTakenForNav":0,"timeTakenForResearchReports":0,"timeTakenForQuestions":0,"timeTakenForScreenerField":0,"timeTakenForCulturalAssets":0,"timeTakenForSearchLists":0}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=600, stale-while-revalidate=180
+      content-encoding:
+      - gzip
+      content-length:
+      - '631'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:58 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-search--mtls-baseline-production-use1.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '26'
+      y-rid:
+      - 51j78g9lgbjva
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v10/finance/quoteSummary/AAPL?corsDomain=finance.yahoo.com&formatted=false&lang=en-US&modules=financialData%2CquoteType%2CdefaultKeyStatistics%2CassetProfile%2CsummaryDetail&region=US&symbol=AAPL
+  response:
+    body:
+      string: '{"quoteSummary":{"result":[{"assetProfile":{"address1":"One Apple Park
+        Way","address2":"MS 927-4GC","city":"Cupertino","state":"CA","zip":"95014","country":"United
+        States","phone":"(408) 996-1010","website":"https://www.apple.com","industry":"Consumer
+        Electronics","industryKey":"consumer-electronics","industryDisp":"Consumer
+        Electronics","sector":"Technology","sectorKey":"technology","sectorDisp":"Technology","longBusinessSummary":"Apple
+        Inc. designs, manufactures, and markets smartphones, personal computers, tablets,
+        wearables, and accessories. The company offers iPhone, a line of smartphones;
+        Mac, a line of personal computers; iPad, a line of multi-purpose tablets;
+        and wearables, home, and accessories, including Apple Watch, AirPods, Beats
+        products, Apple Vision Pro, Apple TV 4K, HomePod, and Apple HomeView, as well
+        as Apple branded and third-party accessories. It also provides advertising
+        services comprising third-party licensing arrangements and own advertising
+        platforms; AppleCare and cloud services; and payment services, including Apple
+        Card and Apple Pay. In addition, the company operates App Store that allow
+        customers to discover and download applications and digital content, such
+        as books, music, video, games, and podcasts. Further, it provides digital
+        content through subscription-based services, including Apple Arcade, a game
+        service; Apple Fitness+, a personalized fitness service; Apple Music, which
+        offers users a curated listening experience; Apple News+, a news and magazine
+        service; and Apple TV, which offers original content and live sports. The
+        company sells its products and resells third-party products through its retail
+        and online stores, and direct sales force; its services through its various
+        service platforms; and third-party cellular network carriers and other resellers.
+        It serves consumer, small and mid-sized business, education, enterprise, and
+        government markets. The company operates in North and South America, European
+        countries, India, the Middle East, Africa, China mainland, Hong Kong, Taiwan,
+        Japan, Australia, New Zealand, and rest of Asia. The company was formerly
+        known as Apple Computer, Inc. and changed its name to Apple Inc. in January
+        2007. Apple Inc. was founded in 1976 and is headquartered in Cupertino, California.","fullTimeEmployees":167000,"companyOfficers":[{"maxAge":1,"name":"Mr.
+        Kevan  Parekh","age":53,"title":"Senior VP & CFO","yearBorn":1972,"fiscalYear":2025,"totalPay":{"raw":4034174,"fmt":"4.03M","longFmt":"4,034,174"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Sabih  Khan","age":58,"title":"Senior VP & Chief Operating Officer","yearBorn":1967,"fiscalYear":2025,"totalPay":{"raw":5021905,"fmt":"5.02M","longFmt":"5,021,905"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Deirdre  O''Brien","age":58,"title":"Senior Vice President of Retail & People","yearBorn":1967,"fiscalYear":2025,"totalPay":{"raw":5037867,"fmt":"5.04M","longFmt":"5,037,867"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Katherine L. Adams","age":61,"title":"Secretary","yearBorn":1964,"fiscalYear":2025,"totalPay":{"raw":5022482,"fmt":"5.02M","longFmt":"5,022,482"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        John  Ternus","age":49,"title":"CEO & Director","yearBorn":1976,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Ben  Borders","age":44,"title":"Principal Accounting Officer","yearBorn":1981,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Suhasini  Chandramouli","title":"Director
+        of Investor Relations","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Jennifer G. Newstead J.D.","age":55,"title":"Senior VP of Government Affairs
+        & General Counsel","yearBorn":1970,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Kristin Huguet Quayle","title":"Vice President of Worldwide Communications","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Greg  Joswiak","title":"Senior Vice President of Worldwide Marketing","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}}],"auditRisk":2,"boardRisk":3,"compensationRisk":6,"shareHolderRightsRisk":1,"overallRisk":1,"governanceEpochDate":1793491200,"compensationAsOfEpochDate":1767139200,"irWebsite":"http://investor.apple.com/","executiveTeam":[],"maxAge":86400},"summaryDetail":{"maxAge":1,"priceHint":2,"previousClose":349.08,"open":348.12,"dayLow":345.88,"dayHigh":353.92,"regularMarketPreviousClose":349.08,"regularMarketOpen":348.12,"regularMarketDayLow":345.88,"regularMarketDayHigh":353.92,"dividendRate":1.08,"dividendYield":0.0031,"exDividendDate":1794441600,"payoutRatio":0.118,"fiveYearAvgDividendYield":0.46,"beta":1.089,"trailingPE":39.325737,"forwardPE":33.401505,"volume":17534952,"regularMarketVolume":17534952,"averageVolume":43346203,"averageVolume10days":43815950,"averageDailyVolume10Day":43815950,"bid":348.02,"ask":353.7,"bidSize":400,"askSize":100,"marketCap":5131968970752,"nonDilutedMarketCap":5072894092560,"fiftyTwoWeekLow":243.42,"fiftyTwoWeekHigh":360.83,"allTimeHigh":360.83,"allTimeLow":0.049107,"fulldayPrice":353.1451,"fulldayChange":4.0651245,"fulldayChangePercent":0.011646091,"priceToSalesTrailing12Months":10.717637,"fiftyDayAverage":342.1272,"twoHundredDayAverage":303.5954,"trailingAnnualDividendRate":1.06,"trailingAnnualDividendYield":0.0030365533,"currency":"USD","fromCurrency":null,"toCurrency":null,"lastMarket":null,"coinMarketCapLink":null,"algorithm":null,"tradeable":false},"defaultKeyStatistics":{"maxAge":1,"priceHint":2,"enterpriseValue":5110650896384,"forwardPE":33.401505,"profitMargins":0.27604,"floatShares":14507477291,"sharesOutstanding":14532182000,"sharesShort":144791472,"sharesShortPriorMonth":120763539,"sharesShortPreviousMonthDate":1790726400,"dateShortInterest":1793318400,"sharesPercentSharesOut":0.01,"heldPercentInsiders":0.01686,"heldPercentInstitutions":0.66492,"shortRatio":3.59,"shortPercentOfFloat":0.01,"beta":1.089,"impliedSharesOutstanding":14532182000,"category":null,"bookValue":7.713,"priceToBook":45.7857,"fundFamily":null,"legalType":null,"lastFiscalYearEnd":1790380800,"nextFiscalYearEnd":1821916800,"mostRecentQuarter":1790380800,"earningsQuarterlyGrowth":0.118,"netIncomeToCommon":132175003648,"trailingEps":8.98,"forwardEps":10.57273,"pegRatio":2.77,"lastSplitFactor":"4:1","lastSplitDate":1598832000,"enterpriseToRevenue":10.673,"enterpriseToEbitda":29.802,"52WeekChange":0.2603531,"SandP52WeekChange":0.06965685,"lastDividendValue":0.27,"lastDividendDate":1794441600,"latestShareClass":null,"leadInvestor":null},"quoteType":{"exchange":"NMS","quoteType":"EQUITY","symbol":"AAPL","underlyingSymbol":"AAPL","shortName":"Apple
+        Inc.","longName":"Apple Inc.","firstTradeDateEpochUtc":345479400,"timeZoneFullName":"America/New_York","timeZoneShortName":"EST","uuid":"8b10e4ae-9eeb-3684-921a-9ab27e4d87aa","messageBoardId":"finmb_24937","gmtOffSetMilliseconds":-18000000,"maxAge":1},"financialData":{"maxAge":86400,"currentPrice":353.1451,"targetHighPrice":425.0,"targetLowPrice":250.0,"targetMeanPrice":345.6313,"targetMedianPrice":355.0,"recommendationMean":2.17778,"recommendationKey":"buy","numberOfAnalystOpinions":39,"totalCash":56722001920,"totalCashPerShare":3.903,"ebitda":171486003200,"totalDebt":94478999552,"quickRatio":0.827,"currentRatio":1.023,"totalRevenue":478833999872,"debtToEquity":84.286,"revenuePerShare":32.658,"returnOnAssets":0.25868,"returnOnEquity":1.42257,"grossProfits":233602007040,"freeCashflow":105658376192,"operatingCashflow":145096998912,"earningsGrowth":0.141,"revenueGrowth":0.117,"grossMargins":0.48786,"ebitdaMargins":0.35813,"operatingMargins":0.33009997,"profitMargins":0.27604,"financialCurrency":"USD"}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      Transfer-Encoding:
+      - chunked
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=1, stale-while-revalidate=9
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:58 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-company-fundamentals-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '3'
+      y-rid:
+      - 1osmor5lgbjva
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/v7/finance/quote?formatted=false&lang=en-US&region=US&symbols=AAPL
+  response:
+    body:
+      string: '{"quoteResponse":{"result":[{"language":"en-US","region":"US","quoteType":"EQUITY","typeDisp":"Equity","quoteSourceName":"Nasdaq
+        Real Time Price","triggerable":true,"customPriceAlertConfidence":"HIGH","currency":"USD","hasPrePostMarketData":true,"firstTradeDateMilliseconds":345479400000,"priceHint":2,"regularMarketChange":4.0651245,"regularMarketChangePercent":1.1646091,"fulldayChange":4.0651245,"fulldayChangePercent":1.1646091,"fulldayPrice":353.1451,"regularMarketPrice":353.1451,"regularMarketDayHigh":353.92,"regularMarketDayRange":"345.88
+        - 353.92","regularMarketDayLow":345.88,"regularMarketVolume":17534952,"regularMarketPreviousClose":349.08,"bid":348.02,"ask":353.7,"bidSize":4,"askSize":1,"fullExchangeName":"NasdaqGS","financialCurrency":"USD","regularMarketOpen":348.12,"averageDailyVolume3Month":43346203,"averageDailyVolume10Day":43815950,"fiftyTwoWeekLowChange":109.72511,"fiftyTwoWeekLowChangePercent":0.45076457,"fiftyTwoWeekRange":"243.42
+        - 360.83","fiftyTwoWeekHighChange":-7.6848755,"fiftyTwoWeekHighChangePercent":-0.021297773,"fiftyTwoWeekLow":243.42,"fiftyTwoWeekHigh":360.83,"fiftyTwoWeekChangePercent":26.035309,"dividendDate":1794787200,"earningsTimestamp":1793653200,"earningsTimestampStart":1801170000,"earningsTimestampEnd":1801170000,"earningsCallTimestampStart":1793656800,"earningsCallTimestampEnd":1793656800,"isEarningsDateEstimate":false,"trailingAnnualDividendRate":1.06,"trailingPE":39.325737,"dividendRate":1.08,"trailingAnnualDividendYield":0.0030365533,"dividendYield":0.31,"epsTrailingTwelveMonths":8.98,"epsForward":10.57273,"epsCurrentYear":9.41941,"priceEpsCurrentYear":37.491215,"sharesOutstanding":14532182000,"impliedSharesOutstanding":14532182000,"bookValue":7.713,"fiftyDayAverage":342.1272,"fiftyDayAverageChange":11.017914,"fiftyDayAverageChangePercent":0.032204144,"twoHundredDayAverage":303.5954,"twoHundredDayAverageChange":49.549713,"twoHundredDayAverageChangePercent":0.16320969,"marketCap":5131968970752,"forwardPE":33.401505,"priceToBook":45.7857,"sourceInterval":15,"exchangeDataDelayedBy":15,"marketState":"REGULAR","averageAnalystRating":"2.2
+        - Buy","tradeable":false,"cryptoTradeable":false,"shortName":"Apple Inc.","corporateActions":[],"regularMarketTime":1795543018,"exchange":"NMS","messageBoardId":"finmb_24937","exchangeTimezoneName":"America/New_York","exchangeTimezoneShortName":"EST","gmtOffSetMilliseconds":-18000000,"market":"us_market","esgPopulated":false,"longName":"Apple
+        Inc.","displayName":"Apple","symbol":"AAPL","isCMEFuture":false}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=1, stale-while-revalidate=9
+      content-encoding:
+      - gzip
+      content-length:
+      - '1158'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:58 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-quote-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '2'
+      y-rid:
+      - 4n4phc1lgbjva
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/AAPL?symbol=AAPL&type=trailingPegRatio
+  response:
+    body:
+      string: '{"timeseries":{"result":[{"meta":{"symbol":["AAPL"],"type":["trailingPegRatio"]},"timestamp":[1779926400,1785456000,1788912000,1789603200,1793318400,1794873600,1795392000],"trailingPegRatio":[{"dataId":14021,"asOfDate":"2026-05-28","periodType":"TTM","reportedValue":{"raw":2.7194,"fmt":"2.72"}},{"dataId":14021,"asOfDate":"2026-07-31","periodType":"TTM","reportedValue":{"raw":2.4573,"fmt":"2.46"}},{"dataId":14021,"asOfDate":"2026-09-09","periodType":"TTM","reportedValue":{"raw":2.4777,"fmt":"2.48"}},{"dataId":14021,"asOfDate":"2026-09-17","periodType":"TTM","reportedValue":{"raw":2.706,"fmt":"2.71"}},{"dataId":14021,"asOfDate":"2026-10-30","periodType":"TTM","reportedValue":{"raw":2.7615,"fmt":"2.76"}},{"dataId":14021,"asOfDate":"2026-11-17","periodType":"TTM","reportedValue":{"raw":2.8417,"fmt":"2.84"}},{"dataId":14021,"asOfDate":"2026-11-23","periodType":"TTM","reportedValue":{"raw":2.8397,"fmt":"2.84"}}]}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=60, stale-while-revalidate=30
+      content-length:
+      - '936'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:58 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-company-fundamentals-api--mtls-baseline-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '1'
+      y-rid:
+      - 4jckvt9lgbjva
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://markets.businessinsider.com/ajax/SearchController_Suggest?max_results=25&query=Apple+Inc.
+  response:
+    body:
+      string: "mmSuggestDeliver(0, new Array(\"Name\", \"Category\", \"Keywords\",
+        \"Bias\", \"Extension\", \"IDs\"), new Array(new Array(\"Apple Inc.\", \"Stocks\",
+        \"AAPL|US0378331005|AAPL||AAPL\", \"75\", \"\", \"aapl|AAPL|1|869\"),new Array(\"Apple
+        Inc Unsponsored Canadian Depository Receipt\", \"Stocks\", \"|CA0379741022|||\",
+        \"75\", \"\", \"apple_6||1|678340199\"),new Array(\"Apple Inc Cert Deposito
+        Arg Repr 0.1 Shs\", \"Stocks\", \"|ARDEUT116183|||\", \"75\", \"\", \"apple_2||1|1399182\"),new
+        Array(\"Apple Inc Shs -CAD hedged- Canadian Depositary Receipt Repr Shs Reg
+        S\", \"Stocks\", \"|CA03785Y1007|||\", \"75\", \"\", \"apple_5||1|576171968\"),new
+        Array(\"Applied Optoelectronics Inc\", \"Stocks\", \"AAOI|US03823U1025|AAOI||\",
+        \"75\", \"\", \"aaoi|AAOI|1|1413265\"),new Array(\"Applied Minerals Inc\",
+        \"Stocks\", \"AMNLQ|US03823M1009|AMNLQ||\", \"75\", \"\", \"amnlq|AMNLQ|1|45863\"),new
+        Array(\"Applied Materials Inc.\", \"Stocks\", \"AMAT|US0382221051|AMAT||AMAT\",
+        \"75\", \"\", \"amat|AMAT|1|1128\"),new Array(\"Applied Visual Sciences Inc\",
+        \"Stocks\", \"APVS|US0382871087|APVS||\", \"75\", \"\", \"apvs|APVS|1|172963\"),new
+        Array(\"Applied Industrial Technologies Inc.\", \"Stocks\", \"AIT|US03820C1053|AIT||\",
+        \"75\", \"\", \"ait|AIT|1|6188\"),new Array(\"Apple Inc.SF-Notes 2015(30)\",
+        \"Bonds\", \"A1ZWZC|CH0271171693\", \"75\", \"\", \"apple_incsf-notes_201530-Bond-2030-ch0271171693|CH0271171693|Apple
+        Inc.|Apple Inc.SF-Notes 2015(30)|5889713\"),new Array(\"Apple Inc.DL-Notes
+        2025(25/35)\", \"Bonds\", \"A4EAYM|US037833FB15\", \"75\", \"\", \"apple_incdl-notes_202525-35-Bond-2035-us037833fb15|US037833FB15|Apple
+        Inc.|Apple Inc.DL-Notes 2025(25/35)|627734471\"),new Array(\"Apple Inc.DL-Notes
+        2025(25/32)\", \"Bonds\", \"A4EAYL|US037833FA32\", \"75\", \"\", \"apple_incdl-notes_202525-32-Bond-2032-us037833fa32|US037833FA32|Apple
+        Inc.|Apple Inc.DL-Notes 2025(25/32)|627734470\"),new Array(\"Apple Inc.DL-Notes
+        2025(25/30)\", \"Bonds\", \"A4EAYK|US037833EZ91\", \"75\", \"\", \"apple_incdl-notes_202525-30-Bond-2030-us037833ez91|US037833EZ91|Apple
+        Inc.|Apple Inc.DL-Notes 2025(25/30)|627734469\"),new Array(\"Applied Materials,
+        Inc. tokenized stock (xStock) - Euro\", \"Currencies\", \"\", \"100\", \"\",
+        \"amatx-eur|863322484\"),new Array(\"Applied Materials, Inc. tokenized stock
+        (xStock) - US-Dollar\", \"Currencies\", \"\", \"100\", \"\", \"amatx-usd|863322488\"),new
+        Array(\"Applied Materials, Inc. tokenized stock (xStock) - Yen\", \"Currencies\",
+        \"\", \"90\", \"\", \"amatx-jpy|863322485\"),new Array(\"Applied Materials,
+        Inc. tokenized stock (xStock) - Schweizer Franken\", \"Currencies\", \"\",
+        \"90\", \"\", \"amatx-chf|863322487\"),new Array(\"VanEck\xAE Dynamic High
+        Income ETF\", \"Funds\", \"INC|US92189H7558\", \"70\", \"\", \"198028|INC|VanEck|Moderately
+        Conservative Allocation|vaneck-dynamic-high-income-etf-us92189h7558\"),new
+        Array(\"Franklin Income Equity Focus ETF\", \"Funds\", \"INCE|US35473P5044\",
+        \"70\", \"\", \"113233|INCE|Franklin Templeton|Large Value|franklin-income-equity-focus-etf-us35473p5044\"),new
+        Array(\"Franklin Income Focus ETF\", \"Funds\", \"INCM|US35473P4393\", \"70\",
+        \"\", \"206613|INCM|Franklin Templeton|Moderately Conservative Allocation|franklin-income-focus-etf-us35473p4393\"),new
+        Array(\"Transamerica High Yield Bond C\", \"Funds\", \"INCLX|US8939614090\",
+        \"70\", \"\", \"80322|INCLX|Transamerica|High Yield Bond|transamerica-high-yield-bond-c-us8939614090\"),new
+        Array(\"Applepalm Enterprise Inc\", \"Private Companies\", \"\", \"75\", \"\",
+        \"applepalm-enterprise-inc|1754218\"),new Array(\"AppliedApps, Inc.\", \"Private
+        Companies\", \"\", \"75\", \"\", \"appliedapps-inc|142005\"),new Array(\"Applied
+        Precision, Inc.\", \"Private Companies\", \"\", \"75\", \"\", \"applied-precision-inc|488214\"),new
+        Array(\"Applied Process, Inc.\", \"Private Companies\", \"\", \"75\", \"\",
+        \"applied-process-inc|763786\")), 25, 0);"
+    headers:
+      Accept-Ranges:
+      - bytes
+      Connection:
+      - keep-alive
+      Content-Length:
+      - '3583'
+      Date:
+      - Tue, 24 Nov 2026 17:56:59 GMT
+      Vary:
+      - Accept-Encoding, Fastly-SSL, X-Device, X-Is-Sooth-User, X-Comments-Eligible-By-Geo,
+        X-Is-Bot, X-Traffic-Threat-Level
+      Via:
+      - 1.1 varnish, 1.1 varnish
+      X-Cache:
+      - MISS, MISS, MISS
+      X-Cache-Hits:
+      - 0, 0, 0
+      X-Country-Code:
+      - NL
+      X-Served-By:
+      - cache-iad-khef600091-IAD, cache-iad-khef600099-IAD, cache-fra-eddf8230178-FRA
+      X-Timer:
+      - S1795543019.958422,VS0,VE495
+      cache-control:
+      - private, no-store
+      content-type:
+      - text/html; charset=utf-8
+      etag:
+      - W/"dff-t8AUZw6Ot50bpBcdXWWUXSm609s"
+      last-modified:
+      - Tue, 24 Nov 2026 17:56:59 GMT
+      x-forwarded-for:
+      - MI
+      x-frame-options:
+      - sameorigin
+      x-origin-version:
+      - '261124.3171'
+      x-powered-by:
+      - Fenrir
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v1/finance/search?enableCb=True&enableCulturalAssets=False&enableFuzzyQuery=False&enableNavLinks=False&enableResearchReports=False&listsCount=8&newsCount=0&newsQueryId=news_cie_vespa&q=US0378331005&quotesCount=20&quotesQueryId=tss_match_phrase_query&recommendedCount=8
+  response:
+    body:
+      string: '{"explains":[],"count":1,"quotes":[{"exchange":"NMS","shortname":"Apple
+        Inc.","quoteType":"EQUITY","symbol":"AAPL","index":"quotes","score":366131.0,"typeDisp":"Equity","longname":"Apple
+        Inc.","exchDisp":"NASDAQ","sector":"Technology","sectorDisp":"Technology","industry":"Consumer
+        Electronics","industryDisp":"Consumer Electronics","isYahooFinance":true}],"news":[],"nav":[],"lists":[],"researchReports":[],"screenerFieldResults":[],"totalTime":21,"timeTakenForQuotes":413,"timeTakenForNews":0,"timeTakenForAlgowatchlist":400,"timeTakenForPredefinedScreener":400,"timeTakenForCrunchbase":400,"timeTakenForNav":0,"timeTakenForResearchReports":0,"timeTakenForQuestions":0,"timeTakenForScreenerField":0,"timeTakenForCulturalAssets":0,"timeTakenForSearchLists":0}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=600, stale-while-revalidate=180
+      content-length:
+      - '760'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:59 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-search--mtls-canary-production-use1.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '23'
+      y-rid:
+      - 3qrvtcllgbjvb
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/AAPL?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL","exchangeName":"NMS","fullExchangeName":"NasdaqGS","instrumentType":"EQUITY","firstTradeDate":345479400,"regularMarketTime":1795543018,"hasPrePostMarketData":true,"gmtoffset":-18000,"timezone":"EST","exchangeTimezoneName":"America/New_York","regularMarketPrice":353.145,"regularMarketChangePercent":1.164,"fulldayPrice":353.145,"fulldayChange":4.065,"fulldayChangePercent":1.164,"fiftyTwoWeekHigh":360.83,"fiftyTwoWeekLow":243.42,"regularMarketDayHigh":353.92,"regularMarketDayLow":345.88,"regularMarketVolume":17535099,"longName":"Apple
+        Inc.","shortName":"Apple Inc.","chartPreviousClose":351.91,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"EST","start":1795510800,"end":1795530600,"gmtoffset":-18000},"regular":{"timezone":"EST","start":1795530600,"end":1795554000,"gmtoffset":-18000},"post":{"timezone":"EST","start":1795554000,"end":1795568400,"gmtoffset":-18000}},"dataGranularity":"1d","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795012200,1795098600,1795185000,1795444200,1795530600],"indicators":{"quote":[{"high":[356.4200134277344,355.2799987792969,354.3399963378906,352.6000061035156,353.9200134277344],"low":[351.4700012207031,346.4700012207031,340.55999755859375,345.44000244140625,345.8800048828125],"open":[351.94000244140625,352.9100036621094,352.8699951171875,347.8699951171875,348.1199951171875],"close":[352.45001220703125,349.2099914550781,342.55999755859375,349.0799865722656,353.1449890136719],"volume":[34209900,40906900,80692500,58538400,17535099]}],"adjclose":[{"adjclose":[352.45001220703125,349.2099914550781,342.55999755859375,349.0799865722656,353.1449890136719]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1746'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:59 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-baseline-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '31'
+      y-rid:
+      - 2a00vohlgbjvb
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/AAPL?includePrePost=True&interval=1h&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL","exchangeName":"NMS","fullExchangeName":"NasdaqGS","instrumentType":"EQUITY","firstTradeDate":345479400,"regularMarketTime":1795543018,"hasPrePostMarketData":true,"gmtoffset":-18000,"timezone":"EST","exchangeTimezoneName":"America/New_York","regularMarketPrice":353.145,"regularMarketChangePercent":1.164,"fulldayPrice":353.145,"fulldayChange":4.065,"fulldayChangePercent":1.164,"fiftyTwoWeekHigh":360.83,"fiftyTwoWeekLow":243.42,"regularMarketDayHigh":353.92,"regularMarketDayLow":345.88,"regularMarketVolume":17535099,"longName":"Apple
+        Inc.","shortName":"Apple Inc.","chartPreviousClose":351.91,"previousClose":349.08,"scale":3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"EST","end":1795530600,"start":1795510800,"gmtoffset":-18000},"regular":{"timezone":"EST","end":1795554000,"start":1795530600,"gmtoffset":-18000},"post":{"timezone":"EST","end":1795568400,"start":1795554000,"gmtoffset":-18000}},"tradingPeriods":{"pre":[[{"timezone":"EST","end":1795012200,"start":1794992400,"gmtoffset":-18000}],[{"timezone":"EST","end":1795098600,"start":1795078800,"gmtoffset":-18000}],[{"timezone":"EST","end":1795185000,"start":1795165200,"gmtoffset":-18000}],[{"timezone":"EST","end":1795444200,"start":1795424400,"gmtoffset":-18000}],[{"timezone":"EST","end":1795530600,"start":1795510800,"gmtoffset":-18000}]],"post":[[{"timezone":"EST","end":1795050000,"start":1795035600,"gmtoffset":-18000}],[{"timezone":"EST","end":1795136400,"start":1795122000,"gmtoffset":-18000}],[{"timezone":"EST","end":1795222800,"start":1795208400,"gmtoffset":-18000}],[{"timezone":"EST","end":1795482000,"start":1795467600,"gmtoffset":-18000}],[{"timezone":"EST","end":1795568400,"start":1795554000,"gmtoffset":-18000}]],"regular":[[{"timezone":"EST","end":1795035600,"start":1795012200,"gmtoffset":-18000}],[{"timezone":"EST","end":1795122000,"start":1795098600,"gmtoffset":-18000}],[{"timezone":"EST","end":1795208400,"start":1795185000,"gmtoffset":-18000}],[{"timezone":"EST","end":1795467600,"start":1795444200,"gmtoffset":-18000}],[{"timezone":"EST","end":1795554000,"start":1795530600,"gmtoffset":-18000}]]},"dataGranularity":"1h","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1794992400,1794996000,1794999600,1795003200,1795006800,1795010400,1795012200,1795015800,1795019400,1795023000,1795026600,1795030200,1795033800,1795035600,1795039200,1795042800,1795078800,1795082400,1795086000,1795089600,1795093200,1795096800,1795098600,1795102200,1795105800,1795109400,1795113000,1795116600,1795120200,1795122000,1795125600,1795129200,1795165200,1795168800,1795172400,1795176000,1795179600,1795183200,1795185000,1795188600,1795192200,1795195800,1795199400,1795203000,1795206600,1795208400,1795212000,1795215600,1795424400,1795428000,1795431600,1795435200,1795438800,1795442400,1795444200,1795447800,1795451400,1795455000,1795458600,1795462200,1795465800,1795467600,1795471200,1795474800,1795510800,1795514400,1795518000,1795521600,1795525200,1795528800,1795530600,1795534200,1795537800,1795541400,1795543018],"indicators":{"quote":[{"volume":[0,0,0,0,0,0,8205171,3593207,2253149,1608289,1720243,1853649,3065252,0,0,0,0,0,0,0,0,0,10871951,3853093,4519819,2434067,1954619,2733210,4280545,0,0,0,0,0,0,0,0,0,13597595,7315775,4240355,4417754,5369155,9753297,12887997,0,0,0,0,0,0,0,0,0,12887065,5179911,3492859,3477417,3555916,3910930,6271344,0,0,0,0,0,0,0,0,0,8550424,4352776,3036311,1534847,0],"high":[351.1,351.11,350.95,351.055,351.12,352.11,356.4200134277344,353.8299865722656,353.92999267578125,353.9678039550781,354.3099060058594,352.6700134277344,353.2099914550781,352.94,352.45,353.99,356.0,354.47,354.3,354.5,354.72,354.24,355.2799987792969,349.9695129394531,350.5,350.69500732421875,350.3500061035156,350.3699951171875,349.6400146484375,352.8,352.4,352.07,352.0,351.84,350.75,351.855,350.54,353.5,354.29998779296875,350.0,347.82000732421875,346.32000732421875,346.7344970703125,345.44000244140625,344.8800048828125,344.59,344.54,345.65,348.4,347.7,349.11,348.23,347.8582,348.97,351.6600036621094,352.6000061035156,348.95001220703125,350.3299865722656,350.3800048828125,351.45001220703125,351.7099914550781,350.35,349.77,349.6,351.68,351.3,349.9724,349.78,349.19,348.2,353.9200134277344,352.67999267578125,353.20001220703125,353.6000061035156,353.1449890136719],"close":[350.94,350.66,350.78,351.0,350.8613,351.82,353.25,352.9800109863281,353.489990234375,353.5150146484375,352.5899963378906,351.8999938964844,352.2900085449219,351.7,351.65,353.8372,354.01,354.3,354.2484,353.98,354.18,352.64,348.7200012207031,349.9695129394531,350.1099853515625,349.4800109863281,350.1000061035156,349.1400146484375,349.1099853515625,349.73,352.01,350.9668,351.76,350.56,350.0,349.7815,350.2929,353.03,348.9100036621094,347.4849853515625,345.6000061035156,344.9599914550781,343.0,343.33990478515625,342.67999267578125,343.6805,344.35,344.6028,347.31,347.54,347.78,346.8,347.75,347.78,351.17779541015625,348.375,348.5799865722656,349.2544860839844,350.16009521484375,351.3999938964844,349.6199951171875,349.51,349.6,348.93,351.05,349.84,349.62,349.2,346.99,348.2,351.42999267578125,351.5799865722656,352.90008544921875,353.0899963378906,353.1449890136719],"low":[349.2586,350.11,350.26,350.55,350.18,350.24,351.8699951171875,352.1000061035156,351.4706115722656,352.79998779296875,352.4280090332031,351.8349914550781,351.760009765625,351.45,351.5157,351.74,353.79,353.6,353.7,353.58,353.75,352.25,348.44000244140625,347.5,346.4700012207031,347.67999267578125,348.55999755859375,348.4599914550781,347.92999267578125,348.13,349.21,349.21,348.83,350.2845,349.65,349.45,348.91,348.14,348.2850036621094,346.95001220703125,345.3399963378906,344.57000732421875,343.0,342.70001220703125,340.55999755859375,341.8064,342.56,344.0,345.5084,346.62,346.5,346.52,346.6,344.1,345.44219970703125,347.9200134277344,347.2200012207031,348.0,348.1700134277344,349.2699890136719,348.7900085449219,349.08,349.38,348.6003,349.33,349.5623,348.5404,348.17,346.0,346.92,345.8800048828125,350.2200012207031,350.9400939941406,352.72930908203125,353.1449890136719],"open":[350.39,350.93,350.4,350.57,350.9,350.8894,351.8699951171875,353.2699890136719,352.9649963378906,353.5,353.489990234375,352.5719909667969,351.8900146484375,352.27,351.64,351.74,354.24,354.01,354.08,354.29,354.0,354.18,352.9100036621094,348.7250061035156,349.9100036621094,350.1449890136719,349.489990234375,350.0299987792969,349.0899963378906,349.21,349.9018,352.06,349.8005,351.66,350.5,350.02,349.585,350.28,352.6300048828125,348.8949890136719,347.489990234375,345.5899963378906,344.9599914550781,343.0,343.29010009765625,342.95,343.78,344.0,347.69,347.35,347.55,347.83,346.75,347.49,347.7799987792969,351.2200012207031,348.3999938964844,348.5899963378906,349.2650146484375,350.18499755859375,351.3800048828125,349.69,349.63,349.6,349.79,350.84,349.7,349.69,349.0,346.92,348.1199951171875,351.3800048828125,351.5299987792969,352.9100036621094,353.1449890136719]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-encoding:
+      - gzip
+      content-length:
+      - '2279'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:59 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '5'
+      y-rid:
+      - 7i34n3tlgbjvb
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v10/finance/quoteSummary/AAPL.TO?corsDomain=finance.yahoo.com&formatted=false&lang=en-US&modules=financialData%2CquoteType%2CdefaultKeyStatistics%2CassetProfile%2CsummaryDetail&region=US&symbol=AAPL.TO
+  response:
+    body:
+      string: '{"quoteSummary":{"result":[{"assetProfile":{"address1":"One Apple Park
+        Way","address2":"MS 927-4GC","city":"Cupertino","state":"CA","zip":"95014","country":"United
+        States","phone":"(408) 996-1010","website":"https://www.apple.com","industry":"Consumer
+        Electronics","industryKey":"consumer-electronics","industryDisp":"Consumer
+        Electronics","sector":"Technology","sectorKey":"technology","sectorDisp":"Technology","longBusinessSummary":"Apple
+        Inc. designs, manufactures, and markets smartphones, personal computers, tablets,
+        wearables, and accessories. The company offers iPhone, a line of smartphones;
+        Mac, a line of personal computers; iPad, a line of multi-purpose tablets;
+        and wearables, home, and accessories, including Apple Watch, AirPods, Beats
+        products, Apple Vision Pro, Apple TV 4K, HomePod, and Apple HomeView, as well
+        as Apple branded and third-party accessories. It also provides advertising
+        services comprising third-party licensing arrangements and own advertising
+        platforms; AppleCare and cloud services; and payment services, including Apple
+        Card and Apple Pay. In addition, the company operates App Store that allow
+        customers to discover and download applications and digital content, such
+        as books, music, video, games, and podcasts. Further, it provides digital
+        content through subscription-based services, including Apple Arcade, a game
+        service; Apple Fitness+, a personalized fitness service; Apple Music, which
+        offers users a curated listening experience; Apple News+, a news and magazine
+        service; and Apple TV, which offers original content and live sports. The
+        company sells its products and resells third-party products through its retail
+        and online stores, and direct sales force; its services through its various
+        service platforms; and third-party cellular network carriers and other resellers.
+        It serves consumer, small and mid-sized business, education, enterprise, and
+        government markets. The company operates in North and South America, European
+        countries, India, the Middle East, Africa, China mainland, Hong Kong, Taiwan,
+        Japan, Australia, New Zealand, and rest of Asia. The company was formerly
+        known as Apple Computer, Inc. and changed its name to Apple Inc. in January
+        2007. Apple Inc. was founded in 1976 and is headquartered in Cupertino, California.","fullTimeEmployees":167000,"companyOfficers":[{"maxAge":1,"name":"Mr.
+        Kevan  Parekh","age":53,"title":"Senior VP & CFO","yearBorn":1972,"fiscalYear":2025,"totalPay":{"raw":5665338,"fmt":"5.67M","longFmt":"5,665,338"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Sabih  Khan","age":58,"title":"Senior VP & Chief Operating Officer","yearBorn":1967,"fiscalYear":2025,"totalPay":{"raw":7052445,"fmt":"7.05M","longFmt":"7,052,445"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Deirdre  O''Brien","age":58,"title":"Senior Vice President of Retail & People","yearBorn":1967,"fiscalYear":2025,"totalPay":{"raw":7074861,"fmt":"7.07M","longFmt":"7,074,861"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Katherine L. Adams","age":61,"title":"Secretary","yearBorn":1964,"fiscalYear":2025,"totalPay":{"raw":7053255,"fmt":"7.05M","longFmt":"7,053,255"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        John  Ternus","age":49,"title":"CEO & Director","yearBorn":1976,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Ben  Borders","age":44,"title":"Principal Accounting Officer","yearBorn":1981,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Suhasini  Chandramouli","title":"Director
+        of Investor Relations","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Jennifer G. Newstead J.D.","age":55,"title":"Senior VP of Government Affairs
+        & General Counsel","yearBorn":1970,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Kristin Huguet Quayle","title":"Vice President of Worldwide Communications","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Greg  Joswiak","title":"Senior Vice President of Worldwide Marketing","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}}],"compensationAsOfEpochDate":1767139200,"irWebsite":"http://investor.apple.com/","executiveTeam":[],"maxAge":86400},"summaryDetail":{"maxAge":1,"priceHint":2,"previousClose":48.91,"open":48.74,"dayLow":48.47,"dayHigh":49.54,"regularMarketPreviousClose":48.91,"regularMarketOpen":48.74,"regularMarketDayLow":48.47,"regularMarketDayHigh":49.54,"dividendRate":0.15,"dividendYield":0.0031,"exDividendDate":1794441600,"payoutRatio":0.1228,"fiveYearAvgDividendYield":0.4,"beta":1.089,"trailingPE":40.54918,"volume":136252,"regularMarketVolume":136252,"averageVolume":231607,"averageVolume10days":202050,"averageDailyVolume10Day":202050,"bid":49.45,"ask":49.48,"marketCap":6704197009408,"nonDilutedMarketCap":7141013539567,"fiftyTwoWeekLow":34.76,"fiftyTwoWeekHigh":50.56,"allTimeHigh":50.56,"allTimeLow":18.71,"fulldayPrice":49.47,"fulldayChange":0.5600014,"fulldayChangePercent":0.011449629,"priceToSalesTrailing12Months":14.001088,"fiftyDayAverage":48.0284,"twoHundredDayAverage":42.875774,"trailingAnnualDividendRate":1.06,"trailingAnnualDividendYield":0.02167246,"currency":"CAD","fromCurrency":null,"toCurrency":null,"lastMarket":null,"coinMarketCapLink":null,"algorithm":null,"tradeable":false},"defaultKeyStatistics":{"maxAge":1,"priceHint":2,"enterpriseValue":14253137330176,"profitMargins":0.27604,"floatShares":290149545812,"sharesOutstanding":135520452356,"sharesShort":120569,"sharesShortPriorMonth":553440,"sharesShortPreviousMonthDate":1792022400,"dateShortInterest":1794787200,"sharesPercentSharesOut":0.0,"heldPercentInsiders":0.0,"heldPercentInstitutions":0.0,"shortRatio":0.48,"shortPercentOfFloat":0.0,"beta":1.089,"impliedSharesOutstanding":135520452356,"category":null,"bookValue":0.5415824,"priceToBook":91.343445,"fundFamily":null,"legalType":null,"lastFiscalYearEnd":1790380800,"nextFiscalYearEnd":1821916800,"mostRecentQuarter":1790380800,"earningsQuarterlyGrowth":0.118,"netIncomeToCommon":132175003648,"trailingEps":1.22,"pegRatio":2.53,"lastSplitFactor":null,"enterpriseToRevenue":29.766,"enterpriseToEbitda":83.115,"52WeekChange":0.2332325,"SandP52WeekChange":0.06965685,"lastDividendValue":0.038,"lastDividendDate":1794441600,"latestShareClass":null,"leadInvestor":null},"quoteType":{"exchange":"TOR","quoteType":"EQUITY","symbol":"AAPL.TO","underlyingSymbol":"AAPL.TO","shortName":"APPLE
+        CDR (CAD HEDGED)","longName":"Apple Inc.","firstTradeDateEpochUtc":1658842200,"timeZoneFullName":"America/Toronto","timeZoneShortName":"EST","uuid":"c28fa2f9-e8ca-3e7a-92be-4a768f046ea8","messageBoardId":"finmb_24937","gmtOffSetMilliseconds":-18000000,"maxAge":1},"financialData":{"maxAge":86400,"currentPrice":49.47,"recommendationKey":"none","totalCash":56722001920,"totalCashPerShare":0.195,"ebitda":171486003200,"totalDebt":94478999552,"quickRatio":0.827,"currentRatio":1.023,"totalRevenue":478833999872,"debtToEquity":84.286,"revenuePerShare":1.6329,"returnOnAssets":0.25868,"returnOnEquity":1.42257,"grossProfits":233602007040,"freeCashflow":105658376192,"operatingCashflow":145096998912,"earningsGrowth":0.141,"revenueGrowth":0.117,"grossMargins":0.48786,"ebitdaMargins":0.35813,"operatingMargins":0.33009997,"profitMargins":0.27604,"financialCurrency":"USD"}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=1, stale-while-revalidate=9
+      content-encoding:
+      - gzip
+      content-length:
+      - '3131'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:59 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-company-fundamentals-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '5'
+      y-rid:
+      - 57lg66hlgbjvb
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/v7/finance/quote?formatted=false&lang=en-US&region=US&symbols=AAPL.TO
+  response:
+    body:
+      string: '{"quoteResponse":{"result":[{"language":"en-US","region":"US","quoteType":"EQUITY","typeDisp":"Equity","quoteSourceName":"Free
+        Realtime Quote","triggerable":true,"customPriceAlertConfidence":"HIGH","currency":"CAD","corporateActions":[],"regularMarketTime":1795542895,"marketState":"REGULAR","exchange":"TOR","messageBoardId":"finmb_24937","exchangeTimezoneName":"America/Toronto","exchangeTimezoneShortName":"EST","gmtOffSetMilliseconds":-18000000,"hasPrePostMarketData":false,"firstTradeDateMilliseconds":1658842200000,"priceHint":2,"regularMarketChange":0.5600014,"regularMarketChangePercent":1.1449629,"fulldayChange":0.5600014,"fulldayChangePercent":1.1449629,"fulldayPrice":49.47,"regularMarketPrice":49.47,"regularMarketDayHigh":49.54,"regularMarketDayRange":"48.47
+        - 49.54","regularMarketDayLow":48.47,"regularMarketVolume":136252,"regularMarketPreviousClose":48.91,"bid":49.45,"ask":49.48,"fullExchangeName":"Toronto","financialCurrency":"USD","regularMarketOpen":48.74,"averageDailyVolume3Month":231607,"averageDailyVolume10Day":202050,"fiftyTwoWeekLowChange":14.710003,"fiftyTwoWeekLowChangePercent":0.42318767,"fiftyTwoWeekRange":"34.76
+        - 50.56","fiftyTwoWeekHighChange":-1.0900002,"fiftyTwoWeekHighChangePercent":-0.021558547,"fiftyTwoWeekLow":34.76,"fiftyTwoWeekHigh":50.56,"fiftyTwoWeekChangePercent":23.32325,"dividendDate":1795392000,"earningsTimestampStart":1753873140,"earningsTimestampEnd":1754308800,"earningsCallTimestampStart":1746133200,"earningsCallTimestampEnd":1746133200,"isEarningsDateEstimate":false,"trailingAnnualDividendRate":1.06,"trailingPE":40.54918,"dividendRate":0.15,"trailingAnnualDividendYield":0.02167246,"dividendYield":0.31,"epsTrailingTwelveMonths":1.22,"sharesOutstanding":135520452356,"impliedSharesOutstanding":135520452356,"bookValue":0.5415824,"fiftyDayAverage":48.0284,"fiftyDayAverageChange":1.4416008,"fiftyDayAverageChangePercent":0.03001559,"twoHundredDayAverage":42.875774,"twoHundredDayAverageChange":6.594227,"twoHundredDayAverageChangePercent":0.15379843,"marketCap":6704197009408,"priceToBook":91.343445,"sourceInterval":15,"exchangeDataDelayedBy":15,"shortName":"APPLE
+        CDR (CAD HEDGED)","longName":"Apple Inc.","tradeable":false,"cryptoTradeable":false,"market":"ca_market","esgPopulated":false,"symbol":"AAPL.TO","isCMEFuture":false}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=1, stale-while-revalidate=9
+      content-encoding:
+      - gzip
+      content-length:
+      - '1080'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:59 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-quote-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '2'
+      y-rid:
+      - 159tf5tlgbjvb
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/AAPL.TO?symbol=AAPL.TO&type=trailingPegRatio
+  response:
+    body:
+      string: '{"timeseries":{"result":[{"meta":{"symbol":["AAPL.TO"],"type":["trailingPegRatio"]},"timestamp":[1785456000,1788998400,1794528000,1794960000,1795132800],"trailingPegRatio":[{"dataId":14021,"asOfDate":"2026-07-31","periodType":"TTM","reportedValue":{"raw":2.3202,"fmt":"2.32"}},{"dataId":14021,"asOfDate":"2026-09-10","periodType":"TTM","reportedValue":{"raw":2.4448,"fmt":"2.44"}},{"dataId":14021,"asOfDate":"2026-11-13","periodType":"TTM","reportedValue":{"raw":2.6367,"fmt":"2.64"}},{"dataId":14021,"asOfDate":"2026-11-18","periodType":"TTM","reportedValue":{"raw":2.5993,"fmt":"2.60"}},{"dataId":14021,"asOfDate":"2026-11-20","periodType":"TTM","reportedValue":{"raw":2.5264,"fmt":"2.53"}}]}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=60, stale-while-revalidate=30
+      content-length:
+      - '710'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:56:59 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-company-fundamentals-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '2'
+      y-rid:
+      - 7r2f8n1lgbjvb
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://markets.businessinsider.com/ajax/SearchController_Suggest?max_results=25&query=APPLE+CDR+%28CAD+HEDGED%29
+  response:
+    body:
+      string: mmSuggestDeliver(0, new Array("Name", "Category", "Keywords", "Bias",
+        "Extension", "IDs"), new Array(new Array("Codere Online Luxembourg S.A. Registered
+        Shs", "Stocks", "CDRO|LU2405144788|CDRO||", "75", "", "cdro|CDRO|1|396496341"),new
+        Array("Cadre Holdings Inc Registered Shs", "Stocks", "CDRE|US12763L1052|CDRE||",
+        "75", "", "cdre|CDRE|1|242630886"),new Array("Cedar Realty Trust Inc 6.5 %
+        Cum Conv Red Pfd Registered Shs (C)", "Stocks", "CDR.PC|US1506025063|CDR.PC||",
+        "75", "", "cdr-pc|CDR.PC|1|13949945"),new Array("Code Rebel Corp", "Stocks",
+        "CDRBQ|US19200J1060|CDRBQ||", "75", "", "cdrbq|CDRBQ|1|6746960"),new Array("Cedar
+        Realty Trust Inc 7 1-4 % Cum Red Pfd Shs (B)", "Stocks", "CDR.PB|US1506024074|CDR.PB||",
+        "75", "", "cdr-pb|CDR.PB|1|144107"),new Array("Candel Therapeutics Inc Registered
+        Shs", "Stocks", "CADL|US1374041093|CADL||", "75", "", "cadl|CADL|1|225896285"),new
+        Array("Cadeler A-S Registered Shs", "Stocks", "CADLF|DK0061412772|CADLF||",
+        "75", "", "cadlf|CADLF|1|32144982"),new Array("Cascades IncShs", "Stocks",
+        "CADNF|CA1469001053|CADNF||", "75", "", "cadnf|CADNF|1|12833"),new Array("CION
+        Ares Diversified Credit Fund C Share", "Funds", "CADCX|US17260G2021", "70",
+        "", "132621|CADCX|CION Ares Management|Private Debt - Direct Lending|cion-ares-diversified-credit-fund-c-share-us17260g2021"),new
+        Array("CION Ares Diversified Credit Fund A Share", "Funds", "CADEX|US17260G1031",
+        "70", "", "132620|CADEX|CION Ares Management|Private Debt - Direct Lending|cion-ares-diversified-credit-fund-a-share-us17260g1031"),new
+        Array("CION Ares Diversified Credit Fund Class W", "Funds", "CADFX|US17260G5099",
+        "70", "", "132588|CADFX|CION Ares Management|Private Debt - Direct Lending|cion-ares-diversified-credit-fund-class-w-us17260g5099"),new
+        Array("CION Ares Diversified Credit Fund I Share", "Funds", "CADUX|US17260G3011",
+        "70", "", "132622|CADUX|CION Ares Management|Private Debt - Direct Lending|cion-ares-diversified-credit-fund-i-share-us17260g3011"),new
+        Array("Columbia Total Return Municipal Income Fund Institutional 2 Class",
+        "Funds", "CADMX|US19766M3299", "70", "", "80259|CADMX|Columbia Threadneedle|Muni
+        National Long|columbia-total-return-municipal-income-fund-institutional-2-class-us19766m3299"),new
+        Array("Columbia Commodity Strategy Fund Institutional 2 Class", "Funds", "CADLX|US19766J7147",
+        "70", "", "105774|CADLX|Columbia Threadneedle|Commodities Broad Basket|columbia-commodity-strategy-fund-institutional-2-class-us19766j7147"),new
+        Array("Columbia Strategic Municipal Income Fund Institutional 2 Class", "Funds",
+        "CADNX|US19766J7220", "70", "", "117042|CADNX|Columbia Threadneedle|Muni National
+        Long|columbia-strategic-municipal-income-fund-institutional-2-class-us19766j7220"),new
+        Array("Columbia International Dividend Income Fund Institutional 2 Class",
+        "Funds", "CADPX|US19766M3372", "70", "", "125152|CADPX|Columbia Threadneedle|Foreign
+        Large Value|columbia-international-dividend-income-fund-institutional-2-class-us19766m3372"),new
+        Array("Columbia Large Cap Growth Opportunity Fund Institutional 2 Class",
+        "Funds", "CADRX|US19766P2074", "70", "", "126148|CADRX|Columbia Threadneedle|Large
+        Growth|columbia-large-growth-opportunity-fund-institutional-2-class-us19766p2074"),new
+        Array("Columbia Minnesota Tax-Exempt Fund Institutional 2 Class", "Funds",
+        "CADOX|US19766J6727", "70", "", "127839|CADOX|Columbia Threadneedle|Muni Minnesota|columbia-minnesota-tax-exempt-fund-institutional-2-class-us19766j6727")),
+        18, 0);
+    headers:
+      Accept-Ranges:
+      - bytes
+      Connection:
+      - keep-alive
+      Content-Length:
+      - '3460'
+      Date:
+      - Tue, 24 Nov 2026 17:57:00 GMT
+      Vary:
+      - Accept-Encoding, Fastly-SSL, X-Device, X-Is-Sooth-User, X-Comments-Eligible-By-Geo,
+        X-Is-Bot, X-Traffic-Threat-Level
+      Via:
+      - 1.1 varnish, 1.1 varnish
+      X-Cache:
+      - MISS, MISS, MISS
+      X-Cache-Hits:
+      - 0, 0, 0
+      X-Country-Code:
+      - NL
+      X-Served-By:
+      - cache-iad-kcgs7200094-IAD, cache-iad-kcgs7200094-IAD, cache-fra-eddf8230178-FRA
+      X-Timer:
+      - S1795543020.904857,VS0,VE438
+      cache-control:
+      - private, no-store
+      content-type:
+      - text/html; charset=utf-8
+      etag:
+      - W/"d84-uUfM7Dqix8FNMiDtQsXxNSHqRhg"
+      last-modified:
+      - Tue, 24 Nov 2026 17:56:59 GMT
+      x-forwarded-for:
+      - MI
+      x-frame-options:
+      - sameorigin
+      x-origin-version:
+      - '261124.3171'
+      x-powered-by:
+      - Fenrir
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v10/finance/quoteSummary/AAPL.MX?corsDomain=finance.yahoo.com&formatted=false&lang=en-US&modules=financialData%2CquoteType%2CdefaultKeyStatistics%2CassetProfile%2CsummaryDetail&region=US&symbol=AAPL.MX
+  response:
+    body:
+      string: '{"quoteSummary":{"result":[{"assetProfile":{"address1":"One Apple Park
+        Way","address2":"MS 927-4GC","city":"Cupertino","state":"CA","zip":"95014","country":"United
+        States","phone":"(408) 996-1010","website":"https://www.apple.com","industry":"Consumer
+        Electronics","industryKey":"consumer-electronics","industryDisp":"Consumer
+        Electronics","sector":"Technology","sectorKey":"technology","sectorDisp":"Technology","longBusinessSummary":"Apple
+        Inc. designs, manufactures, and markets smartphones, personal computers, tablets,
+        wearables, and accessories. The company offers iPhone, a line of smartphones;
+        Mac, a line of personal computers; iPad, a line of multi-purpose tablets;
+        and wearables, home, and accessories, including Apple Watch, AirPods, Beats
+        products, Apple Vision Pro, Apple TV 4K, HomePod, and Apple HomeView, as well
+        as Apple branded and third-party accessories. It also provides advertising
+        services comprising third-party licensing arrangements and own advertising
+        platforms; AppleCare and cloud services; and payment services, including Apple
+        Card and Apple Pay. In addition, the company operates App Store that allow
+        customers to discover and download applications and digital content, such
+        as books, music, video, games, and podcasts. Further, it provides digital
+        content through subscription-based services, including Apple Arcade, a game
+        service; Apple Fitness+, a personalized fitness service; Apple Music, which
+        offers users a curated listening experience; Apple News+, a news and magazine
+        service; and Apple TV, which offers original content and live sports. The
+        company sells its products and resells third-party products through its retail
+        and online stores, and direct sales force; its services through its various
+        service platforms; and third-party cellular network carriers and other resellers.
+        It serves consumer, small and mid-sized business, education, enterprise, and
+        government markets. The company operates in North and South America, European
+        countries, India, the Middle East, Africa, China mainland, Hong Kong, Taiwan,
+        Japan, Australia, New Zealand, and rest of Asia. The company was formerly
+        known as Apple Computer, Inc. and changed its name to Apple Inc. in January
+        2007. Apple Inc. was founded in 1976 and is headquartered in Cupertino, California.","fullTimeEmployees":167000,"companyOfficers":[{"maxAge":1,"name":"Mr.
+        Kevan  Parekh","age":53,"title":"Senior VP & CFO","yearBorn":1972,"fiscalYear":2025,"totalPay":{"raw":75474247,"fmt":"75.47M","longFmt":"75,474,247"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Sabih  Khan","age":58,"title":"Senior VP & Chief Operating Officer","yearBorn":1967,"fiscalYear":2025,"totalPay":{"raw":93953434,"fmt":"93.95M","longFmt":"93,953,434"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Deirdre  O''Brien","age":58,"title":"Senior Vice President of Retail & People","yearBorn":1967,"fiscalYear":2025,"totalPay":{"raw":94252063,"fmt":"94.25M","longFmt":"94,252,063"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Katherine L. Adams","age":61,"title":"Secretary","yearBorn":1964,"fiscalYear":2025,"totalPay":{"raw":93964229,"fmt":"93.96M","longFmt":"93,964,229"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        John  Ternus","age":49,"title":"CEO & Director","yearBorn":1976,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Ben  Borders","age":44,"title":"Principal Accounting Officer","yearBorn":1981,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Suhasini  Chandramouli","title":"Director
+        of Investor Relations","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Jennifer G. Newstead J.D.","age":55,"title":"Senior VP of Government Affairs
+        & General Counsel","yearBorn":1970,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Kristin Huguet Quayle","title":"Vice President of Worldwide Communications","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Greg  Joswiak","title":"Senior Vice President of Worldwide Marketing","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}}],"auditRisk":2,"boardRisk":3,"compensationRisk":6,"shareHolderRightsRisk":1,"overallRisk":1,"governanceEpochDate":1793491200,"compensationAsOfEpochDate":1767139200,"irWebsite":"http://investor.apple.com/","executiveTeam":[],"maxAge":86400},"summaryDetail":{"maxAge":1,"priceHint":2,"previousClose":6715.36,"open":6702.01,"dayLow":6702.01,"dayHigh":6850.0,"regularMarketPreviousClose":6715.36,"regularMarketOpen":6702.01,"regularMarketDayLow":6702.01,"regularMarketDayHigh":6850.0,"dividendRate":20.01,"dividendYield":0.003,"exDividendDate":1794441600,"payoutRatio":0.118,"fiveYearAvgDividendYield":0.47,"beta":1.089,"trailingPE":43.032616,"volume":2509,"regularMarketVolume":2509,"averageVolume":7499,"averageVolume10days":10653,"averageDailyVolume10Day":10653,"bid":6832.01,"ask":6876.92,"bidSize":2550000,"askSize":550000,"marketCap":99313074044928,"nonDilutedMarketCap":96821256650600,"fiftyTwoWeekLow":4280.0,"fiftyTwoWeekHigh":6850.0,"allTimeHigh":6700.0,"allTimeLow":12.402678,"fulldayPrice":6834.01,"fulldayChange":118.6499,"fulldayChangePercent":0.017668435,"priceToSalesTrailing12Months":207.40607,"fiftyDayAverage":6272.229,"twoHundredDayAverage":5364.0117,"trailingAnnualDividendRate":1.06,"trailingAnnualDividendYield":1.5784708E-4,"currency":"MXN","fromCurrency":null,"toCurrency":null,"lastMarket":null,"coinMarketCapLink":null,"algorithm":null,"tradeable":false},"defaultKeyStatistics":{"maxAge":1,"priceHint":2,"enterpriseValue":97626594738176,"profitMargins":0.27604,"floatShares":14507477291,"sharesOutstanding":14532182000,"heldPercentInsiders":0.01686,"heldPercentInstitutions":0.66492,"beta":1.089,"impliedSharesOutstanding":14532182000,"category":null,"bookValue":144.30038,"priceToBook":47.359608,"fundFamily":null,"legalType":null,"lastFiscalYearEnd":1790380800,"nextFiscalYearEnd":1821916800,"mostRecentQuarter":1790380800,"earningsQuarterlyGrowth":0.118,"netIncomeToCommon":132175003648,"trailingEps":158.81,"pegRatio":2.77,"lastSplitFactor":"4:1","lastSplitDate":1598832000,"enterpriseToRevenue":203.884,"enterpriseToEbitda":569.298,"52WeekChange":0.31609988,"SandP52WeekChange":0.06965685,"lastDividendValue":0.27,"lastDividendDate":1794441600,"latestShareClass":null,"leadInvestor":null},"quoteType":{"exchange":"MEX","quoteType":"EQUITY","symbol":"AAPL.MX","underlyingSymbol":"AAPL.MX","shortName":"APPLE
+        INC","longName":"Apple Inc.","firstTradeDateEpochUtc":1101821400,"timeZoneFullName":"America/Mexico_City","timeZoneShortName":"CST","uuid":"27f3f5fc-5f2f-3397-872b-2788afddf9af","messageBoardId":"finmb_24937","gmtOffSetMilliseconds":-21600000,"maxAge":1},"financialData":{"maxAge":86400,"currentPrice":6834.01,"recommendationKey":"none","totalCash":56722001920,"totalCashPerShare":3.903,"ebitda":171486003200,"totalDebt":94478999552,"quickRatio":0.827,"currentRatio":1.023,"totalRevenue":478833999872,"debtToEquity":84.286,"revenuePerShare":32.658,"returnOnAssets":0.25868,"returnOnEquity":1.42257,"grossProfits":233602007040,"freeCashflow":105658376192,"operatingCashflow":145096998912,"earningsGrowth":0.141,"revenueGrowth":0.117,"grossMargins":0.48786,"ebitdaMargins":0.35813,"operatingMargins":0.33009997,"profitMargins":0.27604,"financialCurrency":"USD"}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=1, stale-while-revalidate=9
+      content-encoding:
+      - gzip
+      content-length:
+      - '3159'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:57:00 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-company-fundamentals-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '5'
+      y-rid:
+      - 19pfrktlgbjvc
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/v7/finance/quote?formatted=false&lang=en-US&region=US&symbols=AAPL.MX
+  response:
+    body:
+      string: '{"quoteResponse":{"result":[{"language":"en-US","region":"US","quoteType":"EQUITY","typeDisp":"Equity","quoteSourceName":"Delayed
+        Quote","triggerable":false,"customPriceAlertConfidence":"LOW","currency":"MXN","priceToBook":47.359608,"sourceInterval":20,"exchangeDataDelayedBy":20,"tradeable":false,"cryptoTradeable":false,"longName":"Apple
+        Inc.","financialCurrency":"USD","regularMarketOpen":6702.01,"averageDailyVolume3Month":7499,"averageDailyVolume10Day":10653,"fiftyTwoWeekLowChange":2554.0098,"fiftyTwoWeekLowChangePercent":0.59673125,"fiftyTwoWeekRange":"4280.0
+        - 6850.0","fiftyTwoWeekHighChange":-15.990234,"fiftyTwoWeekHighChangePercent":-0.0023343407,"fiftyTwoWeekLow":4280.0,"fiftyTwoWeekHigh":6850.0,"fiftyTwoWeekChangePercent":31.60999,"earningsTimestamp":1793649600,"earningsTimestampStart":1801166400,"earningsTimestampEnd":1801166400,"earningsCallTimestampStart":1793656800,"earningsCallTimestampEnd":1793656800,"isEarningsDateEstimate":true,"trailingAnnualDividendRate":1.06,"trailingPE":43.032616,"dividendRate":20.01,"trailingAnnualDividendYield":1.5784708E-4,"dividendYield":0.3,"epsTrailingTwelveMonths":158.81,"sharesOutstanding":14532182000,"impliedSharesOutstanding":14532182000,"bookValue":144.30038,"fiftyDayAverage":6272.229,"fiftyDayAverageChange":561.78076,"fiftyDayAverageChangePercent":0.089566365,"twoHundredDayAverage":5364.0117,"twoHundredDayAverageChange":1469.998,"twoHundredDayAverageChangePercent":0.27404827,"marketCap":99313074044928,"corporateActions":[],"regularMarketTime":1795541153,"exchange":"MEX","messageBoardId":"finmb_24937","hasPrePostMarketData":false,"firstTradeDateMilliseconds":1101821400000,"priceHint":2,"regularMarketChange":118.6499,"regularMarketChangePercent":1.7668436,"fulldayChange":118.6499,"fulldayChangePercent":1.7668436,"fulldayPrice":6834.01,"regularMarketPrice":6834.01,"regularMarketDayHigh":6850.0,"regularMarketDayRange":"6702.01
+        - 6850.0","regularMarketDayLow":6702.01,"regularMarketVolume":2509,"regularMarketPreviousClose":6715.36,"bid":6832.01,"ask":6876.92,"bidSize":25500,"askSize":5500,"fullExchangeName":"Mexico","exchangeTimezoneName":"America/Mexico_City","exchangeTimezoneShortName":"CST","gmtOffSetMilliseconds":-21600000,"market":"mx_market","esgPopulated":false,"marketState":"REGULAR","shortName":"APPLE
+        INC","symbol":"AAPL.MX","isCMEFuture":false}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=1, stale-while-revalidate=9
+      content-encoding:
+      - gzip
+      content-length:
+      - '1080'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:57:00 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-quote-api--mtls-baseline-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '2'
+      y-rid:
+      - 0ic8139lgbjvc
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/AAPL.MX?symbol=AAPL.MX&type=trailingPegRatio
+  response:
+    body:
+      string: '{"timeseries":{"result":[{"meta":{"symbol":["AAPL.MX"],"type":["trailingPegRatio"]},"timestamp":[1785456000,1790035200,1795132800],"trailingPegRatio":[{"dataId":14021,"asOfDate":"2026-07-31","periodType":"TTM","reportedValue":{"raw":2.4417,"fmt":"2.44"}},{"dataId":14021,"asOfDate":"2026-09-22","periodType":"TTM","reportedValue":{"raw":2.7373,"fmt":"2.74"}},{"dataId":14021,"asOfDate":"2026-11-20","periodType":"TTM","reportedValue":{"raw":2.7744,"fmt":"2.77"}}]}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=60, stale-while-revalidate=30
+      content-length:
+      - '480'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:57:00 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-company-fundamentals-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '3'
+      y-rid:
+      - 6ub1rjdlgbjvc
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://markets.businessinsider.com/ajax/SearchController_Suggest?max_results=25&query=APPLE+INC
+  response:
+    body:
+      string: "mmSuggestDeliver(0, new Array(\"Name\", \"Category\", \"Keywords\",
+        \"Bias\", \"Extension\", \"IDs\"), new Array(new Array(\"Apple Inc.\", \"Stocks\",
+        \"AAPL|US0378331005|AAPL||AAPL\", \"75\", \"\", \"aapl|AAPL|1|869\"),new Array(\"Apple
+        Inc Unsponsored Canadian Depository Receipt\", \"Stocks\", \"|CA0379741022|||\",
+        \"75\", \"\", \"apple_6||1|678340199\"),new Array(\"Apple Inc Cert Deposito
+        Arg Repr 0.1 Shs\", \"Stocks\", \"|ARDEUT116183|||\", \"75\", \"\", \"apple_2||1|1399182\"),new
+        Array(\"Apple Inc Shs -CAD hedged- Canadian Depositary Receipt Repr Shs Reg
+        S\", \"Stocks\", \"|CA03785Y1007|||\", \"75\", \"\", \"apple_5||1|576171968\"),new
+        Array(\"Applied Optoelectronics Inc\", \"Stocks\", \"AAOI|US03823U1025|AAOI||\",
+        \"75\", \"\", \"aaoi|AAOI|1|1413265\"),new Array(\"Applied Minerals Inc\",
+        \"Stocks\", \"AMNLQ|US03823M1009|AMNLQ||\", \"75\", \"\", \"amnlq|AMNLQ|1|45863\"),new
+        Array(\"Applied Materials Inc.\", \"Stocks\", \"AMAT|US0382221051|AMAT||AMAT\",
+        \"75\", \"\", \"amat|AMAT|1|1128\"),new Array(\"Applied Visual Sciences Inc\",
+        \"Stocks\", \"APVS|US0382871087|APVS||\", \"75\", \"\", \"apvs|APVS|1|172963\"),new
+        Array(\"Applied Industrial Technologies Inc.\", \"Stocks\", \"AIT|US03820C1053|AIT||\",
+        \"75\", \"\", \"ait|AIT|1|6188\"),new Array(\"Apple Inc.SF-Notes 2015(30)\",
+        \"Bonds\", \"A1ZWZC|CH0271171693\", \"75\", \"\", \"apple_incsf-notes_201530-Bond-2030-ch0271171693|CH0271171693|Apple
+        Inc.|Apple Inc.SF-Notes 2015(30)|5889713\"),new Array(\"Apple Inc.DL-Notes
+        2025(25/35)\", \"Bonds\", \"A4EAYM|US037833FB15\", \"75\", \"\", \"apple_incdl-notes_202525-35-Bond-2035-us037833fb15|US037833FB15|Apple
+        Inc.|Apple Inc.DL-Notes 2025(25/35)|627734471\"),new Array(\"Apple Inc.DL-Notes
+        2025(25/32)\", \"Bonds\", \"A4EAYL|US037833FA32\", \"75\", \"\", \"apple_incdl-notes_202525-32-Bond-2032-us037833fa32|US037833FA32|Apple
+        Inc.|Apple Inc.DL-Notes 2025(25/32)|627734470\"),new Array(\"Apple Inc.DL-Notes
+        2025(25/30)\", \"Bonds\", \"A4EAYK|US037833EZ91\", \"75\", \"\", \"apple_incdl-notes_202525-30-Bond-2030-us037833ez91|US037833EZ91|Apple
+        Inc.|Apple Inc.DL-Notes 2025(25/30)|627734469\"),new Array(\"Applied Materials,
+        Inc. tokenized stock (xStock) - Euro\", \"Currencies\", \"\", \"100\", \"\",
+        \"amatx-eur|863322484\"),new Array(\"Applied Materials, Inc. tokenized stock
+        (xStock) - US-Dollar\", \"Currencies\", \"\", \"100\", \"\", \"amatx-usd|863322488\"),new
+        Array(\"Applied Materials, Inc. tokenized stock (xStock) - Yen\", \"Currencies\",
+        \"\", \"90\", \"\", \"amatx-jpy|863322485\"),new Array(\"Applied Materials,
+        Inc. tokenized stock (xStock) - Schweizer Franken\", \"Currencies\", \"\",
+        \"90\", \"\", \"amatx-chf|863322487\"),new Array(\"VanEck\xAE Dynamic High
+        Income ETF\", \"Funds\", \"INC|US92189H7558\", \"70\", \"\", \"198028|INC|VanEck|Moderately
+        Conservative Allocation|vaneck-dynamic-high-income-etf-us92189h7558\"),new
+        Array(\"Franklin Income Equity Focus ETF\", \"Funds\", \"INCE|US35473P5044\",
+        \"70\", \"\", \"113233|INCE|Franklin Templeton|Large Value|franklin-income-equity-focus-etf-us35473p5044\"),new
+        Array(\"Franklin Income Focus ETF\", \"Funds\", \"INCM|US35473P4393\", \"70\",
+        \"\", \"206613|INCM|Franklin Templeton|Moderately Conservative Allocation|franklin-income-focus-etf-us35473p4393\"),new
+        Array(\"Transamerica High Yield Bond C\", \"Funds\", \"INCLX|US8939614090\",
+        \"70\", \"\", \"80322|INCLX|Transamerica|High Yield Bond|transamerica-high-yield-bond-c-us8939614090\"),new
+        Array(\"Applepalm Enterprise Inc\", \"Private Companies\", \"\", \"75\", \"\",
+        \"applepalm-enterprise-inc|1754218\"),new Array(\"AppliedApps, Inc.\", \"Private
+        Companies\", \"\", \"75\", \"\", \"appliedapps-inc|142005\"),new Array(\"Applied
+        Precision, Inc.\", \"Private Companies\", \"\", \"75\", \"\", \"applied-precision-inc|488214\"),new
+        Array(\"Applied Process, Inc.\", \"Private Companies\", \"\", \"75\", \"\",
+        \"applied-process-inc|763786\")), 25, 0);"
+    headers:
+      Accept-Ranges:
+      - bytes
+      Connection:
+      - keep-alive
+      Content-Length:
+      - '3583'
+      Date:
+      - Tue, 24 Nov 2026 17:57:01 GMT
+      Vary:
+      - Accept-Encoding, Fastly-SSL, X-Device, X-Is-Sooth-User, X-Comments-Eligible-By-Geo,
+        X-Is-Bot, X-Traffic-Threat-Level
+      Via:
+      - 1.1 varnish, 1.1 varnish
+      X-Cache:
+      - MISS, MISS, MISS
+      X-Cache-Hits:
+      - 0, 0, 0
+      X-Country-Code:
+      - NL
+      X-Served-By:
+      - cache-iad-kiad7000073-IAD, cache-iad-kiad7000098-IAD, cache-fra-eddf8230178-FRA
+      X-Timer:
+      - S1795543021.649748,VS0,VE1125
+      cache-control:
+      - private, no-store
+      content-type:
+      - text/html; charset=utf-8
+      etag:
+      - W/"dff-t8AUZw6Ot50bpBcdXWWUXSm609s"
+      last-modified:
+      - Tue, 24 Nov 2026 17:57:00 GMT
+      x-forwarded-for:
+      - MI
+      x-frame-options:
+      - sameorigin
+      x-origin-version:
+      - '261124.3171'
+      x-powered-by:
+      - Fenrir
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v1/finance/search?enableCb=True&enableCulturalAssets=False&enableFuzzyQuery=False&enableNavLinks=False&enableResearchReports=False&listsCount=8&newsCount=0&newsQueryId=news_cie_vespa&q=CA0379741022&quotesCount=20&quotesQueryId=tss_match_phrase_query&recommendedCount=8
+  response:
+    body:
+      string: '{"explains":[],"count":1,"quotes":[{"exchange":"NEO","shortname":"APPLE
+        (AAPL) BMO CDR (CAD HEDGE","quoteType":"EQUITY","symbol":"ZAAP.NE","index":"quotes","score":20003.0,"typeDisp":"Equity","longname":"Apple
+        Inc.","exchDisp":"NEO","sector":"Technology","sectorDisp":"Technology","industry":"Consumer
+        Electronics","industryDisp":"Consumer Electronics","isYahooFinance":true}],"news":[],"nav":[],"lists":[],"researchReports":[],"screenerFieldResults":[],"totalTime":18,"timeTakenForQuotes":412,"timeTakenForNews":0,"timeTakenForAlgowatchlist":400,"timeTakenForPredefinedScreener":400,"timeTakenForCrunchbase":400,"timeTakenForNav":0,"timeTakenForResearchReports":0,"timeTakenForQuestions":0,"timeTakenForScreenerField":0,"timeTakenForCulturalAssets":0,"timeTakenForSearchLists":0}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=600, stale-while-revalidate=180
+      content-length:
+      - '780'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:57:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-search--mtls-production-use1.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '20'
+      y-rid:
+      - 6d74p6plgbjvd
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v10/finance/quoteSummary/APC.DE?corsDomain=finance.yahoo.com&formatted=false&lang=en-US&modules=financialData%2CquoteType%2CdefaultKeyStatistics%2CassetProfile%2CsummaryDetail&region=US&symbol=APC.DE
+  response:
+    body:
+      string: '{"quoteSummary":{"result":[{"assetProfile":{"address1":"One Apple Park
+        Way","address2":"MS 927-4GC","city":"Cupertino","state":"CA","zip":"95014","country":"United
+        States","phone":"(408) 996-1010","website":"https://www.apple.com","industry":"Consumer
+        Electronics","industryKey":"consumer-electronics","industryDisp":"Consumer
+        Electronics","sector":"Technology","sectorKey":"technology","sectorDisp":"Technology","longBusinessSummary":"Apple
+        Inc. designs, manufactures, and markets smartphones, personal computers, tablets,
+        wearables, and accessories. The company offers iPhone, a line of smartphones;
+        Mac, a line of personal computers; iPad, a line of multi-purpose tablets;
+        and wearables, home, and accessories, including Apple Watch, AirPods, Beats
+        products, Apple Vision Pro, Apple TV 4K, HomePod, and Apple HomeView, as well
+        as Apple branded and third-party accessories. It also provides advertising
+        services comprising third-party licensing arrangements and own advertising
+        platforms; AppleCare and cloud services; and payment services, including Apple
+        Card and Apple Pay. In addition, the company operates App Store that allow
+        customers to discover and download applications and digital content, such
+        as books, music, video, games, and podcasts. Further, it provides digital
+        content through subscription-based services, including Apple Arcade, a game
+        service; Apple Fitness+, a personalized fitness service; Apple Music, which
+        offers users a curated listening experience; Apple News+, a news and magazine
+        service; and Apple TV, which offers original content and live sports. The
+        company sells its products and resells third-party products through its retail
+        and online stores, and direct sales force; its services through its various
+        service platforms; and third-party cellular network carriers and other resellers.
+        It serves consumer, small and mid-sized business, education, enterprise, and
+        government markets. The company operates in North and South America, European
+        countries, India, the Middle East, Africa, China mainland, Hong Kong, Taiwan,
+        Japan, Australia, New Zealand, and rest of Asia. The company was formerly
+        known as Apple Computer, Inc. and changed its name to Apple Inc. in January
+        2007. Apple Inc. was founded in 1976 and is headquartered in Cupertino, California.","fullTimeEmployees":167000,"companyOfficers":[{"maxAge":1,"name":"Mr.
+        Kevan  Parekh","age":53,"title":"Senior VP & CFO","yearBorn":1972,"fiscalYear":2025,"totalPay":{"raw":3590976,"fmt":"3.59M","longFmt":"3,590,976"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Sabih  Khan","age":58,"title":"Senior VP & Chief Operating Officer","yearBorn":1967,"fiscalYear":2025,"totalPay":{"raw":4470194,"fmt":"4.47M","longFmt":"4,470,194"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Deirdre  O''Brien","age":58,"title":"Senior Vice President of Retail & People","yearBorn":1967,"fiscalYear":2025,"totalPay":{"raw":4484402,"fmt":"4.48M","longFmt":"4,484,402"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Katherine L. Adams","age":61,"title":"Secretary","yearBorn":1964,"fiscalYear":2025,"totalPay":{"raw":4470707,"fmt":"4.47M","longFmt":"4,470,707"},"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        John  Ternus","age":49,"title":"CEO & Director","yearBorn":1976,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Ben  Borders","age":44,"title":"Principal Accounting Officer","yearBorn":1981,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Suhasini  Chandramouli","title":"Director
+        of Investor Relations","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Jennifer G. Newstead J.D.","age":55,"title":"Senior VP of Government Affairs
+        & General Counsel","yearBorn":1970,"fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Ms.
+        Kristin Huguet Quayle","title":"Vice President of Worldwide Communications","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}},{"maxAge":1,"name":"Mr.
+        Greg  Joswiak","title":"Senior Vice President of Worldwide Marketing","fiscalYear":2025,"exercisedValue":{"raw":0,"fmt":null,"longFmt":"0"},"unexercisedValue":{"raw":0,"fmt":null,"longFmt":"0"}}],"auditRisk":2,"boardRisk":3,"compensationRisk":6,"shareHolderRightsRisk":1,"overallRisk":1,"governanceEpochDate":1793491200,"compensationAsOfEpochDate":1767139200,"irWebsite":"http://investor.apple.com/","executiveTeam":[],"maxAge":86400},"summaryDetail":{"maxAge":1,"priceHint":2,"previousClose":320.0,"open":321.2,"dayLow":315.75,"dayHigh":322.4,"regularMarketPreviousClose":320.0,"regularMarketOpen":321.2,"regularMarketDayLow":315.75,"regularMarketDayHigh":322.4,"dividendRate":0.98,"dividendYield":0.0031,"exDividendDate":1794441600,"payoutRatio":0.118,"fiveYearAvgDividendYield":0.46,"beta":1.089,"trailingPE":41.468304,"volume":19348,"regularMarketVolume":19348,"averageVolume":19793,"averageVolume10days":26836,"averageDailyVolume10Day":26836,"bid":320.15,"ask":320.4,"bidSize":0,"askSize":0,"marketCap":4658291015680,"nonDilutedMarketCap":4538957444347,"fiftyTwoWeekLow":208.45,"fiftyTwoWeekHigh":326.45,"allTimeHigh":326.45,"allTimeLow":0.267857,"fulldayPrice":320.55,"fulldayChange":0.5499878,"fulldayChangePercent":0.0017187118,"priceToSalesTrailing12Months":9.728405,"fiftyDayAverage":305.536,"twoHundredDayAverage":265.1665,"trailingAnnualDividendRate":1.06,"trailingAnnualDividendYield":0.0033124997,"currency":"EUR","fromCurrency":null,"toCurrency":null,"lastMarket":null,"coinMarketCapLink":null,"algorithm":null,"tradeable":false},"defaultKeyStatistics":{"maxAge":1,"priceHint":2,"enterpriseValue":4688055369728,"profitMargins":0.27604,"floatShares":14507477291,"sharesOutstanding":14532182000,"heldPercentInsiders":0.01686,"heldPercentInstitutions":0.66492,"beta":1.089,"impliedSharesOutstanding":14532182000,"category":null,"bookValue":6.8656425,"priceToBook":46.689,"fundFamily":null,"legalType":null,"lastFiscalYearEnd":1790380800,"nextFiscalYearEnd":1821916800,"mostRecentQuarter":1790380800,"earningsQuarterlyGrowth":0.118,"netIncomeToCommon":132175003648,"trailingEps":7.73,"pegRatio":2.8,"lastSplitFactor":"4:1","lastSplitDate":1598832000,"enterpriseToRevenue":9.791,"enterpriseToEbitda":27.338,"52WeekChange":0.33166873,"SandP52WeekChange":0.06965685,"lastDividendValue":0.27,"lastDividendDate":1794441600,"latestShareClass":null,"leadInvestor":null},"quoteType":{"exchange":"GER","quoteType":"EQUITY","symbol":"APC.DE","underlyingSymbol":"APC.F","shortName":"Apple
+        Inc.                    R","longName":"Apple Inc.","firstTradeDateEpochUtc":946886400,"timeZoneFullName":"Europe/Berlin","timeZoneShortName":"CET","uuid":"1b90a54c-35f9-3b11-bcb6-328b9d82bad1","messageBoardId":"finmb_24937","gmtOffSetMilliseconds":3600000,"maxAge":1},"financialData":{"maxAge":86400,"currentPrice":320.55,"recommendationKey":"none","totalCash":56722001920,"totalCashPerShare":3.903,"ebitda":171486003200,"totalDebt":94478999552,"quickRatio":0.827,"currentRatio":1.023,"totalRevenue":478833999872,"debtToEquity":84.286,"revenuePerShare":32.658,"returnOnAssets":0.25868,"returnOnEquity":1.42257,"grossProfits":233602007040,"freeCashflow":105658376192,"operatingCashflow":145096998912,"earningsGrowth":0.141,"revenueGrowth":0.117,"grossMargins":0.48786,"ebitdaMargins":0.35813,"operatingMargins":0.33009997,"profitMargins":0.27604,"financialCurrency":"USD"}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=1, stale-while-revalidate=9
+      content-encoding:
+      - gzip
+      content-length:
+      - '3106'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:57:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-company-fundamentals-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '5'
+      y-rid:
+      - 1m36dkhlgbjvd
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/v7/finance/quote?formatted=false&lang=en-US&region=US&symbols=APC.DE
+  response:
+    body:
+      string: '{"quoteResponse":{"result":[{"language":"en-US","region":"US","quoteType":"EQUITY","typeDisp":"Equity","quoteSourceName":"Delayed
+        Quote","triggerable":false,"customPriceAlertConfidence":"LOW","exchange":"GER","messageBoardId":"finmb_24937","exchangeTimezoneName":"Europe/Berlin","exchangeTimezoneShortName":"CET","gmtOffSetMilliseconds":3600000,"market":"de_market","esgPopulated":false,"shortName":"Apple
+        Inc.                    R","longName":"Apple Inc.","sharesOutstanding":14532182000,"impliedSharesOutstanding":14532182000,"bookValue":6.8656425,"fiftyDayAverage":305.536,"fiftyDayAverageChange":15.013977,"fiftyDayAverageChangePercent":0.049139794,"twoHundredDayAverage":265.1665,"twoHundredDayAverageChange":55.383484,"twoHundredDayAverageChangePercent":0.20886305,"marketCap":4658291015680,"priceToBook":46.689,"sourceInterval":15,"exchangeDataDelayedBy":15,"tradeable":false,"cryptoTradeable":false,"currency":"EUR","marketState":"POST","corporateActions":[],"regularMarketTime":1795538144,"underlyingSymbol":"APC.F","hasPrePostMarketData":false,"firstTradeDateMilliseconds":946886400000,"priceHint":2,"regularMarketChange":0.5499878,"regularMarketChangePercent":0.17187119,"fulldayChange":0.5499878,"fulldayChangePercent":0.17187119,"fulldayPrice":320.55,"regularMarketPrice":320.55,"regularMarketDayHigh":322.4,"regularMarketDayRange":"315.75
+        - 322.4","regularMarketDayLow":315.75,"regularMarketVolume":19348,"regularMarketPreviousClose":320.0,"bid":320.15,"ask":320.4,"bidSize":0,"askSize":0,"fullExchangeName":"XETRA","financialCurrency":"USD","regularMarketOpen":321.2,"averageDailyVolume3Month":19793,"averageDailyVolume10Day":26836,"fiftyTwoWeekLowChange":112.09999,"fiftyTwoWeekLowChangePercent":0.5377788,"fiftyTwoWeekRange":"208.45
+        - 326.45","fiftyTwoWeekHighChange":-5.9000244,"fiftyTwoWeekHighChangePercent":-0.018073287,"fiftyTwoWeekLow":208.45,"fiftyTwoWeekHigh":326.45,"fiftyTwoWeekChangePercent":33.166874,"earningsTimestamp":1793637000,"earningsTimestampStart":1801153800,"earningsTimestampEnd":1801153800,"earningsCallTimestampStart":1793656800,"earningsCallTimestampEnd":1793656800,"isEarningsDateEstimate":true,"trailingAnnualDividendRate":1.06,"trailingPE":41.468304,"dividendRate":0.98,"trailingAnnualDividendYield":0.0033124997,"dividendYield":0.31,"epsTrailingTwelveMonths":7.73,"symbol":"APC.DE","isCMEFuture":false}],"error":null}}'
+    headers:
+      Age:
+      - '2'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=1, stale-while-revalidate=9
+      content-encoding:
+      - gzip
+      content-length:
+      - '1056'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:57:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-quote-api--mtls-canary-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '2'
+      y-rid:
+      - 07jq36hlgbjvd
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/APC.DE?symbol=APC.DE&type=trailingPegRatio
+  response:
+    body:
+      string: '{"timeseries":{"result":[{"meta":{"symbol":["APC.DE"],"type":["trailingPegRatio"]},"timestamp":[1785456000,1790035200,1795132800],"trailingPegRatio":[{"dataId":14021,"asOfDate":"2026-07-31","periodType":"TTM","reportedValue":{"raw":2.4112,"fmt":"2.41"}},{"dataId":14021,"asOfDate":"2026-09-22","periodType":"TTM","reportedValue":{"raw":2.7643,"fmt":"2.76"}},{"dataId":14021,"asOfDate":"2026-11-20","periodType":"TTM","reportedValue":{"raw":2.7982,"fmt":"2.80"}}]}],"error":null}}'
+    headers:
+      Age:
+      - '1'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=60, stale-while-revalidate=30
+      content-length:
+      - '479'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:57:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-company-fundamentals-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '2'
+      y-rid:
+      - 7l4nmutlgbjve
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://markets.businessinsider.com/ajax/SearchController_Suggest?max_results=25&query=Apple+Inc.++++++++++++++++++++R
+  response:
+    body:
+      string: "mmSuggestDeliver(0, new Array(\"Name\", \"Category\", \"Keywords\",
+        \"Bias\", \"Extension\", \"IDs\"), new Array(new Array(\"Applied UV Inc Regsitered
+        Shs\", \"Stocks\", \"AUVI|US0379883004|AUVI||\", \"75\", \"\", \"auvi|AUVI|1|626849243\"),new
+        Array(\"Applied Optoelectronics Inc\", \"Stocks\", \"AAOI|US03823U1025|AAOI||\",
+        \"75\", \"\", \"aaoi|AAOI|1|1413265\"),new Array(\"Applied Minerals Inc\",
+        \"Stocks\", \"AMNLQ|US03823M1009|AMNLQ||\", \"75\", \"\", \"amnlq|AMNLQ|1|45863\"),new
+        Array(\"Applied Materials Inc.\", \"Stocks\", \"AMAT|US0382221051|AMAT||AMAT\",
+        \"75\", \"\", \"amat|AMAT|1|1128\"),new Array(\"Applied DNA Sciences Inc Registered
+        Shs\", \"Stocks\", \"BNBX|US03815U6073|BNBX||\", \"75\", \"\", \"bnbx|BNBX|1|627760895\"),new
+        Array(\"Applied DNA Sciences Inc Registered Shs\", \"Stocks\", \"APDN|US03815U5083|APDN||\",
+        \"75\", \"\", \"applied_dna_sciences_4|APDN|1|627654140\"),new Array(\"Applied
+        DNA Sciences Inc Registered Shs\", \"Stocks\", \"APDN|US03815U4094|APDN||\",
+        \"75\", \"\", \"applied_dna_sciences_3|APDN|1|627374689\"),new Array(\"Applied
+        Molecular Transport Inc Registered Shs\", \"Stocks\", \"AMTI|US03824M1099|AMTI||\",
+        \"75\", \"\", \"amti|AMTI|1|29810770\"),new Array(\"Applied Aerospace & Defense
+        Inc Registered Sh\", \"Stocks\", \"AADX|US03815J1079|AADX||\", \"75\", \"\",
+        \"aadx|AADX|1|744274353\"),new Array(\"Applied UV Inc Pfd Regsitered Shs (A)\",
+        \"Stocks\", \"AUVIP|US0379882014|AUVIP||\", \"75\", \"\", \"auvip|AUVIP|1|626823318\"),new
+        Array(\"Applied Materials Inc.DL-Notes 2025(25/36)\", \"Bonds\", \"A4EHAV|US038222AU97\",
+        \"75\", \"\", \"applied_materials_incdl-notes_202525-36-Bond-2036-us038222au97|US038222AU97|Applied
+        Materials Inc.|Applied Materials Inc.DL-Notes 2025(25/36)|639349501\"),new
+        Array(\"Applied Materials Inc.DL-Notes 2025(25/31)\", \"Bonds\", \"A4EHAU|US038222AT25\",
+        \"75\", \"\", \"applied_materials_incdl-notes_202525-31-Bond-2031-us038222at25|US038222AT25|Applied
+        Materials Inc.|Applied Materials Inc.DL-Notes 2025(25/31)|638893245\"),new
+        Array(\"Applied Materials Inc.DL-Notes 2024(24/29)\", \"Bonds\", \"A3LZ22|US038222AS42\",
+        \"75\", \"\", \"applied_materials_incdl-notes_202424-29-Bond-2029-us038222as42|US038222AS42|Applied
+        Materials Inc.|Applied Materials Inc.DL-Notes 2024(24/29)|627407839\"),new
+        Array(\"Applied Materials, Inc. tokenized stock (xStock) - Euro\", \"Currencies\",
+        \"\", \"100\", \"\", \"amatx-eur|863322484\"),new Array(\"Applied Materials,
+        Inc. tokenized stock (xStock) - US-Dollar\", \"Currencies\", \"\", \"100\",
+        \"\", \"amatx-usd|863322488\"),new Array(\"Applied Materials, Inc. tokenized
+        stock (xStock) - Yen\", \"Currencies\", \"\", \"90\", \"\", \"amatx-jpy|863322485\"),new
+        Array(\"VanEck\xAE Dynamic High Income ETF\", \"Funds\", \"INC|US92189H7558\",
+        \"70\", \"\", \"198028|INC|VanEck|Moderately Conservative Allocation|vaneck-dynamic-high-income-etf-us92189h7558\"),new
+        Array(\"Franklin Income Equity Focus ETF\", \"Funds\", \"INCE|US35473P5044\",
+        \"70\", \"\", \"113233|INCE|Franklin Templeton|Large Value|franklin-income-equity-focus-etf-us35473p5044\"),new
+        Array(\"Franklin Income Focus ETF\", \"Funds\", \"INCM|US35473P4393\", \"70\",
+        \"\", \"206613|INCM|Franklin Templeton|Moderately Conservative Allocation|franklin-income-focus-etf-us35473p4393\"),new
+        Array(\"Russel 2000 VIX (Volatility)\", \"Indices\", \"|RVX|RVX|RVX\", \"100\",
+        \"\", \"russel-2000-vix|13676643\"),new Array(\"Russell 3000\", \"Indices\",
+        \"CH0009988210|RUA|RAY|RUA\", \"100\", \"\", \"russell_3000|55671\"),new Array(\"Russell
+        2000\", \"Indices\", \"CH0009988194|RUT|RTY|RUT\", \"100\", \"\", \"russell_2000|55670\"),new
+        Array(\"Applepalm Enterprise Inc\", \"Private Companies\", \"\", \"75\", \"\",
+        \"applepalm-enterprise-inc|1754218\"),new Array(\"Applied Systems Research,
+        Inc.\", \"Private Companies\", \"\", \"75\", \"\", \"applied-systems-research-inc|599334\"),new
+        Array(\"AppliedApps, Inc.\", \"Private Companies\", \"\", \"75\", \"\", \"appliedapps-inc|142005\")),
+        25, 0);"
+    headers:
+      Accept-Ranges:
+      - bytes
+      Connection:
+      - keep-alive
+      Content-Length:
+      - '3657'
+      Date:
+      - Tue, 24 Nov 2026 17:57:02 GMT
+      Vary:
+      - Accept-Encoding, Fastly-SSL, X-Device, X-Is-Sooth-User, X-Comments-Eligible-By-Geo,
+        X-Is-Bot, X-Traffic-Threat-Level
+      Via:
+      - 1.1 varnish, 1.1 varnish
+      X-Cache:
+      - MISS, MISS, MISS
+      X-Cache-Hits:
+      - 0, 0, 0
+      X-Country-Code:
+      - NL
+      X-Served-By:
+      - cache-iad-kiad7000182-IAD, cache-iad-kiad7000188-IAD, cache-fra-eddf8230178-FRA
+      X-Timer:
+      - S1795543022.109856,VS0,VE471
+      cache-control:
+      - private, no-store
+      content-type:
+      - text/html; charset=utf-8
+      etag:
+      - W/"e49-aG7t41ik64MLIFRtKzMmGdJUAuo"
+      last-modified:
+      - Tue, 24 Nov 2026 17:57:02 GMT
+      x-forwarded-for:
+      - MI
+      x-frame-options:
+      - sameorigin
+      x-origin-version:
+      - '261124.3171'
+      x-powered-by:
+      - Fenrir
+    status:
+      code: 200
+      message: OK
+version: 1

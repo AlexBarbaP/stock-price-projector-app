@@ -142,11 +142,93 @@ async def test_search_for_an_unknown_isin_is_empty(yahoo: YahooMarketDataProvide
     assert await yahoo.search(UNKNOWN_ISIN.value) == []
 
 
-async def test_search_by_name_or_ticker_is_empty_because_yahoo_gives_no_isin(
+# Apple's ISIN is public. The ISIN lookup only works for tickers like this one (it is wrong or
+# empty for most European listings, which is why `_isin_for` double-checks it).
+APPLE_ISIN = ISIN("US0378331005")
+
+
+@pytest.mark.vcr
+async def test_search_by_ticker_maps_every_field_including_the_looked_up_isin(
     yahoo: YahooMarketDataProvider,
 ) -> None:
-    assert await yahoo.search("iShares Core MSCI World") == []
-    assert await yahoo.search("IWDA") == []
+    found = await yahoo.search("AAPL")
+
+    apple = next(x for x in found if x.ticker == "AAPL")
+    assert (apple.isin, apple.exchange, apple.currency) == (APPLE_ISIN, "NMS", Currency("USD"))
+    assert apple.name == "Apple Inc."
+
+
+@pytest.mark.vcr
+async def test_search_by_name_returns_only_listings_that_carry_an_isin(
+    yahoo: YahooMarketDataProvider,
+) -> None:
+    found = await yahoo.search("Apple Inc")
+
+    assert APPLE_ISIN in [x.isin for x in found]
+    assert all(x.isin.value for x in found)
+
+
+class _FakeYf:
+    """`yfinance` stand-in: the lookup answers `isin`, Yahoo's ISIN search lists `listed`."""
+
+    def __init__(self, isin: str, listed: list[str]) -> None:
+        self._isin = isin
+        self._listed = listed
+
+    def Ticker(self, _ticker: str) -> Any:  # noqa: N802
+        isin = self._isin
+
+        class _T:
+            def get_isin(self) -> str:
+                return isin
+
+        return _T()
+
+    def Search(self, *_args: Any, **_kwargs: Any) -> Any:  # noqa: N802
+        return type(
+            "S", (), {"quotes": [{"symbol": s, "quoteType": "ETF"} for s in self._listed]}
+        )()
+
+
+def test_an_isin_yahoo_does_not_list_under_the_ticker_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(yahoo_module, "yf", _FakeYf("US0378331005", ["OTHER.DE"]))
+    assert yahoo_module._isin_for("ENI.MI") is None  # pyright: ignore[reportPrivateUsage]
+
+    monkeypatch.setattr(yahoo_module, "yf", _FakeYf("-", []))
+    assert yahoo_module._isin_for("ENI.MI") is None  # pyright: ignore[reportPrivateUsage]
+
+    monkeypatch.setattr(yahoo_module, "yf", _FakeYf("US0378331005", ["ENI.MI"]))
+    assert yahoo_module._isin_for("ENI.MI") == APPLE_ISIN  # pyright: ignore[reportPrivateUsage]
+
+
+def _no_isin(_ticker: str) -> None:
+    return None
+
+
+def _one_candidate(_query: str) -> list[dict[str, Any]]:
+    return [{"symbol": "X.DE"}]
+
+
+async def test_a_result_without_an_isin_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(yahoo_module, "_isin_for", _no_isin)
+    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(_one_candidate))
+
+    assert await YahooMarketDataProvider(FixedClock(NOW)).search("anything") == []
+
+
+async def test_a_failed_isin_lookup_is_a_provider_unavailable_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def lookup_fails(_ticker: str) -> None:
+        raise yahoo_module.requests.ConnectionError
+
+    monkeypatch.setattr(yahoo_module, "_isin_for", lookup_fails)
+    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(_one_candidate))
+
+    with pytest.raises(ProviderUnavailableError):
+        await YahooMarketDataProvider(FixedClock(NOW)).search("anything")
 
 
 @pytest.mark.vcr
