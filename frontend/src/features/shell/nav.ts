@@ -1,7 +1,9 @@
+import type { AppPath } from "./paths";
+
 export type NavItem = {
   id: string;
   label: string;
-  to: "/" | "/wallet" | "/withdrawal-plan" | "/import" | "/notifications" | "/settings";
+  to: AppPath;
   /** `coming-soon` items open a placeholder page and carry a "Coming soon" badge. */
   status: "ready" | "coming-soon";
 };

@@ -10,8 +10,9 @@ import {
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { registrationOpen } from "@/features/auth/registration";
-import { requireSession } from "@/features/auth/session";
+import { createQueryClient, requireSession } from "@/features/auth/session";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import type { PlaceholderPath } from "@/features/shell/paths";
 import { AppShell } from "@/features/shell/AppShell";
 import { PlaceholderPage } from "@/features/shell/PlaceholderPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
@@ -36,10 +37,7 @@ const indexRoute = createRoute({
   component: DashboardPage,
 });
 
-function placeholderRoute(
-  path: "/wallet" | "/withdrawal-plan" | "/import" | "/notifications",
-  title: string,
-) {
+function placeholderRoute(path: PlaceholderPath, title: string) {
   return createRoute({
     getParentRoute: () => authenticatedRoute,
     path,
@@ -100,8 +98,11 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 export function createAppRouter(history?: RouterHistory) {
-  // The query client is supplied by `App` through `RouterProvider`'s context.
-  return createRouter({ routeTree, history, context: { queryClient: undefined! } });
+  // Each router owns its query client (its 401 handling needs the router), so it is safe
+  // to use on its own; `App` provides that same client to the React tree.
+  const queryClient = createQueryClient(() => router);
+  const router = createRouter({ routeTree, history, context: { queryClient } });
+  return router;
 }
 
 export const router = createAppRouter();

@@ -99,6 +99,31 @@ describe("Account section: change password", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("drops a stale API error when the mismatch error appears", async () => {
+    renderSettings(() =>
+      problem(
+        {
+          type: "about:blank",
+          title: "Bad Request",
+          status: 400,
+          detail: "Current password is incorrect.",
+          instance: "/api/v1/auth/password",
+        },
+        400,
+      ),
+    );
+    await fillForm(CURRENT + "x", NEW, NEW);
+    expect(await screen.findByText("Current password is incorrect.")).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText("Confirm new password"), {
+      target: { value: NEW + "x" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+    expect(await screen.findByText("Passwords don't match.")).toBeVisible();
+    expect(screen.queryByText("Current password is incorrect.")).toBeNull();
+  });
+
   it("shows a policy error on the new password", async () => {
     renderSettings(() =>
       problem(

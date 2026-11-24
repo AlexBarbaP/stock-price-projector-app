@@ -81,6 +81,20 @@ describe("Settings", () => {
   });
 });
 
+describe("Settings without sections", () => {
+  it("shows an empty state when no section is registered", async () => {
+    const saved = settingsSections.splice(0);
+    try {
+      renderAt("/settings");
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+      expect(screen.getByText("No settings yet.")).toBeVisible();
+    } finally {
+      settingsSections.push(...saved);
+    }
+  });
+});
+
 describe("SettingsSaved", () => {
   function Harness() {
     const [open, setOpen] = useState(true);

@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { redirect, type AnyRouter } from "@tanstack/react-router";
+import { client } from "@/api/generated/client.gen";
 import { getSessionOptions } from "@/api/generated/@tanstack/react-query.gen";
 
 /** Pages reachable without a session; every other page requires one. */
@@ -11,14 +12,35 @@ const SESSION_CHECK = { sessionCheck: true };
 /** Meta of a call that ends the session itself (log out): a 401 there is not an expiry. */
 export const ENDS_SESSION = { endsSession: true };
 
+/** How long a session check stays trusted before the guard asks the server again. */
+export const SESSION_STALE_MS = 30_000;
+
+/** Errors of responses whose HTTP status was 401. The status comes from the response, not
+ * from the body: a proxy's plain-text 401 counts, a problem body claiming 401 on a 500 does not. */
+const unauthorizedErrors = new WeakSet<object>();
+
+client.interceptors.error.use((error, response) => {
+  if (response?.status !== 401) return error;
+  const tagged: object =
+    typeof error === "object" && error !== null
+      ? error
+      : { status: 401, title: "Unauthorized", detail: String(error ?? "") };
+  unauthorizedErrors.add(tagged);
+  return tagged;
+});
+
 function isUnauthorized(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "status" in error && error.status === 401;
+  return typeof error === "object" && error !== null && unauthorizedErrors.has(error);
 }
 
 /** `beforeLoad` of the authenticated layout: no live session sends the visit to Login. */
 export async function requireSession(queryClient: QueryClient, href: string): Promise<void> {
   try {
-    await queryClient.ensureQueryData({ ...getSessionOptions(), meta: SESSION_CHECK });
+    await queryClient.fetchQuery({
+      ...getSessionOptions(),
+      meta: SESSION_CHECK,
+      staleTime: SESSION_STALE_MS,
+    });
   } catch (error) {
     if (!isUnauthorized(error)) throw error;
     throw redirect({ to: "/login", search: { redirect: href, expired: false } });

@@ -31,6 +31,7 @@ export function AccountSection() {
     event.preventDefault();
     setSaved(false);
     if (next !== confirm) {
+      change.reset();
       setMismatch(true);
       return;
     }

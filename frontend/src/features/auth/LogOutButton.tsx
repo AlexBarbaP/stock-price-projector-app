@@ -12,9 +12,11 @@ export function LogOutButton() {
     ...logOutMutation(),
     // An already-expired session answers 401; the single navigation below is enough.
     meta: ENDS_SESSION,
-    onSettled: () => {
+    // Navigate first: clearing the cache under still-mounted pages would refetch them
+    // and race a second (expiry) redirect against this one.
+    onSettled: async () => {
+      await navigate({ to: "/login" });
       queryClient.clear();
-      return navigate({ to: "/login" });
     },
   });
   return (

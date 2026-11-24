@@ -7,6 +7,13 @@ import { settingsSections } from "./sections";
 export function SettingsPage({ section }: { section?: string }) {
   const sections = [...settingsSections].sort((a, b) => a.order - b.order);
   const selected = sections.find((candidate) => candidate.id === section) ?? sections[0];
+  if (!selected)
+    return (
+      <>
+        <PageHeader title="Settings" />
+        <p className="text-sm text-muted-foreground">No settings yet.</p>
+      </>
+    );
   const Selected = selected.component;
   return (
     <>
