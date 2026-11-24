@@ -59,7 +59,7 @@ const empty = {
   incomplete: false,
 };
 
-function stubApi(holdings: unknown | "never") {
+function stubApi(holdings: unknown | "never", refreshed: unknown[] = []) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -71,7 +71,7 @@ function stubApi(holdings: unknown | "never") {
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
-      if (key === "POST /api/v1/symbols/quotes/refresh") return json([]);
+      if (key === "POST /api/v1/symbols/quotes/refresh") return json(refreshed);
       if (key === "GET /api/v1/holdings") {
         if (holdings === "never") return new Promise<Response>(() => {});
         return json(holdings);
@@ -103,12 +103,33 @@ describe("PortfolioValueTile", () => {
     renderDashboard();
 
     expect(await screen.findByText("€ 6.100,00")).toBeVisible();
-    expect(screen.getByText("€ 900,00")).toBeVisible();
-    expect(screen.getByText("17,31%")).toBeVisible();
+    expect(screen.getByText("€ +900,00")).toBeVisible();
+    expect(screen.getByText("+17,31%")).toBeVisible();
     expect(screen.getByText(/Prices as of/)).toBeVisible();
     expect(screen.getByText("2 h old")).toBeVisible();
     expect(screen.getByRole("link", { name: "Open Wallet" })).toHaveAttribute("href", "/wallet");
     expect(screen.queryByText("Nothing to show yet")).toBeNull();
+  });
+
+  it("warns that prices are stale when the refresh answers stale for a held Symbol", async () => {
+    stubApi(filled, [
+      { symbol_id: "sym-1", latest_price: null, stale: true },
+      { symbol_id: "sym-other", latest_price: null, stale: false },
+    ]);
+    renderDashboard();
+
+    expect(await screen.findByText("Stale")).toBeVisible();
+  });
+
+  it("shows no stale warning when only a Symbol that is not held is stale, or none is", async () => {
+    stubApi(filled, [
+      { symbol_id: "sym-1", latest_price: null, stale: false },
+      { symbol_id: "sym-other", latest_price: null, stale: true },
+    ]);
+    renderDashboard();
+
+    expect(await screen.findByText(/Prices as of/)).toBeVisible();
+    await waitFor(() => expect(screen.queryByText("Stale")).toBeNull());
   });
 
   it("shows a skeleton while the holdings load", async () => {
@@ -149,7 +170,7 @@ describe("PortfolioValueTile", () => {
     renderDashboard();
 
     expect(await screen.findByText("2 d old")).toBeVisible();
-    expect(screen.queryByText("17,31%")).toBeNull();
+    expect(screen.queryByText("+17,31%")).toBeNull();
   });
 
   it("refreshes the quotes once when the Dashboard opens and then reloads the holdings", async () => {

@@ -281,7 +281,7 @@ describe("TransactionFormSheet, refusals", () => {
     submit();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "You hold 40 shares; you can't sell 55.",
+      "You hold 40 shares on 1 mrt 2026; you can't sell 55.",
     );
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -342,7 +342,7 @@ describe("TransactionFormSheet, refusals", () => {
     submit();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "You hold 40 shares; you can't sell 55.",
+      "You hold 40 shares on 1 mrt 2026; you can't sell 55.",
     );
   });
 });

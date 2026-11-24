@@ -60,7 +60,7 @@ const filled: Holdings = {
   incomplete: false,
 };
 
-function stubApi(holdings: Holdings | Response) {
+function stubApi(holdings: Holdings | Response, refreshed: unknown[] = []) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -72,7 +72,7 @@ function stubApi(holdings: Holdings | Response) {
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
-      if (key === "POST /api/v1/symbols/quotes/refresh") return json([]);
+      if (key === "POST /api/v1/symbols/quotes/refresh") return json(refreshed);
       if (key === "GET /api/v1/symbols") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/transactions") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/holdings") {
@@ -103,8 +103,8 @@ describe("Wallet page: holdings", () => {
     expect(within(first).getByText("€ 80,00")).toBeVisible();
     expect(within(first).getByText("€ 3.200,00")).toBeVisible();
     expect(within(first).getByText("€ 3.932,40")).toBeVisible();
-    expect(within(first).getByText("€ 732,40")).toBeVisible();
-    expect(within(first).getByText("22,89%")).toBeVisible();
+    expect(within(first).getByText("€ +732,40")).toBeVisible();
+    expect(within(first).getByText("+22,89%")).toBeVisible();
     expect(within(first).getByText("€ 150,25")).toBeVisible();
     expect(within(first).getByText("€ 12,50")).toBeVisible();
     expect(within(first).getByText("€ 4,00")).toBeVisible();
@@ -112,8 +112,8 @@ describe("Wallet page: holdings", () => {
     const total = screen.getByRole("row", { name: /^Total/ });
     expect(within(total).getByText("€ 5.200,00")).toBeVisible();
     expect(within(total).getByText("€ 6.100,00")).toBeVisible();
-    expect(within(total).getByText("€ 900,00")).toBeVisible();
-    expect(within(total).getByText("17,31%")).toBeVisible();
+    expect(within(total).getByText("€ +900,00")).toBeVisible();
+    expect(within(total).getByText("+17,31%")).toBeVisible();
     expect(within(total).getByText("€ 9,00")).toBeVisible();
   });
 
@@ -125,6 +125,21 @@ describe("Wallet page: holdings", () => {
     expect(link).toHaveAttribute("href", "/symbols/sym-2");
     const main = within(screen.getByRole("main"));
     expect(main.getByRole("link", { name: /manage symbols/i })).toHaveAttribute("href", "/symbols");
+  });
+
+  it("warns that prices are stale when the refresh answers stale for a held Symbol", async () => {
+    stubApi(filled, [{ symbol_id: "sym-2", latest_price: null, stale: true }]);
+    renderWallet();
+
+    expect(await screen.findByText("Stale")).toBeVisible();
+  });
+
+  it("shows no stale warning when no held Symbol is stale", async () => {
+    stubApi(filled, [{ symbol_id: "sym-2", latest_price: null, stale: false }]);
+    renderWallet();
+
+    expect(await screen.findByText(/Prices as of/)).toBeVisible();
+    await waitFor(() => expect(screen.queryByText("Stale")).toBeNull());
   });
 
   it("shows the data-age badge in the section header", async () => {

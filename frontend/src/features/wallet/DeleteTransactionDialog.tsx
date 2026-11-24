@@ -3,7 +3,8 @@ import { useId, useState } from "react";
 import type { DeleteTransactionError, TransactionListItem } from "@/api/generated";
 import { deleteTransactionMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatMoney, formatShares } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
+import { oversellMessage } from "./refusals";
 import { refreshLedgerViews } from "./ledgerViews";
 import { TYPE_LABELS } from "./transactions";
 
@@ -12,8 +13,7 @@ const FALLBACK = "Could not delete the transaction. Try again.";
 /** A refusal in words: D05's sentence built from the structured negative-holding fields. */
 function refusalMessage(error: DeleteTransactionError): string {
   if (error.type === "negative-holding" && "held" in error) {
-    const { held, requested, trade_date } = error;
-    return `You hold ${formatShares(held)} shares on ${formatDate(trade_date)}; you can't sell ${formatShares(requested)}.`;
+    return oversellMessage(error);
   }
   return error.detail || FALLBACK;
 }

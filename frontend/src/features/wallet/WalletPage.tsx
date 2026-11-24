@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
-import type { HoldingsResponse, TransactionListItem } from "@/api/generated";
+import type { HoldingsResponse, QuoteRefreshView, TransactionListItem } from "@/api/generated";
 import { listHoldingsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { HoldingsTable } from "./HoldingsTable";
 import { TransactionFormSheet, type TransactionFormValues } from "./TransactionFormSheet";
 import { TransactionsSection } from "./TransactionsSection";
 import type { TransactionSearch } from "./transactions";
-import { useRefreshQuotesOnOpen } from "./useRefreshQuotesOnOpen";
+import { anyHeldStale, useRefreshQuotesOnOpen } from "./useRefreshQuotesOnOpen";
 
 /** The age the API gave the row whose price is the oldest one (`prices_as_of`). */
 function oldestPriceAge(holdings: HoldingsResponse): number | null {
@@ -19,7 +19,13 @@ function oldestPriceAge(holdings: HoldingsResponse): number | null {
   return row?.data_age_seconds ?? null;
 }
 
-function HoldingsSection({ holdings }: { holdings: HoldingsResponse }) {
+function HoldingsSection({
+  holdings,
+  refreshed,
+}: {
+  holdings: HoldingsResponse;
+  refreshed: QuoteRefreshView[] | undefined;
+}) {
   return (
     <section aria-labelledby="holdings-heading">
       <div className="mb-3 flex items-center justify-between gap-4">
@@ -30,7 +36,7 @@ function HoldingsSection({ holdings }: { holdings: HoldingsResponse }) {
           live
           asOf={holdings.prices_as_of}
           dataAge={oldestPriceAge(holdings)}
-          stale={false}
+          stale={anyHeldStale(refreshed, holdings)}
         />
       </div>
       {holdings.rows.length === 0 ? (
@@ -82,7 +88,7 @@ export function WalletPage({
   const holdings = useQuery(listHoldingsOptions());
   const { refetch } = holdings;
   const reload = useCallback(() => void refetch(), [refetch]);
-  useRefreshQuotesOnOpen(reload);
+  const refreshed = useRefreshQuotesOnOpen(reload);
 
   return (
     <>
@@ -106,7 +112,7 @@ export function WalletPage({
           Could not load holdings.
         </p>
       )}
-      {holdings.isSuccess && <HoldingsSection holdings={holdings.data} />}
+      {holdings.isSuccess && <HoldingsSection holdings={holdings.data} refreshed={refreshed} />}
       <TransactionsSection
         search={search}
         onSearchChange={onSearchChange}

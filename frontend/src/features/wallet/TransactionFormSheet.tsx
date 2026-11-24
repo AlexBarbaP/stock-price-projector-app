@@ -14,9 +14,10 @@ import {
 import { listSymbolsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
-import { formatMoney, formatShares } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { problemMessages } from "@/lib/problem";
 import { refreshLedgerViews } from "./ledgerViews";
+import { oversellMessage } from "./refusals";
 import { TYPE_LABELS } from "./transactions";
 
 type Refusal = NegativeHoldingProblem | ValidationProblem | ProblemDetails;
@@ -25,10 +26,7 @@ type Refusal = NegativeHoldingProblem | ValidationProblem | ProblemDetails;
 function refusalMessages(error: Refusal | null): { fields: Record<string, string>; form?: string } {
   if (error && "type" in error && error.type === "negative-holding" && "held" in error) {
     // D05's sentence, built from the structured fields (never the server's detail text).
-    return {
-      fields: {},
-      form: `You hold ${formatShares(error.held)} shares; you can't sell ${formatShares(error.requested)}.`,
-    };
+    return { fields: {}, form: oversellMessage(error) };
   }
   const { fields, form } = problemMessages(error);
   const { body, ...rest } = fields;

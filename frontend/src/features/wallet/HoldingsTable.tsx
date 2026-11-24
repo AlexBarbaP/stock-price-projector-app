@@ -1,11 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import type { HoldingResponse, HoldingsTotalsResponse } from "@/api/generated";
-import { formatMoney, formatPercent, formatPrice, formatShares } from "@/lib/format";
+import {
+  formatMoney,
+  formatPrice,
+  formatShares,
+  formatSignedMoney,
+  formatSignedPercent,
+} from "@/lib/format";
 
 const DASH = "–";
 
 const money = (value: string | null) => (value === null ? DASH : formatMoney(value));
-const pct = (value: string | null) => (value === null ? DASH : formatPercent(value));
+const gain = (value: string | null) => (value === null ? DASH : formatSignedMoney(value));
+const pct = (value: string | null) => (value === null ? DASH : formatSignedPercent(value));
 
 const HEADINGS = [
   "Symbol",
@@ -39,7 +46,7 @@ function Row({ row }: { row: HoldingResponse }) {
       <td className={num}>{formatPrice(row.average_cost)}</td>
       <td className={num}>{money(row.cost_basis)}</td>
       <td className={num}>{money(row.current_value)}</td>
-      <td className={num}>{money(row.unrealized_gain)}</td>
+      <td className={num}>{gain(row.unrealized_gain)}</td>
       <td className={num}>{pct(row.unrealized_gain_pct)}</td>
       <td className={num}>{money(row.realized_gain)}</td>
       <td className={num}>{money(row.dividends)}</td>
@@ -86,7 +93,7 @@ export function HoldingsTable({
           <td className={num} />
           <td className={num}>{money(totals.cost_basis)}</td>
           <td className={num}>{money(totals.current_value)}</td>
-          <td className={num}>{money(totals.unrealized_gain)}</td>
+          <td className={num}>{gain(totals.unrealized_gain)}</td>
           <td className={num}>{pct(totals.unrealized_gain_pct)}</td>
           <td className={num}>{money(totals.realized_gain)}</td>
           <td className={num}>{money(totals.dividends)}</td>

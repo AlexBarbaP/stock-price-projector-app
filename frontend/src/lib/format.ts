@@ -24,6 +24,19 @@ const money = (currency: string) =>
 export const formatMoney = (amount: string, currency = "EUR") =>
   money(currency).format(Number(amount));
 
+const signedMoney = (currency: string) =>
+  new Intl.NumberFormat(LOCALE, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: "exceptZero",
+  });
+
+/** Display only: a gain or loss with its sign, "€ +900,00" (D00: never colour alone). */
+export const formatSignedMoney = (amount: string, currency = "EUR") =>
+  signedMoney(currency).format(Number(amount));
+
 const shares = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 0,
   maximumFractionDigits: 6,
@@ -39,6 +52,15 @@ const percent = new Intl.NumberFormat(LOCALE, {
 
 /** Display only: a percentage the API already worked out ("22.89" becomes "22,89%"). */
 export const formatPercent = (value: string) => `${percent.format(Number(value))}%`;
+
+const signedPercent = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: "exceptZero",
+});
+
+/** Display only: a percentage with its sign ("17.31" becomes "+17,31%"). */
+export const formatSignedPercent = (value: string) => `${signedPercent.format(Number(value))}%`;
 
 const date = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",
