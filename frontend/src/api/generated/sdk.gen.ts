@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses } from './types.gen';
+import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -138,6 +138,15 @@ export const removeSymbol = <ThrowOnError extends boolean = false>(options: Opti
  * Get Symbol
  */
 export const getSymbol = <ThrowOnError extends boolean = false>(options: Options<GetSymbolData, ThrowOnError>): RequestResult<GetSymbolResponses, GetSymbolErrors, ThrowOnError> => (options.client ?? client).get<GetSymbolResponses, GetSymbolErrors, ThrowOnError>({ url: '/api/v1/symbols/{symbol_id}', ...options });
+
+/**
+ * Get Symbol Prices
+ *
+ * Adjusted closes as two parallel arrays (`dates`, `closes`), sorted by date.
+ *
+ * The range is clamped to the Symbol's first trading date and today.
+ */
+export const getSymbolPrices = <ThrowOnError extends boolean = false>(options: Options<GetSymbolPricesData, ThrowOnError>): RequestResult<GetSymbolPricesResponses, GetSymbolPricesErrors, ThrowOnError> => (options.client ?? client).get<GetSymbolPricesResponses, GetSymbolPricesErrors, ThrowOnError>({ url: '/api/v1/symbols/{symbol_id}/prices', ...options });
 
 /**
  * Get System Status

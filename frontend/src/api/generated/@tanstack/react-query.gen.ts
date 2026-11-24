@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addSymbol, changePassword, getRegistrationStatus, getSession, getSymbol, getSystemStatus, getUnreadNotificationCount, listNotifications, listSymbols, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, registerAccount, removeSymbol, searchSymbols } from '../sdk.gen';
-import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse } from '../types.gen';
+import { addSymbol, changePassword, getRegistrationStatus, getSession, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, listNotifications, listSymbols, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, registerAccount, removeSymbol, searchSymbols } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse } from '../types.gen';
 
 /**
  * Log In
@@ -410,6 +410,28 @@ export const getSymbolOptions = (options: Options<GetSymbolData>) => queryOption
         return data;
     },
     queryKey: getSymbolQueryKey(options)
+});
+
+export const getSymbolPricesQueryKey = (options: Options<GetSymbolPricesData>) => createQueryKey('getSymbolPrices', options);
+
+/**
+ * Get Symbol Prices
+ *
+ * Adjusted closes as two parallel arrays (`dates`, `closes`), sorted by date.
+ *
+ * The range is clamped to the Symbol's first trading date and today.
+ */
+export const getSymbolPricesOptions = (options: Options<GetSymbolPricesData>) => queryOptions<GetSymbolPricesResponse, GetSymbolPricesError, GetSymbolPricesResponse, ReturnType<typeof getSymbolPricesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSymbolPrices({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSymbolPricesQueryKey(options)
 });
 
 export const getSystemStatusQueryKey = (options?: Options<GetSystemStatusData>) => createQueryKey('getSystemStatus', options);
