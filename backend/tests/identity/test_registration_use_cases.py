@@ -46,7 +46,7 @@ async def test_register_creates_the_account_with_a_hash_only(
     assert account.identifier.value == "Owner@Example.com"
     assert account.identifier.normalised == "owner@example.com"
     assert account.password_hash != PASSWORD
-    assert FakeHasher().verify(PASSWORD, account.password_hash)
+    assert await FakeHasher().verify(PASSWORD, account.password_hash)
     assert account.created_at == NOW
 
 
@@ -54,6 +54,12 @@ async def test_a_second_account_is_refused(register: RegisterAccount):
     await register("owner", PASSWORD)
     with pytest.raises(RegistrationClosedError):
         await register("someone-else", PASSWORD)
+
+
+async def test_a_second_registration_is_closed_even_with_invalid_input(register: RegisterAccount):
+    await register("owner", PASSWORD)
+    with pytest.raises(RegistrationClosedError):
+        await register("own er", "short")
 
 
 async def test_identifiers_differing_only_in_case_are_the_same_account(

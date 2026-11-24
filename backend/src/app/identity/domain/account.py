@@ -41,6 +41,14 @@ class Identifier:
         object.__setattr__(self, "value", trimmed)
         object.__setattr__(self, "normalised", trimmed.casefold())
 
+    @classmethod
+    def restore(cls, value: str, normalised: str) -> Identifier:
+        """Rebuild a stored identifier as it was saved, without the input rules of creation."""
+        restored = object.__new__(cls)
+        object.__setattr__(restored, "value", value)
+        object.__setattr__(restored, "normalised", normalised)
+        return restored
+
 
 class PasswordPolicy:
     """Length only, no composition rules (NIST). The maximum bounds Argon2id work."""

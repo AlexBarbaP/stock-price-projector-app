@@ -166,7 +166,7 @@ async def test_an_unknown_identifier_still_verifies_a_password(clock: FixedClock
     )
     with pytest.raises(WrongCredentialsError):
         await log_in("owner", PASSWORD)
-    assert hasher.verified == [hasher.dummy_hash()]
+    assert hasher.verified == [await hasher.dummy_hash()]
 
 
 async def test_log_out_ends_the_session(
@@ -198,3 +198,16 @@ async def test_purge_deletes_only_expired_sessions(
 
     assert await PurgeExpiredSessions(sessions, clock, IDLE_TIMEOUT)() == 1
     assert set(sessions.rows) == {hash_token(live)}
+
+
+async def test_a_failed_login_changes_nothing_even_without_a_rollback(
+    log_in: LogIn, clock: FixedClock, sessions: InMemorySessions
+):
+    presented = await log_in("owner", PASSWORD)
+    clock.advance(timedelta(minutes=31))  # the presented session is now idle past the timeout
+    before = dict(sessions.rows)
+
+    with pytest.raises(WrongCredentialsError):
+        await log_in("owner", "wrong-password-1", presented)
+
+    assert sessions.rows == before

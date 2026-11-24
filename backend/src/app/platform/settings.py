@@ -1,6 +1,8 @@
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.identity.domain.session import IDLE_TIMEOUT
+
 
 class Settings(BaseSettings):
     """Environment-driven settings. Names match `.env.example`."""
@@ -15,8 +17,8 @@ class Settings(BaseSettings):
     database_url: str | None = Field(default=None, description="Overrides the DB_* parts")
     db_ready_timeout_seconds: float = 2.0
     log_level: str = "INFO"
-    # The identity domain's IDLE_TIMEOUT (30 min); only tests override it (spec 01, GD 3).
-    session_idle_timeout_seconds: int = Field(default=1800, gt=0)
+    # Defaults from the identity domain's IDLE_TIMEOUT; only tests override it (spec 01, GD 3).
+    session_idle_timeout_seconds: int = Field(default=int(IDLE_TIMEOUT.total_seconds()), gt=0)
     # Event dispatcher (spec 02, Grill Decisions 1 and 2): configuration, not owner settings.
     # Tests turn the background task off and drive `Dispatcher.run_once()` themselves.
     events_dispatcher_enabled: bool = True

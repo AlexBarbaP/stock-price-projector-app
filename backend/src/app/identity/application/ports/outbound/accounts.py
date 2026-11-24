@@ -25,5 +25,5 @@ class AccountRepository(Protocol):
         ...
 
     async def save(self, account: Account) -> None:
-        """Store the account's new password hash."""
+        """Store the account's changed state (every changeable column)."""
         ...

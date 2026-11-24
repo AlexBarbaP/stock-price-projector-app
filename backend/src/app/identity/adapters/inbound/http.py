@@ -4,6 +4,7 @@ Collaborators that live for the whole app (Clock, ID and token generators, passw
 idle timeout) come from `app.state`, set by the composition root (`create_app`).
 """
 
+from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
@@ -49,6 +50,9 @@ log = structlog.get_logger("auth")
 PUBLIC_OPERATIONS = frozenset({"getRegistrationStatus", "registerAccount", "logIn"})
 
 SESSION_COOKIE = "spp_session"
+# RFC 9110: a 401 names a challenge. The credential is the session cookie, so the scheme is
+# a private one, "Session".
+CHALLENGE = {"WWW-Authenticate": "Session"}
 WRONG_CREDENTIALS = "Wrong username or password."
 AUTHENTICATION_REQUIRED = "Authentication required."
 WRONG_CURRENT_PASSWORD = "Current password is incorrect."  # noqa: S105 - a message, not a secret
@@ -104,8 +108,16 @@ def _log_out(session: DbSession) -> LogOut:
     return LogOut(SqlSessionRepository(session))
 
 
-async def require_session(request: Request) -> UUID:
-    """FastAPI dependency: the account ID of the request's live session, else a 401 problem.
+@dataclass(frozen=True)
+class AuthenticatedSession:
+    """The live session `require_session` verified: its account and the token presented."""
+
+    account_id: UUID
+    token: str
+
+
+async def require_session(request: Request) -> AuthenticatedSession:
+    """FastAPI dependency: the request's live session, else a 401 problem.
 
     `api_v1` carries it, so every router mounted there is protected without opting in. It
     runs in its own transaction, committed before the 401 is raised: the touch of a live
@@ -120,14 +132,21 @@ async def require_session(request: Request) -> UUID:
             SqlSessionRepository(session), state.clock, state.session_idle_timeout
         )
         account_id = await authenticate(token)
-    if isinstance(account_id, NoSession):
+    if isinstance(account_id, NoSession) or not token:
         if token:
             log.info("auth.session_expired")
-        raise ProblemError(401, AUTHENTICATION_REQUIRED)
-    return account_id
+        raise ProblemError(401, AUTHENTICATION_REQUIRED, headers=CHALLENGE)
+    return AuthenticatedSession(account_id, token)
 
 
-CurrentAccountId = Annotated[UUID, Depends(require_session)]
+CurrentSession = Annotated[AuthenticatedSession, Depends(require_session)]
+
+
+def _current_account_id(session: CurrentSession) -> UUID:
+    return session.account_id
+
+
+CurrentAccountId = Annotated[UUID, Depends(_current_account_id)]
 
 
 def _change_password(request: Request, session: DbSession) -> ChangePassword:
@@ -198,7 +217,7 @@ async def log_in(
         token = await command(body.identifier, body.password, _presented_token(request))
     except WrongCredentialsError as e:
         log.info("auth.login_failed")
-        raise ProblemError(401, WRONG_CREDENTIALS) from e
+        raise ProblemError(401, WRONG_CREDENTIALS, headers=CHALLENGE) from e
     log.info("auth.login_succeeded")
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     # No Max-Age: a browser-session cookie; the server decides expiry.
@@ -227,15 +246,13 @@ async def log_out(request: Request, command: Annotated[LogOut, Depends(_log_out)
     },
 )
 async def change_password(
-    request: Request,
     body: ChangePasswordRequest,
-    account_id: CurrentAccountId,
+    session: CurrentSession,
     command: Annotated[ChangePassword, Depends(_change_password)],
 ) -> Response:
     """Replace the password and end every other session; this session stays logged in."""
-    token = _presented_token(request) or ""  # require_session has accepted this cookie
     try:
-        await command(account_id, token, body.current_password, body.new_password)
+        await command(session.account_id, session.token, body.current_password, body.new_password)
     except WrongCurrentPasswordError as e:
         raise ProblemError(400, WRONG_CURRENT_PASSWORD) from e
     except PasswordPolicyError as e:
@@ -252,5 +269,5 @@ async def get_session(
     """The identifier of the logged-in account (`require_session` has touched the session)."""
     account = await current_account(account_id)
     if account is None:
-        raise ProblemError(401, AUTHENTICATION_REQUIRED)
+        raise ProblemError(401, AUTHENTICATION_REQUIRED, headers=CHALLENGE)
     return SessionResponse(identifier=account.identifier)

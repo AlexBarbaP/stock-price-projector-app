@@ -52,14 +52,20 @@ class SqlAccountRepository:
         await self._session.execute(
             update(AccountRow)
             .where(AccountRow.id == account.id)
-            .values(password_hash=account.password_hash)
+            .values(
+                identifier=account.identifier.value,
+                normalised_identifier=account.identifier.normalised,
+                password_hash=account.password_hash,
+                created_at=account.created_at,
+            )
         )
 
 
 def _account(row: AccountRow | None) -> Account | None:
     if row is None:
         return None
-    return Account(row.id, Identifier(row.identifier), row.password_hash, row.created_at)
+    identifier = Identifier.restore(row.identifier, row.normalised_identifier)
+    return Account(row.id, identifier, row.password_hash, row.created_at)
 
 
 class SqlAccountIdentifierReader:

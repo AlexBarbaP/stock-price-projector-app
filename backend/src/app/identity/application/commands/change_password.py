@@ -37,9 +37,9 @@ class ChangePassword:
         if (
             account is None
             or len(current_password) > PasswordPolicy.MAX_LENGTH  # bound the hashing work
-            or not self._hasher.verify(current_password, account.password_hash)
+            or not await self._hasher.verify(current_password, account.password_hash)
         ):
             raise WrongCurrentPasswordError
         PasswordPolicy.check(new_password)
-        await self._accounts.save(account.change_password(self._hasher.hash(new_password)))
+        await self._accounts.save(account.change_password(await self._hasher.hash(new_password)))
         await self._sessions.delete_all_except(account_id, hash_token(current_token))

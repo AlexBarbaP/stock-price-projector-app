@@ -35,13 +35,13 @@ class InMemoryAccounts:
 class FakeHasher:
     """Reversible fake `PasswordHasher`; never used outside tests."""
 
-    def hash(self, password: str) -> str:
+    async def hash(self, password: str) -> str:
         return f"fake${password[::-1]}"
 
-    def verify(self, password: str, password_hash: str) -> bool:
-        return password_hash == self.hash(password)
+    async def verify(self, password: str, password_hash: str) -> bool:
+        return password_hash == await self.hash(password)
 
-    def dummy_hash(self) -> str:
+    async def dummy_hash(self) -> str:
         return "fake$dummy"
 
 
@@ -51,9 +51,9 @@ class CountingHasher(FakeHasher):
     def __init__(self) -> None:
         self.verified: list[str] = []
 
-    def verify(self, password: str, password_hash: str) -> bool:
+    async def verify(self, password: str, password_hash: str) -> bool:
         self.verified.append(password_hash)
-        return super().verify(password, password_hash)
+        return await super().verify(password, password_hash)
 
 
 class InMemorySessions:

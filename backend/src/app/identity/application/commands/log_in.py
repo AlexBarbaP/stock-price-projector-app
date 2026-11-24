@@ -40,14 +40,15 @@ class LogIn:
     ) -> str:
         """Start a new session and return its token. Raises `WrongCredentialsError`.
 
-        A session presented with the request is deleted first (a fresh session at every
-        login), and expired sessions are purged.
+        Credentials are verified first; only then is a session presented with the request
+        deleted (a fresh session at every login) and expired sessions purged. A failed login
+        changes nothing.
         """
         now = self._clock.now()
+        account = await self._verified_account(identifier, password)
         if presented_token:
             await self._sessions.delete(hash_token(presented_token))
         await self._sessions.delete_idle_since(now - self._idle_timeout)
-        account = await self._verified_account(identifier, password)
         token = self._tokens.new_token()
         await self._sessions.add(Session.start(hash_token(token), account.id, now))
         return token
@@ -60,8 +61,8 @@ class LogIn:
         except InvalidIdentifierError:
             account = None
         if account is None:
-            self._hasher.verify(password, self._hasher.dummy_hash())
+            await self._hasher.verify(password, await self._hasher.dummy_hash())
             raise WrongCredentialsError
-        if not self._hasher.verify(password, account.password_hash):
+        if not await self._hasher.verify(password, account.password_hash):
             raise WrongCredentialsError
         return account

@@ -46,10 +46,17 @@ class ProblemError(Exception):
     Raising (instead of returning a response) lets the request's transaction roll back.
     """
 
-    def __init__(self, status: int, detail: str, **extensions: Any) -> None:
+    def __init__(
+        self,
+        status: int,
+        detail: str,
+        headers: Mapping[str, str] | None = None,
+        **extensions: Any,
+    ) -> None:
         super().__init__(detail)
         self.status = status
         self.detail = detail
+        self.headers = headers
         self.extensions = extensions
 
 
@@ -89,7 +96,7 @@ def register_problem_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(ProblemError)
     async def problem_exc(request: Request, exc: ProblemError) -> JSONResponse:
-        return problem(request, exc.status, exc.detail, **exc.extensions)
+        return problem(request, exc.status, exc.detail, headers=exc.headers, **exc.extensions)
 
     @app.exception_handler(RequestValidationError)
     async def validation_exc(request: Request, exc: RequestValidationError) -> JSONResponse:

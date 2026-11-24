@@ -29,12 +29,14 @@ class Session:
     ) -> None:
         if not token_hash:
             raise InvalidValueError("A session needs a token hash.")
+        _aware("created_at", created_at)
+        _aware("last_seen_at", last_seen_at)
         if last_seen_at < created_at:
             raise InvalidValueError("last_seen_at must not be before created_at.")
         self._token_hash = token_hash
         self._account_id = account_id
-        self._created_at = _aware("created_at", created_at)
-        self._last_seen_at = _aware("last_seen_at", last_seen_at)
+        self._created_at = created_at
+        self._last_seen_at = last_seen_at
 
     @classmethod
     def start(cls, token_hash: str, account_id: UUID, now: datetime) -> Session:

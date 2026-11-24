@@ -23,14 +23,14 @@ class RegisterAccount:
 
     async def __call__(self, identifier: str, password: str) -> None:
         """Raises `InvalidIdentifierError`, `PasswordPolicyError` or `RegistrationClosedError`."""
+        if await self._accounts.exists():
+            raise RegistrationClosedError  # before input checks: closed beats invalid
         checked = Identifier(identifier)
         PasswordPolicy.check(password)
-        if await self._accounts.exists():
-            raise RegistrationClosedError
         account = Account(
             id=self._ids.new_id(),
             identifier=checked,
-            password_hash=self._hasher.hash(password),
+            password_hash=await self._hasher.hash(password),
             created_at=self._clock.now(),
         )
         await self._accounts.add(account)
