@@ -7,7 +7,7 @@ unique key, so a repeated effect would show. Time comes from a `FixedClock`.
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
 from uuid import UUID
@@ -44,7 +44,14 @@ from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.events.tables import tables_for
 from app.platform.logging import configure_logging
 from app.platform.settings import Settings
-from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, Subscription, subscribe
+from app.ports.events import (
+    DomainEvent,
+    EventDeadLettered,
+    HandlerContext,
+    Subscription,
+    subscribe,
+    subscribe_many,
+)
 from tests.support.n_plus_one import query_budget
 
 PUBLISHER = "dispatch_pub"
@@ -688,3 +695,95 @@ async def test_a_database_error_in_a_handler_is_logged_without_row_or_parameter_
     assert failed[0]["stage"] == "handle"
     assert "exception" not in failed[0]
     assert failed[0]["sqlstate"] == _SQLSTATES[failure]
+
+
+# -- batch handlers ----------------------------------------------------------------------------
+
+
+def _batch_recording(name: str, calls: list[list[UUID]]) -> Subscription[Any]:
+    """Loads what it needs with one IN-list query, then writes all effects in one statement."""
+
+    async def handle_many(events: Sequence[ThingRecorded], ctx: HandlerContext) -> None:
+        ids = [e.event_id for e in events]
+        calls.append(ids)
+        await ctx.session.execute(select(effect.c.event_id).where(effect.c.event_id.in_(ids)))
+        await ctx.session.execute(
+            insert(effect), [{"event_id": i, "handler_name": name} for i in ids]
+        )
+
+    return subscribe_many(ThingRecorded, name, SUBSCRIBER, handle_many)
+
+
+async def test_a_batch_handler_gets_all_due_events_in_one_call_within_the_query_budget(
+    engine: AsyncEngine, clock: FixedClock
+):
+    calls: list[list[UUID]] = []
+    await _publish(engine, *(_event(n) for n in range(1, 13)))
+    dispatcher = _dispatcher(engine, clock, _batch_recording("sub.batch", calls))
+
+    with query_budget() as shapes:
+        report = await dispatcher.run_once()
+
+    assert report == DispatchReport(delivered=12)
+    assert calls == [[UUID(int=n) for n in range(1, 13)]]
+    assert await _effects(engine) == [(UUID(int=n), "sub.batch") for n in range(1, 13)]
+    assert max(shapes.values()) == 1  # every query shape ran once, however many events
+
+
+def _batch_poisoned_by(poison: UUID, name: str, calls: list[list[UUID]]) -> Subscription[Any]:
+    """Writes every effect, then raises whenever the batch holds `poison` (writes rolled back)."""
+
+    async def handle_many(events: Sequence[ThingRecorded], ctx: HandlerContext) -> None:
+        ids = [e.event_id for e in events]
+        calls.append(ids)
+        await ctx.session.execute(
+            insert(effect), [{"event_id": i, "handler_name": name} for i in ids]
+        )
+        if poison in ids:
+            raise FlakyError("batch handler broke")
+
+    return subscribe_many(ThingRecorded, name, SUBSCRIBER, handle_many)
+
+
+async def test_a_failing_event_in_a_batch_is_retried_and_dead_lettered_alone(
+    engine: AsyncEngine, clock: FixedClock
+):
+    calls: list[list[UUID]] = []
+    await _publish(engine, *(_event(n) for n in range(1, 13)))
+    dispatcher = _dispatcher(engine, clock, _batch_poisoned_by(UUID(int=3), "sub.batch", calls))
+
+    first = await dispatcher.run_once()
+
+    assert first == DispatchReport(delivered=11, retried=1)
+    assert await _effects(engine) == [(UUID(int=n), "sub.batch") for n in range(1, 13) if n != 3]
+    calls.clear()
+    reports: list[DispatchReport] = []
+    for _ in range(4):
+        clock.advance(timedelta(minutes=5))
+        reports.append(await dispatcher.run_once())
+    assert reports == [DispatchReport(retried=1)] * 3 + [DispatchReport(dead_lettered=1)]
+    assert calls == [[UUID(int=3)]] * 4  # retried alone, never with the delivered events
+    letters = await _dead_letters(engine)
+    assert [
+        (e.dead_event_id, e.handler_name, e.attempts)
+        for e in letters
+        if isinstance(e, EventDeadLettered)
+    ] == [(UUID(int=3), "sub.batch", 5)]
+    assert len(await _effects(engine)) == 11
+
+
+async def test_a_batch_whose_events_all_fail_stays_within_the_query_budget(
+    engine: AsyncEngine, clock: FixedClock
+):
+    async def broken(events: Sequence[ThingRecorded], ctx: HandlerContext) -> None:
+        raise FlakyError("batch handler broke")
+
+    await _publish(engine, *(_event(n) for n in range(1, 13)))
+    dispatcher = _dispatcher(
+        engine, clock, subscribe_many(ThingRecorded, "sub.batch", SUBSCRIBER, broken)
+    )
+
+    with query_budget():
+        report = await dispatcher.run_once()
+
+    assert report == DispatchReport(retried=12)

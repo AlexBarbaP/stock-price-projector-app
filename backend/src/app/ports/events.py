@@ -5,7 +5,7 @@ concrete event classes live in each publisher's `application/api.py`. Payloads h
 enums, never secrets or financial values, and are never logged.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar, Protocol
 from uuid import UUID
@@ -77,6 +77,11 @@ class Subscription[E: DomainEvent]:
     module: str
     """The subscribing module, whose schema holds the inbox."""
     handle: Callable[[E, HandlerContext], Awaitable[None]]
+    handle_many: Callable[[Sequence[E], HandlerContext], Awaitable[None]] | None = None
+    """Optional batch handler: all of a pass's due events for this subscription in one call, so
+    it can load what it needs with one IN-list query. All or nothing: if it raises, its writes
+    roll back and the dispatcher retries each event alone through `handle`, so per-event
+    outcomes stay as for a per-event handler."""
 
 
 def subscribe[E: DomainEvent](
@@ -88,6 +93,21 @@ def subscribe[E: DomainEvent](
     """Build a `Subscription`, checking `handle` against `event_type` (a handler taking a
     wider event type, such as `DomainEvent`, is accepted)."""
     return Subscription(event_type, handler_name, module, handle)
+
+
+def subscribe_many[E: DomainEvent](
+    event_type: type[E],
+    handler_name: str,
+    module: str,
+    handle_many: Callable[[Sequence[E], HandlerContext], Awaitable[None]],
+) -> Subscription[Any]:
+    """Build a batch `Subscription`, checking `handle_many` against `event_type`. Its per-event
+    `handle` (the fallback after a failed batch call) calls `handle_many` with one event."""
+
+    async def handle(event: E, ctx: HandlerContext) -> None:
+        await handle_many([event], ctx)
+
+    return Subscription(event_type, handler_name, module, handle, handle_many)
 
 
 class EventDeadLettered(DomainEvent):

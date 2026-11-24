@@ -10,7 +10,9 @@ One `run_once()`:
    with `ON CONFLICT DO NOTHING` (one statement), each newly inboxed handler call runs in its own
    savepoint with a `HandlerContext` bound to that transaction, and a failed call's inbox row is
    removed again. A conflict means the effect already committed: the handler is skipped and the
-   delivery still counts as done (Grill Decision 9).
+   delivery still counts as done (Grill Decision 9). A subscription with `handle_many` gets all
+   its newly inboxed deliveries in one call in one savepoint; if that call raises, each event is
+   handled alone in its own savepoint, so per-event outcomes are as for a per-event handler.
 4. **Record.** Per publisher, one transaction marks each delivery delivered, retried after its
    backoff (counted from the failure time), or dead. The UPDATE only touches a delivery still
    `pending` with the `attempts` it was collected at, so a second dispatcher that handled the same
@@ -54,7 +56,7 @@ from app.platform.events.retry import is_dead, next_attempt_delay
 from app.platform.events.tables import tables_for
 from app.platform.ids import Uuid7Generator
 from app.platform.settings import Settings
-from app.ports.events import EventDeadLettered, HandlerContext, Subscription
+from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, Subscription
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 
@@ -300,11 +302,16 @@ class Dispatcher:
                     .returning(inbox.c.handler_name, inbox.c.event_id)
                 )
                 new = {(row.handler_name, row.event_id) for row in inserted}
-                for due in deliveries:
-                    if (due.handler_name, due.event_id) in new:
-                        outcomes.append(await self._handle(session, due))
-                    else:
-                        outcomes.append(_Outcome(due, None, now))
+                # A conflict means the effect already committed: done, handler skipped.
+                outcomes += [
+                    _Outcome(d, None, now)
+                    for d in deliveries
+                    if (d.handler_name, d.event_id) not in new
+                ]
+                for call in self._calls(
+                    d for d in deliveries if (d.handler_name, d.event_id) in new
+                ):
+                    outcomes += await self._handle_call(session, call)
                 failed = [(o.due.handler_name, o.due.event_id) for o in outcomes if o.error_kind]
                 if failed:
                     await session.execute(
@@ -319,27 +326,79 @@ class Dispatcher:
             return [_Outcome(due, type(e).__name__, failed_at) for due in deliveries]
         return outcomes
 
-    async def _handle(self, session: AsyncSession, due: _Due) -> _Outcome:
+    def _calls(self, deliveries: Iterable[_Due]) -> list[list[_Due]]:
+        """Handler calls in delivery order: one per delivery, except that a subscription with
+        `handle_many` gets all its deliveries in one call, placed at its first delivery."""
+        calls: list[list[_Due]] = []
+        batches: dict[str, list[_Due]] = {}
+        for due in deliveries:
+            if self._subscriptions[due.handler_name].handle_many is None:
+                calls.append([due])
+            elif due.handler_name in batches:
+                batches[due.handler_name].append(due)
+            else:
+                batches[due.handler_name] = [due]
+                calls.append(batches[due.handler_name])
+        return calls
+
+    async def _handle_call(self, session: AsyncSession, dues: list[_Due]) -> list[_Outcome]:
+        """Run one handler call. A batch of two or more goes to `handle_many` in one savepoint;
+        if it raises, each event is retried alone in its own savepoint, so only the events that
+        fail on their own get a failed outcome."""
+        subscription = self._subscriptions[dues[0].handler_name]
+        if subscription.handle_many is None or len(dues) == 1:
+            return [await self._handle(session, due) for due in dues]
+        outcomes: list[_Outcome] = []
+        loaded: list[tuple[_Due, DomainEvent]] = []
+        for due in dues:
+            try:
+                loaded.append((due, self._registry.load(due.event_type, due.payload)))
+            except Exception as e:
+                outcomes.append(self._failed(due, "load", e))
+        try:
+            async with session.begin_nested():
+                await subscription.handle_many(
+                    [event for _, event in loaded], HandlerContext(session, self._clock)
+                )
+        except Exception as e:
+            log.exception(
+                "events.batch_handler_failed",
+                handler=subscription.handler_name,
+                events=len(loaded),
+                error=type(e).__name__,
+            )
+            return outcomes + [await self._handle(session, due, event) for due, event in loaded]
+        at = self._clock.now()
+        return outcomes + [_Outcome(due, None, at) for due, _ in loaded]
+
+    async def _handle(
+        self, session: AsyncSession, due: _Due, event: DomainEvent | None = None
+    ) -> _Outcome:
         subscription = self._subscriptions[due.handler_name]
         # `stage` tells a payload that failed to load apart from a failing handler: the
         # log processor drops the traceback of validation and driver errors (values).
         stage = "load"
         try:
-            event = self._registry.load(due.event_type, due.payload)
+            if event is None:
+                event = self._registry.load(due.event_type, due.payload)
             stage = "handle"
             async with session.begin_nested():
                 await subscription.handle(event, HandlerContext(session, self._clock))
         except Exception as e:
-            log.exception(
-                "events.handler_failed",
-                event_id=str(due.event_id),
-                handler=due.handler_name,
-                attempt=due.attempts + 1,
-                stage=stage,
-                error=type(e).__name__,
-            )
-            return _Outcome(due, type(e).__name__, self._clock.now())
+            return self._failed(due, stage, e)
         return _Outcome(due, None, self._clock.now())
+
+    def _failed(self, due: _Due, stage: str, e: Exception) -> _Outcome:
+        """Log a failed delivery (call from an `except` block) and return its outcome."""
+        log.exception(
+            "events.handler_failed",
+            event_id=str(due.event_id),
+            handler=due.handler_name,
+            attempt=due.attempts + 1,
+            stage=stage,
+            error=type(e).__name__,
+        )
+        return _Outcome(due, type(e).__name__, self._clock.now())
 
     async def _record(
         self, publisher: str, outcomes: list[_Outcome], now: datetime
