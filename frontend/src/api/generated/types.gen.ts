@@ -1533,3 +1533,102 @@ export type RecordTransactionResponses = {
 };
 
 export type RecordTransactionResponse = RecordTransactionResponses[keyof RecordTransactionResponses];
+
+export type DeleteTransactionData = {
+    body?: never;
+    path: {
+        /**
+         * Transaction Id
+         */
+        transaction_id: string;
+    };
+    query?: never;
+    url: '/api/v1/transactions/{transaction_id}';
+};
+
+export type DeleteTransactionErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such transaction
+     */
+    404: ProblemDetails;
+    /**
+     * Another change to the ledger won the race
+     */
+    409: ProblemDetails;
+    /**
+     * Response 422 Deletetransaction
+     *
+     * Invalid values, a changed type or Symbol, or a negative holding
+     */
+    422: NegativeHoldingProblem | ValidationProblem;
+};
+
+export type DeleteTransactionError = DeleteTransactionErrors[keyof DeleteTransactionErrors];
+
+export type DeleteTransactionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteTransactionResponse = DeleteTransactionResponses[keyof DeleteTransactionResponses];
+
+export type EditTransactionData = {
+    /**
+     * Body
+     */
+    body: ({
+        type: 'buy';
+    } & BuyRequest) | ({
+        type: 'sell';
+    } & SellRequest) | ({
+        type: 'dividend';
+    } & DividendRequest) | ({
+        type: 'fee';
+    } & FeeRequest);
+    path: {
+        /**
+         * Transaction Id
+         */
+        transaction_id: string;
+    };
+    query?: never;
+    url: '/api/v1/transactions/{transaction_id}';
+};
+
+export type EditTransactionErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such transaction
+     */
+    404: ProblemDetails;
+    /**
+     * Another change to the ledger won the race
+     */
+    409: ProblemDetails;
+    /**
+     * Response 422 Edittransaction
+     *
+     * Invalid values, a changed type or Symbol, or a negative holding
+     */
+    422: NegativeHoldingProblem | ValidationProblem;
+};
+
+export type EditTransactionError = EditTransactionErrors[keyof EditTransactionErrors];
+
+export type EditTransactionResponses = {
+    /**
+     * Successful Response
+     */
+    200: TransactionResponse;
+};
+
+export type EditTransactionResponse = EditTransactionResponses[keyof EditTransactionResponses];

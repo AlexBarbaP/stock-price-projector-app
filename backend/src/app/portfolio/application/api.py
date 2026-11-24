@@ -56,3 +56,18 @@ class TransactionRecorded(DomainEvent):
 
     event_type: ClassVar[str] = "portfolio.TransactionRecorded"
     transaction: TransactionSnapshot
+
+
+class TransactionEdited(DomainEvent):
+    """A Transaction's date, quantity, price, fees or amount changed. Never logged."""
+
+    event_type: ClassVar[str] = "portfolio.TransactionEdited"
+    before: TransactionSnapshot
+    after: TransactionSnapshot
+
+
+class TransactionDeleted(DomainEvent):
+    """A Transaction was removed from its ledger; the snapshot is what it was. Never logged."""
+
+    event_type: ClassVar[str] = "portfolio.TransactionDeleted"
+    transaction: TransactionSnapshot

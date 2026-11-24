@@ -2617,6 +2617,194 @@
           "transactions"
         ]
       }
+    },
+    "/api/v1/transactions/{transaction_id}": {
+      "delete": {
+        "description": "Delete a Transaction; refused if a later sell needs its shares.",
+        "operationId": "deleteTransaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such transaction"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Another change to the ledger won the race"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NegativeHoldingProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ],
+                  "title": "Response 422 Deletetransaction"
+                }
+              }
+            },
+            "description": "Invalid values, a changed type or Symbol, or a negative holding"
+          }
+        },
+        "summary": "Delete Transaction",
+        "tags": [
+          "transactions"
+        ]
+      },
+      "put": {
+        "description": "Change a Transaction's date, quantity, price, fees or amount. Its type and Symbol are\nfixed: delete it and add another instead.",
+        "operationId": "editTransaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "buy": "#/components/schemas/BuyRequest",
+                    "dividend": "#/components/schemas/DividendRequest",
+                    "fee": "#/components/schemas/FeeRequest",
+                    "sell": "#/components/schemas/SellRequest"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BuyRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SellRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DividendRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FeeRequest"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such transaction"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Another change to the ledger won the race"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NegativeHoldingProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ],
+                  "title": "Response 422 Edittransaction"
+                }
+              }
+            },
+            "description": "Invalid values, a changed type or Symbol, or a negative holding"
+          }
+        },
+        "summary": "Edit Transaction",
+        "tags": [
+          "transactions"
+        ]
+      }
     }
   }
 }

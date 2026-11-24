@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -23,6 +23,11 @@ from app.platform.problems import (
 from app.portfolio.adapters.outbound.ledgers import SqlLedgerRepository
 from app.portfolio.adapters.outbound.symbol_catalog import MarketdataSymbolCatalog
 from app.portfolio.adapters.outbound.transactions import SqlTransactionReadModel
+from app.portfolio.application.commands.delete_transaction import DeleteTransaction
+from app.portfolio.application.commands.edit_transaction import (
+    EditTransaction,
+    EditTransactionCommand,
+)
 from app.portfolio.application.commands.record_transaction import (
     RecordTransaction,
     RecordTransactionCommand,
@@ -34,7 +39,7 @@ from app.portfolio.application.errors import (
 )
 from app.portfolio.application.queries.list_transactions import ListTransactions
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
-from app.portfolio.domain.errors import NegativeHoldingError
+from app.portfolio.domain.errors import NegativeHoldingError, UnknownTransactionError
 from app.portfolio.domain.transaction import Transaction, TransactionSource, TransactionType
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.rounding import round_quantity
@@ -270,3 +275,86 @@ async def list_transactions(
     return CursorPage[TransactionListItem](
         items=[TransactionListItem.of(r) for r in page.items], next_cursor=page.next_cursor
     )
+
+
+# --- Edit and delete (spec 04 ticket 03) ---------------------------------------------------
+
+
+def _edit(request: Request, session: DbSession) -> EditTransaction:
+    return EditTransaction(
+        SqlLedgerRepository(session),
+        OutboxEventPublisher(session, "portfolio", request.app.state.dispatcher.wake),
+        request.app.state.clock,
+        request.app.state.ids,
+    )
+
+
+def _delete(request: Request, session: DbSession) -> DeleteTransaction:
+    return DeleteTransaction(
+        SqlLedgerRepository(session),
+        OutboxEventPublisher(session, "portfolio", request.app.state.dispatcher.wake),
+        request.app.state.clock,
+        request.app.state.ids,
+    )
+
+
+def _ledger_problem(e: Exception) -> ProblemError:
+    """Problem for what a refused edit or delete can raise (the use case saved nothing)."""
+    if isinstance(e, UnknownTransactionError):
+        return ProblemError(404, "No such transaction.")
+    if isinstance(e, NegativeHoldingError):
+        return ProblemError(
+            422,
+            str(e),
+            type="negative-holding",
+            held=str(round_quantity(e.held)),
+            requested=str(round_quantity(e.requested)),
+            trade_date=e.trade_date.isoformat(),
+        )
+    if isinstance(e, ConcurrentChangeError):
+        return ProblemError(409, "The ledger changed meanwhile; try again.")
+    return ProblemError(422, str(e))
+
+
+_LEDGER_ERRORS = (
+    UnknownTransactionError,
+    NegativeHoldingError,
+    ConcurrentChangeError,
+    InvalidValueError,
+)
+_LEDGER_RESPONSES: dict[int | str, dict[str, Any]] = {
+    404: {"model": ProblemDetails, "description": "No such transaction"},
+    409: {"model": ProblemDetails, "description": "Another change to the ledger won the race"},
+    422: {
+        "model": NegativeHoldingProblem | ValidationProblem,
+        "description": "Invalid values, a changed type or Symbol, or a negative holding",
+    },
+}
+
+
+@router.put("/{transaction_id}", responses=_LEDGER_RESPONSES)
+async def edit_transaction(
+    transaction_id: UUID,
+    body: TransactionRequest,
+    command: Annotated[EditTransaction, Depends(_edit)],
+) -> TransactionResponse:
+    """Change a Transaction's date, quantity, price, fees or amount. Its type and Symbol are
+    fixed: delete it and add another instead."""
+    try:
+        tx = await command(EditTransactionCommand(transaction_id, _command(body)))
+    except _LEDGER_ERRORS as e:
+        raise _ledger_problem(e) from e
+    return TransactionResponse.of(tx)
+
+
+@router.delete(
+    "/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_LEDGER_RESPONSES
+)
+async def delete_transaction(
+    transaction_id: UUID, command: Annotated[DeleteTransaction, Depends(_delete)]
+) -> None:
+    """Delete a Transaction; refused if a later sell needs its shares."""
+    try:
+        await command(transaction_id)
+    except _LEDGER_ERRORS as e:
+        raise _ledger_problem(e) from e

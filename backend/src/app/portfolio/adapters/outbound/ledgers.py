@@ -73,6 +73,16 @@ class SqlLedgerRepository:
             return AccountLedger(transactions, version)
         return SymbolLedger(symbol_id, transactions, version)
 
+    async def find_by_transaction(
+        self, transaction_id: UUID
+    ) -> SymbolLedger | AccountLedger | None:
+        key = await self._session.scalar(
+            select(_TRANSACTIONS.c.ledger_key).where(_TRANSACTIONS.c.id == transaction_id)
+        )
+        if key is None:
+            return None
+        return await self.get(None if key == ACCOUNT_LEDGER_KEY else SymbolId(key))
+
     async def save(self, ledger: SymbolLedger | AccountLedger) -> None:
         symbol_id = ledger.symbol_id if isinstance(ledger, SymbolLedger) else None
         key = _key(symbol_id)

@@ -1,0 +1,67 @@
+"""Command: edit one Transaction in its ledger; the whole dated sequence is re-checked."""
+
+from dataclasses import dataclass, replace
+from uuid import UUID
+
+from app.portfolio.application.api import TransactionEdited, TransactionSnapshot
+from app.portfolio.application.commands.record_transaction import (
+    RecordTransactionCommand,
+    build_transaction,
+)
+from app.portfolio.application.ports.outbound.ledgers import LedgerRepository
+from app.portfolio.domain.errors import InvalidTransactionError, UnknownTransactionError
+from app.portfolio.domain.transaction import Transaction
+from app.ports.events import EventPublisher
+from app.ports.ids import IdGenerator
+from app.shared_kernel.clock import Clock
+
+
+@dataclass(frozen=True, slots=True)
+class EditTransactionCommand:
+    """The new values, including type and Symbol so a change of either can be refused
+    clearly. Source and external reference are kept from the stored Transaction."""
+
+    transaction_id: UUID
+    values: RecordTransactionCommand
+
+
+class EditTransaction:
+    def __init__(
+        self, ledgers: LedgerRepository, publisher: EventPublisher, clock: Clock, ids: IdGenerator
+    ) -> None:
+        self._ledgers = ledgers
+        self._publisher = publisher
+        self._clock = clock
+        self._ids = ids
+
+    async def __call__(self, command: EditTransactionCommand) -> Transaction:
+        """Raises `UnknownTransactionError`, `InvalidTransactionError` (also for a changed type
+        or Symbol), `NegativeHoldingError` or `ConcurrentChangeError`; a refused edit saves and
+        publishes nothing."""
+        ledger = await self._ledgers.find_by_transaction(command.transaction_id)
+        if ledger is None:
+            raise UnknownTransactionError(command.transaction_id)
+        before = next(
+            tx for tx in ledger.transactions if tx.transaction_id == command.transaction_id
+        )
+        values = command.values
+        if values.type is not before.type or values.symbol_id != before.symbol_id:
+            raise InvalidTransactionError(
+                "An edit cannot change the type or the Symbol; delete the transaction and add "
+                "a new one instead."
+            )
+        after = build_transaction(
+            command.transaction_id,
+            replace(values, source=before.source, external_reference=before.external_reference),
+        )
+        ledger.replace(command.transaction_id, after)
+        await self._ledgers.save(ledger)
+        await self._publisher.publish(
+            TransactionEdited(
+                event_id=self._ids.new_id(),
+                occurred_at=self._clock.now(),
+                before=TransactionSnapshot.of(before),
+                after=TransactionSnapshot.of(after),
+            )
+        )
+        return after

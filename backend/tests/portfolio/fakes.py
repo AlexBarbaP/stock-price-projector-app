@@ -1,6 +1,7 @@
 """Fakes of the portfolio outbound ports (use-case seam). Fake data only."""
 
 from collections.abc import Mapping, Sequence
+from uuid import UUID
 
 from app.marketdata.application.api import SymbolSummary
 from app.marketdata.domain.symbol import BackfillState
@@ -26,6 +27,14 @@ class InMemoryLedgers:
         if symbol_id is None:
             return AccountLedger(transactions, version)
         return SymbolLedger(symbol_id, transactions, version)
+
+    async def find_by_transaction(
+        self, transaction_id: UUID
+    ) -> SymbolLedger | AccountLedger | None:
+        for symbol_id, (transactions, _) in self._stored.items():
+            if any(tx.transaction_id == transaction_id for tx in transactions):
+                return await self.get(symbol_id)
+        return None
 
     async def save(self, ledger: SymbolLedger | AccountLedger) -> None:
         key = ledger.symbol_id if isinstance(ledger, SymbolLedger) else None

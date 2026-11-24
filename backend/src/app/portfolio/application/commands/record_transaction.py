@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from uuid import UUID
 
 from app.portfolio.application.api import TransactionRecorded, TransactionSnapshot
 from app.portfolio.application.errors import SymbolNotTrackedError
@@ -74,35 +75,39 @@ class RecordTransaction:
         return tx
 
     def _transaction(self, command: RecordTransactionCommand) -> Transaction:
-        transaction_id = self._ids.new_id()
-        fees = Money(round_money(command.fees), EUR)
-        if command.type in (TransactionType.BUY, TransactionType.SELL):
-            if command.symbol_id is None or command.quantity is None or command.price is None:
-                raise InvalidTransactionError(
-                    f"A {command.type} needs a Symbol, a quantity and a price."
-                )
-            return Transaction.trade(
-                transaction_id=transaction_id,
-                type=command.type,
-                trade_date=command.trade_date,
-                symbol_id=command.symbol_id,
-                quantity=round_quantity(command.quantity),
-                price=Money(round_price(command.price), EUR),
-                fees=fees,
-                source=command.source,
-                external_reference=command.external_reference,
+        return build_transaction(self._ids.new_id(), command)
+
+
+def build_transaction(transaction_id: UUID, command: RecordTransactionCommand) -> Transaction:
+    """Round the raw values (ADR 0004) and build the Transaction; shared with the edit."""
+    fees = Money(round_money(command.fees), EUR)
+    if command.type in (TransactionType.BUY, TransactionType.SELL):
+        if command.symbol_id is None or command.quantity is None or command.price is None:
+            raise InvalidTransactionError(
+                f"A {command.type} needs a Symbol, a quantity and a price."
             )
-        if command.amount is None:
-            raise InvalidTransactionError(f"A {command.type} needs an amount.")
-        return Transaction(
+        return Transaction.trade(
             transaction_id=transaction_id,
             type=command.type,
             trade_date=command.trade_date,
             symbol_id=command.symbol_id,
-            quantity=None,
-            price=None,
-            amount=Money(round_money(command.amount), EUR),
+            quantity=round_quantity(command.quantity),
+            price=Money(round_price(command.price), EUR),
             fees=fees,
             source=command.source,
             external_reference=command.external_reference,
         )
+    if command.amount is None:
+        raise InvalidTransactionError(f"A {command.type} needs an amount.")
+    return Transaction(
+        transaction_id=transaction_id,
+        type=command.type,
+        trade_date=command.trade_date,
+        symbol_id=command.symbol_id,
+        quantity=None,
+        price=None,
+        amount=Money(round_money(command.amount), EUR),
+        fees=fees,
+        source=command.source,
+        external_reference=command.external_reference,
+    )
