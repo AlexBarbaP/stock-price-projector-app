@@ -345,6 +345,7 @@ class Dispatcher:
         self, publisher: str, outcomes: list[_Outcome], now: datetime
     ) -> DispatchReport:
         settings = self._settings
+        # Keyed by delivery: `_collect` returns unique keys, so one outcome each per pass.
         planned: dict[tuple[UUID, str], tuple[_Outcome, str, datetime]] = {}
         for outcome in outcomes:
             due, attempts = outcome.due, outcome.due.attempts + 1

@@ -16,7 +16,19 @@ import pytest
 from fastapi import FastAPI
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from sqlalchemy import Column, Connection, MetaData, Table, Text, Uuid, insert, select, text, update
+from sqlalchemy import (
+    Column,
+    Connection,
+    MetaData,
+    Table,
+    Text,
+    Uuid,
+    event,
+    insert,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -343,21 +355,34 @@ async def test_handlers_in_many_subscriber_modules_stay_within_the_query_budget(
             await conn.execute(text(f'CREATE SCHEMA "{schema}"'))
             await conn.run_sync(_event_tables_in(schema))
     seen: list[str] = []
+    savepoints: list[str] = []
+
+    def _count_savepoints(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        if statement.lstrip().upper().startswith("SAVEPOINT"):
+            savepoints.append(statement)
 
     def _in_memory(schema: str) -> Subscription:
         async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
+            # Real work through the session, so the handler's savepoint is actually sent.
+            # Schema names are test constants.
+            await ctx.session.execute(text(f'SELECT count(*) FROM "{schema}".inbox'))  # noqa: S608
             seen.append(schema)
 
         return Subscription(ThingRecorded, f"{schema}.h", schema, handle)
 
+    sync_engine = engine.sync_engine
     try:
         await _publish(engine, _event(1))
         factory = async_sessionmaker(engine, expire_on_commit=False)
         dispatcher = Dispatcher(
             factory, clock, SETTINGS, [PUBLISHER, *schemas], [_in_memory(s) for s in schemas]
         )
-        with query_budget():
-            report = await dispatcher.run_once()
+        event.listen(sync_engine, "before_cursor_execute", _count_savepoints)
+        try:
+            with query_budget():
+                report = await dispatcher.run_once()
+        finally:
+            event.remove(sync_engine, "before_cursor_execute", _count_savepoints)
     finally:
         async with engine.begin() as conn:
             for schema in schemas:
@@ -365,6 +390,8 @@ async def test_handlers_in_many_subscriber_modules_stay_within_the_query_budget(
 
     assert report == DispatchReport(delivered=5)
     assert sorted(seen) == schemas
+    # One savepoint per handler call ran (more than the 3-run threshold) and was not counted.
+    assert len(savepoints) >= 5
 
 
 async def test_a_stale_outcome_is_not_recorded_twice(engine: AsyncEngine, clock: FixedClock):

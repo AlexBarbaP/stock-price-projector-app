@@ -5,6 +5,11 @@ A scope is one HTTP request made through the test client (wired by the autouse f
 to a shape (literals, bind parameters and IN-lists stripped, whitespace collapsed); any shape
 executed more than `REPEAT_THRESHOLD` times inside one scope raises `NPlusOneError`.
 
+Savepoint control statements (`SAVEPOINT`, `RELEASE SAVEPOINT`, `ROLLBACK TO SAVEPOINT`) are not
+counted. SQLAlchemy restarts its savepoint numbering in each transaction, so a dispatcher with one
+savepoint per handler call, one transaction per subscriber module, repeats one shape by design.
+This is safe: they are transaction control, and any data query inside a savepoint is still counted.
+
 Test support only: production code must not import this.
 """
 
