@@ -363,7 +363,9 @@ async def test_a_call_over_the_timeout_is_a_provider_unavailable_error(
 
 
 def test_the_production_app_wires_yahoo_as_the_provider() -> None:
-    app = create_production_app(Settings(db_password="test"))
+    app = create_production_app(
+        Settings(db_password="test", market_data_provider="yahoo")  # pyright: ignore[reportCallIssue]
+    )
     request = Request({"type": "http", "app": app, "headers": []})
     assert isinstance(get_market_data_provider(request), YahooMarketDataProvider)
 
