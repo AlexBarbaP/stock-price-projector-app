@@ -66,5 +66,6 @@ Both re-check the whole history in date order, not just the changed entry. A cha
 - **Two changes at once** answer `409` ("The ledger changed meanwhile; try again."). Nothing is saved; repeat the call.
 - **Source and external reference are kept** as they were; an edit does not change where the Transaction came from.
 - Values are validated and rounded as when recording.
+- **Editing without changing anything** leaves the Transaction as it is: nothing is saved and no event is published.
 
 An edit publishes `portfolio.TransactionEdited` (the values before and after) and a delete publishes `portfolio.TransactionDeleted` (the deleted Transaction).

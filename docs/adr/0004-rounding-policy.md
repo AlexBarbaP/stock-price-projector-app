@@ -21,3 +21,7 @@ Worked examples (half-even): 2.675 to 2.68; 2.665 to 2.66; 0.125 to 0.12; 0.135 
 - Intermediate Decimal results keep full precision until stored or shown; sums of stored values may differ from the rounded sum of unrounded values, which is accepted.
 - No float type appears in Money or in persisted columns; a float reaching Money raises `TypeError`.
 - Tests assert the policy on hand-computed examples, not by re-running quantize.
+
+## Update (2026-11-24, task 04-14)
+
+Percentages are rounded to 2 dp (`PERCENT_DP`) with `round_percent` in `app.shared_kernel.rounding`, `ROUND_HALF_EVEN` like the rest and applied only at the boundary.

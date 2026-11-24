@@ -17,6 +17,8 @@ Cost uses the average-cost method. Buy fees stay outside the cost basis: fees of
 
 The domain maths is unrounded `Decimal`. Rounding happens only at the boundary when stored or shown (ADR 0004).
 
+A no-op edit (every value equal to the stored one) changes nothing: no version bump and no `TransactionEdited`. The domain refuses quantities above 6 dp and prices above 4 dp; inputs are rounded at the boundary first.
+
 ## Consequences
 
 - Whole-sequence validation costs a replay per command, which is fine for one owner's Symbol history.
