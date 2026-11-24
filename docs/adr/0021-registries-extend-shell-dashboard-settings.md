@@ -38,3 +38,5 @@ This replaces the Consequences bullet that said the tile contract has no "has da
 - The first-run state shows when no tile is registered, or when every registered tile has reported `false`.
 
 Registering a tile no longer hides the first-run state by itself.
+
+Each tile also renders inside an error boundary with a reset (`QueryErrorResetBoundary`, a Retry button, and a retry on remount), so one failing tile does not break the Dashboard; a tile that fails before reporting counts as having data.

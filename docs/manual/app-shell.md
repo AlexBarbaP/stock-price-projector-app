@@ -24,6 +24,8 @@ One tile exists so far, **Unread notifications**:
 
 The first-run message, "Nothing to show yet", with links to **Import** (your transactions from DEGIRO or IBKR) and **Settings** (your yearly target), shows when no tile is registered, or when every tile reports that it has no data yet. Registering a tile does not hide it by itself. Each tile receives an `onHasData(hasData)` callback and calls it from an effect, with `true` once it shows real user data (the unread tile reports `false` at 0 unread). A tile that has not reported yet counts as having data, so the message appears only after the tiles have reported. As soon as one tile reports data, the message goes away. So with 0 unread, you see the tile saying "No unread notifications" and the first-run message together.
 
+If a tile fails to load, it shows "<title> could not be loaded." with a **Retry** button, and the rest of the Dashboard keeps working. Retry loads the tile again. Leaving the Dashboard and coming back also retries it. A tile that fails before it has reported counts as having data, so the first-run message does not appear because of an error.
+
 To add a tile, push `{id, order, title, component}` onto `dashboardTiles` and have the component call `onHasData` as described above.
 
 At the foot of the Dashboard a small line shows the **system status**: whether the app's server answers.
