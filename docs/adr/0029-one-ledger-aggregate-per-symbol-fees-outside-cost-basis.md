@@ -1,0 +1,26 @@
+# 0029. One ledger aggregate per Symbol; fees outside the cost basis
+
+- **Status:** accepted
+- **Date:** 2026-11-24
+
+## Context
+
+Spec 04 (Grill Decisions 1, 2, 7) needs Transactions whose holdings never go negative, and a cost method that is simple to explain. Edits and deletes can reorder history, so a change in the past can break a later sell. One command changes one aggregate (CLAUDE.md), so the aggregate boundary decides what a command can check.
+
+## Decision
+
+One ledger aggregate per Symbol (`SymbolLedger`) holds that Symbol's Transactions, plus one `AccountLedger` for fees without a Symbol. Aggregates reference a Symbol by ID only. Each command (`record`, `replace`, `remove`) builds the new Transaction sequence, replays the whole sequence, and only then swaps it in. A refused command changes nothing. A sell that would take shares below zero on its date raises `NegativeHoldingError`; other refusals are `InvalidTransactionError` (a subclass of `InvalidValueError`) and `UnknownTransactionError`. The ledger's `version` is read-only in the domain; the repository checks and bumps it.
+
+Replay order is by trade date; on the same date buys, then sells, then dividends and fees, then recording order. A buy and a sell on one day therefore never fail for order alone.
+
+Cost uses the average-cost method. Buy fees stay outside the cost basis: fees of every kind go to Fees paid only, so the Cost basis is the sum of quantity x price. A sell removes quantity x average cost from the basis and adds proceeds minus that to the Realized gain. A sell to zero clears the basis, so the next buy starts a fresh average.
+
+The domain maths is unrounded `Decimal`. Rounding happens only at the boundary when stored or shown (ADR 0004).
+
+## Consequences
+
+- Whole-sequence validation costs a replay per command, which is fine for one owner's Symbol history.
+- An edit or delete in the past is refused if it would leave any later date negative.
+- Holdings are derived, never stored; later tickets build projections for reads.
+- Gains and cost basis exclude fees, so a later tax or performance view must add Fees paid itself if it wants net figures.
+- Changing the cost method or the same-date order needs a new ADR.
