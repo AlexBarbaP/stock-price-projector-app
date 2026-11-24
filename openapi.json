@@ -94,10 +94,12 @@
         "type": "object"
       },
       "LinkScreen": {
-        "description": "Screens a notification can point to (spec-defined or glossary-named); the frontend maps each\nto a route.",
+        "description": "Screens a notification can point to; the frontend maps each to a route.",
         "enum": [
           "symbol",
           "withdrawal_plan",
+          "wallet",
+          "import",
           "settings"
         ],
         "title": "LinkScreen",

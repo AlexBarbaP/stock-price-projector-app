@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -112,3 +112,28 @@ async def test_a_stale_mark_read_never_moves_the_first_read_time(engine: AsyncEn
 
     [after] = await _rows(engine)
     assert after.read_at == first
+
+
+class _SteppingBackClock:
+    """Each reading is a minute earlier than the last: forces the clock order to invert."""
+
+    def __init__(self) -> None:
+        self._calls = 0
+
+    def now(self) -> datetime:
+        self._calls += 1
+        return AT - timedelta(minutes=self._calls)
+
+    def today(self) -> date:
+        return self.now().date()
+
+
+async def test_reports_whose_clock_readings_arrive_out_of_order_all_count(engine: AsyncEngine):
+    api = SqlNotificationsApi(
+        create_session_factory(engine), _SteppingBackClock(), Uuid7Generator()
+    )
+
+    await asyncio.gather(*(api.report_unhandled_error(FP, "GET /x", f"ref-{i}") for i in range(6)))
+
+    [row] = await _rows(engine)
+    assert row.occurrences == 6

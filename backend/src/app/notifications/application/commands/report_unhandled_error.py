@@ -23,8 +23,13 @@ class ReportUnhandledError:
         """A repeat within an hour of the newest notification for `fingerprint` is counted on it."""
         if not reference_id.strip():
             raise InvalidValueError("An error report needs a reference ID from its caller.")
-        now = self._clock.now()
+        # Read the newest first: it takes the fingerprint lock, so the clock is read under it and
+        # a concurrent report that committed earlier cannot be newer than `now`.
         newest = await self._notifications.newest_for_fingerprint(fingerprint)
+        now = self._clock.now()
+        if newest is not None:
+            # A wall clock that stepped back must not make the occurrence precede the notification.
+            now = max(now, newest.created_at)
         if newest is not None and now - newest.created_at < THROTTLE_WINDOW:
             newest.record_occurrence(now)
             await self._notifications.save(newest)

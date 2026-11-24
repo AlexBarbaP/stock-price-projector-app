@@ -255,9 +255,9 @@ describe("Notifications screen", () => {
   it("links to the related screen where there is one", async () => {
     stubApi({
       items: [
-        item({ id: "w", link: { screen: "settings", id: null } }),
+        item({ id: "w", link: { screen: "wallet", id: null } }),
         item({ id: "n" }),
-        item({ id: "x", link: { screen: "symbol", id: "VWCE" } }),
+        item({ id: "x", link: { screen: "from_the_future" as LinkScreen, id: null } }),
       ],
     });
     renderPage();
@@ -265,7 +265,7 @@ describe("Notifications screen", () => {
 
     expect(within(entry("Title w")).getByRole("link", { name: /open/i })).toHaveAttribute(
       "href",
-      "/settings",
+      "/wallet",
     );
     expect(within(entry("Title n")).queryByRole("link")).toBeNull();
     expect(within(entry("Title x")).queryByRole("link")).toBeNull();
@@ -278,13 +278,16 @@ describe("Notifications screen", () => {
 
 describe("notificationLink", () => {
   it.each<[LinkScreen, string]>([
+    ["wallet", "/wallet"],
     ["withdrawal_plan", "/withdrawal-plan"],
+    ["import", "/import"],
     ["settings", "/settings"],
   ])("maps %s to %s", (screenName, path) => {
     expect(notificationLink({ screen: screenName, id: null })).toBe(path);
   });
 
-  it("gives no link for a screen without a route yet or no link", () => {
+  it("gives no link for an unknown screen, a screen without a route yet or no link", () => {
+    expect(notificationLink({ screen: "nope" as LinkScreen, id: null })).toBeNull();
     expect(notificationLink({ screen: "symbol", id: "VWCE" })).toBeNull();
     expect(notificationLink(null)).toBeNull();
   });

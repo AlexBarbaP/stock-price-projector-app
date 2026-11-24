@@ -65,10 +65,9 @@ export type HttpValidationError = {
 /**
  * LinkScreen
  *
- * Screens a notification can point to (spec-defined or glossary-named); the frontend maps each
- * to a route.
+ * Screens a notification can point to; the frontend maps each to a route.
  */
-export type LinkScreen = 'symbol' | 'withdrawal_plan' | 'settings';
+export type LinkScreen = 'symbol' | 'withdrawal_plan' | 'wallet' | 'import' | 'settings';
 
 /**
  * LogInRequest

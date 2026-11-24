@@ -224,5 +224,11 @@ async def test_kind_severity_and_link_screen_are_enums_in_the_api_schema(
     }
     assert schemas["NotificationKind"]["enum"] == ["event_dead_lettered", "unexpected_error"]
     assert schemas["Severity"]["enum"] == ["info", "warning", "error"]
-    assert schemas["LinkScreen"]["enum"] == ["symbol", "withdrawal_plan", "settings"]
+    assert schemas["LinkScreen"]["enum"] == [
+        "symbol",
+        "withdrawal_plan",
+        "wallet",
+        "import",
+        "settings",
+    ]
     assert "$ref" in schemas["NotificationLinkView"]["properties"]["screen"]

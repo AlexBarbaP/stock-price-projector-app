@@ -1,9 +1,10 @@
 """SQLAlchemy `NotificationRepository` on the caller's session. Never commits."""
 
 from datetime import datetime
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.notifications.adapters.outbound.tables import NotificationRow
@@ -83,7 +84,11 @@ class SqlNotificationRepository:
         )
 
     async def save(self, notification: Notification) -> None:
-        """Guarded writes: the first read time stays and the count never goes down."""
+        """Guarded writes: the first read time stays and the count never goes down.
+
+        Every caller must load the aggregate under the fingerprint lock (`newest_for_fingerprint`)
+        or `get`'s FOR UPDATE, so the count it writes back is current.
+        """
         result = await self._session.execute(
             update(NotificationRow)
             .where(NotificationRow.id == notification.id)
@@ -93,7 +98,7 @@ class SqlNotificationRepository:
             )
             .execution_options(synchronize_session=False)
         )
-        if getattr(result, "rowcount", 0) == 0:
+        if cast("CursorResult[Any]", result).rowcount == 0:
             raise LookupError("Notification does not exist.")
 
     async def get(self, notification_id: UUID) -> Notification | None:
@@ -124,4 +129,4 @@ class SqlNotificationRepository:
         result = await self._session.execute(
             update(NotificationRow).where(NotificationRow.read_at.is_(None)).values(read_at=now)
         )
-        return int(getattr(result, "rowcount", 0))
+        return int(cast("CursorResult[Any]", result).rowcount)
