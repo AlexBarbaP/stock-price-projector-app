@@ -263,6 +263,22 @@ async def test_a_morning_quote_loses_to_the_close_of_the_same_day_and_a_later_qu
     assert latest.source == "quote"
 
 
+async def test_in_summer_time_the_close_is_1530_utc():
+    w = World()
+    symbol_id = await w.add_symbol(1, "FAKE.DE")
+    await w.prices.upsert(symbol_id, [PriceBar(date(2026, 7, 15), Decimal("40.0000"))])
+    w.quotes.rows[symbol_id] = _quote("41.0000", datetime(2026, 7, 15, 9, 0, tzinfo=UTC))
+
+    [latest] = (await w.latest()([symbol_id])).values()
+    # 17:30 CEST (UTC+2) is 15:30 UTC.
+    assert (latest.source, latest.as_of) == ("close", datetime(2026, 7, 15, 15, 30, tzinfo=UTC))
+
+    # 17:45 CEST is 15:45 UTC: after the close.
+    w.quotes.rows[symbol_id] = _quote("41.0000", datetime(2026, 7, 15, 15, 45, tzinfo=UTC))
+    [latest] = (await w.latest()([symbol_id])).values()
+    assert latest.source == "quote"
+
+
 async def test_latest_prices_omit_symbols_with_no_price_and_read_once_for_any_batch():
     w = World()
     priced = await w.add_symbol(1, "A.DE")

@@ -4,12 +4,14 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.marketdata.application.errors import ProviderUnavailableError
 from app.marketdata.domain.quote import Quote
+from app.platform.clock import FixedClock
 from app.shared_kernel.money import Money
 from tests.marketdata.fakes import (
     EUR,
@@ -215,8 +217,12 @@ async def test_refreshing_all_quotes_with_no_symbols_is_an_empty_list(symbols_cl
 
 
 async def test_the_list_and_detail_show_the_latest_price_and_data_age(
-    symbols_client: AsyncClient, provider: FakeMarketDataProvider, marketdata_engine: AsyncEngine
+    symbols_client: AsyncClient,
+    provider: FakeMarketDataProvider,
+    marketdata_engine: AsyncEngine,
+    migrated_app: FastAPI,
 ):
+    migrated_app.state.clock = FixedClock(datetime(2026, 11, 24, 12, 0, tzinfo=UTC))
     quoted = await _add(symbols_client, FAKE_DE)
     closed = await _add(symbols_client, OTHER)
     provider.quotes["FAKE.DE"] = _quote("12.3400")
