@@ -112,6 +112,21 @@ def _isin_for(ticker: str) -> ISIN | None:
     return isin if any(q["symbol"] == ticker for q in listed) else None
 
 
+_NO_BARS_REASONS = ("Invalid input - start date", "Data doesn't exist")
+
+
+def _is_no_trading_day(cause: BaseException | None) -> bool:
+    """True when yfinance says the range holds no bar (not a failure of Yahoo or the ticker).
+
+    That is an empty chart, a start after today (yfinance refuses it before asking Yahoo) or
+    Yahoo's "Data doesn't exist" for a range without a trading day.
+    """
+    if not isinstance(cause, yf.exceptions.YFPricesMissingError):
+        return False
+    reason = getattr(cause, "yahoo_reason", None)
+    return reason is None or str(reason).startswith(_NO_BARS_REASONS)
+
+
 def _listing(isin: ISIN, ticker: str, meta: dict[str, Any]) -> Listing:
     try:
         currency = Currency(str(meta.get("currency")))
@@ -141,15 +156,15 @@ class YahooMarketDataProvider:
         listings: list[Listing] = []
         for quote in quotes[:MAX_ENRICHED_RESULTS]:
             ticker = str(quote["symbol"])
-            isin = known or await _call(lambda t=ticker: _isin_for(t))
-            if isin is None:
-                continue
             try:
+                isin = known or await _call(lambda t=ticker: _isin_for(t))
+                if isin is None:
+                    continue
                 listings.append(_listing(isin, ticker, await _call(lambda t=ticker: _metadata(t))))
             except ProviderUnavailableError:
                 raise
             except ProviderError:
-                continue  # a listing Yahoo cannot price is not offered
+                continue  # no ISIN found, or a listing Yahoo cannot price: not offered
         return listings
 
     @staticmethod
@@ -169,7 +184,12 @@ class YahooMarketDataProvider:
         return listing
 
     async def daily_history(self, ticker: str, from_day: date) -> list[PriceBar]:
-        frame, _ = await _call(lambda: _chart(ticker, start=from_day.isoformat()))
+        try:
+            frame, _ = await _call(lambda: _chart(ticker, start=from_day.isoformat()))
+        except ProviderError as e:
+            if _is_no_trading_day(e.__cause__):
+                return []  # a weekday or holiday without a bar is skipped, not an error
+            raise
         bars: list[PriceBar] = []
         for stamp, close in frame["Close"].dropna().items():
             bars.append(PriceBar(stamp.date(), round_price(from_model_float(float(close)))))

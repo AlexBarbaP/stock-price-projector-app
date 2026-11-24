@@ -231,6 +231,29 @@ async def test_a_failed_isin_lookup_is_a_provider_unavailable_error(
         await YahooMarketDataProvider(FixedClock(NOW)).search("anything")
 
 
+async def test_a_non_transient_isin_lookup_failure_drops_only_that_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def lookup(ticker: str) -> ISIN | None:
+        if ticker == "BAD.DE":
+            raise ValueError("businessinsider answered with an error page")
+        return APPLE_ISIN
+
+    def metadata(_ticker: str) -> dict[str, Any]:
+        return {"currency": "EUR", "exchangeName": "GER"}
+
+    def candidates(_query: str) -> list[dict[str, Any]]:
+        return [{"symbol": "BAD.DE"}, {"symbol": "GOOD.DE"}]
+
+    monkeypatch.setattr(yahoo_module, "_isin_for", lookup)
+    monkeypatch.setattr(yahoo_module, "_metadata", metadata)
+    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(candidates))
+
+    found = await YahooMarketDataProvider(FixedClock(NOW)).search("anything")
+
+    assert [x.ticker for x in found] == ["GOOD.DE"]
+
+
 @pytest.mark.vcr
 async def test_resolve_maps_the_xetra_listing_with_its_currency(
     yahoo: YahooMarketDataProvider,
@@ -262,6 +285,40 @@ async def test_daily_history_maps_dates_and_adjusted_closes_to_four_places(
 
     assert bars == EXPECTED_BARS
     assert all(b.adjusted_close == b.adjusted_close.quantize(Decimal("0.0001")) for b in bars)
+
+
+async def test_a_start_after_today_has_no_bars_and_is_not_an_error(
+    yahoo: YahooMarketDataProvider,
+) -> None:
+    # Real yfinance, no cassette: it refuses a start after today before it asks Yahoo (the case
+    # "last stored day + 1" meets on a day without a new bar). Any HTTP call would fail the test.
+    assert await yahoo.daily_history("EUNL.DE", date(2099, 1, 4)) == []
+
+
+@pytest.mark.parametrize("reason", [None, "Data doesn't exist for startDate = 1, endDate = 2"])
+async def test_a_chart_without_bars_is_an_empty_history(
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider, reason: str | None
+) -> None:
+    def no_bars(_ticker: str, **_kw: Any) -> None:
+        raise yahoo_module.yf.exceptions.YFPricesMissingError("X.DE", "range", reason)
+
+    monkeypatch.setattr(yahoo_module, "_chart", no_bars)
+
+    assert await yahoo.daily_history("X.DE", date(2026, 11, 21)) == []
+
+
+async def test_a_delisted_ticker_is_still_a_provider_error(
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
+) -> None:
+    def delisted(_ticker: str, **_kw: Any) -> None:
+        raise yahoo_module.yf.exceptions.YFPricesMissingError(
+            "X.DE", "range", "No data found, symbol may be delisted"
+        )
+
+    monkeypatch.setattr(yahoo_module, "_chart", delisted)
+
+    with pytest.raises(ProviderError):
+        await yahoo.daily_history("X.DE", date(2026, 11, 21))
 
 
 @pytest.mark.vcr
