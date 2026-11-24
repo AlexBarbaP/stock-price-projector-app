@@ -90,7 +90,7 @@ async def _record_effect(event: DomainEvent, ctx: HandlerContext, name: str) -> 
     await ctx.session.execute(insert(effect).values(event_id=event.event_id, handler_name=name))
 
 
-def _recording(name: str) -> Subscription:
+def _recording(name: str) -> Subscription[Any]:
     async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
         await _record_effect(event, ctx, name)
 
@@ -101,7 +101,7 @@ class FlakyError(RuntimeError):
     pass
 
 
-def _failing(name: str, failures: int) -> Subscription:
+def _failing(name: str, failures: int) -> Subscription[Any]:
     """Writes its effect, then raises on its first `failures` calls (the write is rolled back)."""
     calls = [0]
 
@@ -114,7 +114,7 @@ def _failing(name: str, failures: int) -> Subscription:
     return Subscription(ThingRecorded, name, SUBSCRIBER, handle)
 
 
-def _dispatcher(engine: AsyncEngine, clock: FixedClock, *subs: Subscription) -> Dispatcher:
+def _dispatcher(engine: AsyncEngine, clock: FixedClock, *subs: Subscription[Any]) -> Dispatcher:
     factory = async_sessionmaker(engine, expire_on_commit=False)
     return Dispatcher(factory, clock, SETTINGS, [PUBLISHER, SUBSCRIBER], list(subs))
 
@@ -317,7 +317,7 @@ async def test_a_crash_after_the_handler_committed_does_not_repeat_its_effect(
 async def test_run_once_stays_within_the_query_budget(engine: AsyncEngine, clock: FixedClock):
     seen: list[tuple[UUID, str]] = []
 
-    def _in_memory(name: str) -> Subscription:
+    def _in_memory(name: str) -> Subscription[Any]:
         async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
             seen.append((event.event_id, name))
 

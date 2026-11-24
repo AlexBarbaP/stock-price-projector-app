@@ -7,11 +7,10 @@ enums, never secrets or financial values, and are never logged.
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, ClassVar, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared_kernel.clock import Clock
@@ -24,12 +23,22 @@ class DomainEvent(BaseModel):
 
     event_type: ClassVar[str]
     event_id: UUID
-    occurred_at: datetime
+    occurred_at: AwareDatetime
+
+    def __init_subclass__(cls, *, abstract: bool = False, **kwargs: Any) -> None:
+        """Accept the `abstract` class keyword; `__pydantic_init_subclass__` acts on it."""
+        super().__init_subclass__(**kwargs)
 
     @classmethod
-    def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:
-        """Fail at import, not at publish: each event class names its own `event_type`."""
+    def __pydantic_init_subclass__(cls, *, abstract: bool = False, **kwargs: Any) -> None:
+        """Fail at import, not at publish: each concrete event class names its own `event_type`.
+
+        A shared base opts out with `class Base(DomainEvent, abstract=True)`; its subclasses
+        do not inherit the opt-out.
+        """
         super().__pydantic_init_subclass__(**kwargs)
+        if abstract:
+            return
         name = cls.__dict__.get("event_type")
         if not isinstance(name, str) or not name:
             raise TypeError(f"{cls.__name__} must define its own non-empty event_type")
@@ -43,20 +52,27 @@ class EventPublisher(Protocol):
 
 @dataclass(frozen=True)
 class HandlerContext:
-    """What a handler gets: the subscriber's transaction (to build repositories) and the Clock."""
+    """What a handler gets: the subscriber's transaction (to build repositories) and the Clock.
+
+    Adapter-facing: `session` is for the subscribing module's own outbound adapters (its
+    repositories), never for domain or application code to query directly.
+    """
 
     session: AsyncSession
     clock: Clock
 
 
 @dataclass(frozen=True)
-class Subscription:
-    event_type: type[DomainEvent]
+class Subscription[E: DomainEvent]:
+    """A handler for one event type. Collections hold `Subscription[Any]`; building one checks
+    that the handler's event parameter matches `event_type`."""
+
+    event_type: type[E]
     handler_name: str
     """Unique, "<module>.<name>"."""
     module: str
     """The subscribing module, whose schema holds the inbox."""
-    handle: Callable[[DomainEvent, HandlerContext], Awaitable[None]]
+    handle: Callable[[E, HandlerContext], Awaitable[None]]
 
 
 class EventDeadLettered(DomainEvent):

@@ -1,6 +1,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.routing import APIRoute
@@ -62,7 +63,7 @@ def collected_event_publishers() -> list[str]:
     return ["notifications"]
 
 
-def collected_event_subscriptions() -> list[Subscription]:
+def collected_event_subscriptions() -> list[Subscription[Any]]:
     """Every module's `subscriptions()` from its `adapters/inbound/events.py`."""
     return [*notifications_subscriptions()]
 
@@ -72,7 +73,7 @@ def create_app(
     clock: Clock | None = None,
     *,
     event_publishers: list[str] | None = None,
-    event_subscriptions: list[Subscription] | None = None,
+    event_subscriptions: list[Subscription[Any]] | None = None,
 ) -> FastAPI:
     """Build the app. The event arguments default to the collected modules; tests pass their own."""
     # db_password is required and read from the environment, which pyright cannot see.

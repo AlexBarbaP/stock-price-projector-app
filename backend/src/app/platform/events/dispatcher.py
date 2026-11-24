@@ -98,7 +98,7 @@ class Dispatcher:
         clock: Clock,
         settings: Settings,
         publishers: list[str],
-        subscriptions: list[Subscription],
+        subscriptions: list[Subscription[Any]],
         *,
         ids: IdGenerator | None = None,
     ) -> None:
@@ -107,8 +107,8 @@ class Dispatcher:
         self._settings = settings
         self._publishers = list(dict.fromkeys(publishers))
         self._ids = ids or Uuid7Generator()
-        self._subscriptions: dict[str, Subscription] = {}
-        self._by_event_type: dict[str, list[Subscription]] = defaultdict(list)
+        self._subscriptions: dict[str, Subscription[Any]] = {}
+        self._by_event_type: dict[str, list[Subscription[Any]]] = defaultdict(list)
         self._registry = EventTypeRegistry()
         self._registry.register(EventDeadLettered)
         for sub in subscriptions:

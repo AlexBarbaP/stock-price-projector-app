@@ -10,6 +10,7 @@ from typing import ClassVar
 from uuid import UUID
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
@@ -203,6 +204,25 @@ def test_the_registry_refuses_a_duplicate_event_type():
 
     with pytest.raises(DuplicateEventTypeError):
         registry.register(Impostor)
+
+
+def test_an_abstract_event_base_may_skip_event_type_but_its_concrete_events_may_not():
+    class SharedBase(DomainEvent, abstract=True):
+        thing_id: UUID
+
+    class Concrete(SharedBase):
+        event_type: ClassVar[str] = "outbox_proof.Concrete"
+
+    assert Concrete(event_id=UUID(int=1), occurred_at=AT, thing_id=UUID(int=2)).thing_id.int == 2
+    with pytest.raises(TypeError, match="event_type"):
+
+        class Nameless(SharedBase):  # pyright: ignore[reportUnusedClass] - must fail at definition
+            pass
+
+
+def test_an_event_refuses_a_naive_occurred_at():
+    with pytest.raises(ValidationError, match="occurred_at"):
+        _event(1, at=datetime(2026, 11, 23, 9, 30))
 
 
 def test_the_registry_refuses_an_unknown_event_type():

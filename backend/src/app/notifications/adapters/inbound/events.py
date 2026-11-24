@@ -4,11 +4,13 @@ Handlers run in the dispatcher's transaction on the `notifications` schema and n
 roll back the `HandlerContext` session. Titles and messages are never logged.
 """
 
+from typing import Any
+
 from app.notifications.adapters.outbound.notifications import SqlNotificationRepository
 from app.notifications.application.commands.raise_notification import RaiseNotification
 from app.notifications.domain.notification import NotificationKind, Severity
 from app.platform.ids import Uuid7Generator
-from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, Subscription
+from app.ports.events import EventDeadLettered, HandlerContext, Subscription
 
 DEAD_LETTER_TITLE = "Background task failed after retries"
 _ids = Uuid7Generator()
@@ -19,9 +21,7 @@ def short_reference(event_id: object) -> str:
     return str(event_id).replace("-", "")[:8]
 
 
-async def _on_event_dead_lettered(event: DomainEvent, ctx: HandlerContext) -> None:
-    if not isinstance(event, EventDeadLettered):
-        raise TypeError(f"Expected EventDeadLettered, got {type(event).__name__}")
+async def _on_event_dead_lettered(event: EventDeadLettered, ctx: HandlerContext) -> None:
     message = (
         f"A handler of {event.dead_event_type} from the {event.publisher_module} module "
         f"failed after {event.attempts} attempts. Reference {short_reference(event.dead_event_id)}."
@@ -36,7 +36,7 @@ async def _on_event_dead_lettered(event: DomainEvent, ctx: HandlerContext) -> No
     )
 
 
-def subscriptions() -> list[Subscription]:
+def subscriptions() -> list[Subscription[Any]]:
     return [
         Subscription(
             EventDeadLettered,
