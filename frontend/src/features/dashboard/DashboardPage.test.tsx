@@ -1,9 +1,10 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
-import { dashboardTiles } from "./tiles";
+import { dashboardTiles, type DashboardTile } from "./tiles";
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
@@ -22,6 +23,13 @@ function renderDashboard() {
   const router = createAppRouter(createMemoryHistory({ initialEntries: ["/"] }));
   render(<App router={router} />);
 }
+
+const reporting =
+  (hasData: boolean, text: string): DashboardTile["component"] =>
+  ({ onHasData }) => {
+    useEffect(() => onHasData(hasData), [onHasData]);
+    return <p>{text}</p>;
+  };
 
 afterEach(() => {
   dashboardTiles.length = 0;
@@ -55,6 +63,30 @@ describe("Dashboard", () => {
     expect(titles.map((heading) => heading.textContent)).toEqual(["First tile", "Second tile"]);
     expect(screen.getByText("first body")).toBeVisible();
     expect(screen.queryByText("Nothing to show yet")).toBeNull();
+  });
+
+  it("hides the empty state once any tile reports data", async () => {
+    dashboardTiles.push(
+      { id: "a", order: 1, title: "Empty tile", component: reporting(false, "nothing") },
+      { id: "b", order: 2, title: "Full tile", component: reporting(true, "something") },
+    );
+    renderDashboard();
+
+    expect(await screen.findByText("something")).toBeVisible();
+    await waitFor(() => expect(screen.queryByText("Nothing to show yet")).toBeNull());
+  });
+
+  it("keeps the empty state while every tile reports no data", async () => {
+    dashboardTiles.push({
+      id: "a",
+      order: 1,
+      title: "Empty tile",
+      component: reporting(false, "nothing"),
+    });
+    renderDashboard();
+
+    expect(await screen.findByText("nothing")).toBeVisible();
+    expect(screen.getByText("Nothing to show yet")).toBeVisible();
   });
 
   it("shows a skeleton while a tile loads", async () => {

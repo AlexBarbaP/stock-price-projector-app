@@ -1,12 +1,22 @@
 import type { ComponentType } from "react";
 
+export type TileProps = {
+  /** Stable across renders; safe in an effect dependency list. */
+  onHasData: (hasData: boolean) => void;
+};
+
 export type DashboardTile = {
   id: string;
   /** Lower comes first. */
   order: number;
   title: string;
-  /** May suspend (for example `useSuspenseQuery`); the grid shows a skeleton meanwhile. */
-  component: ComponentType;
+  /**
+   * May suspend (for example `useSuspenseQuery`); the grid shows a skeleton meanwhile.
+   * Call `onHasData(false)` (in an effect) when the tile has nothing to show. A tile that
+   * never reports counts as having data. The first-run empty state shows while no tile
+   * has data.
+   */
+  component: ComponentType<TileProps>;
 };
 
 /** Tiles of the Dashboard. A later spec pushes its tile here; empty until then. */

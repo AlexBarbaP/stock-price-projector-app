@@ -1,9 +1,9 @@
-import { Suspense } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackendStatus } from "@/features/system/BackendStatus";
 import { PageHeader } from "@/features/shell/PageHeader";
-import { dashboardTiles } from "./tiles";
+import { dashboardTiles, type DashboardTile } from "./tiles";
 
 function TileSkeleton({ title }: { title: string }) {
   return (
@@ -44,26 +44,44 @@ function FirstRun() {
   );
 }
 
+function DashboardTileCard({
+  tile: { id, title, component: Tile },
+  onHasData,
+}: {
+  tile: DashboardTile;
+  onHasData: (id: string, hasData: boolean) => void;
+}) {
+  const report = useCallback((hasData: boolean) => onHasData(id, hasData), [id, onHasData]);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Suspense fallback={<TileSkeleton title={title} />}>
+          <Tile onHasData={report} />
+        </Suspense>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function DashboardPage() {
   const tiles = [...dashboardTiles].sort((a, b) => a.order - b.order);
+  const [empty, setEmpty] = useState<Record<string, boolean>>({});
+  const onHasData = useCallback(
+    (id: string, hasData: boolean) => setEmpty((prev) => ({ ...prev, [id]: !hasData })),
+    [],
+  );
+  const noData = tiles.length === 0 || tiles.every(({ id }) => empty[id] === true);
   return (
     <>
       <PageHeader title="Dashboard" />
-      {tiles.length === 0 ? (
-        <FirstRun />
-      ) : (
+      {noData && <FirstRun />}
+      {tiles.length > 0 && (
         <div className="grid grid-cols-3 gap-6">
-          {tiles.map(({ id, title, component: Tile }) => (
-            <Card key={id}>
-              <CardHeader>
-                <CardTitle>{title}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Suspense fallback={<TileSkeleton title={title} />}>
-                  <Tile />
-                </Suspense>
-              </CardContent>
-            </Card>
+          {tiles.map((tile) => (
+            <DashboardTileCard key={tile.id} tile={tile} onHasData={onHasData} />
           ))}
         </div>
       )}
