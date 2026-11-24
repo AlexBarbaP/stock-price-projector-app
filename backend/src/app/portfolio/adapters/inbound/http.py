@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.platform.database import DbSession
 from app.platform.events.outbox import OutboxEventPublisher
+from app.platform.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, CursorPage
 from app.platform.problems import (
     ProblemDetails,
     ProblemError,
@@ -20,11 +22,18 @@ from app.platform.problems import (
 )
 from app.portfolio.adapters.outbound.ledgers import SqlLedgerRepository
 from app.portfolio.adapters.outbound.symbol_catalog import MarketdataSymbolCatalog
+from app.portfolio.adapters.outbound.transactions import SqlTransactionReadModel
 from app.portfolio.application.commands.record_transaction import (
     RecordTransaction,
     RecordTransactionCommand,
 )
-from app.portfolio.application.errors import ConcurrentChangeError, SymbolNotTrackedError
+from app.portfolio.application.errors import (
+    ConcurrentChangeError,
+    InvalidCursorError,
+    SymbolNotTrackedError,
+)
+from app.portfolio.application.queries.list_transactions import ListTransactions
+from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
 from app.portfolio.domain.errors import NegativeHoldingError
 from app.portfolio.domain.transaction import Transaction, TransactionSource, TransactionType
 from app.shared_kernel.errors import InvalidValueError
@@ -195,3 +204,69 @@ async def record_transaction(
     except ConcurrentChangeError as e:
         raise ProblemError(409, "The ledger changed meanwhile; try again.") from e
     return TransactionResponse.of(tx)
+
+
+# --- GET /transactions (ticket 04) ---------------------------------------------------------
+
+
+class TransactionListItem(BaseModel):
+    """A row of the list: the stored values plus the Symbol's name and ticker."""
+
+    id: UUID
+    type: TransactionType
+    trade_date: date
+    symbol_id: UUID | None
+    symbol_name: str | None
+    ticker: str | None
+    quantity: Decimal | None
+    price: Decimal | None
+    amount: Decimal
+    fees: Decimal
+    source: TransactionSource
+    external_reference: str | None
+
+    @classmethod
+    def of(cls, row: TransactionRow) -> TransactionListItem:
+        return cls(**asdict(row))
+
+
+def _list(request: Request, session: DbSession) -> ListTransactions:
+    return ListTransactions(
+        SqlTransactionReadModel(session),
+        MarketdataSymbolCatalog(request.app.state.marketdata_api),
+    )
+
+
+@router.get(
+    "",
+    responses={422: {"model": ValidationProblem, "description": "Invalid filter, cursor or limit"}},
+)
+async def list_transactions(
+    query: Annotated[ListTransactions, Depends(_list)],
+    symbol: UUID | None = None,
+    type: TransactionType | None = None,
+    source: TransactionSource | None = None,
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+) -> CursorPage[TransactionListItem]:
+    """Transactions newest first (trade date, then ID); `from` and `to` are inclusive."""
+    filters = TransactionFilters(
+        symbol_id=None if symbol is None else SymbolId(symbol),
+        type=type,
+        source=source,
+        from_date=from_date,
+        to_date=to_date,
+    )
+    try:
+        page = await query(filters, cursor=cursor, limit=limit)
+    except InvalidCursorError as e:
+        raise ProblemError(
+            422,
+            "Request validation failed.",
+            errors=[{"loc": ["query", "cursor"], "msg": "Invalid cursor.", "type": "cursor"}],
+        ) from e
+    return CursorPage[TransactionListItem](
+        items=[TransactionListItem.of(r) for r in page.items], next_cursor=page.next_cursor
+    )

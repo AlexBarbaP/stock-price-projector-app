@@ -5,5 +5,9 @@ class ConcurrentChangeError(Exception):
     """Another command changed the same ledger first; nothing was saved."""
 
 
+class InvalidCursorError(Exception):
+    """The page cursor was not produced by this API."""
+
+
 class SymbolNotTrackedError(Exception):
     """The Symbol is not tracked in the market data module."""

@@ -104,6 +104,20 @@ export type CursorPageSymbolView = {
 };
 
 /**
+ * CursorPage[TransactionListItem]
+ */
+export type CursorPageTransactionListItem = {
+    /**
+     * Items
+     */
+    items: Array<TransactionListItem>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+};
+
+/**
  * DividendRequest
  */
 export type DividendRequest = {
@@ -571,6 +585,56 @@ export type SystemStatus = {
      * Status
      */
     status: 'ok';
+};
+
+/**
+ * TransactionListItem
+ *
+ * A row of the list: the stored values plus the Symbol's name and ticker.
+ */
+export type TransactionListItem = {
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * External Reference
+     */
+    external_reference: string | null;
+    /**
+     * Fees
+     */
+    fees: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Price
+     */
+    price: string | null;
+    /**
+     * Quantity
+     */
+    quantity: string | null;
+    source: TransactionSource;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string | null;
+    /**
+     * Symbol Name
+     */
+    symbol_name: string | null;
+    /**
+     * Ticker
+     */
+    ticker: string | null;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+    type: TransactionType;
 };
 
 /**
@@ -1365,6 +1429,64 @@ export type GetSystemStatusResponses = {
 };
 
 export type GetSystemStatusResponse = GetSystemStatusResponses[keyof GetSystemStatusResponses];
+
+export type ListTransactionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Symbol
+         */
+        symbol?: string | null;
+        /**
+         * Type
+         */
+        type?: TransactionType | null;
+        /**
+         * Source
+         */
+        source?: TransactionSource | null;
+        /**
+         * From
+         */
+        from?: string | null;
+        /**
+         * To
+         */
+        to?: string | null;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/transactions';
+};
+
+export type ListTransactionsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid filter, cursor or limit
+     */
+    422: ValidationProblem;
+};
+
+export type ListTransactionsError = ListTransactionsErrors[keyof ListTransactionsErrors];
+
+export type ListTransactionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CursorPageTransactionListItem;
+};
+
+export type ListTransactionsResponse = ListTransactionsResponses[keyof ListTransactionsResponses];
 
 export type RecordTransactionData = {
     /**
