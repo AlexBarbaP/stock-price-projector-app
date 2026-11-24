@@ -1,15 +1,17 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect } from "react";
-import type { HoldingsResponse } from "@/api/generated";
+import { useEffect, useState } from "react";
+import type { HoldingsResponse, TransactionListItem } from "@/api/generated";
 import {
   listHoldingsOptions,
   refreshAllQuotesMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
 import { HoldingsTable } from "./HoldingsTable";
+import { TransactionFormSheet, type TransactionFormValues } from "./TransactionFormSheet";
 import { TransactionsSection } from "./TransactionsSection";
 import type { TransactionSearch } from "./transactions";
 
@@ -56,6 +58,20 @@ function HoldingsSection({ holdings }: { holdings: HoldingsResponse }) {
   );
 }
 
+type FormTarget = { mode: "add" } | { mode: "edit"; tx: TransactionListItem };
+
+/** A listed Transaction as the form's starting values. */
+const valuesOf = (tx: TransactionListItem): TransactionFormValues => ({
+  id: tx.id,
+  type: tx.type,
+  trade_date: tx.trade_date,
+  symbol_id: tx.symbol_id,
+  quantity: tx.quantity,
+  price: tx.price,
+  fees: tx.fees,
+  amount: tx.amount,
+});
+
 /** D05: what you hold, what it cost and what it is worth. */
 export function WalletPage({
   search = {},
@@ -64,6 +80,7 @@ export function WalletPage({
   search?: TransactionSearch;
   onSearchChange?: (next: TransactionSearch) => void;
 }) {
+  const [form, setForm] = useState<FormTarget | null>(null);
   const holdings = useQuery(listHoldingsOptions());
   const { refetch } = holdings;
   const { mutate: refresh } = useMutation({
@@ -79,9 +96,12 @@ export function WalletPage({
         title="Wallet"
         description="What you hold, what it cost and what it is worth."
         actions={
-          <Link to="/symbols" className="text-sm text-primary underline-offset-4 hover:underline">
-            Manage symbols
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link to="/symbols" className="text-sm text-primary underline-offset-4 hover:underline">
+              Manage symbols
+            </Link>
+            <Button onClick={() => setForm({ mode: "add" })}>Add transaction</Button>
+          </div>
         }
       />
       {/* Empty slot for the performance chart (ticket 06) and the Box 3 link (ticket 07). */}
@@ -93,8 +113,18 @@ export function WalletPage({
         </p>
       )}
       {holdings.isSuccess && <HoldingsSection holdings={holdings.data} />}
-      {/* Ticket 10 passes onEdit here to open the add/edit sheet. */}
-      <TransactionsSection search={search} onSearchChange={onSearchChange} />
+      <TransactionsSection
+        search={search}
+        onSearchChange={onSearchChange}
+        onEdit={(tx) => setForm({ mode: "edit", tx })}
+      />
+      {form && (
+        <TransactionFormSheet
+          mode={form.mode}
+          initialValues={form.mode === "edit" ? valuesOf(form.tx) : undefined}
+          onClose={() => setForm(null)}
+        />
+      )}
     </>
   );
 }

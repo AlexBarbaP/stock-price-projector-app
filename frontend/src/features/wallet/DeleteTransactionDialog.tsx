@@ -4,24 +4,8 @@ import type { DeleteTransactionError, TransactionListItem } from "@/api/generate
 import { deleteTransactionMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatMoney, formatShares } from "@/lib/format";
+import { refreshLedgerViews } from "./ledgerViews";
 import { TYPE_LABELS } from "./transactions";
-
-const REFRESHED = ["listTransactions", "listHoldings", "getHolding"];
-
-function refreshLedgerViews(queryClient: ReturnType<typeof useQueryClient>) {
-  return queryClient.invalidateQueries({
-    predicate: ({ queryKey }) => {
-      const head = queryKey[0];
-      return (
-        typeof head === "object" &&
-        head !== null &&
-        "_id" in head &&
-        typeof head._id === "string" &&
-        REFRESHED.includes(head._id)
-      );
-    },
-  });
-}
 
 const FALLBACK = "Could not delete the transaction. Try again.";
 

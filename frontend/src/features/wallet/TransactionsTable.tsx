@@ -57,12 +57,10 @@ function Row({
       <td className="py-3 pr-4">{SOURCE_LABELS[tx.source]}</td>
       <td className="py-3">
         <div className="flex justify-end gap-2">
-          {/* The add/edit form (ticket 10) passes onEdit; until then Edit is a disabled stub. */}
           <Button
             variant="outline"
             className="h-8 px-3"
             disabled={!onEdit}
-            title={onEdit ? undefined : "Editing arrives with the add/edit form"}
             aria-label={`Edit ${describe(tx)}`}
             onClick={() => onEdit?.(tx)}
           >

@@ -1,0 +1,329 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { vi } from "vitest";
+import { TransactionFormSheet } from "./TransactionFormSheet";
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const saved = {
+  id: "tx-9",
+  type: "buy",
+  trade_date: "2026-03-01",
+  symbol_id: "sym-1",
+  quantity: "40.000000",
+  price: "80.0000",
+  amount: "3200.00",
+  fees: "1.50",
+  source: "manual",
+  external_reference: null,
+};
+
+// The exact bodies the backend answers with (backend/src/app/platform/problems.py and the
+// portfolio HTTP adapter): a ValidationProblem for a refused field, a negative-holding problem.
+const problem = (status: number, detail: string, extra: Record<string, unknown> = {}) => ({
+  type: "about:blank",
+  title: status === 409 ? "Conflict" : "Unprocessable Content",
+  status,
+  detail,
+  instance: "/api/v1/transactions",
+  ...extra,
+});
+const fieldProblem = (loc: string[], msg: string) =>
+  problem(422, "Request validation failed.", {
+    errors: [{ loc, msg, type: "invalid_transaction" }],
+  });
+const negativeHolding = problem(422, "Holdings of this Symbol would go negative on 2026-03-01.", {
+  type: "negative-holding",
+  held: "40",
+  requested: "55",
+  trade_date: "2026-03-01",
+});
+
+type Sent = { method: string; path: string; body: unknown };
+
+function stubApi(answer?: (sent: Sent) => Response) {
+  const sent: Sent[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const url = new URL(request.url);
+      if (request.method === "GET" && url.pathname === "/api/v1/symbols") {
+        return json({
+          items: [
+            { id: "sym-1", name: "Example S&P 500 UCITS ETF (Acc)", ticker: "EXSP" },
+            { id: "sym-2", name: "Example Tech Sector UCITS ETF", ticker: "EXTC" },
+          ],
+          next_cursor: null,
+        });
+      }
+      const text = await request.text();
+      const entry = {
+        method: request.method,
+        path: url.pathname,
+        body: text ? JSON.parse(text) : undefined,
+      };
+      sent.push(entry);
+      return answer ? answer(entry) : json(saved, request.method === "POST" ? 201 : 200);
+    }),
+  );
+  return sent;
+}
+
+function renderSheet(props: Partial<React.ComponentProps<typeof TransactionFormSheet>> = {}) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+  const onClose = vi.fn();
+  const onSaved = vi.fn();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TransactionFormSheet mode="add" onClose={onClose} onSaved={onSaved} {...props} />
+    </QueryClientProvider>,
+  );
+  return { onClose, onSaved, invalidate };
+}
+
+const field = (name: string) => screen.getByLabelText(name);
+const fill = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+async function fillBuy() {
+  await screen.findByRole("option", { name: /Example Tech Sector/ });
+  fill("Date", "2026-03-01");
+  fill("Symbol", "sym-1");
+  fill("Quantity", "40");
+  fill("Price", "80,00");
+  fill("Fees", "1,50");
+}
+
+describe("TransactionFormSheet, add", () => {
+  it("posts a buy with the typed values and reports the saved Transaction", async () => {
+    const sent = stubApi();
+    const { onSaved, onClose } = renderSheet();
+
+    await fillBuy();
+    submit();
+
+    await waitFor(() =>
+      expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: "tx-9" })),
+    );
+    expect(sent).toEqual([
+      {
+        method: "POST",
+        path: "/api/v1/transactions",
+        body: {
+          type: "buy",
+          trade_date: "2026-03-01",
+          symbol_id: "sym-1",
+          quantity: "40",
+          price: "80.00",
+          fees: "1.50",
+        },
+      },
+    ]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows the fields of the chosen type", async () => {
+    stubApi();
+    renderSheet();
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+
+    expect(screen.getByLabelText("Quantity")).toBeVisible();
+    expect(screen.getByLabelText("Fees")).toBeVisible();
+    expect(screen.queryByLabelText("Amount")).toBeNull();
+
+    fill("Type", "dividend");
+    expect(screen.getByLabelText("Amount")).toBeVisible();
+    expect(screen.queryByLabelText("Quantity")).toBeNull();
+    expect(screen.queryByLabelText("Price")).toBeNull();
+    expect(screen.queryByLabelText("Fees")).toBeNull();
+
+    fill("Type", "fee");
+    expect(screen.getByLabelText("Amount")).toBeVisible();
+    expect(screen.getByLabelText("Symbol (optional)")).toBeVisible();
+  });
+});
+
+const SELL_VALUES = {
+  type: "sell",
+  trade_date: "2026-03-01",
+  symbol_id: "sym-1",
+  quantity: "40.000000",
+  price: "80.0000",
+  fees: "1.50",
+} as const;
+
+describe("TransactionFormSheet, edit and prefill", () => {
+  it("puts the edited values to the Transaction and keeps its type and Symbol read-only", async () => {
+    const sent = stubApi();
+    const { onSaved } = renderSheet({
+      mode: "edit",
+      initialValues: { ...SELL_VALUES, id: "tx-9", type: "buy" },
+    });
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+
+    expect(screen.getByRole("heading", { name: "Edit transaction" })).toBeVisible();
+    expect(field("Type")).toBeDisabled();
+    expect(field("Symbol")).toBeDisabled();
+    expect(field("Quantity")).toHaveValue("40.000000");
+
+    fill("Quantity", "35");
+    submit();
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent).toEqual([
+      {
+        method: "PUT",
+        path: "/api/v1/transactions/tx-9",
+        body: {
+          type: "buy",
+          trade_date: "2026-03-01",
+          symbol_id: "sym-1",
+          quantity: "35",
+          price: "80.0000",
+          fees: "1.50",
+        },
+      },
+    ]);
+  });
+
+  it("prefills from initialValues and locks the type when lockedType is set", async () => {
+    stubApi();
+    renderSheet({ lockedType: "sell", initialValues: SELL_VALUES });
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+
+    expect(field("Type")).toHaveValue("sell");
+    expect(field("Type")).toBeDisabled();
+    expect(field("Symbol")).toBeEnabled();
+    expect(field("Symbol")).toHaveValue("sym-1");
+    expect(field("Date")).toHaveValue("2026-03-01");
+    expect(field("Price")).toHaveValue("80.0000");
+  });
+
+  it("calls the onSubmit override instead of the default request", async () => {
+    const sent = stubApi();
+    const onSubmit = vi.fn(async () => undefined);
+    const { onSaved, onClose } = renderSheet({
+      lockedType: "sell",
+      initialValues: SELL_VALUES,
+      onSubmit,
+    });
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+
+    submit();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onSubmit).toHaveBeenCalledWith({
+      type: "sell",
+      trade_date: "2026-03-01",
+      symbol_id: "sym-1",
+      quantity: "40.000000",
+      price: "80.0000",
+      fees: "1.50",
+    });
+    expect(sent).toEqual([]);
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+});
+
+describe("TransactionFormSheet, refusals", () => {
+  it("builds the oversell sentence from the structured negative-holding fields", async () => {
+    stubApi(() => json(negativeHolding, 422));
+    const { onClose } = renderSheet({ lockedType: "sell", initialValues: SELL_VALUES });
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+
+    fill("Quantity", "55");
+    submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You hold 40 shares; you can't sell 55.",
+    );
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("puts a field problem next to its field", async () => {
+    stubApi(() => json(fieldProblem(["body", "quantity"], "Input should be greater than 0"), 422));
+    renderSheet();
+    await fillBuy();
+
+    submit();
+
+    const quantity = field("Quantity");
+    await waitFor(() =>
+      expect(quantity).toHaveAccessibleDescription("Input should be greater than 0"),
+    );
+    expect(quantity).toBeInvalid();
+    expect(field("Price")).toBeValid();
+  });
+
+  it("shows a problem for the whole body as a form-level alert", async () => {
+    stubApi(() => json(fieldProblem(["body"], "A sell needs a Symbol."), 422));
+    renderSheet();
+    await fillBuy();
+
+    submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A sell needs a Symbol.");
+  });
+
+  it("shows the detail of a 409 race and stays open", async () => {
+    stubApi(() => json(problem(409, "The ledger changed meanwhile; try again."), 409));
+    const { onClose } = renderSheet();
+    await fillBuy();
+
+    submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The ledger changed meanwhile; try again.",
+    );
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows a refusal thrown by the onSubmit override the same way", async () => {
+    stubApi();
+    const onSubmit = vi.fn(async () => {
+      throw negativeHolding;
+    });
+    renderSheet({ lockedType: "sell", initialValues: SELL_VALUES, onSubmit });
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+
+    submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You hold 40 shares; you can't sell 55.",
+    );
+  });
+});
+
+describe("TransactionFormSheet, after saving", () => {
+  it("refreshes the transactions list, the holdings and one holding", async () => {
+    stubApi();
+    const { invalidate, onSaved } = renderSheet();
+    await fillBuy();
+
+    submit();
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+
+    const [{ predicate }] = invalidate.mock.calls[0] as unknown as [
+      { predicate: (q: { queryKey: unknown[] }) => boolean },
+    ];
+    const key = (id: string) => ({ queryKey: [{ _id: id }] });
+    expect(predicate(key("listTransactions"))).toBe(true);
+    expect(predicate(key("listHoldings"))).toBe(true);
+    expect(predicate(key("getHolding"))).toBe(true);
+    expect(predicate(key("listSymbols"))).toBe(false);
+  });
+
+  it("closes without a request on Escape", async () => {
+    const sent = stubApi();
+    const { onClose } = renderSheet();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+    expect(sent).toEqual([]);
+    expect(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }),
+    ).toBeVisible();
+  });
+});

@@ -13,7 +13,7 @@ const PAGE_SIZE = 25;
 
 /**
  * D05: the Transactions list. Filters and the current page live in `search` (the URL).
- * `onEdit` is the seam for the add/edit form (ticket 10); without it Edit is a disabled stub.
+ * `onEdit` opens the add/edit form (the Wallet passes it); without it Edit is disabled.
  */
 export function TransactionsSection({
   search,

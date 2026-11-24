@@ -48,6 +48,7 @@ type Api = {
 function stubApi(api: Api) {
   const calls: string[] = [];
   const listUrls: URL[] = [];
+  const writes: { key: string; body: unknown }[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -74,13 +75,17 @@ function stubApi(api: Api) {
         listUrls.push(url);
         return json(api.pages ? api.pages(url) : { items: [tx({})], next_cursor: null });
       }
+      if (key === "POST /api/v1/transactions" || key === "PUT /api/v1/transactions/tx-1") {
+        writes.push({ key, body: await request.json() });
+        return json(tx({}), key.startsWith("POST") ? 201 : 200);
+      }
       if (key === "DELETE /api/v1/transactions/tx-1") {
         return api.onDelete ? api.onDelete("tx-1") : new Response(null, { status: 204 });
       }
       throw new Error(`unexpected request ${key}`);
     }),
   );
-  return { calls, listUrls };
+  return { calls, listUrls, writes };
 }
 
 function renderWallet(path = "/wallet") {
@@ -251,14 +256,6 @@ describe("Transactions table", () => {
 
     expect(await screen.findByText("Could not load transactions.")).toBeVisible();
   });
-
-  it("offers Edit as a disabled stub until the form exists", async () => {
-    stubApi({});
-    renderWallet();
-
-    await inTable();
-    expect(screen.getByRole("button", { name: /^Edit/ })).toBeDisabled();
-  });
 });
 
 describe("Deleting a Transaction", () => {
@@ -352,5 +349,59 @@ describe("Deleting a Transaction", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "The ledger changed meanwhile; try again.",
     );
+  });
+});
+
+describe("Add and edit from the Wallet", () => {
+  it("opens the sheet from Add transaction, saves and refetches the list", async () => {
+    const { writes, listUrls } = stubApi({});
+    renderWallet();
+    await inTable();
+    const before = listUrls.length;
+
+    fireEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+    const sheet = await screen.findByRole("dialog", { name: "Add transaction" });
+    await within(sheet).findByRole("option", { name: "Example Tech Sector UCITS ETF" });
+    fireEvent.change(within(sheet).getByLabelText("Type"), { target: { value: "dividend" } });
+    fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-04-01" } });
+    fireEvent.change(within(sheet).getByLabelText("Symbol"), { target: { value: "sym-2" } });
+    fireEvent.change(within(sheet).getByLabelText("Amount"), { target: { value: "12,50" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(writes).toEqual([
+      {
+        key: "POST /api/v1/transactions",
+        body: { type: "dividend", trade_date: "2026-04-01", symbol_id: "sym-2", amount: "12.50" },
+      },
+    ]);
+    await waitFor(() => expect(listUrls.length).toBeGreaterThan(before));
+  });
+
+  it("opens the sheet from a row's Edit with its values", async () => {
+    const { writes } = stubApi({});
+    renderWallet();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Edit/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Edit transaction" });
+    expect(within(sheet).getByLabelText("Quantity")).toHaveValue("40.000000");
+    expect(within(sheet).getByLabelText("Type")).toBeDisabled();
+    fireEvent.change(within(sheet).getByLabelText("Quantity"), { target: { value: "35" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(writes).toEqual([
+      {
+        key: "PUT /api/v1/transactions/tx-1",
+        body: {
+          type: "buy",
+          trade_date: "2026-03-01",
+          symbol_id: "sym-1",
+          quantity: "35",
+          price: "80.0000",
+          fees: "1.50",
+        },
+      },
+    ]);
   });
 });
