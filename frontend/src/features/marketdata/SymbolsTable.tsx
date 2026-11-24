@@ -1,0 +1,165 @@
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import type { LatestPriceView, QuoteRefreshView, SymbolView } from "@/api/generated";
+import {
+  listSymbolsInfiniteOptions,
+  removeSymbolMutation,
+} from "@/api/generated/@tanstack/react-query.gen";
+import { DataAgeBadge } from "@/components/DataAgeBadge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { BACKFILL_LABELS, errorDetail, formatPrice } from "./format";
+import { invalidateSymbols } from "./invalidate";
+
+export type Refreshed = Record<string, QuoteRefreshView>;
+
+function RemoveControl({ symbol }: { symbol: SymbolView }) {
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const remove = useMutation({
+    ...removeSymbolMutation(),
+    onSuccess: () => invalidateSymbols(queryClient),
+  });
+  if (!confirming) {
+    return (
+      <Button variant="outline" className="h-8 px-3" onClick={() => setConfirming(true)}>
+        Remove
+      </Button>
+    );
+  }
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <p className="text-xs">Remove {symbol.name}? Its stored prices are deleted too.</p>
+      <div className="flex gap-2">
+        <Button
+          className="h-8 px-3"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate({ path: { symbol_id: symbol.id } })}
+        >
+          Confirm remove
+        </Button>
+        <Button
+          variant="outline"
+          className="h-8 px-3"
+          onClick={() => {
+            remove.reset();
+            setConfirming(false);
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
+      {remove.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          {errorDetail(remove.error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Row({ symbol, refreshed }: { symbol: SymbolView; refreshed?: QuoteRefreshView }) {
+  const price: LatestPriceView | null = refreshed?.latest_price ?? symbol.latest_price ?? null;
+  return (
+    <tr className="border-b last:border-0">
+      <td className="py-3 pr-4 font-medium">
+        <Link
+          to="/symbols/$symbolId"
+          params={{ symbolId: symbol.id }}
+          className="text-primary underline-offset-4 hover:underline"
+        >
+          {symbol.name}
+        </Link>
+      </td>
+      <td className="py-3 pr-4">{symbol.isin}</td>
+      <td className="py-3 pr-4">{symbol.exchange}</td>
+      <td className="py-3 pr-4">{symbol.ticker}</td>
+      <td className="py-3 pr-4 text-right tabular-nums">
+        {price ? formatPrice(price.price) : "–"}
+      </td>
+      <td className="py-3 pr-4">
+        <DataAgeBadge
+          asOf={price?.as_of ?? null}
+          dataAge={price?.data_age_seconds ?? null}
+          stale={refreshed?.stale ?? false}
+        />
+      </td>
+      <td className="py-3 pr-4">{BACKFILL_LABELS[symbol.backfill_state]}</td>
+      <td className="py-3 text-right">
+        <RemoveControl symbol={symbol} />
+      </td>
+    </tr>
+  );
+}
+
+const HEADINGS = [
+  "Name",
+  "ISIN",
+  "Exchange",
+  "Ticker",
+  "Last price",
+  "Data age",
+  "Backfill",
+  "",
+] as const;
+
+/** D04: the tracked Symbols, one list request however many there are. */
+export function SymbolsTable({ refreshed }: { refreshed: Refreshed }) {
+  const list = useInfiniteQuery({
+    ...listSymbolsInfiniteOptions({ query: { limit: 100 } }),
+    initialPageParam: {} as { query?: { cursor?: string } } | string | null,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
+  if (list.isPending) {
+    return <p className="text-sm text-muted-foreground">Loading symbols…</p>;
+  }
+  if (list.isError) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        Could not load symbols.
+      </p>
+    );
+  }
+  const items = list.data.pages.flatMap((page) => page.items);
+  if (items.length === 0) {
+    return (
+      <Card>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">No symbols yet. Search above to add one.</p>
+        </CardContent>
+      </Card>
+    );
+  }
+  return (
+    <>
+      <table className="w-full text-left text-sm">
+        <thead>
+          <tr className="border-b text-xs text-muted-foreground">
+            {HEADINGS.map((heading, n) => (
+              <th key={n} scope="col" className="pb-2 pr-4 font-medium">
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((symbol) => (
+            <Row key={symbol.id} symbol={symbol} refreshed={refreshed[symbol.id]} />
+          ))}
+        </tbody>
+      </table>
+      {list.hasNextPage && (
+        <div className="mt-4 flex justify-center">
+          <Button
+            variant="outline"
+            disabled={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}
+          >
+            Load more
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}

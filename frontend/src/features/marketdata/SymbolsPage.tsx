@@ -1,0 +1,28 @@
+import { useMutation } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { refreshAllQuotesMutation } from "@/api/generated/@tanstack/react-query.gen";
+import { PageHeader } from "@/features/shell/PageHeader";
+import { SymbolSearch } from "./SymbolSearch";
+import { SymbolsTable, type Refreshed } from "./SymbolsTable";
+
+/** D04: the tracked Symbols and the search that adds a listing. */
+export function SymbolsPage() {
+  const [refreshed, setRefreshed] = useState<Refreshed>({});
+  const { mutate: refresh } = useMutation({
+    ...refreshAllQuotesMutation(),
+    onSuccess: (views) => setRefreshed(Object.fromEntries(views.map((v) => [v.symbol_id, v]))),
+  });
+  // Opening the page refreshes every quote; the API skips providers inside the minimum interval.
+  useEffect(() => refresh({}), [refresh]);
+
+  return (
+    <>
+      <PageHeader
+        title="Symbols"
+        description="The ETF listings you track. Only EUR listings can be added."
+      />
+      <SymbolSearch />
+      <SymbolsTable refreshed={refreshed} />
+    </>
+  );
+}

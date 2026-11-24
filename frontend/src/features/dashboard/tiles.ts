@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { SymbolsTile } from "@/features/marketdata/SymbolsTile";
 import { UnreadNotificationsTile } from "@/features/notifications/UnreadNotificationsTile";
 
 export type TileProps = {
@@ -28,4 +29,5 @@ export const dashboardTiles: DashboardTile[] = [
     title: "Unread notifications",
     component: UnreadNotificationsTile,
   },
+  { id: "symbols", order: 60, title: "Symbols", component: SymbolsTile },
 ];

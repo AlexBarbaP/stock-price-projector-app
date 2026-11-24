@@ -16,6 +16,7 @@ import type { PlaceholderPath } from "@/features/shell/paths";
 import { AppShell } from "@/features/shell/AppShell";
 import { PlaceholderPage } from "@/features/shell/PlaceholderPage";
 import { NotificationsPage } from "@/features/notifications/NotificationsPage";
+import { SymbolsPage } from "@/features/marketdata/SymbolsPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 
 export type RouterContext = { queryClient: QueryClient };
@@ -50,6 +51,19 @@ const notificationsRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: "/notifications",
   component: NotificationsPage,
+});
+
+const symbolsRoute = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: "/symbols",
+  component: SymbolsPage,
+});
+
+// The Symbol screen (ticket 11) replaces this placeholder.
+const symbolRoute = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: "/symbols/$symbolId",
+  component: () => <PlaceholderPage title="Symbol" />,
 });
 
 const settingsRoute = createRoute({
@@ -98,6 +112,8 @@ const routeTree = rootRoute.addChildren([
     placeholderRoute("/withdrawal-plan", "Withdrawal plan"),
     placeholderRoute("/import", "Import"),
     notificationsRoute,
+    symbolsRoute,
+    symbolRoute,
     settingsRoute,
   ]),
   registerRoute,
