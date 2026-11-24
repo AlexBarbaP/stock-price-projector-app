@@ -31,9 +31,14 @@ def test_all_seven_modules_in_fixed_order():
 
 @pytest.mark.parametrize("name", EXPECTED)
 def test_committed_module_matches_generator_output(name: str, tmp_path: Path):
-    """Every template file is committed unchanged; modules may add their own files beside them."""
+    """Every template file is committed unchanged; modules may add their own files beside them.
+
+    The published interface (`application/api.py`) is the one template file a module fills in:
+    the template itself says "Replace the placeholder".
+    """
     generate_module(name, tmp_path)
     generated = tree(tmp_path / name)
+    generated.pop("application/api.py")
     committed = tree(APP_DIR / name)
     assert {path: committed.get(path) for path in generated} == generated
 

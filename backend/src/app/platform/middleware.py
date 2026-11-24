@@ -4,6 +4,8 @@ import structlog
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 HEADER = "X-Correlation-ID"
+CORRELATION_HEADER = HEADER
+CORRELATION_STATE_KEY = "correlation_id"
 log = structlog.get_logger("http")
 
 
@@ -20,6 +22,7 @@ class CorrelationIdMiddleware:
             return
         incoming = dict(scope["headers"]).get(HEADER.lower().encode(), b"").decode()
         cid = incoming[:128] or uuid.uuid4().hex
+        scope.setdefault("state", {})[CORRELATION_STATE_KEY] = cid
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(correlation_id=cid)
         status = 500

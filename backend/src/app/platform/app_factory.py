@@ -10,9 +10,11 @@ from app.identity.adapters.inbound.http import require_session
 from app.identity.adapters.inbound.http import session_router as identity_session_router
 from app.identity.adapters.inbound.lifespan import purge_expired_sessions
 from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
+from app.notifications.adapters.inbound.api import SqlNotificationsApi
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
 from app.platform.clock import SystemClock
 from app.platform.database import create_engine, create_session_factory
+from app.platform.errors import configure_error_reporting
 from app.platform.events.dispatcher import Dispatcher
 from app.platform.ids import Uuid7Generator
 from app.platform.logging import configure_logging
@@ -113,6 +115,9 @@ def create_app(
         ids=app.state.ids,
     )
 
+    configure_error_reporting(
+        SqlNotificationsApi(app.state.session_factory, app.state.clock, app.state.ids)
+    )
     register_problem_handlers(app)
     app.include_router(health_router)
     app.include_router(_public_v1())

@@ -12,6 +12,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.platform.errors import report_unhandled_error
+from app.platform.middleware import CORRELATION_HEADER, CORRELATION_STATE_KEY
+
 MEDIA_TYPE = "application/problem+json"
 log = structlog.get_logger("errors")
 
@@ -105,5 +108,19 @@ def register_problem_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:
-        log.error("unhandled_exception", path=request.url.path, exc_info=exc)
-        return problem(request, 500, "An unexpected error occurred.")
+        # Read from the request scope: ServerErrorMiddleware runs this handler outside
+        # `CorrelationIdMiddleware`, whose log context is already cleared.
+        reference_id = str(request.scope.get("state", {}).get(CORRELATION_STATE_KEY, ""))
+        route = request.scope.get("route")
+        template = getattr(route, "path", None) or request.url.path
+        log.error(
+            "unhandled_exception",
+            path=request.url.path,
+            correlation_id=reference_id,
+            exc_info=exc,
+        )
+        await report_unhandled_error(exc, f"{request.method} {template}", reference_id)
+        headers = {CORRELATION_HEADER: reference_id} if reference_id else None
+        return problem(
+            request, 500, "An unexpected error occurred.", headers, reference_id=reference_id
+        )
