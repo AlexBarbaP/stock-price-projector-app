@@ -17,7 +17,9 @@ The menu lists six items: **Dashboard**, **Wallet**, **Withdrawal plan**, **Impo
 
 The Dashboard is the page you land on after login. It is a grid of tiles, one per feature (for example the portfolio value, or the next withdrawal). A tile that is still loading shows a grey placeholder.
 
-One tile exists so far, **Unread notifications**:
+Two tiles exist so far, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page has no menu item yet; the tile is its way in.
+
+**Unread notifications**:
 
 - It shows the number of unread notifications (for example "3 unread"), the titles of the latest three unread ones, and an **All notifications** link to the [Notifications](notifications.md) screen. A title is a link to the related screen when the notification has one, plain text otherwise.
 - At 0 unread it says "No unread notifications".
