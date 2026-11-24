@@ -228,7 +228,11 @@
       ],
       "yahoo_finance": [
         "query1.finance.yahoo.com",
-        "query2.finance.yahoo.com"
+        "query2.finance.yahoo.com",
+        "fc.yahoo.com"
+      ],
+      "isin_lookup": [
+        "markets.businessinsider.com"
       ]
     }
   }

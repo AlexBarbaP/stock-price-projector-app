@@ -18,7 +18,8 @@ The Claude Code sandbox (`sandbox.enabled`, see [ADR 0009](0009-agent-guardrails
 | Docker Hub / GHCR | `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com`, `ghcr.io`, `pkg-containers.githubusercontent.com` |
 | GitHub, read only | `github.com`, `api.github.com`, `codeload.github.com`, `objects.githubusercontent.com` |
 | Anthropic API | `api.anthropic.com` |
-| Yahoo Finance (recording adapter responses only) | `query1.finance.yahoo.com`, `query2.finance.yahoo.com` |
+| Yahoo Finance (recording adapter responses only) | `query1.finance.yahoo.com`, `query2.finance.yahoo.com`, `fc.yahoo.com` |
+| ISIN lookup (yfinance, recording adapter responses only) | `markets.businessinsider.com` |
 
 The single source is `network_allowlist` in `.claude/hooks/guard-config.json`. `backend/tests/guards/test_claude_settings.py` fails unless the settings file, that config and the table above list the same hosts in the same order.
 
@@ -30,6 +31,7 @@ Notes on the list:
 - **Not on the list:** Playwright's browser CDN (`cdn.playwright.dev`, `playwright.download.prss.microsoft.com`). Browsers are installed once by the owner (`pnpm exec playwright install`) outside an agent session; a sandboxed install fails. Telemetry hosts, other package mirrors and every other site are not allowlisted either.
 - **Hosts outside the list:** `sandbox.network.strictAllowlist` (deny instead of prompting) can't be set from a repository file, only from user or managed settings. Without it the permission mode decides: `dontAsk` denies, manual modes ask the owner, auto mode lets the classifier allow hosts it judges the command needs, and `bypassPermissions` allows. This was observed on activation (2026-11-22): in an auto-mode session a sandboxed `curl http://example.com` got through while writes outside the worktree were refused. So the list is a hard boundary only with `strictAllowlist: true`, which the owner sets once in `~/.claude/settings.json` (or managed settings); the manual's checklist says how to confirm it.
 - **In-process tools** (`WebFetch`, `WebSearch`) are not sandboxed; they follow permission rules and prompts, not this list.
+- **Update 2026-11-24 (spec 03, task 03-03, hard stop `03-2`, owner chose option B):** two hosts were added for the Yahoo adapter's recording run. `fc.yahoo.com` joins the Yahoo Finance group: it is yfinance's cookie host, contacted on a cold session. `markets.businessinsider.com` is a new group, `isin_lookup`: yfinance uses it to look up the ISIN for name and ticker search results. Both are for recording adapter responses only, like the other Yahoo hosts.
 
 ## Consequences
 
