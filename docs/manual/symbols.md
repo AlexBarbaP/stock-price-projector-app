@@ -12,7 +12,7 @@ Open it from the **Symbols** tile on the Dashboard (link **Search symbols**) or 
 
 - **Last price** is shown in euro in Dutch format (for example "€ 98,31"); a symbol with no price shows "–".
 - **Data-age badge** reads "Prices as of 21 nov 2026, 18:35 · 2 h old" (Amsterdam time; "just now", "N min old", "N h old" or "N d old"). When the last refresh failed and the price is the stored one, the badge turns amber and starts with "Stale". A symbol with no price yet (for example a new one) shows "No price yet".
-- **Backfill** shows Pending, Backfilling history, Complete or Failed. Backfills stay Pending until the scheduler exists (task 13).
+- **Backfill** shows Pending, Backfilling history, Complete or Failed. A new symbol turns Pending and then Backfilling history by itself.
 - The list loads in one request; "Load more" appears when there are more than 100 symbols.
 - With no symbols you see "No symbols yet. Search above to add one."
 
@@ -36,7 +36,7 @@ The same ETF on two exchanges appears as two results, each with its own button.
 
 A new symbol has the backfill state `pending`: its price history has not been fetched yet. The states are `pending`, `backfilling`, `complete` and `failed` (see "Price history and backfill" below).
 
-Note: nothing starts the backfill automatically after you add a symbol yet. The scheduler that does so is a later task (13), so for now a new symbol stays `pending`.
+The backfill starts by itself right after the add is saved; you do nothing. Expect `pending`, then `backfilling`, then `complete` (or `failed`). When the app starts, it also resumes any backfill that is `pending`, `backfilling` or `failed`.
 
 Refused additions:
 
@@ -82,7 +82,7 @@ A symbol's price history is its daily adjusted closing prices, from its first tr
 
 The backfill only stores completed trading days: it stops at the newest day whose daily job time has passed. Today's price, while the day is not yet due, is not stored; the daily job fetches it later. If the provider has nothing up to that day, the backfill fails.
 
-Automatic backfill after adding a symbol is not wired yet (task 13).
+Backfills start automatically after you add a symbol and at app start. One symbol is never backfilled twice at once.
 
 ## Reading prices
 
@@ -119,13 +119,13 @@ Reading never calls the provider, so a quote only appears after you refresh.
 
 Each answer has the symbol ID, its `latest_price` and `stale`. A symbol whose stored quote is younger than the **minimum quote interval** (see [Market data settings](market-data-settings.md)) is not fetched again; its stored quote comes back. If the provider fails or is unavailable, the call still succeeds: you get the stored price (the quote, otherwise the last close) with `stale: true`. When the provider is unavailable, the remaining symbols are marked stale without more calls.
 
-Quotes are not refreshed on a schedule yet (task 13), and the real provider adapter is not wired yet (task 03), so refreshing works only against the provider the app is configured with.
+Quotes are not refreshed on a schedule, and the real provider adapter is not wired yet (task 03), so refreshing works only against the provider the app is configured with.
 
 ## The daily price job
 
-The daily price job keeps stored prices current. It is built but **not scheduled yet** (task 13): nothing runs it at the job time or at startup, so today it does not run by itself and has no screen or endpoint.
+The daily price job keeps stored prices current. It runs by itself inside the app: every day at the job time (see [Market data settings](market-data-settings.md); Europe/Amsterdam), and once when the app starts. It has no screen or endpoint. A run missed while the laptop slept is still run if it is less than a day late. While the app is off nothing runs; the startup run catches up the missed days. If a run fails it is reported and the app carries on.
 
-Once scheduled, a run works like this:
+A run works like this:
 
 - A trading day is any weekday (Europe/Amsterdam); public holidays are not known, so a weekday with no price from the provider is skipped without error.
 - A day is due once the job time (see [Market data settings](market-data-settings.md)) has passed. If the app was off for days, the run catches up: it handles every missed weekday, oldest first.

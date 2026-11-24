@@ -5,7 +5,7 @@
 
 ## Context
 
-Spec 03 needs the stored prices to follow the market every day, including days the app was not running, without storing a day twice or publishing its events twice. Spec 12 recalculates on `DailyPricesUpdated`, so a duplicate or premature event is costly. The provider call must stay outside any database transaction (ADR 0027). Task 07 built the job; the scheduler that runs it (cron at `job_time`, a catch-up at startup, rescheduling when the job time changes) is parked in task 13, so the job exists but nothing calls it yet.
+Spec 03 needs the stored prices to follow the market every day, including days the app was not running, without storing a day twice or publishing its events twice. Spec 12 recalculates on `DailyPricesUpdated`, so a duplicate or premature event is costly. The provider call must stay outside any database transaction (ADR 0027). Task 07 built the job; the scheduler that runs it (cron at `job_time`, a catch-up at startup, rescheduling when the job time changes) is task 13 (ADR 0030; built after this ADR).
 
 ## Decision
 
@@ -28,5 +28,5 @@ Spec 03 needs the stored prices to follow the market every day, including days t
 - Restarting the app, or overlapping runs, cannot store or announce a succeeded day twice; the database enforces it.
 - A Symbol added during trading hours does not keep a partial bar, from this job or from Backfill. Backfill is capped at the latest due Trading day, the same bound as the daily job (`TradingCalendar.latest_due_day` with the settings job time, shared helper `price.bars_through`); if nothing is left after the cap it fails with `no_history`, and the next daily run fetches the later days (updated 2026-11-24, task 03-14).
 - Downstream consumers (spec 12) can rely on one `DailyPricesUpdated` per succeeded day, and must accept an empty `symbol_ids`.
-- Task 13 adds the scheduler and must catch the re-raised error, call `run_daily_prices` at `job_time` and at startup, and reschedule on a job-time change.
+- The scheduler (ADR 0030) catches the re-raised error, calls `run_daily_prices` at `job_time` and at startup, and reschedules on a job-time change.
 - A weekday holiday records a succeeded run with nothing updated; a holiday calendar would need a later decision.

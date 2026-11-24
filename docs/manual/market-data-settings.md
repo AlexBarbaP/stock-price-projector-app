@@ -8,7 +8,7 @@ Two options control how the app fetches prices. You change them in the app (belo
 2. Edit **Minimum quote refresh interval (minutes)** (1 to 1440) and **Daily job time (Europe/Amsterdam)** (`HH:MM`).
 3. Select **Save**. A "Settings saved" message appears at the bottom right; close it with its x button.
 
-If the API rejects a value, the message shows under that field and nothing is saved. Fix the value and save again. The job time has no effect until the daily job is scheduled (see below).
+If the API rejects a value, the message shows under that field and nothing is saved. Fix the value and save again. The daily job moves to the new job time as soon as the save succeeds.
 
 ## API
 
@@ -26,6 +26,8 @@ If the API rejects a value, the message shows under that field and nothing is sa
 
 An interval outside 1 to 1440, or a `job_time` that is not `HH:MM`, gives 422 and changes nothing.
 
-The interval applies at once to quote refreshes. The job time is stored but has no effect yet: the daily price job is built (see [Symbols](symbols.md#the-daily-price-job)) but nothing runs it yet (task 13), so changing the time will take effect once the scheduler exists.
+The interval applies at once to quote refreshes. Changing the job time reschedules the daily price job at once, with no restart (see [Symbols](symbols.md#the-daily-price-job)). A rejected change does not move it.
+
+The scheduler can be turned off with the environment setting `MARKETDATA_SCHEDULER_ENABLED=false` (default on; the tests turn it off). Then no daily job, startup catch-up or automatic backfill runs.
 
 See [Symbols](symbols.md) for refreshing quotes.
