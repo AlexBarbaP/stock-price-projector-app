@@ -31,7 +31,7 @@ const reporting =
     return <p>{text}</p>;
   };
 
-afterEach(() => {
+beforeEach(() => {
   dashboardTiles.length = 0;
 });
 

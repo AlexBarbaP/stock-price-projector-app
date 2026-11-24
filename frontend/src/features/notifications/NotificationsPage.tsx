@@ -1,6 +1,5 @@
 import {
   useInfiniteQuery,
-  useQuery,
   useMutation,
   useQueryClient,
   type QueryKey,
@@ -9,7 +8,6 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { NotificationView } from "@/api/generated";
 import {
-  getUnreadNotificationCountOptions,
   getUnreadNotificationCountQueryKey,
   listNotificationsInfiniteOptions,
   markAllNotificationsReadMutation,
@@ -18,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
+import { useUnreadCount } from "./unread";
 import { kindStyle } from "./kinds";
 import { notificationLink } from "./links";
 
@@ -132,7 +131,7 @@ export function NotificationsPage() {
     initialPageParam: {} as { query?: { cursor?: string } } | string | null,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
-  const unreadCount = useQuery(getUnreadNotificationCountOptions());
+  const unreadCount = useUnreadCount();
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ predicate: (query) => isListKey(query.queryKey) }),

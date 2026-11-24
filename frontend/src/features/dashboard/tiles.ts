@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { UnreadNotificationsTile } from "@/features/notifications/UnreadNotificationsTile";
 
 export type TileProps = {
   /** Stable across renders; safe in an effect dependency list. */
@@ -19,5 +20,12 @@ export type DashboardTile = {
   component: ComponentType<TileProps>;
 };
 
-/** Tiles of the Dashboard. A later spec pushes its tile here; empty until then. */
-export const dashboardTiles: DashboardTile[] = [];
+/** Tiles of the Dashboard. A later spec pushes its tile here. */
+export const dashboardTiles: DashboardTile[] = [
+  {
+    id: "unread-notifications",
+    order: 50,
+    title: "Unread notifications",
+    component: UnreadNotificationsTile,
+  },
+];

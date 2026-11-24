@@ -9,6 +9,8 @@ function stubStatusEndpoint(respond: () => Response | Promise<Response>) {
     const path = new URL(url, "http://localhost").pathname;
     if (path === "/api/v1/auth/registration") return json({ open: false });
     if (path === "/api/v1/auth/session") return json({ identifier: "owner@example.com" });
+    if (path === "/api/v1/notifications/unread-count") return json({ count: 0 });
+    if (path === "/api/v1/notifications") return json({ items: [], next_cursor: null });
     expect(path).toBe("/api/v1/system/status");
     return respond();
   });

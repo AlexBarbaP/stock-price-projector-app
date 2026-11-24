@@ -3,6 +3,7 @@ import { Link, Outlet } from "@tanstack/react-router";
 import { getSessionOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Badge } from "@/components/ui/badge";
 import { LogOutButton } from "@/features/auth/LogOutButton";
+import { UnreadBadge } from "@/features/notifications/UnreadBadge";
 import { navItems } from "./nav";
 
 const focusRing =
@@ -29,6 +30,7 @@ export function AppShell() {
                     activeProps={{ className: "bg-secondary text-secondary-foreground" }}
                   >
                     {item.label}
+                    {item.id === "notifications" && <UnreadBadge />}
                     {item.status === "coming-soon" && <Badge variant="outline">Coming soon</Badge>}
                   </Link>
                 </li>
