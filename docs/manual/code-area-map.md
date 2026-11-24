@@ -20,6 +20,7 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `portfolio` module, performance chart | TBD by spec 06 |
 | `taxation` module, Box 3 estimate | TBD by spec 07 |
 | `valuation` module, Symbol screen, models, valuation settings | TBD by spec 08 |
+| `platform/errors.py`, 500 problems with `reference_id`, "Unexpected error" notifications | [unexpected-errors](unexpected-errors.md) |
 | Accuracy check | TBD by spec 09 |
 | `withdrawal` module, Withdrawal plan screen | TBD by spec 10 |
 | Baseline comparison, longevity projection | TBD by spec 11 |
