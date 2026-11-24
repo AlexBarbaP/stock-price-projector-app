@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
-import type { HoldingsResponse } from "@/api/generated";
 import { listHoldingsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
 import type { TileProps } from "@/features/dashboard/tiles";
@@ -10,24 +9,9 @@ import { anyHeldStale, useRefreshQuotesOnOpen } from "./useRefreshQuotesOnOpen";
 
 const linkClass = "font-medium text-primary underline-offset-4 hover:underline";
 
-/** The age the API gave the row whose price is the oldest one (`prices_as_of`). */
-function oldestPriceAge(holdings: HoldingsResponse): number | null {
-  const row = holdings.rows.find((r) => r.price_as_of === holdings.prices_as_of);
-  return row?.data_age_seconds ?? null;
-}
-
-function FirstRun() {
-  return (
-    <div className="flex flex-col gap-2 text-sm">
-      <p className="text-muted-foreground">No transactions yet.</p>
-      <Link to="/import" className={linkClass}>
-        Import from DEGIRO or IBKR
-      </Link>
-      <Link to="/wallet" className={linkClass}>
-        Add a transaction
-      </Link>
-    </div>
-  );
+/** Links to Import and Add sit on the Dashboard's first-run card, so the tile names only the state. */
+function NoHoldings() {
+  return <p className="text-sm text-muted-foreground">No holdings yet.</p>;
 }
 
 /** D02: the portfolio value, unrealized gain and price age. Every figure is the API's, formatted. */
@@ -38,7 +22,7 @@ export function PortfolioValueTile({ onHasData }: TileProps) {
   const hasData = holdings.rows.length > 0;
   useEffect(() => onHasData(hasData), [onHasData, hasData]);
 
-  if (!hasData) return <FirstRun />;
+  if (!hasData) return <NoHoldings />;
   const { totals } = holdings;
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -58,7 +42,7 @@ export function PortfolioValueTile({ onHasData }: TileProps) {
       )}
       <DataAgeBadge
         asOf={holdings.prices_as_of}
-        dataAge={oldestPriceAge(holdings)}
+        dataAge={holdings.data_age_seconds}
         stale={anyHeldStale(refreshed, holdings)}
       />
       <Link to="/wallet" className={linkClass}>

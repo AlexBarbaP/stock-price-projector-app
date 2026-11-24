@@ -10,14 +10,8 @@ import { PageHeader } from "@/features/shell/PageHeader";
 import { HoldingsTable } from "./HoldingsTable";
 import { TransactionFormSheet, type TransactionFormValues } from "./TransactionFormSheet";
 import { TransactionsSection } from "./TransactionsSection";
-import type { TransactionSearch } from "./transactions";
+import type { SearchUpdater, TransactionSearch } from "./transactions";
 import { anyHeldStale, useRefreshQuotesOnOpen } from "./useRefreshQuotesOnOpen";
-
-/** The age the API gave the row whose price is the oldest one (`prices_as_of`). */
-function oldestPriceAge(holdings: HoldingsResponse): number | null {
-  const row = holdings.rows.find((r) => r.price_as_of === holdings.prices_as_of);
-  return row?.data_age_seconds ?? null;
-}
 
 function HoldingsSection({
   holdings,
@@ -35,7 +29,7 @@ function HoldingsSection({
         <DataAgeBadge
           live
           asOf={holdings.prices_as_of}
-          dataAge={oldestPriceAge(holdings)}
+          dataAge={holdings.data_age_seconds}
           stale={anyHeldStale(refreshed, holdings)}
         />
       </div>
@@ -82,7 +76,7 @@ export function WalletPage({
   onSearchChange = () => {},
 }: {
   search?: TransactionSearch;
-  onSearchChange?: (next: TransactionSearch) => void;
+  onSearchChange?: SearchUpdater;
 }) {
   const [form, setForm] = useState<FormTarget | null>(null);
   const holdings = useQuery(listHoldingsOptions());

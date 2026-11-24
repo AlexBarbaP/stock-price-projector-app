@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useState } from "react";
 import {
   editTransaction,
   previewTransaction,
@@ -11,14 +11,15 @@ import {
   type TransactionType,
   type ValidationProblem,
 } from "@/api/generated";
-import { listSymbolsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { problemMessages } from "@/lib/problem";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { refreshLedgerViews } from "./ledgerViews";
 import { oversellMessage } from "./refusals";
 import { TYPE_LABELS } from "./transactions";
+import { useAllSymbols } from "./useAllSymbols";
 
 type Refusal = NegativeHoldingProblem | ValidationProblem | ProblemDetails;
 
@@ -135,53 +136,31 @@ const PREVIEW_DELAY_MS = 300;
 /** The amount the server would store for a buy or sell, asked for as the values change.
  * Nothing is computed here; a refused preview shows no amount (the save shows the refusal). */
 function usePreviewAmount(draft: Draft, editingId: string | undefined): string | null {
-  const [amount, setAmount] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ key: string; amount: string | null }>({
+    key: "",
+    amount: null,
+  });
   const { type, trade_date, symbol_id, quantity, price, fees } = draft;
   const ready = (type === "buy" || type === "sell") && trade_date && symbol_id && quantity && price;
+  // The answer belongs to the values it was asked for: while they change it no longer shows.
+  const key = JSON.stringify([type, trade_date, symbol_id, quantity, price, fees, editingId]);
   useEffect(() => {
     if (!ready) return;
     let current = true;
     const timer = setTimeout(async () => {
       const body = toBody({ type, trade_date, symbol_id, quantity, price, fees, amount: "" });
-      const answer = await previewTransaction({
+      const reply = await previewTransaction({
         body,
         query: editingId ? { transaction_id: editingId } : undefined,
       }).catch(() => undefined);
-      if (current) setAmount(answer?.data?.amount ?? null);
+      if (current) setAnswer({ key, amount: reply?.data?.amount ?? null });
     }, PREVIEW_DELAY_MS);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [ready, type, trade_date, symbol_id, quantity, price, fees, editingId]);
-  return ready ? amount : null;
-}
-
-const FOCUSABLE = "input:not(:disabled), select:not(:disabled), button:not(:disabled)";
-
-/** Focus enters the sheet on open (the first enabled field) and goes back to the opener on close. */
-function useSheetFocus(sheet: React.RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    const opener = document.activeElement;
-    sheet.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
-  }, [sheet]);
-}
-
-/** Escape closes; Tab wraps at the ends so focus never leaves the sheet. */
-function sheetKeys(sheet: HTMLElement, event: React.KeyboardEvent, onClose: () => void) {
-  if (event.key === "Escape") return onClose();
-  if (event.key !== "Tab") return;
-  const items = Array.from(sheet.querySelectorAll<HTMLElement>(FOCUSABLE));
-  const [first, last] = [items[0], items[items.length - 1]];
-  if (!first || !last) return;
-  const edge = event.shiftKey ? first : last;
-  if (document.activeElement === edge || !sheet.contains(document.activeElement)) {
-    event.preventDefault();
-    (event.shiftKey ? last : first).focus();
-  }
+  }, [ready, key, type, trade_date, symbol_id, quantity, price, fees, editingId]);
+  return ready && answer.key === key ? answer.amount : null;
 }
 
 export function TransactionFormSheet({
@@ -195,16 +174,16 @@ export function TransactionFormSheet({
   mode: "add" | "edit";
   lockedType?: TransactionType;
   initialValues?: TransactionFormValues;
-  onSaved?: (saved: TransactionResponse) => void;
+  /** Called after every save; `saved` is undefined when `onSubmit` made the save. */
+  onSaved?: (saved: TransactionResponse | undefined) => void;
   /** Replaces the default `POST /transactions` / `PUT /transactions/{id}` call. */
   onSubmit?: (body: TransactionBody) => Promise<unknown> | unknown;
   onClose: () => void;
 }) {
   const titleId = useId();
-  const sheet = useRef<HTMLDivElement>(null);
-  useSheetFocus(sheet);
+  const { ref: sheet, onKeyDown } = useFocusTrap(onClose);
   const queryClient = useQueryClient();
-  const symbols = useQuery(listSymbolsOptions({ query: { limit: 100 } }));
+  const symbols = useAllSymbols();
   const [draft, setDraft] = useState<Draft>({
     type: lockedType ?? initialValues?.type ?? "buy",
     trade_date: initialValues?.trade_date ?? "",
@@ -242,7 +221,7 @@ export function TransactionFormSheet({
     },
     onSuccess: async (saved) => {
       await refreshLedgerViews(queryClient);
-      if (saved) onSaved?.(saved);
+      onSaved?.(saved);
       onClose();
     },
   });
@@ -257,7 +236,7 @@ export function TransactionFormSheet({
       aria-modal="true"
       aria-labelledby={titleId}
       className="fixed inset-0 z-50 flex justify-end bg-black/40"
-      onKeyDown={(e) => sheet.current && sheetKeys(sheet.current, e, onClose)}
+      onKeyDown={onKeyDown}
     >
       <form
         className="flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto border-l bg-card p-6 shadow-lg"
@@ -286,7 +265,7 @@ export function TransactionFormSheet({
           label={draft.type === "fee" ? "Symbol (optional)" : "Symbol"}
           disabled={mode === "edit"}
           placeholder={draft.type === "fee" ? "None" : "Choose a Symbol"}
-          options={(symbols.data?.items ?? []).map((s) => [s.id, s.name])}
+          options={symbols.map((s) => [s.id, s.name])}
           {...bind("symbol_id", "symbol_id")}
         />
         {trade && (

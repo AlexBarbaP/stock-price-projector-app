@@ -98,6 +98,8 @@ class HoldingsResponse(BaseModel):
     totals: HoldingsTotalsResponse
     prices_as_of: datetime | None
     """The oldest price as-of among the held Symbols."""
+    data_age_seconds: int | None
+    """The age of the price at `prices_as_of`, in seconds; null when no held Symbol has a price."""
     incomplete: bool
     """True when a held Symbol has no price yet, so the totals miss its value."""
 
@@ -120,6 +122,7 @@ async def list_holdings(
         rows=[HoldingResponse.of(r) for r in view.rows],
         totals=HoldingsTotalsResponse.of(view.totals),
         prices_as_of=view.prices_as_of,
+        data_age_seconds=None if view.data_age is None else int(view.data_age.total_seconds()),
         incomplete=view.incomplete,
     )
 

@@ -48,15 +48,30 @@ type Sent = { method: string; path: string; body: unknown };
 /** The preview requests of the last `stubApi`, kept apart from the saves in `sent`. */
 let previews: Sent[] = [];
 
+/** When set, the Symbols come in two pages instead of one. */
+let pagedSymbols = false;
+
 function stubApi(answer?: (sent: Sent) => Response) {
   const sent: Sent[] = [];
   previews = [];
+  pagedSymbols = false;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(String(input), init);
       const url = new URL(request.url);
       if (request.method === "GET" && url.pathname === "/api/v1/symbols") {
+        if (pagedSymbols) {
+          return url.searchParams.get("cursor") === "s2"
+            ? json({
+                items: [{ id: "sym-101", name: "Symbol number 101", ticker: "S101" }],
+                next_cursor: null,
+              })
+            : json({
+                items: [{ id: "sym-1", name: "Symbol one", ticker: "S1" }],
+                next_cursor: "s2",
+              });
+        }
         return json({
           items: [
             { id: "sym-1", name: "Example S&P 500 UCITS ETF (Acc)", ticker: "EXSP" },
@@ -155,6 +170,27 @@ describe("TransactionFormSheet, add", () => {
 
     fill("Quantity", "41");
     await waitFor(() => expect(screen.getByTestId("preview-amount")).toHaveTextContent("1.234,57"));
+  });
+
+  it("clears the shown amount as soon as an input changes, until the new preview arrives", async () => {
+    stubApi();
+    renderSheet();
+    await fillBuy();
+    await waitFor(() => expect(screen.getByTestId("preview-amount")).toHaveTextContent("3.200,00"));
+
+    fill("Quantity", "41");
+
+    expect(screen.queryByTestId("preview-amount")).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("preview-amount")).toHaveTextContent("1.234,57"));
+  });
+
+  it("offers every Symbol, past the first page", async () => {
+    stubApi();
+    pagedSymbols = true;
+    renderSheet();
+
+    expect(await screen.findByRole("option", { name: "Symbol number 101" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "Symbol one" })).toBeVisible();
   });
 
   it("does not ask for a preview until the trade is filled in", async () => {
@@ -267,7 +303,7 @@ describe("TransactionFormSheet, edit and prefill", () => {
       fees: "1.50",
     });
     expect(sent).toEqual([]);
-    expect(onSaved).not.toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalledTimes(1);
   });
 });
 

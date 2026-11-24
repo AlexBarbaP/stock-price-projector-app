@@ -25,6 +25,15 @@ class EditTransactionCommand:
     values: RecordTransactionCommand
 
 
+def refuse_changed_kind(before: Transaction, values: RecordTransactionCommand) -> None:
+    """An edit keeps the type and the Symbol; the preview of an edit repeats this refusal."""
+    if values.type is not before.type or values.symbol_id != before.symbol_id:
+        raise InvalidTransactionError(
+            "An edit cannot change the type or the Symbol; delete the transaction and add "
+            "a new one instead."
+        )
+
+
 class EditTransaction:
     def __init__(
         self, ledgers: LedgerRepository, publisher: EventPublisher, clock: Clock, ids: IdGenerator
@@ -48,11 +57,7 @@ class EditTransaction:
         if before is None:  # deleted between the lookup and the load
             raise UnknownTransactionError(command.transaction_id)
         values = command.values
-        if values.type is not before.type or values.symbol_id != before.symbol_id:
-            raise InvalidTransactionError(
-                "An edit cannot change the type or the Symbol; delete the transaction and add "
-                "a new one instead."
-            )
+        refuse_changed_kind(before, values)
         after = build_transaction(
             command.transaction_id,
             replace(values, source=before.source, external_reference=before.external_reference),

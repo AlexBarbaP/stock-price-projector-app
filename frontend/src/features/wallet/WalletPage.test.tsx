@@ -40,6 +40,7 @@ type Holdings = {
   rows: unknown[];
   totals: typeof totals;
   prices_as_of: string | null;
+  data_age_seconds: number | null;
   incomplete: boolean;
 };
 
@@ -57,10 +58,11 @@ const filled: Holdings = {
   ],
   totals,
   prices_as_of: "2026-11-24T10:00:00Z",
+  data_age_seconds: 10_800,
   incomplete: false,
 };
 
-function stubApi(holdings: Holdings | Response, refreshed: unknown[] = []) {
+function stubApi(holdings: Holdings | Response, refreshed: unknown[] | Response = []) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -72,7 +74,8 @@ function stubApi(holdings: Holdings | Response, refreshed: unknown[] = []) {
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
-      if (key === "POST /api/v1/symbols/quotes/refresh") return json(refreshed);
+      if (key === "POST /api/v1/symbols/quotes/refresh")
+        return refreshed instanceof Response ? refreshed : json(refreshed);
       if (key === "GET /api/v1/symbols") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/transactions") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/holdings") {
@@ -105,7 +108,7 @@ describe("Wallet page: holdings", () => {
     expect(within(first).getByText("€ 3.932,40")).toBeVisible();
     expect(within(first).getByText("€ +732,40")).toBeVisible();
     expect(within(first).getByText("+22,89%")).toBeVisible();
-    expect(within(first).getByText("€ 150,25")).toBeVisible();
+    expect(within(first).getByText("€ +150,25")).toBeVisible();
     expect(within(first).getByText("€ 12,50")).toBeVisible();
     expect(within(first).getByText("€ 4,00")).toBeVisible();
 
@@ -147,12 +150,40 @@ describe("Wallet page: holdings", () => {
     renderWallet();
 
     expect(await screen.findByText(/Prices as of 24 nov 2026/)).toBeVisible();
-    expect(screen.getByText("2 h old")).toBeVisible();
+    // The age is the API's `data_age_seconds` of the response, not derived from a row.
+    expect(screen.getByText("3 h old")).toBeVisible();
+  });
+
+  it("falls back to not stale, and keeps the age, when the quote refresh fails", async () => {
+    stubApi(filled, json({ type: "about:blank", title: "x", status: 502 }, 502));
+    renderWallet();
+
+    expect(await screen.findByText(/Prices as of/)).toBeVisible();
+    expect(screen.getByText("3 h old")).toBeVisible();
+    expect(screen.queryByText("Stale")).toBeNull();
+  });
+
+  it("signs the realized gain like the unrealized gain", async () => {
+    stubApi({
+      ...filled,
+      rows: [holding({ realized_gain: "-20.50" })],
+      totals: { ...totals, realized_gain: "0.00" },
+    });
+    renderWallet();
+
+    const row = (await screen.findByText("Example S&P 500 UCITS ETF (Acc)")).closest(
+      "tr",
+    ) as HTMLElement;
+    expect(within(row).getByText("€ \u221220,50")).toBeVisible();
+    const total = screen.getByRole("row", { name: /^Total/ });
+    expect(within(total).getAllByText("€ 0,00").length).toBeGreaterThan(0);
   });
 
   it("notes an incomplete total and shows a dash for a missing price", async () => {
     stubApi({
       ...filled,
+      prices_as_of: null,
+      data_age_seconds: null,
       incomplete: true,
       rows: [
         holding({
@@ -185,6 +216,7 @@ describe("Wallet page: holdings", () => {
       rows: [],
       totals: { ...totals, cost_basis: "0.00" },
       prices_as_of: null,
+      data_age_seconds: null,
       incomplete: false,
     });
     renderWallet();

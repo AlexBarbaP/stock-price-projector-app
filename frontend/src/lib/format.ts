@@ -9,8 +9,11 @@ const euro = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 4,
 });
 
+/** D00: a negative number shows the true minus sign (U+2212), not the ASCII hyphen. */
+const minus = (text: string) => text.replace(/-/g, "\u2212");
+
 /** Display only: the API sends the price as a decimal string in euro ("€ 1.234,56"). */
-export const formatPrice = (price: string) => euro.format(Number(price));
+export const formatPrice = (price: string) => minus(euro.format(Number(price)));
 
 const money = (currency: string) =>
   new Intl.NumberFormat(LOCALE, {
@@ -22,7 +25,7 @@ const money = (currency: string) =>
 
 /** Display only: a money amount (decimal string) with 2 dp, "€ 1.234,56" (ADR 0004). */
 export const formatMoney = (amount: string, currency = "EUR") =>
-  money(currency).format(Number(amount));
+  minus(money(currency).format(Number(amount)));
 
 const signedMoney = (currency: string) =>
   new Intl.NumberFormat(LOCALE, {
@@ -35,7 +38,7 @@ const signedMoney = (currency: string) =>
 
 /** Display only: a gain or loss with its sign, "€ +900,00" (D00: never colour alone). */
 export const formatSignedMoney = (amount: string, currency = "EUR") =>
-  signedMoney(currency).format(Number(amount));
+  minus(signedMoney(currency).format(Number(amount)));
 
 const shares = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 0,
@@ -51,7 +54,7 @@ const percent = new Intl.NumberFormat(LOCALE, {
 });
 
 /** Display only: a percentage the API already worked out ("22.89" becomes "22,89%"). */
-export const formatPercent = (value: string) => `${percent.format(Number(value))}%`;
+export const formatPercent = (value: string) => `${minus(percent.format(Number(value)))}%`;
 
 const signedPercent = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 2,
@@ -60,7 +63,8 @@ const signedPercent = new Intl.NumberFormat(LOCALE, {
 });
 
 /** Display only: a percentage with its sign ("17.31" becomes "+17,31%"). */
-export const formatSignedPercent = (value: string) => `${signedPercent.format(Number(value))}%`;
+export const formatSignedPercent = (value: string) =>
+  `${minus(signedPercent.format(Number(value)))}%`;
 
 const date = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",

@@ -48,7 +48,7 @@ function Row({ row }: { row: HoldingResponse }) {
       <td className={num}>{money(row.current_value)}</td>
       <td className={num}>{gain(row.unrealized_gain)}</td>
       <td className={num}>{pct(row.unrealized_gain_pct)}</td>
-      <td className={num}>{money(row.realized_gain)}</td>
+      <td className={num}>{gain(row.realized_gain)}</td>
       <td className={num}>{money(row.dividends)}</td>
       <td className={`${num} pr-0`}>{money(row.fees_paid)}</td>
     </tr>
@@ -95,7 +95,7 @@ export function HoldingsTable({
           <td className={num}>{money(totals.current_value)}</td>
           <td className={num}>{gain(totals.unrealized_gain)}</td>
           <td className={num}>{pct(totals.unrealized_gain_pct)}</td>
-          <td className={num}>{money(totals.realized_gain)}</td>
+          <td className={num}>{gain(totals.realized_gain)}</td>
           <td className={num}>{money(totals.dividends)}</td>
           <td className={`${num} pr-0`}>{money(totals.fees_paid)}</td>
         </tr>

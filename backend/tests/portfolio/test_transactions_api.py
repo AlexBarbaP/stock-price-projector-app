@@ -342,3 +342,29 @@ async def test_a_preview_while_editing_ignores_the_transaction_being_replaced(cl
 
     assert r.status_code == 200
     assert r.json() == {"amount": "50.00"}
+
+
+async def test_a_preview_of_an_edit_refuses_a_changed_type_like_the_edit(client: AsyncClient):
+    await client.post(URL, json=BUY)
+    buy = (await client.post(URL, json=BUY)).json()
+    sell = BUY | {"type": "sell"}
+
+    r = await client.post(PREVIEW_URL, params={"transaction_id": buy["id"]}, json=sell)
+    edit = await client.put(f"{URL}/{buy['id']}", json=sell)
+
+    assert r.status_code == edit.status_code == 422
+    assert r.json()["detail"] == edit.json()["detail"]
+
+
+async def test_a_preview_of_an_edit_refuses_a_changed_symbol_like_the_edit(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    await add_tracked_symbol(portfolio_engine, OTHER_SYMBOL)
+    buy = (await client.post(URL, json=BUY)).json()
+    moved = BUY | {"symbol_id": str(OTHER_SYMBOL.value)}
+
+    r = await client.post(PREVIEW_URL, params={"transaction_id": buy["id"]}, json=moved)
+    edit = await client.put(f"{URL}/{buy['id']}", json=moved)
+
+    assert r.status_code == edit.status_code == 422
+    assert r.json()["detail"] == edit.json()["detail"]

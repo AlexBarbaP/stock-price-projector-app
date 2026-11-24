@@ -57,7 +57,7 @@ const walletRoute = createRoute({
     const search = walletRoute.useSearch();
     const navigate = walletRoute.useNavigate();
     return (
-      <WalletPage search={search} onSearchChange={(next) => void navigate({ search: next })} />
+      <WalletPage search={search} onSearchChange={(update) => void navigate({ search: update })} />
     );
   },
 });

@@ -4,6 +4,7 @@ import type { DeleteTransactionError, TransactionListItem } from "@/api/generate
 import { deleteTransactionMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatMoney } from "@/lib/format";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import { oversellMessage } from "./refusals";
 import { refreshLedgerViews } from "./ledgerViews";
 import { TYPE_LABELS } from "./transactions";
@@ -28,6 +29,7 @@ export function DeleteTransactionDialog({
 }) {
   const queryClient = useQueryClient();
   const titleId = useId();
+  const { ref, onKeyDown } = useFocusTrap(onClose);
   const [message, setMessage] = useState<string | null>(null);
   const remove = useMutation({
     ...deleteTransactionMutation(),
@@ -40,11 +42,12 @@ export function DeleteTransactionDialog({
   const what = TYPE_LABELS[transaction.type].toLowerCase();
   return (
     <div
+      ref={ref}
       role="alertdialog"
       aria-modal="true"
       aria-labelledby={titleId}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      onKeyDown={onKeyDown}
     >
       <div className="w-full max-w-md rounded-lg border bg-card p-6 shadow-lg">
         <h2 id={titleId} className="text-lg font-semibold">
@@ -62,7 +65,7 @@ export function DeleteTransactionDialog({
           </p>
         )}
         <div className="mt-5 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose} autoFocus>
+          <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button

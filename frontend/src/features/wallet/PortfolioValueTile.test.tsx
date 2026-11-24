@@ -41,6 +41,7 @@ const filled = {
   rows: [row],
   totals,
   prices_as_of: "2026-11-24T10:00:00Z",
+  data_age_seconds: 7200,
   incomplete: false,
 };
 
@@ -56,6 +57,7 @@ const empty = {
     fees_paid: "0.00",
   },
   prices_as_of: null,
+  data_age_seconds: null,
   incomplete: false,
 };
 
@@ -139,18 +141,23 @@ describe("PortfolioValueTile", () => {
     expect(await screen.findByLabelText("Loading Portfolio value")).toBeVisible();
   });
 
-  it("shows the first-run entry points when there are no holdings", async () => {
+  it("shows the Import and Add links once on a first run, and the tile only says no holdings", async () => {
     stubApi(empty);
     renderDashboard();
 
-    const importLink = await screen.findByRole("link", { name: "Import from DEGIRO or IBKR" });
-    expect(importLink).toHaveAttribute("href", "/import");
+    expect(await screen.findByText("No holdings yet.")).toBeVisible();
     const main = within(screen.getByRole("main"));
-    expect(main.getAllByRole("link", { name: "Add a transaction" })[0]).toHaveAttribute(
-      "href",
-      "/wallet",
-    );
+    expect(await main.findAllByRole("link", { name: /^Import/ })).toHaveLength(1);
+    expect(main.getAllByRole("link", { name: "Add a transaction" })).toHaveLength(1);
     expect(screen.queryByText("€ 0,00")).toBeNull();
+  });
+
+  it("says no holdings yet for a wallet with only fees", async () => {
+    stubApi({ ...empty, totals: { ...empty.totals, fees_paid: "3.00" } });
+    renderDashboard();
+
+    expect(await screen.findByText("No holdings yet.")).toBeVisible();
+    expect(screen.queryByText("No transactions yet.")).toBeNull();
   });
 
   it("flags a total that leaves out Symbols without a price", async () => {
@@ -164,7 +171,7 @@ describe("PortfolioValueTile", () => {
   it("shows an old price age and no percentage when the API has none", async () => {
     stubApi({
       ...filled,
-      rows: [{ ...row, data_age_seconds: 172_800 }],
+      data_age_seconds: 172_800,
       totals: { ...totals, unrealized_gain_pct: null },
     });
     renderDashboard();

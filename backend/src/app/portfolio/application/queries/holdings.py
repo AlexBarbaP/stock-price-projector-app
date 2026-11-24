@@ -95,13 +95,22 @@ class _Valuer:
             {s: LatestPrice(p.price, p.as_of) for s, p in prices.items()},
             account.fees_paid(),
         )
+        holding_rows = sorted(
+            (_row(v, summaries.get(v.symbol_id), prices.get(v.symbol_id)) for v in valued.rows),
+            key=_order,
+        )
         return HoldingsView(
-            rows=sorted(
-                (_row(v, summaries.get(v.symbol_id), prices.get(v.symbol_id)) for v in valued.rows),
-                key=_order,
-            ),
+            rows=holding_rows,
             totals=valued.totals,
             prices_as_of=valued.prices_as_of,
+            data_age=next(
+                (
+                    r.data_age
+                    for r in holding_rows
+                    if r.data_age is not None and r.price_as_of == valued.prices_as_of
+                ),
+                None,
+            ),
             incomplete=valued.incomplete,
         )
 

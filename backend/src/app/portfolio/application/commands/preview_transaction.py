@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+from app.portfolio.application.commands.edit_transaction import refuse_changed_kind
 from app.portfolio.application.commands.record_transaction import (
     RecordTransactionCommand,
     build_transaction,
@@ -30,13 +31,20 @@ class PreviewTransaction:
             tracked = await self._catalog.summaries([command.symbol_id])
             if command.symbol_id not in tracked:
                 raise SymbolNotTrackedError
-        ledger = await self._ledgers.get(command.symbol_id)
         if replaces is None:
+            ledger = await self._ledgers.get(command.symbol_id)
             tx = build_transaction(self._ids.new_id(), command)
             ledger.record(tx)
             return tx
-        tx = build_transaction(replaces, command)
-        if not any(t.transaction_id == replaces for t in ledger.transactions):
+        # Found by the Transaction, not by the new Symbol, so a changed Symbol is refused as the
+        # edit refuses it.
+        ledger = await self._ledgers.find_by_transaction(replaces)
+        before = None
+        if ledger is not None:
+            before = next((t for t in ledger.transactions if t.transaction_id == replaces), None)
+        if ledger is None or before is None:
             raise UnknownTransactionError(replaces)
+        refuse_changed_kind(before, command)
+        tx = build_transaction(replaces, command)
         ledger.replace(replaces, tx)
         return tx

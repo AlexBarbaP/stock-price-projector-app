@@ -142,6 +142,7 @@ async def test_the_worked_example_row_and_totals(
             "fees_paid": "5.00",
         },
         "prices_as_of": "2026-11-20T16:30:00Z",
+        "data_age_seconds": 720,
         "incomplete": False,
     }
 
@@ -174,6 +175,7 @@ async def test_two_symbols_an_account_fee_and_a_data_age_per_row(
         "fees_paid": "9.50",
     }
     assert body["prices_as_of"] == "2026-11-20T09:00:00Z"
+    assert body["data_age_seconds"] == 7 * 3600 + 42 * 60
     assert body["incomplete"] is False
 
 
@@ -193,6 +195,7 @@ async def test_a_symbol_without_a_price_is_shown_without_value_and_marks_incompl
     assert row["data_age_seconds"] is None
     assert body["incomplete"] is True
     assert body["prices_as_of"] is None
+    assert body["data_age_seconds"] is None
 
 
 async def test_a_closed_position_stays_listed_with_its_realized_gain(client: AsyncClient):

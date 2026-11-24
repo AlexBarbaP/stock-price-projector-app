@@ -76,5 +76,7 @@ class HoldingsView:
     totals: HoldingsTotals
     prices_as_of: datetime | None
     """The oldest price as-of among the held Symbols."""
+    data_age: timedelta | None
+    """The data age of the price at `prices_as_of`; `None` when no held Symbol has a price."""
     incomplete: bool
     """True when a held Symbol has no price yet, so the totals miss its value."""

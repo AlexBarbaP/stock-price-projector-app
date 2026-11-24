@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
-import { listSymbolsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useAllSymbols } from "./useAllSymbols";
 import { SOURCE_LABELS, TYPE_LABELS, type TransactionSearch } from "./transactions";
 
 const selectClass =
@@ -46,8 +45,7 @@ export function TransactionFilters({
   onChange: (patch: TransactionSearch) => void;
   onClear: () => void;
 }) {
-  const symbols = useQuery(listSymbolsOptions({ query: { limit: 100 } }));
-  const options: [string, string][] = (symbols.data?.items ?? []).map((s) => [s.id, s.name]);
+  const options: [string, string][] = useAllSymbols().map((s) => [s.id, s.name]);
   const filtered = Boolean(
     search.symbol || search.type || search.source || search.from || search.to,
   );

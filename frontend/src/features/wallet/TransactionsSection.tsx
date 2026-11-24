@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DeleteTransactionDialog } from "./DeleteTransactionDialog";
 import { TransactionFilters } from "./TransactionFilters";
 import { TransactionsTable } from "./TransactionsTable";
-import type { TransactionSearch } from "./transactions";
+import type { SearchUpdater, TransactionSearch } from "./transactions";
 
 const PAGE_SIZE = 25;
 
@@ -21,39 +21,45 @@ export function TransactionsSection({
   onEdit,
 }: {
   search: TransactionSearch;
-  onSearchChange: (next: TransactionSearch) => void;
+  onSearchChange: SearchUpdater;
   onEdit?: (tx: TransactionListItem) => void;
 }) {
-  // The cursors of the pages before this one; the API pages forward only.
-  const [previous, setPrevious] = useState<(string | undefined)[]>([]);
   const [deleting, setDeleting] = useState<TransactionListItem | null>(null);
-  const { cursor, ...filters } = search;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- `prev` is not a filter
+  const { cursor, prev: _prev, ...filters } = search;
   const list = useQuery({
     ...listTransactionsOptions({ query: { ...filters, cursor, limit: PAGE_SIZE } }),
     placeholderData: keepPreviousData,
   });
   const isFiltered = Object.values(filters).some(Boolean);
 
-  const changeFilters = (patch: TransactionSearch) => {
-    setPrevious([]);
-    onSearchChange({ ...filters, ...patch, cursor: undefined });
-  };
+  const changeFilters = (patch: TransactionSearch) =>
+    onSearchChange((current) => ({ ...current, ...patch, cursor: undefined, prev: undefined }));
   const next = list.data?.next_cursor ?? undefined;
+  // The stack of earlier cursors rides in the URL ("" is the first page), so a reload keeps it.
   const goNext = () => {
     if (!next) return;
-    setPrevious((stack) => [...stack, cursor]);
-    onSearchChange({ ...filters, cursor: next });
+    onSearchChange((current) => ({
+      ...current,
+      cursor: next,
+      prev: [...(current.prev ?? []), current.cursor ?? ""],
+    }));
   };
-  const goPrevious = () => {
-    onSearchChange({ ...filters, cursor: previous[previous.length - 1] });
-    setPrevious((stack) => stack.slice(0, -1));
-  };
+  const goPrevious = () =>
+    onSearchChange((current) => {
+      const stack = current.prev ?? [];
+      const back = stack[stack.length - 1];
+      return {
+        ...current,
+        cursor: back || undefined,
+        prev: stack.length > 1 ? stack.slice(0, -1) : undefined,
+      };
+    });
 
   // Deleting the last row of a later page leaves it empty: step back instead of a dead end.
   const emptyLaterPage =
     list.isSuccess && !list.isPlaceholderData && list.data.items.length === 0 && !!cursor;
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacts to server data arriving
     if (emptyLaterPage) goPrevious();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [emptyLaterPage]);

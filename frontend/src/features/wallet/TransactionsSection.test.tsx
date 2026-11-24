@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -42,6 +42,7 @@ type Page = { items: unknown[]; next_cursor: string | null };
 
 type Api = {
   pages?: (url: URL) => Page;
+  symbolPages?: (url: URL) => Page;
   onDelete?: (id: string) => Response;
 };
 
@@ -63,6 +64,7 @@ function stubApi(api: Api) {
       if (key === "POST /api/v1/symbols/quotes/refresh") return json([]);
       if (key === "GET /api/v1/holdings") return json(holdings);
       if (key === "GET /api/v1/symbols") {
+        if (api.symbolPages) return json(api.symbolPages(url));
         return json({
           items: [
             { id: "sym-1", name: "Example S&P 500 UCITS ETF (Acc)", ticker: "EXSP" },
@@ -230,6 +232,62 @@ describe("Transactions table", () => {
     expect(within(screen.getByRole("table")).queryByText("Second page ETF")).toBeNull();
   });
 
+  it("keeps the previous-page stack in the URL, so Previous works after a reload", async () => {
+    stubApi({
+      pages: (url) =>
+        url.searchParams.get("cursor") === "c2"
+          ? { items: [tx({ id: "tx-9", symbol_name: "Second page ETF" })], next_cursor: null }
+          : { items: [tx({})], next_cursor: "c2" },
+    });
+    const first = renderWallet();
+    await inTable();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Second page ETF")).toBeVisible();
+    const href = first.state.location.href;
+    cleanup();
+
+    renderWallet(href);
+    expect(await screen.findByText("Second page ETF")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    await waitFor(() => expect(within(screen.getByRole("table")).getByText(NAME)).toBeVisible());
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+  });
+
+  it("drops the page and the previous-page stack when a filter changes", async () => {
+    stubApi({
+      pages: (url) =>
+        url.searchParams.get("cursor") === "c2"
+          ? { items: [tx({ id: "tx-9", symbol_name: "Second page ETF" })], next_cursor: null }
+          : { items: [tx({})], next_cursor: "c2" },
+    });
+    const router = renderWallet();
+    await inTable();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText("Second page ETF");
+
+    fireEvent.change(screen.getByLabelText("Type"), { target: { value: "buy" } });
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ type: "buy" }));
+  });
+
+  it("lists every Symbol in the filter, past the first page of 100", async () => {
+    stubApi({
+      symbolPages: (url) =>
+        url.searchParams.get("cursor") === "s2"
+          ? {
+              items: [{ id: "sym-101", name: "Symbol number 101", ticker: "S101" }],
+              next_cursor: null,
+            }
+          : { items: [{ id: "sym-1", name: "Symbol one", ticker: "S1" }], next_cursor: "s2" },
+    });
+    renderWallet();
+
+    const filter = await screen.findByRole("group", { name: "Filter transactions" });
+    expect(await within(filter).findByRole("option", { name: "Symbol number 101" })).toBeVisible();
+    expect(within(filter).getByRole("option", { name: "Symbol one" })).toBeVisible();
+  });
+
   it("says so when the filters match nothing, and offers to clear them", async () => {
     stubApi({ pages: () => ({ items: [], next_cursor: null }) });
     renderWallet("/wallet?type=fee");
@@ -259,6 +317,28 @@ describe("Transactions table", () => {
 });
 
 describe("Deleting a Transaction", () => {
+  it("keeps focus inside the delete dialog and gives it back to the opener", async () => {
+    stubApi({});
+    renderWallet();
+    const opener = await screen.findByRole("button", { name: /^Delete/ });
+    opener.focus();
+    fireEvent.click(opener);
+
+    const dialog = await screen.findByRole("alertdialog");
+    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+    const confirm = within(dialog).getByRole("button", { name: "Delete" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    confirm.focus();
+    fireEvent.keyDown(confirm, { key: "Tab" });
+    expect(cancel).toHaveFocus();
+    fireEvent.keyDown(cancel, { key: "Tab", shiftKey: true });
+    expect(confirm).toHaveFocus();
+
+    fireEvent.keyDown(confirm, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(opener).toHaveFocus();
+  });
+
   it("asks first, then deletes and refreshes the list and the holdings", async () => {
     const { calls } = stubApi({});
     renderWallet();

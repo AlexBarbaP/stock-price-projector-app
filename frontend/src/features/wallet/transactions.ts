@@ -8,7 +8,12 @@ export type TransactionSearch = {
   from?: string;
   to?: string;
   cursor?: string;
+  /** The cursors of the pages before this one, nearest last; "" is the first page. */
+  prev?: string[];
 };
+
+/** How the Wallet changes its search: from the current value, so no change is lost. */
+export type SearchUpdater = (update: (current: TransactionSearch) => TransactionSearch) => void;
 
 export const TYPE_LABELS: Record<TransactionType, string> = {
   buy: "Buy",
@@ -36,5 +41,9 @@ export function validateTransactionSearch(search: Record<string, unknown>): Tran
     from: text(search.from),
     to: text(search.to),
     cursor: text(search.cursor),
+    prev:
+      Array.isArray(search.prev) && search.prev.every((c) => typeof c === "string")
+        ? (search.prev as string[])
+        : undefined,
   };
 }

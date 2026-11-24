@@ -1,4 +1,12 @@
-import { formatDate, formatMoney, formatPercent, formatShares } from "./format";
+import {
+  formatDate,
+  formatMoney,
+  formatPercent,
+  formatPrice,
+  formatShares,
+  formatSignedMoney,
+  formatSignedPercent,
+} from "./format";
 
 // Intl uses a no-break space between the symbol and the amount; compare with plain spaces.
 const plain = (text: string) => text.replace(/\u00a0/g, " ");
@@ -14,6 +22,22 @@ describe("formatMoney", () => {
 
   it("uses the given currency", () => {
     expect(plain(formatMoney("10", "USD"))).toBe("US$ 10,00");
+  });
+});
+
+describe("true minus sign (D00)", () => {
+  it("writes a negative amount with the minus sign, not a hyphen", () => {
+    expect(plain(formatMoney("-1234.5"))).toBe("€ \u22121.234,50");
+    expect(plain(formatPrice("-0.5"))).toBe("€ \u22120,50");
+  });
+
+  it("signs gains: plus, minus, and nothing at zero", () => {
+    expect(plain(formatSignedMoney("900"))).toBe("€ +900,00");
+    expect(plain(formatSignedMoney("-12.5"))).toBe("€ \u221212,50");
+    expect(plain(formatSignedMoney("0"))).toBe("€ 0,00");
+    expect(formatSignedPercent("17.31")).toBe("+17,31%");
+    expect(formatSignedPercent("-2.5")).toBe("\u22122,50%");
+    expect(formatSignedPercent("0")).toBe("0,00%");
   });
 });
 
@@ -38,6 +62,6 @@ describe("formatShares", () => {
 describe("formatPercent", () => {
   it("shows the API percentage with two decimals and a percent sign", () => {
     expect(formatPercent("22.89")).toBe("22,89%");
-    expect(formatPercent("-3.5")).toBe("-3,50%");
+    expect(formatPercent("-3.5")).toBe("\u22123,50%");
   });
 });

@@ -274,6 +274,10 @@ export type HoldingResponse = {
  */
 export type HoldingsResponse = {
     /**
+     * Data Age Seconds
+     */
+    data_age_seconds: number | null;
+    /**
      * Incomplete
      */
     incomplete: boolean;

@@ -497,6 +497,17 @@
       },
       "HoldingsResponse": {
         "properties": {
+          "data_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Age Seconds"
+          },
           "incomplete": {
             "title": "Incomplete",
             "type": "boolean"
@@ -528,6 +539,7 @@
           "rows",
           "totals",
           "prices_as_of",
+          "data_age_seconds",
           "incomplete"
         ],
         "title": "HoldingsResponse",
