@@ -1,9 +1,11 @@
 """The Symbols endpoints on real Postgres with a fake provider (HTTP seam)."""
 
+from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.marketdata.adapters.inbound.http import get_market_data_provider
 from app.marketdata.application.errors import ProviderUnavailableError
 from app.platform.pagination import MAX_PAGE_SIZE
 from tests.marketdata.fakes import (
@@ -11,6 +13,7 @@ from tests.marketdata.fakes import (
     OTHER_FAKE_ISIN,
     USD_FAKE_ISIN,
     FakeMarketDataProvider,
+    listing,
 )
 
 PROBLEM = "application/problem+json"
@@ -202,18 +205,32 @@ async def test_search_returns_the_listing_shape_with_the_eur_rule(symbols_client
 
 
 async def test_search_marks_added_listings_with_one_lookup_for_any_result_count(
-    symbols_client: AsyncClient,
+    symbols_client: AsyncClient, migrated_app: FastAPI
 ):
-    added = (await symbols_client.post("/api/v1/symbols", json=FAKE_DE)).json()
+    # Six matches: a lookup per result would repeat one query shape more than the detector allows.
+    exchanges = ("XETR", "XPAR", "XAMS", "XMIL", "XBRU", "XMAD")
+    wide = [
+        listing(exchange=ex, ticker=f"WIDE{n}.X", name="Wide Fund")
+        for n, ex in enumerate(exchanges)
+    ]
+    migrated_app.dependency_overrides[get_market_data_provider] = lambda: FakeMarketDataProvider(
+        *wide
+    )
+    added_ids: dict[str, str] = {}
+    for item in wide[:2]:
+        body = {"isin": FAKE_ISIN, "exchange": item.exchange, "ticker": item.ticker}
+        added_ids[item.ticker] = (await symbols_client.post("/api/v1/symbols", json=body)).json()[
+            "id"
+        ]
 
-    r = await symbols_client.get("/api/v1/symbols/search", params={"q": "fake world"})
+    r = await symbols_client.get("/api/v1/symbols/search", params={"q": "wide"})
 
-    by_exchange = {item["exchange"]: item for item in r.json()}
-    assert set(by_exchange) == {"XETR", "XPAR"}
-    assert by_exchange["XETR"]["symbol_id"] == added["id"]
-    assert by_exchange["XETR"]["can_add"] is False
-    assert by_exchange["XPAR"]["symbol_id"] is None
-    assert by_exchange["XPAR"]["can_add"] is True
+    assert r.status_code == 200
+    by_ticker = {item["ticker"]: item for item in r.json()}
+    assert len(by_ticker) == 6
+    for ticker, item in by_ticker.items():
+        assert item["symbol_id"] == added_ids.get(ticker)
+        assert item["can_add"] is (ticker not in added_ids)
 
 
 async def test_a_provider_failure_on_search_is_a_503_problem(
