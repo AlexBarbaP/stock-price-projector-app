@@ -370,3 +370,17 @@ async def test_a_preview_of_an_edit_refuses_a_changed_symbol_like_the_edit(
 
     assert r.status_code == edit.status_code == 422
     assert r.json()["detail"] == edit.json()["detail"]
+
+
+async def test_a_preview_of_an_edit_to_an_untracked_symbol_is_the_edits_refusal(
+    client: AsyncClient,
+):
+    buy = (await client.post(URL, json=BUY)).json()
+    moved = BUY | {"symbol_id": str(OTHER_SYMBOL.value)}
+
+    r = await client.post(PREVIEW_URL, params={"transaction_id": buy["id"]}, json=moved)
+    edit = await client.put(f"{URL}/{buy['id']}", json=moved)
+
+    assert r.status_code == edit.status_code == 422
+    # Same problem body; only `instance` (the request path) differs.
+    assert r.json() | {"instance": ""} == edit.json() | {"instance": ""}

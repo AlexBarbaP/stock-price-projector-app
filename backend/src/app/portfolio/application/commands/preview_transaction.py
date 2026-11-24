@@ -27,7 +27,9 @@ class PreviewTransaction:
         """Same checks and the same `build_transaction` as record (or, with `replaces`, as the
         edit of that Transaction), so the amount cannot differ. Raises what they raise, except
         `ConcurrentChangeError`; nothing is saved or published."""
-        if command.symbol_id is not None:
+        # An edit does not check the catalog (a changed Symbol is refused first), so neither does
+        # its preview.
+        if replaces is None and command.symbol_id is not None:
             tracked = await self._catalog.summaries([command.symbol_id])
             if command.symbol_id not in tracked:
                 raise SymbolNotTrackedError
