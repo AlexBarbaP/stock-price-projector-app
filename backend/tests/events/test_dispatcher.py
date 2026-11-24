@@ -772,9 +772,12 @@ async def test_a_failing_event_in_a_batch_is_retried_and_dead_lettered_alone(
     assert len(await _effects(engine)) == 11
 
 
-async def test_a_batch_whose_events_all_fail_stays_within_the_query_budget(
+async def test_a_batch_whose_events_all_fail_runs_no_repeated_dispatcher_statements(
     engine: AsyncEngine, clock: FixedClock
 ):
+    """Only proves the dispatcher's own statements do not repeat during the per-event fallback
+    (the failing handler here runs no queries of its own)."""
+
     async def broken(events: Sequence[ThingRecorded], ctx: HandlerContext) -> None:
         raise FlakyError("batch handler broke")
 
@@ -787,3 +790,56 @@ async def test_a_batch_whose_events_all_fail_stays_within_the_query_budget(
         report = await dispatcher.run_once()
 
     assert report == DispatchReport(retried=12)
+
+
+async def _corrupt_payloads(engine: AsyncEngine, *numbers: int) -> None:
+    outbox = tables_for(PUBLISHER).outbox
+    async with AsyncSession(engine) as session, session.begin():
+        await session.execute(
+            update(outbox)
+            .where(outbox.c.event_id.in_([UUID(int=n) for n in numbers]))
+            .values(payload={"thing_id": "not-a-uuid"})
+        )
+
+
+async def test_a_batch_with_one_unloadable_payload_delivers_the_rest_in_one_call(
+    engine: AsyncEngine, clock: FixedClock
+):
+    calls: list[list[UUID]] = []
+    await _publish(engine, *(_event(n) for n in range(1, 5)))
+    await _corrupt_payloads(engine, 2)
+    dispatcher = _dispatcher(engine, clock, _batch_recording("sub.batch", calls))
+
+    report = await dispatcher.run_once()
+
+    assert report == DispatchReport(delivered=3, retried=1)
+    assert calls == [[UUID(int=1), UUID(int=3), UUID(int=4)]]
+
+
+async def test_a_batch_of_two_with_one_unloadable_payload_handles_the_other_once(
+    engine: AsyncEngine, clock: FixedClock
+):
+    calls: list[list[UUID]] = []
+    await _publish(engine, _event(1), _event(2))
+    await _corrupt_payloads(engine, 2)
+    dispatcher = _dispatcher(engine, clock, _batch_recording("sub.batch", calls))
+
+    report = await dispatcher.run_once()
+
+    assert report == DispatchReport(delivered=1, retried=1)
+    assert calls == [[UUID(int=1)]]
+    assert await _effects(engine) == [(UUID(int=1), "sub.batch")]
+
+
+async def test_a_batch_whose_payloads_all_fail_to_load_never_calls_the_handler(
+    engine: AsyncEngine, clock: FixedClock
+):
+    calls: list[list[UUID]] = []
+    await _publish(engine, _event(1), _event(2), _event(3))
+    await _corrupt_payloads(engine, 1, 2, 3)
+    dispatcher = _dispatcher(engine, clock, _batch_recording("sub.batch", calls))
+
+    report = await dispatcher.run_once()
+
+    assert report == DispatchReport(retried=3)
+    assert calls == []

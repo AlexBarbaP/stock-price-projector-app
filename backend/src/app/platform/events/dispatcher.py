@@ -355,6 +355,9 @@ class Dispatcher:
                 loaded.append((due, self._registry.load(due.event_type, due.payload)))
             except Exception as e:
                 outcomes.append(self._failed(due, "load", e))
+        if len(loaded) < 2:
+            # Nothing to batch: no handler call at all, or the one event through the per-event path.
+            return outcomes + [await self._handle(session, due, event) for due, event in loaded]
         try:
             async with session.begin_nested():
                 await subscription.handle_many(
