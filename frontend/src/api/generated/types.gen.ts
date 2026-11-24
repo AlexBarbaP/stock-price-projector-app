@@ -222,6 +222,22 @@ export type NotificationView = {
 };
 
 /**
+ * PriceSeriesView
+ *
+ * Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places).
+ */
+export type PriceSeriesView = {
+    /**
+     * Closes
+     */
+    closes: Array<string>;
+    /**
+     * Dates
+     */
+    dates: Array<string>;
+};
+
+/**
  * ProblemDetails
  *
  * RFC 9457 problem details, as every error response carries them (OpenAPI schema).
@@ -890,6 +906,53 @@ export type GetSymbolResponses = {
 };
 
 export type GetSymbolResponse = GetSymbolResponses[keyof GetSymbolResponses];
+
+export type GetSymbolPricesData = {
+    body?: never;
+    path: {
+        /**
+         * Symbol Id
+         */
+        symbol_id: string;
+    };
+    query?: {
+        /**
+         * From
+         */
+        from?: string | null;
+        /**
+         * To
+         */
+        to?: string | null;
+    };
+    url: '/api/v1/symbols/{symbol_id}/prices';
+};
+
+export type GetSymbolPricesErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such Symbol
+     */
+    404: ProblemDetails;
+    /**
+     * `from` is after `to`
+     */
+    422: ValidationProblem;
+};
+
+export type GetSymbolPricesError = GetSymbolPricesErrors[keyof GetSymbolPricesErrors];
+
+export type GetSymbolPricesResponses = {
+    /**
+     * Successful Response
+     */
+    200: PriceSeriesView;
+};
+
+export type GetSymbolPricesResponse = GetSymbolPricesResponses[keyof GetSymbolPricesResponses];
 
 export type GetSystemStatusData = {
     body?: never;

@@ -242,3 +242,74 @@ async def test_a_provider_failure_on_search_is_a_503_problem(
 
     assert r.status_code == 503
     assert r.headers["content-type"].startswith(PROBLEM)
+
+
+async def _symbol_with_prices(client: AsyncClient, engine: AsyncEngine) -> str:
+    symbol_id = (await client.post("/api/v1/symbols", json=FAKE_DE)).json()["id"]
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE marketdata.symbol SET first_trading_date = '2010-05-03' WHERE id = :id"),
+            {"id": symbol_id},
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close) VALUES"
+                " (:id, '2010-05-03', 10.0000), (:id, '2010-05-04', 10.5000),"
+                " (:id, '2020-01-02', 20.1234)"
+            ),
+            {"id": symbol_id},
+        )
+    return symbol_id
+
+
+async def test_prices_are_two_parallel_arrays_bounded_by_the_range(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+
+    everything = await symbols_client.get(f"/api/v1/symbols/{symbol_id}/prices")
+    bounded = await symbols_client.get(
+        f"/api/v1/symbols/{symbol_id}/prices", params={"from": "2010-05-04", "to": "2019-12-31"}
+    )
+
+    assert everything.status_code == 200
+    assert everything.json() == {
+        "dates": ["2010-05-03", "2010-05-04", "2020-01-02"],
+        "closes": ["10.0000", "10.5000", "20.1234"],
+    }
+    assert bounded.json() == {"dates": ["2010-05-04"], "closes": ["10.5000"]}
+
+
+async def test_prices_with_from_after_to_are_a_422_problem(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        f"/api/v1/symbols/{symbol_id}/prices", params={"from": "2020-01-02", "to": "2010-05-03"}
+    )
+
+    assert r.status_code == 422
+    assert r.headers["content-type"].startswith(PROBLEM)
+    assert r.json()["errors"][0]["loc"] == ["query", "from"]
+
+
+async def test_prices_of_an_unknown_symbol_are_a_404_problem(symbols_client: AsyncClient):
+    r = await symbols_client.get("/api/v1/symbols/00000000-0000-0000-0000-000000000009/prices")
+
+    assert r.status_code == 404
+    assert r.headers["content-type"].startswith(PROBLEM)
+
+
+async def test_removing_a_symbol_deletes_its_prices(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+
+    assert (await symbols_client.delete(f"/api/v1/symbols/{symbol_id}")).status_code == 204
+
+    async with marketdata_engine.connect() as conn:
+        remaining = (
+            await conn.execute(text("SELECT count(*) FROM marketdata.price_daily"))
+        ).scalar_one()
+    assert remaining == 0

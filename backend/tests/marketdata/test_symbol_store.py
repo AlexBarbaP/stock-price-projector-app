@@ -2,7 +2,8 @@
 
 from collections.abc import AsyncIterator, Generator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -12,10 +13,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.marketdata.adapters.inbound.api import SqlMarketdataApi
+from app.marketdata.adapters.outbound.backfill_units import SqlBackfillUnits
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
-from app.marketdata.application.api import SymbolAdded
+from app.marketdata.application.api import PricesUpdated, SymbolAdded
 from app.marketdata.application.commands.add_symbol import AddSymbol
+from app.marketdata.application.commands.backfill_price_history import BackfillPriceHistory
 from app.marketdata.application.errors import SymbolAlreadyAddedError
+from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.symbol import BackfillState, Symbol
 from app.platform.clock import FixedClock
 from app.platform.events.outbox import OutboxEventPublisher
@@ -152,3 +156,38 @@ async def test_added_symbol_ids_and_summaries_are_one_query_each(
 
 async def test_summaries_of_no_ids_is_empty(factory: async_sessionmaker[AsyncSession]):
     assert dict(await SqlMarketdataApi(factory).symbol_summaries([])) == {}
+
+
+async def test_a_backfill_on_postgres_stores_prices_and_publishes_prices_updated_with_the_write(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    async with factory() as session, session.begin():
+        await SqlSymbolRepository(session).add(_symbol(1))
+    history = [
+        PriceBar(date(2010, 5, 3), Decimal("10.0000")),
+        PriceBar(date(2026, 11, 20), Decimal("42.1234")),
+    ]
+    backfill = BackfillPriceHistory(
+        FakeMarketDataProvider(history=history),
+        SqlBackfillUnits(factory, lambda: None),
+        FixedClock(AT),
+        SequentialIdGenerator(),
+    )
+
+    await backfill(SymbolId(UUID(int=1)))
+    await backfill(SymbolId(UUID(int=1)))
+
+    async with factory() as session, session.begin():
+        symbol = await SqlSymbolRepository(session).get(SymbolId(UUID(int=1)))
+    assert symbol is not None
+    assert symbol.backfill_state is BackfillState.COMPLETE
+    assert (symbol.first_trading_date, symbol.backfill_finished_at) == (date(2010, 5, 3), AT)
+    async with marketdata_engine.connect() as conn:
+        prices = (
+            await conn.execute(text("SELECT count(*) FROM marketdata.price_daily"))
+        ).scalar_one()
+        events = (
+            (await conn.execute(text("SELECT event_type FROM marketdata.outbox"))).scalars().all()
+        )
+    assert prices == 2
+    assert list(events) == [PricesUpdated.event_type] * 2

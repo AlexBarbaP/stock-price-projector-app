@@ -53,6 +53,26 @@ class Symbol:
         self._backfill_state = backfill_state
         self._backfill_finished_at = backfill_finished_at
 
+    def start_backfill(self) -> None:
+        """Begin (or restart) the price-history backfill: `backfilling`."""
+        self._backfill_state = BackfillState.BACKFILLING
+
+    def complete_backfill(self, first_trading_date: date, finished_at: datetime) -> None:
+        self._require_backfilling()
+        if finished_at.utcoffset() is None:
+            raise InvalidValueError("backfill_finished_at must be timezone-aware.")
+        self._first_trading_date = first_trading_date
+        self._backfill_finished_at = finished_at
+        self._backfill_state = BackfillState.COMPLETE
+
+    def fail_backfill(self) -> None:
+        self._require_backfilling()
+        self._backfill_state = BackfillState.FAILED
+
+    def _require_backfilling(self) -> None:
+        if self._backfill_state is not BackfillState.BACKFILLING:
+            raise InvalidValueError("The backfill has not started.")
+
     @property
     def symbol_id(self) -> SymbolId:
         return self._symbol_id

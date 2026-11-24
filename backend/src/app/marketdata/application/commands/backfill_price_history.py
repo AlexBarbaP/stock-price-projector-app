@@ -1,0 +1,92 @@
+"""Command: backfill a Symbol's full daily price history from the first trading day.
+
+`pending` (or `backfilling`, `failed`, after a restart) -> `backfilling` -> `complete`, or
+`failed` with `PriceUpdateFailed` (scope `backfill`). Each step commits on its own: the
+`backfilling` state is visible while the provider is called, and `PricesUpdated` is published in
+the transaction of the last write. Re-running it stores no duplicates.
+"""
+
+from datetime import date
+
+from app.marketdata.application.api import PricesUpdated, PriceUpdateFailed
+from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
+from app.marketdata.application.ports.outbound.backfill_units import BackfillUnits
+from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
+from app.marketdata.domain.price import PriceBar
+from app.marketdata.domain.symbol import Symbol
+from app.ports.ids import IdGenerator
+from app.shared_kernel.clock import Clock
+from app.shared_kernel.symbol_id import SymbolId
+
+# Earlier than any listing: the provider returns history from the Symbol's first trading day.
+EARLIEST_HISTORY_DAY = date(1970, 1, 1)
+
+REASON_PROVIDER_ERROR = "provider_error"
+REASON_PROVIDER_UNAVAILABLE = "provider_unavailable"
+REASON_NO_HISTORY = "no_history"
+
+
+class BackfillPriceHistory:
+    def __init__(
+        self,
+        provider: MarketDataProvider,
+        units: BackfillUnits,
+        clock: Clock,
+        ids: IdGenerator,
+    ) -> None:
+        self._provider = provider
+        self._units = units
+        self._clock = clock
+        self._ids = ids
+
+    async def __call__(self, symbol_id: SymbolId) -> None:
+        """A Symbol that no longer exists is skipped (it may be removed while queued)."""
+        async with self._units.begin() as scope:
+            symbol = await scope.symbols.get(symbol_id)
+            if symbol is None:
+                return
+            symbol.start_backfill()
+            await scope.symbols.update(symbol)
+        try:
+            bars = await self._provider.daily_history(symbol.ticker, EARLIEST_HISTORY_DAY)
+        except ProviderUnavailableError:
+            await self._fail(symbol, REASON_PROVIDER_UNAVAILABLE)
+            return
+        except ProviderError:
+            await self._fail(symbol, REASON_PROVIDER_ERROR)
+            return
+        if not bars:
+            await self._fail(symbol, REASON_NO_HISTORY)
+            return
+        await self._complete(symbol, bars)
+
+    async def _complete(self, symbol: Symbol, bars: list[PriceBar]) -> None:
+        first_day = min(bar.day for bar in bars)
+        last_day = max(bar.day for bar in bars)
+        async with self._units.begin() as scope:
+            await scope.prices.upsert(symbol.symbol_id, bars)
+            symbol.complete_backfill(first_day, self._clock.now())
+            await scope.symbols.update(symbol)
+            await scope.publisher.publish(
+                PricesUpdated(
+                    event_id=self._ids.new_id(),
+                    occurred_at=self._clock.now(),
+                    symbol_id=symbol.symbol_id.value,
+                    last_price_date=last_day,
+                )
+            )
+
+    async def _fail(self, symbol: Symbol, reason: str) -> None:
+        async with self._units.begin() as scope:
+            symbol.fail_backfill()
+            await scope.symbols.update(symbol)
+            await scope.publisher.publish(
+                PriceUpdateFailed(
+                    event_id=self._ids.new_id(),
+                    occurred_at=self._clock.now(),
+                    scope="backfill",
+                    symbol_ids=[symbol.symbol_id.value],
+                    reason=reason,
+                    data_as_of=None,
+                )
+            )

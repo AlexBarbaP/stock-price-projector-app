@@ -1,6 +1,6 @@
 """The Symbol aggregate: its invariants."""
 
-from datetime import datetime
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 import pytest
@@ -48,3 +48,45 @@ def test_a_blank_ticker_is_rejected():
 def test_a_naive_backfill_finish_time_is_rejected():
     with pytest.raises(InvalidValueError):
         _symbol(backfill_finished_at=datetime(2026, 11, 24, 9, 0))
+
+
+FINISHED = datetime(2026, 11, 24, 9, 31, tzinfo=UTC)
+FIRST_DAY = date(2010, 5, 3)
+
+
+def test_a_backfill_moves_from_pending_to_backfilling_to_complete():
+    symbol = _symbol()
+
+    symbol.start_backfill()
+    assert symbol.backfill_state is BackfillState.BACKFILLING
+    symbol.complete_backfill(FIRST_DAY, FINISHED)
+
+    assert symbol.backfill_state is BackfillState.COMPLETE
+    assert symbol.first_trading_date == FIRST_DAY
+    assert symbol.backfill_finished_at == FINISHED
+
+
+def test_a_failed_backfill_can_be_started_again():
+    symbol = _symbol()
+    symbol.start_backfill()
+
+    symbol.fail_backfill()
+    assert symbol.backfill_state is BackfillState.FAILED
+    symbol.start_backfill()
+
+    assert symbol.backfill_state is BackfillState.BACKFILLING
+
+
+def test_completing_or_failing_a_backfill_that_never_started_is_refused():
+    with pytest.raises(InvalidValueError):
+        _symbol().complete_backfill(FIRST_DAY, FINISHED)
+    with pytest.raises(InvalidValueError):
+        _symbol().fail_backfill()
+
+
+def test_a_naive_backfill_finish_time_is_refused_on_completion():
+    symbol = _symbol()
+    symbol.start_backfill()
+
+    with pytest.raises(InvalidValueError):
+        symbol.complete_backfill(FIRST_DAY, datetime(2026, 11, 24, 9, 31))

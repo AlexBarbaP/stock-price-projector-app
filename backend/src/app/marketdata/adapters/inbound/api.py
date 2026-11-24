@@ -4,9 +4,12 @@ from collections.abc import Mapping, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.marketdata.adapters.outbound.prices import SqlPriceStore
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
-from app.marketdata.application.api import SymbolSummary
+from app.marketdata.application.api import PricePoint, PriceSeries, SymbolSummary
+from app.marketdata.domain.symbol import EUR
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 
@@ -38,3 +41,21 @@ class SqlMarketdataApi:
     async def added_symbol_ids(self) -> Sequence[SymbolId]:
         async with self._session_factory() as session, session.begin():
             return await SqlSymbolReader(session).all_ids()
+
+    async def adjusted_close_series(self, symbol_id: SymbolId, period: DateRange) -> PriceSeries:
+        return (await self.adjusted_close_series_batch([symbol_id], period))[symbol_id]
+
+    async def adjusted_close_series_batch(
+        self, symbol_ids: Sequence[SymbolId], period: DateRange
+    ) -> Mapping[SymbolId, PriceSeries]:
+        async with self._session_factory() as session, session.begin():
+            bars = await SqlPriceStore(session).series(symbol_ids, period)
+        # Only EUR listings can be added (the Symbol invariant), so every series is in EUR.
+        return {
+            symbol_id: PriceSeries(
+                symbol_id,
+                EUR,
+                [PricePoint(bar.day, bar.adjusted_close) for bar in bars.get(symbol_id, [])],
+            )
+            for symbol_id in symbol_ids
+        }

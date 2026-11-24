@@ -1,6 +1,7 @@
 """Result types of the marketdata queries."""
 
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -31,3 +32,10 @@ class ListingView(BaseModel, frozen=True):
     can_add: bool
     reason: str | None
     symbol_id: UUID | None
+
+
+class PriceSeriesView(BaseModel, frozen=True):
+    """Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places)."""
+
+    dates: list[date]
+    closes: list[Decimal]

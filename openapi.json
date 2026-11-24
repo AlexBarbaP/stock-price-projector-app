@@ -362,6 +362,32 @@
         "title": "NotificationView",
         "type": "object"
       },
+      "PriceSeriesView": {
+        "description": "Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places).",
+        "properties": {
+          "closes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Closes",
+            "type": "array"
+          },
+          "dates": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dates",
+          "closes"
+        ],
+        "title": "PriceSeriesView",
+        "type": "object"
+      },
       "ProblemDetails": {
         "description": "RFC 9457 problem details, as every error response carries them (OpenAPI schema).",
         "properties": {
@@ -1399,6 +1425,104 @@
           }
         },
         "summary": "Get Symbol",
+        "tags": [
+          "symbols"
+        ]
+      }
+    },
+    "/api/v1/symbols/{symbol_id}/prices": {
+      "get": {
+        "description": "Adjusted closes as two parallel arrays (`dates`, `closes`), sorted by date.\n\nThe range is clamped to the Symbol's first trading date and today.",
+        "operationId": "getSymbolPrices",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Symbol Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSeriesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such Symbol"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "`from` is after `to`"
+          }
+        },
+        "summary": "Get Symbol Prices",
         "tags": [
           "symbols"
         ]

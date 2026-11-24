@@ -1,7 +1,8 @@
 """AddSymbol and RemoveSymbol against in-memory fakes (use-case seam)."""
 
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
@@ -21,6 +22,7 @@ from app.marketdata.application.ports.outbound.symbol_reader import SymbolReader
 from app.marketdata.application.queries.search_symbols import SearchSymbols
 from app.marketdata.domain.errors import NonEurListingError
 from app.marketdata.domain.listing import Listing
+from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.symbol import BackfillState
 from app.platform.clock import FixedClock
 from app.platform.ids import SequentialIdGenerator
@@ -32,6 +34,7 @@ from tests.marketdata.fakes import (
     USD,
     USD_FAKE_ISIN,
     FakeMarketDataProvider,
+    InMemoryPrices,
     InMemorySymbols,
     RecordingPublisher,
     listing,
@@ -146,11 +149,15 @@ async def test_removing_a_symbol_deletes_it_and_publishes_symbol_removed():
     symbol = await _add_symbol(provider, symbols, publisher)(FAKE, "XETR", "FAKE.DE")
     publisher.events.clear()
 
-    await RemoveSymbol(symbols, publisher, FixedClock(AT), SequentialIdGenerator())(
+    prices = InMemoryPrices()
+    await prices.upsert(symbol.symbol_id, [PriceBar(date(2026, 11, 20), Decimal("10.0000"))])
+
+    await RemoveSymbol(symbols, prices, publisher, FixedClock(AT), SequentialIdGenerator())(
         symbol.symbol_id
     )
 
     assert symbols.stored == {}
+    assert prices.rows == {}
     [event] = publisher.events
     assert isinstance(event, SymbolRemoved)
     assert event.symbol_id == UUID(int=1)
@@ -160,9 +167,9 @@ async def test_removing_an_unknown_symbol_is_refused_and_publishes_nothing():
     symbols, publisher = InMemorySymbols(), RecordingPublisher()
 
     with pytest.raises(SymbolNotFoundError):
-        await RemoveSymbol(symbols, publisher, FixedClock(AT), SequentialIdGenerator())(
-            SymbolId(UUID(int=9))
-        )
+        await RemoveSymbol(
+            symbols, InMemoryPrices(), publisher, FixedClock(AT), SequentialIdGenerator()
+        )(SymbolId(UUID(int=9)))
 
     assert publisher.events == []
 

@@ -1,9 +1,10 @@
 """SQLAlchemy tables of the marketdata module (schema `marketdata`)."""
 
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Text, UniqueConstraint
+from sqlalchemy import CheckConstraint, Date, DateTime, Numeric, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.marketdata.adapters.outbound.database import Base
@@ -28,3 +29,13 @@ class SymbolRow(Base):
     first_trading_date: Mapped[date | None] = mapped_column(Date)
     backfill_state: Mapped[str] = mapped_column(Text)
     backfill_finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PriceDailyRow(Base):
+    """One adjusted close per Symbol and day. No foreign key: the Symbol is referenced by ID."""
+
+    __tablename__ = "price_daily"
+
+    symbol_id: Mapped[UUID] = mapped_column(primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    adjusted_close: Mapped[Decimal] = mapped_column(Numeric(18, 4))

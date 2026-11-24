@@ -1,11 +1,13 @@
 """HTTP adapter of the marketdata module: add, list, get and remove Symbols."""
 
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
+from app.marketdata.adapters.outbound.prices import SqlPriceStore
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.commands.add_symbol import AddSymbol
@@ -19,10 +21,11 @@ from app.marketdata.application.errors import (
     SymbolNotFoundError,
 )
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
+from app.marketdata.application.queries.get_price_series import GetPriceSeries
 from app.marketdata.application.queries.get_symbol import GetSymbol
 from app.marketdata.application.queries.list_symbols import ListSymbols
 from app.marketdata.application.queries.search_symbols import SearchSymbols
-from app.marketdata.application.queries.views import ListingView, SymbolView
+from app.marketdata.application.queries.views import ListingView, PriceSeriesView, SymbolView
 from app.marketdata.domain.errors import NonEurListingError
 from app.platform.database import DbSession
 from app.platform.events.outbox import OutboxEventPublisher
@@ -69,6 +72,7 @@ def _add(
 def _remove(request: Request, session: DbSession) -> RemoveSymbol:
     return RemoveSymbol(
         SqlSymbolRepository(session),
+        SqlPriceStore(session),
         OutboxEventPublisher(session, "marketdata", request.app.state.dispatcher.wake),
         request.app.state.clock,
         request.app.state.ids,
@@ -88,6 +92,10 @@ def _search(
     provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
 ) -> SearchSymbols:
     return SearchSymbols(provider, SqlSymbolReader(session))
+
+
+def _series(request: Request, session: DbSession) -> GetPriceSeries:
+    return GetPriceSeries(SqlSymbolReader(session), SqlPriceStore(session), request.app.state.clock)
 
 
 def _not_found() -> ProblemError:
@@ -180,6 +188,35 @@ async def search_symbols(
 async def get_symbol(symbol_id: UUID, query: Annotated[GetSymbol, Depends(_get)]) -> SymbolView:
     try:
         return await query(SymbolId(symbol_id))
+    except SymbolNotFoundError as e:
+        raise _not_found() from e
+
+
+@router.get(
+    "/{symbol_id}/prices",
+    responses={
+        404: {"model": ProblemDetails, "description": "No such Symbol"},
+        422: {"model": ValidationProblem, "description": "`from` is after `to`"},
+    },
+)
+async def get_symbol_prices(
+    symbol_id: UUID,
+    query: Annotated[GetPriceSeries, Depends(_series)],
+    from_: Annotated[date | None, Query(alias="from")] = None,
+    to: date | None = None,
+) -> PriceSeriesView:
+    """Adjusted closes as two parallel arrays (`dates`, `closes`), sorted by date.
+
+    The range is clamped to the Symbol's first trading date and today.
+    """
+    if from_ is not None and to is not None and from_ > to:
+        raise ProblemError(
+            422,
+            "Request validation failed.",
+            errors=[{"loc": ["query", "from"], "msg": "`from` is after `to`.", "type": "range"}],
+        )
+    try:
+        return await query(SymbolId(symbol_id), from_, to)
     except SymbolNotFoundError as e:
         raise _not_found() from e
 

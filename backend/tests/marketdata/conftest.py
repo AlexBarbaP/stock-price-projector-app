@@ -26,7 +26,10 @@ async def marketdata_engine(
     eng = create_async_engine(migrated_url)
     async with eng.begin() as conn:
         await conn.execute(
-            text("TRUNCATE marketdata.symbol, marketdata.outbox, marketdata.outbox_delivery")
+            text(
+                "TRUNCATE marketdata.symbol, marketdata.price_daily, marketdata.outbox,"
+                " marketdata.outbox_delivery"
+            )
         )
     yield eng
     await eng.dispose()

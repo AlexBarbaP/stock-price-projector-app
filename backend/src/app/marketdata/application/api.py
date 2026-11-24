@@ -5,12 +5,15 @@ Other modules may import only this file.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
 from typing import ClassVar, Protocol
 from uuid import UUID
 
 from app.marketdata.domain.symbol import BackfillState
 from app.ports.events import DomainEvent
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 
@@ -41,6 +44,43 @@ class SymbolRemoved(DomainEvent):
     symbol_id: UUID
 
 
+@dataclass(frozen=True, slots=True)
+class PricePoint:
+    day: date
+    close: Decimal
+    """Adjusted close, four decimal places (ADR 0004)."""
+
+
+@dataclass(frozen=True, slots=True)
+class PriceSeries:
+    symbol_id: SymbolId
+    currency: Currency
+    points: Sequence[PricePoint]
+    """Sorted by day, one point per day."""
+
+
+class PricesUpdated(DomainEvent):
+    """A Symbol's stored prices are current up to `last_price_date`.
+
+    A completed backfill publishes it with no `trading_day`; the daily job sets it.
+    """
+
+    event_type: ClassVar[str] = "marketdata.PricesUpdated"
+    symbol_id: UUID
+    trading_day: date | None = None
+    last_price_date: date
+
+
+class PriceUpdateFailed(DomainEvent):
+    """Prices could not be updated. `scope` is `job_run` or `backfill`; `reason` is a code."""
+
+    event_type: ClassVar[str] = "marketdata.PriceUpdateFailed"
+    scope: str
+    symbol_ids: list[UUID]
+    reason: str
+    data_as_of: date | None
+
+
 class MarketdataApi(Protocol):
     async def symbol_summaries(
         self, symbol_ids: Sequence[SymbolId]
@@ -50,4 +90,14 @@ class MarketdataApi(Protocol):
 
     async def added_symbol_ids(self) -> Sequence[SymbolId]:
         """Every added Symbol's ID, one query."""
+        ...
+
+    async def adjusted_close_series(self, symbol_id: SymbolId, period: DateRange) -> PriceSeries:
+        """One query; sorted by day; empty when nothing is stored for the period."""
+        ...
+
+    async def adjusted_close_series_batch(
+        self, symbol_ids: Sequence[SymbolId], period: DateRange
+    ) -> Mapping[SymbolId, PriceSeries]:
+        """One query for every Symbol; a Symbol with no rows maps to an empty series."""
         ...
