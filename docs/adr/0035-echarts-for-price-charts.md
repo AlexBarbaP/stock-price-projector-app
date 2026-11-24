@@ -1,4 +1,4 @@
-# 0034. ECharts for price charts, wrapped directly and loaded lazily
+# 0035. ECharts for price charts, wrapped directly and loaded lazily
 
 - **Status:** accepted
 - **Date:** 2026-11-24

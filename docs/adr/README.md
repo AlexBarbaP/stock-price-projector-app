@@ -38,4 +38,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0032](0032-symbol-lock-port-and-advisory-lock.md) | A `SymbolLock` port backed by a Postgres advisory lock | accepted |
 | [0033](0033-selectable-fake-market-data-provider.md) | Selectable fake market data provider for e2e | accepted |
 | [0034](0034-provider-resilience.md) | Provider resilience: retries, breaker and budget | accepted |
-| [0034](0034-echarts-for-price-charts.md) | ECharts for price charts, wrapped directly and loaded lazily | accepted |
+| [0035](0035-echarts-for-price-charts.md) | ECharts for price charts, wrapped directly and loaded lazily | accepted |
