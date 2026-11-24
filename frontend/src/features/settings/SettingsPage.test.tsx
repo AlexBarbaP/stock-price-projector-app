@@ -26,7 +26,7 @@ function renderAt(path: string) {
 }
 
 afterEach(() => {
-  settingsSections.splice(1);
+  settingsSections.splice(2);
 });
 
 describe("Settings", () => {
@@ -46,7 +46,7 @@ describe("Settings", () => {
     settingsSections.push({
       id: "valuation",
       title: "Valuation",
-      order: 20,
+      order: 30,
       component: () => <p>valuation body</p>,
     });
     const router = renderAt("/settings");
@@ -56,7 +56,7 @@ describe("Settings", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Account", "Valuation"]);
+    ).toEqual(["Account", "Market data", "Valuation"]);
 
     fireEvent.click(within(nav).getByRole("link", { name: "Valuation" }));
 
@@ -68,7 +68,7 @@ describe("Settings", () => {
     settingsSections.push({
       id: "valuation",
       title: "Valuation",
-      order: 20,
+      order: 30,
       component: () => <p>valuation body</p>,
     });
     renderAt("/settings?section=valuation");
