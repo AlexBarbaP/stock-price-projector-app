@@ -1,7 +1,8 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.routing import APIRoute
@@ -12,8 +13,11 @@ from app.identity.adapters.inbound.http import session_router as identity_sessio
 from app.identity.adapters.inbound.lifespan import purge_expired_sessions
 from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
 from app.marketdata.adapters.inbound.api import SqlMarketdataApi
+from app.marketdata.adapters.inbound.events import subscriptions as marketdata_subscriptions
 from app.marketdata.adapters.inbound.http import router as marketdata_router
+from app.marketdata.adapters.inbound.scheduler import MarketDataScheduler
 from app.marketdata.adapters.inbound.settings_http import router as marketdata_settings_router
+from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.notifications.adapters.inbound.api import SqlNotificationsApi
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
 from app.notifications.adapters.inbound.http import router as notifications_router
@@ -69,9 +73,11 @@ def collected_event_publishers() -> list[str]:
     return ["marketdata", "notifications", "portfolio"]
 
 
-def collected_event_subscriptions() -> list[Subscription[Any]]:
+def collected_event_subscriptions(
+    queue_backfill: Callable[[UUID], None],
+) -> list[Subscription[Any]]:
     """Every module's `subscriptions()` from its `adapters/inbound/events.py`."""
-    return [*notifications_subscriptions()]
+    return [*marketdata_subscriptions(queue_backfill), *notifications_subscriptions()]
 
 
 def create_app(
@@ -80,8 +86,12 @@ def create_app(
     *,
     event_publishers: list[str] | None = None,
     event_subscriptions: list[Subscription[Any]] | None = None,
+    market_data_provider: MarketDataProvider | None = None,
 ) -> FastAPI:
-    """Build the app. The event arguments default to the collected modules; tests pass their own."""
+    """Build the app. The event arguments default to the collected modules; tests pass their own.
+
+    `market_data_provider` is the one provider instance shared by HTTP and the scheduled jobs.
+    """
     # db_password is required and read from the environment, which pyright cannot see.
     settings = settings or load_settings()
     configure_logging(settings.log_level)
@@ -93,9 +103,13 @@ def create_app(
         dispatcher: Dispatcher = app.state.dispatcher
         if settings.events_dispatcher_enabled:
             dispatcher.start()
+        scheduler: MarketDataScheduler = app.state.market_data_scheduler
         try:
+            if settings.marketdata_scheduler_enabled:
+                await scheduler.start()
             yield
         finally:
+            await scheduler.stop()
             await dispatcher.stop()
             await engine.dispose()
 
@@ -111,6 +125,8 @@ def create_app(
     app.state.clock = clock or SystemClock()
     app.state.ids = Uuid7Generator()
     app.state.tokens = SecretsTokenGenerator()
+    app.state.market_data_provider = market_data_provider
+    app.state.market_data_scheduler = MarketDataScheduler(app)
     app.state.marketdata_api = SqlMarketdataApi(app.state.session_factory, app.state.clock)
     app.state.password_hasher = Argon2idPasswordHasher()
     app.state.session_idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
@@ -120,7 +136,11 @@ def create_app(
         app.state.clock,
         settings,
         collected_event_publishers() if event_publishers is None else event_publishers,
-        collected_event_subscriptions() if event_subscriptions is None else event_subscriptions,
+        (
+            collected_event_subscriptions(app.state.market_data_scheduler.queue_backfill)
+            if event_subscriptions is None
+            else event_subscriptions
+        ),
         ids=app.state.ids,
     )
     app.state.portfolio_api = SqlPortfolioApi(

@@ -3,7 +3,7 @@
 from datetime import time
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, Field
 
 from app.marketdata.adapters.outbound.settings import SqlMarketDataSettingsRepository
@@ -62,6 +62,13 @@ async def get_market_data_settings(
     responses={422: {"model": ValidationProblem, "description": "Invalid interval or job time"}},
 )
 async def update_market_data_settings(
-    body: MarketDataSettingsBody, command: Annotated[UpdateMarketDataSettings, Depends(_update)]
+    body: MarketDataSettingsBody,
+    command: Annotated[UpdateMarketDataSettings, Depends(_update)],
+    request: Request,
+    background: BackgroundTasks,
 ) -> MarketDataSettingsBody:
-    return MarketDataSettingsBody.of(await command(body.to_settings()))
+    settings = await command(body.to_settings())
+    # A background task runs after the request's transaction committed (`DbSession` is
+    # function-scoped), so the daily job never moves to a time that was rolled back.
+    background.add_task(request.app.state.market_data_scheduler.reschedule, settings.job_time)
+    return MarketDataSettingsBody.of(settings)

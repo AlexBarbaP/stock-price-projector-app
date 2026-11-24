@@ -26,6 +26,26 @@ REASON_PROVIDER_UNAVAILABLE = "provider_unavailable"
 REASON_NO_HISTORY = "no_history"
 
 
+class InFlightBackfills:
+    """The Symbols being backfilled right now in this process.
+
+    Shared by every `BackfillPriceHistory` of one app, so the startup resume, a `SymbolAdded`
+    job and the daily run's resume never backfill one Symbol at once: the later one skips.
+    """
+
+    def __init__(self) -> None:
+        self._running: set[SymbolId] = set()
+
+    def claim(self, symbol_id: SymbolId) -> bool:
+        if symbol_id in self._running:
+            return False
+        self._running.add(symbol_id)
+        return True
+
+    def release(self, symbol_id: SymbolId) -> None:
+        self._running.discard(symbol_id)
+
+
 class BackfillPriceHistory:
     def __init__(
         self,
@@ -34,7 +54,9 @@ class BackfillPriceHistory:
         clock: Clock,
         ids: IdGenerator,
         calendar: TradingCalendar,
+        in_flight: InFlightBackfills | None = None,
     ) -> None:
+        self._in_flight = in_flight or InFlightBackfills()
         self._provider = provider
         self._units = units
         self._clock = clock
@@ -42,7 +64,16 @@ class BackfillPriceHistory:
         self._calendar = calendar
 
     async def __call__(self, symbol_id: SymbolId) -> None:
-        """A Symbol that no longer exists is skipped (it may be removed while queued)."""
+        """A Symbol that no longer exists is skipped (it may be removed while queued), and so is
+        one that is already being backfilled."""
+        if not self._in_flight.claim(symbol_id):
+            return
+        try:
+            await self._run(symbol_id)
+        finally:
+            self._in_flight.release(symbol_id)
+
+    async def _run(self, symbol_id: SymbolId) -> None:
         async with self._units.begin() as scope:
             symbol = await scope.symbols.get(symbol_id)
             if symbol is None:

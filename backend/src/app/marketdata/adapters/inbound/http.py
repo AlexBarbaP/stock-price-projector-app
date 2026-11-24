@@ -60,9 +60,13 @@ from app.shared_kernel.symbol_id import SymbolId
 router = APIRouter(prefix="/symbols", tags=["symbols"])
 
 
-def get_market_data_provider() -> MarketDataProvider:
-    """The provider adapter (ticket 03 wires Yahoo). Tests override this dependency."""
-    raise ProblemError(503, "No market data provider is configured.")
+def get_market_data_provider(request: Request) -> MarketDataProvider:
+    """The one provider on `app.state`, shared with the scheduled jobs (ticket 03 wires Yahoo).
+    Tests override this dependency."""
+    provider: MarketDataProvider | None = request.app.state.market_data_provider
+    if provider is None:
+        raise ProblemError(503, "No market data provider is configured.")
+    return provider
 
 
 class AddSymbolRequest(BaseModel):

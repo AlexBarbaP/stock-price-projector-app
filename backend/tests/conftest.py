@@ -1,4 +1,5 @@
 import asyncio
+import os
 from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any
 
@@ -15,6 +16,9 @@ from app.platform.app_factory import create_app
 from app.platform.migrate import run_migrations
 from app.platform.settings import Settings
 from tests.support.n_plus_one import query_budget
+
+# Background jobs stay off unless a test turns them on (spec 03, ticket 13).
+os.environ.setdefault("MARKETDATA_SCHEDULER_ENABLED", "false")
 
 
 @pytest.fixture(scope="session")

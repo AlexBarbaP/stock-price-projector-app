@@ -13,6 +13,8 @@ dependencies = [
     "structlog>=24.4",
     "alembic>=1.20.1",
     "pwdlib[argon2]>=0.4.2",
+    "apscheduler>=3.11,<4",
+    "tzdata>=2026.6",
 ]
 
 [dependency-groups]

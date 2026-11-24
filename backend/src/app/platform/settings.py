@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     events_backoff_cap_seconds: float = Field(default=300, gt=0)
     events_poll_interval_seconds: float = Field(default=5, gt=0)
 
+    # Market data scheduler (spec 03, ticket 13): the daily price job, the catch-up at startup and
+    # the backfill jobs. Off in tests (`tests/conftest.py`); a test turns it on explicitly.
+    marketdata_scheduler_enabled: bool = True
+
     @property
     def sqlalchemy_url(self) -> str:
         if self.database_url:

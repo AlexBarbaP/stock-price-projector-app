@@ -303,3 +303,27 @@ async def test_a_listing_with_only_the_unfinished_day_fails_with_no_history():
     assert not world.prices.rows
     [event] = world.publisher.events
     assert isinstance(event, PriceUpdateFailed) and event.reason == "no_history"
+
+
+async def test_a_second_backfill_of_a_symbol_already_running_skips():
+    inner: list[None] = []
+
+    async def start_another() -> None:
+        inner.append(await world.backfill(SYMBOL_ID))
+
+    world = _World(FakeMarketDataProvider(history=HISTORY, during_history=start_another))
+    await world.with_symbol()
+
+    await world.backfill(SYMBOL_ID)
+
+    assert len(world.provider.history_requests) == 1
+    assert world.symbols.stored[SYMBOL_ID].backfill_state is BackfillState.COMPLETE
+
+
+async def test_a_backfill_can_run_again_after_the_first_finished():
+    world = await _World(FakeMarketDataProvider(history=HISTORY)).with_symbol()
+
+    await world.backfill(SYMBOL_ID)
+    await world.backfill(SYMBOL_ID)
+
+    assert len(world.provider.history_requests) == 2
