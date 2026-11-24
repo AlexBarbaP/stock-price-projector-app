@@ -1,7 +1,7 @@
 # 0028. Daily price job: trading days, catch-up and idempotency
 
 - **Status:** accepted
-- **Date:** 2026-11-24
+- **Date:** 2026-11-24 (updated 2026-11-24, task 03-14)
 
 ## Context
 
@@ -17,15 +17,16 @@ Spec 03 needs the stored prices to follow the market every day, including days t
 
 **No provider call in a transaction.** Reading what is due, the fetch, and each day's write are separate steps (ADR 0027).
 
-**Events per day.** `PricesUpdated` (with `trading_day`) for each Symbol updated, one `DailyPricesUpdated` (`trading_day`, `symbol_ids`, `is_latest` true only for the newest day, `job_run_id`) when any Symbol was updated, and one `PriceUpdateFailed` with scope `job_run` when any failed. They go out in the day's transaction through `EventPublisher.publish_all` (one outbox statement, which keeps the N+1 budget); the port gained that method (ADR 0022 update).
+**Events per day.** `PricesUpdated` (with `trading_day`) for each Symbol updated, one `DailyPricesUpdated` (`trading_day`, `symbol_ids`, `is_latest` true only for the newest day, `job_run_id`) for every succeeded run, and one `PriceUpdateFailed` with scope `job_run` when any failed. They go out in the day's transaction through `EventPublisher.publish_all` (one outbox statement, which keeps the N+1 budget); the port gained that method (ADR 0022 update).
 
-**Failure rule.** A run fails only when every Symbol failed; a partial failure still succeeds and the failed Symbols catch up at the next run. A weekday with no bar succeeds with zero updated and publishes no `DailyPricesUpdated`. A failed day stops the catch-up and is retried at the next start. One provider outage stops further provider calls; the remaining Symbols count as failed.
+**Failure rule.** A run fails only when every Symbol failed; a partial failure still succeeds and the failed Symbols catch up at the next run. A weekday with no bar succeeds with zero updated and still publishes `DailyPricesUpdated`, with `symbol_ids` empty (updated 2026-11-24, task 03-14): the contract is one per succeeded trading-day run, so the newest day of a catch-up always carries `is_latest`. A failed run publishes none. A failed day stops the catch-up and is retried at the next start. One provider outage stops further provider calls; the remaining Symbols count as failed.
 
 **Entry point.** `run_daily_prices(app, provider)` in `adapters/inbound/daily_job.py` runs under one job correlation ID inside `reporting_unhandled_errors` (ADR 0025): the error is reported and then re-raised, so the scheduler must catch it to keep going. Each run logs duration, Symbols updated, Symbols failed and provider calls, never prices.
 
 ## Consequences
 
 - Restarting the app, or overlapping runs, cannot store or announce a succeeded day twice; the database enforces it.
-- A Symbol added during trading hours does not keep a partial bar from this job. Backfill is not capped the same way yet (leftover for task 05).
+- A Symbol added during trading hours does not keep a partial bar, from this job or from Backfill. Backfill is capped at the latest due Trading day, the same bound as the daily job (`TradingCalendar.latest_due_day` with the settings job time, shared helper `price.bars_through`); if nothing is left after the cap it fails with `no_history`, and the next daily run fetches the later days (updated 2026-11-24, task 03-14).
+- Downstream consumers (spec 12) can rely on one `DailyPricesUpdated` per succeeded day, and must accept an empty `symbol_ids`.
 - Task 13 adds the scheduler and must catch the re-raised error, call `run_daily_prices` at `job_time` and at startup, and reschedule on a job-time change.
 - A weekday holiday records a succeeded run with nothing updated; a holiday calendar would need a later decision.

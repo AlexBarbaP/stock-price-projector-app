@@ -52,6 +52,8 @@ A symbol's price history is its daily adjusted closing prices, from its first tr
 - `complete`: the whole history is stored. The symbol then shows its first trading date and when the backfill finished.
 - `failed`: the provider was unavailable, returned an error, or had no history. Running the backfill again retries it; it never stores a day twice.
 
+The backfill only stores completed trading days: it stops at the newest day whose daily job time has passed. Today's price, while the day is not yet due, is not stored; the daily job fetches it later. If the provider has nothing up to that day, the backfill fails.
+
 Automatic backfill after adding a symbol is not wired yet (task 13).
 
 ## Reading prices
@@ -72,11 +74,11 @@ Automatic backfill after adding a symbol is not wired yet (task 13).
 The list and the detail show `latest_price`, the newer of the symbol's stored quote and its last stored close:
 
 ```json
-{"price": "101.8000", "as_of": "2024-01-03T00:00:00Z", "source": "close", "data_age_seconds": 86400}
+{"price": "101.8000", "as_of": "2024-01-03T16:30:00Z", "source": "close", "data_age_seconds": 86400}
 ```
 
 - `price` is in euro, 4 decimal places.
-- `source` is `quote` or `close`. A close counts as of the start of its day (UTC); if a quote is as new, the quote wins.
+- `source` is `quote` or `close`. A close counts as of 17:30 Amsterdam time (the session close) on its day, so a quote taken earlier that day is older than the close; if a quote is exactly as new, the quote wins.
 - `data_age_seconds` is how old the price is now.
 - `latest_price` is `null` when the symbol has neither a quote nor any stored close (for example a new symbol that is still `pending`).
 
