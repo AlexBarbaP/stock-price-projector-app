@@ -19,6 +19,7 @@ PROBLEM = "application/problem+json"
 URL = "/api/v1/transactions"
 SYMBOL_ID = str(SYMBOL.value)
 
+FEE: dict[str, Any] = {"type": "fee", "trade_date": "2026-11-20", "amount": "4.5"}
 BUY: dict[str, Any] = {
     "type": "buy",
     "trade_date": "2026-11-20",
@@ -196,12 +197,13 @@ async def test_a_recorded_transaction_has_its_event_in_the_outbox(
     assert row.payload["transaction"]["amount"] == "1005.00"
 
 
-async def test_two_requests_loading_the_same_ledger_one_wins_and_the_other_gets_409(
+async def test_two_requests_loading_the_account_ledger_one_wins_and_the_other_gets_409(
     client: AsyncClient,
     migrated_app: FastAPI,
     portfolio_engine: AsyncEngine,
     monkeypatch: pytest.MonkeyPatch,
 ):
+    # The account ledger has no Symbol to lock, so only the version check separates the two.
     barrier = asyncio.Barrier(2)
     real_get = SqlLedgerRepository.get
 
@@ -212,7 +214,7 @@ async def test_two_requests_loading_the_same_ledger_one_wins_and_the_other_gets_
 
     monkeypatch.setattr(SqlLedgerRepository, "get", get_then_wait)
 
-    first, second = await asyncio.gather(client.post(URL, json=BUY), client.post(URL, json=BUY))
+    first, second = await asyncio.gather(client.post(URL, json=FEE), client.post(URL, json=FEE))
 
     assert sorted([first.status_code, second.status_code]) == [201, 409]
     loser = first if first.status_code == 409 else second

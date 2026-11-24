@@ -6,10 +6,11 @@ from uuid import UUID
 
 from sqlalchemy import CursorResult, Table, delete, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.portfolio.adapters.outbound.tables import ACCOUNT_LEDGER_KEY, LedgerRow, TransactionTable
-from app.portfolio.application.errors import ConcurrentChangeError
+from app.portfolio.application.errors import ConcurrentChangeError, DuplicateTransactionError
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
 from app.portfolio.domain.transaction import (
     EUR,
@@ -21,6 +22,7 @@ from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
 
 _TRANSACTIONS = cast("Table", TransactionTable.__table__)
+_REFERENCE_INDEX = "transaction_source_external_reference_key"
 
 
 def _key(symbol_id: SymbolId | None) -> UUID:
@@ -89,9 +91,22 @@ class SqlLedgerRepository:
         if key not in self._loaded:
             # Saving a ledger this instance did not load: read what is stored to diff against.
             await self.get(symbol_id)
-        await self._bump_version(key, ledger.version)
         loaded = self._loaded[key]
         current = {tx.transaction_id: tx for tx in ledger.transactions}
+        if current == loaded:  # nothing to write: no version bump either
+            return
+        await self._bump_version(key, ledger.version)
+        try:
+            await self._write_difference(key, loaded, current)
+        except IntegrityError as e:
+            if _REFERENCE_INDEX in str(e.orig):
+                raise DuplicateTransactionError from e
+            raise
+        self._loaded[key] = current
+
+    async def _write_difference(
+        self, key: UUID, loaded: dict[UUID, Transaction], current: dict[UUID, Transaction]
+    ) -> None:
         removed = [tx_id for tx_id in loaded if tx_id not in current]
         if removed:
             await self._session.execute(

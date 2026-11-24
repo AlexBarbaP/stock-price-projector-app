@@ -15,7 +15,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from app.portfolio.application.errors import ConcurrentChangeError, SymbolNotTrackedError
+from app.portfolio.application.errors import (
+    ConcurrentChangeError,
+    DuplicateTransactionError,
+    SymbolNotTrackedError,
+)
 from app.portfolio.application.queries.views import HoldingRow, HoldingsView
 from app.portfolio.domain.errors import InvalidTransactionError, NegativeHoldingError
 from app.portfolio.domain.transaction import Transaction, TransactionSource, TransactionType
@@ -27,6 +31,7 @@ from app.shared_kernel.symbol_id import SymbolId
 __all__ = [
     "CashFlow",
     "ConcurrentChangeError",
+    "DuplicateTransactionError",
     "HoldingRow",
     "HoldingsTotals",
     "HoldingsView",

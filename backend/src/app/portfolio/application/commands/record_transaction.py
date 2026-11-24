@@ -18,6 +18,7 @@ from app.portfolio.domain.transaction import (
 )
 from app.ports.events import EventPublisher
 from app.ports.ids import IdGenerator
+from app.ports.symbol_lock import SymbolLock
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money, round_price, round_quantity
@@ -47,17 +48,21 @@ class RecordTransaction:
         publisher: EventPublisher,
         clock: Clock,
         ids: IdGenerator,
+        symbol_lock: SymbolLock,
     ) -> None:
         self._ledgers = ledgers
         self._catalog = catalog
         self._publisher = publisher
         self._clock = clock
         self._ids = ids
+        self._symbol_lock = symbol_lock
 
     async def __call__(self, command: RecordTransactionCommand) -> Transaction:
         """Raises `SymbolNotTrackedError`, `InvalidTransactionError`, `NegativeHoldingError`
         or `ConcurrentChangeError`; a refused command saves and publishes nothing."""
         if command.symbol_id is not None:
+            # Before the tracked check: a removal of the Symbol waits for this transaction.
+            await self._symbol_lock.acquire(command.symbol_id)
             tracked = await self._catalog.summaries([command.symbol_id])
             if command.symbol_id not in tracked:
                 raise SymbolNotTrackedError

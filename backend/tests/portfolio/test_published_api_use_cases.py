@@ -23,6 +23,7 @@ from app.portfolio.domain.transaction import Transaction, TransactionSource, Tra
 from app.shared_kernel import DateRange, SymbolId
 from tests.portfolio.builders import SYMBOL, buy, dividend, eur, fee, sell
 from tests.portfolio.fakes import FakeCatalog, InMemoryLedgers, RecordingPublisher
+from tests.support.symbol_lock import NoSymbolLock
 
 AT = datetime(2026, 11, 24, 9, 30, tzinfo=UTC)
 
@@ -151,6 +152,7 @@ class Setup:
             self.publisher,
             FixedClock(AT),
             SequentialIdGenerator(),
+            NoSymbolLock(),
         )
 
     async def hold_ten(self) -> None:

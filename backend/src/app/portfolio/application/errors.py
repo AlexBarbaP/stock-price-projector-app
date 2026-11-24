@@ -15,3 +15,7 @@ class SymbolNotTrackedError(Exception):
 
 class HoldingNotFoundError(Exception):
     """No Transaction references the Symbol, so it has no Holding."""
+
+
+class DuplicateTransactionError(Exception):
+    """A Transaction with the same source and external reference is already stored."""

@@ -42,6 +42,7 @@ from tests.marketdata.fakes import (
     RecordingPublisher,
     listing,
 )
+from tests.support.symbol_lock import NoSymbolLock
 
 AT = datetime(2026, 11, 24, 9, 30, tzinfo=UTC)
 FAKE = ISIN(FAKE_ISIN)
@@ -163,6 +164,7 @@ async def test_removing_a_symbol_deletes_it_and_publishes_symbol_removed():
         FixedClock(AT),
         SequentialIdGenerator(),
         FakeSymbolUsage(),
+        NoSymbolLock(),
     )(symbol.symbol_id)
 
     assert symbols.stored == {}
@@ -189,6 +191,7 @@ async def test_removing_a_symbol_with_transactions_is_refused_and_nothing_change
             FixedClock(AT),
             SequentialIdGenerator(),
             FakeSymbolUsage(symbol.symbol_id),
+            NoSymbolLock(),
         )(symbol.symbol_id)
 
     assert list(symbols.stored) == [symbol.symbol_id]
@@ -208,6 +211,7 @@ async def test_removing_an_unknown_symbol_is_refused_and_publishes_nothing():
             FixedClock(AT),
             SequentialIdGenerator(),
             FakeSymbolUsage(),
+            NoSymbolLock(),
         )(SymbolId(UUID(int=9)))
 
     assert publisher.events == []

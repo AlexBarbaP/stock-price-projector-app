@@ -19,6 +19,7 @@ from app.platform.problems import (
     ValidationProblem,
     validation_problem,
 )
+from app.platform.symbol_lock import SqlSymbolLock
 from app.portfolio.adapters.outbound.ledgers import SqlLedgerRepository
 from app.portfolio.adapters.outbound.symbol_catalog import MarketdataSymbolCatalog
 from app.portfolio.adapters.outbound.transactions import SqlTransactionReadModel
@@ -212,6 +213,7 @@ def _record(request: Request, session: DbSession) -> RecordTransaction:
         OutboxEventPublisher(session, "portfolio", request.app.state.dispatcher.wake),
         request.app.state.clock,
         request.app.state.ids,
+        SqlSymbolLock(session),
     )
 
 
@@ -367,6 +369,7 @@ def _edit(request: Request, session: DbSession) -> EditTransaction:
         OutboxEventPublisher(session, "portfolio", request.app.state.dispatcher.wake),
         request.app.state.clock,
         request.app.state.ids,
+        SqlSymbolLock(session),
     )
 
 

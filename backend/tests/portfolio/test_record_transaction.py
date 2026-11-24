@@ -18,6 +18,7 @@ from app.portfolio.domain.errors import InvalidTransactionError, NegativeHolding
 from app.portfolio.domain.transaction import TransactionSource, TransactionType
 from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL
 from tests.portfolio.fakes import FakeCatalog, InMemoryLedgers, RecordingPublisher
+from tests.support.symbol_lock import NoSymbolLock
 
 AT = datetime(2026, 11, 24, 9, 30, tzinfo=UTC)
 DAY = date(2026, 11, 20)
@@ -33,6 +34,7 @@ class Setup:
             self.publisher,
             FixedClock(AT),
             SequentialIdGenerator(),
+            NoSymbolLock(),
         )
 
 

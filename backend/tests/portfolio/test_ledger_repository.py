@@ -6,13 +6,14 @@ from decimal import Decimal
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.platform.clock import FixedClock
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.ids import SequentialIdGenerator
+from app.platform.symbol_lock import SqlSymbolLock
 from app.portfolio.adapters.outbound.ledgers import SqlLedgerRepository
+from app.portfolio.application.api import DuplicateTransactionError
 from app.portfolio.application.commands.record_transaction import (
     RecordTransaction,
     RecordTransactionCommand,
@@ -185,8 +186,22 @@ async def test_a_second_row_with_the_same_source_and_reference_is_rejected(sessi
         )
     )
 
-    with pytest.raises(IntegrityError):
+    with pytest.raises(DuplicateTransactionError):
         await _save(sessions, duplicate)
+
+
+async def test_saving_the_same_ledger_twice_on_one_repository_inserts_nothing_again(
+    sessions: Sessions,
+):
+    ledger = SymbolLedger(SYMBOL)
+    ledger.record(buy(D1, "1", "1"))
+    async with sessions() as session, session.begin():
+        repository = SqlLedgerRepository(session)
+        await repository.save(ledger)
+        await repository.save(ledger)
+
+    loaded = await _load(sessions)
+    assert (len(loaded.transactions), loaded.version) == (1, 1)
 
 
 async def test_the_same_reference_from_another_source_and_many_manual_rows_are_allowed(
@@ -236,6 +251,7 @@ def _record_use_case(session: AsyncSession) -> RecordTransaction:
         OutboxEventPublisher(session, "portfolio"),
         FixedClock(datetime(2026, 11, 24, 9, 30, tzinfo=UTC)),
         SequentialIdGenerator(),
+        SqlSymbolLock(session),
     )
 
 

@@ -46,6 +46,7 @@ from tests.marketdata.fakes import (
     InMemorySymbols,
     RecordingPublisher,
 )
+from tests.support.symbol_lock import NoSymbolLock
 
 NOON = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
 ONE = SymbolId(UUID(int=1))
@@ -414,6 +415,7 @@ async def test_removing_a_symbol_also_deletes_its_quote():
         w.clock,
         SequentialIdGenerator(),
         FakeSymbolUsage(),
+        NoSymbolLock(),
     )(symbol_id)
 
     assert set(w.quotes.rows) == {other}

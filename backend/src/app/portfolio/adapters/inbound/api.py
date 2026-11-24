@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.marketdata.application.api import MarketdataApi
 from app.platform.events.outbox import OutboxEventPublisher
+from app.platform.symbol_lock import SqlSymbolLock
 from app.portfolio.adapters.inbound.holdings_wiring import build_get_holdings
 from app.portfolio.adapters.outbound.ledgers import SqlLedgerRepository
 from app.portfolio.adapters.outbound.symbol_catalog import MarketdataSymbolCatalog
@@ -56,6 +57,7 @@ class SqlPortfolioApi:
                 OutboxEventPublisher(session, "portfolio", self._on_commit),
                 self._clock,
                 self._ids,
+                SqlSymbolLock(session),
             )
             return await record_sell(record, command)
 

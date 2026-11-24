@@ -8,6 +8,7 @@ from app.marketdata.application.ports.outbound.symbol_usage import SymbolUsage
 from app.marketdata.application.ports.outbound.symbols import SymbolRepository
 from app.ports.events import EventPublisher
 from app.ports.ids import IdGenerator
+from app.ports.symbol_lock import SymbolLock
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.symbol_id import SymbolId
 
@@ -22,7 +23,9 @@ class RemoveSymbol:
         clock: Clock,
         ids: IdGenerator,
         usage: SymbolUsage,
+        symbol_lock: SymbolLock,
     ) -> None:
+        self._symbol_lock = symbol_lock
         self._usage = usage
         self._symbols = symbols
         self._prices = prices
@@ -33,6 +36,8 @@ class RemoveSymbol:
 
     async def __call__(self, symbol_id: SymbolId) -> None:
         """Raises `SymbolInUseError` (Transactions reference it), `SymbolNotFoundError`."""
+        # Transactions being recorded for the Symbol commit first, so the check sees them.
+        await self._symbol_lock.acquire(symbol_id)
         if await self._usage.in_use(symbol_id):
             raise SymbolInUseError
         if not await self._symbols.delete(symbol_id):

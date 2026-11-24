@@ -52,6 +52,7 @@ from app.platform.problems import (
     ValidationProblem,
     validation_problem,
 )
+from app.platform.symbol_lock import SqlSymbolLock
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
@@ -102,6 +103,7 @@ def _remove(request: Request, session: DbSession) -> RemoveSymbol:
         request.app.state.clock,
         request.app.state.ids,
         PortfolioSymbolUsage(request.app.state.portfolio_api),
+        SqlSymbolLock(session),
     )
 
 

@@ -29,6 +29,7 @@ from app.portfolio.domain.transaction import TransactionType
 from app.shared_kernel import SymbolId
 from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL
 from tests.portfolio.fakes import FakeCatalog, InMemoryLedgers, RecordingPublisher
+from tests.support.symbol_lock import NoSymbolLock
 
 AT = datetime(2026, 11, 24, 9, 30, tzinfo=UTC)
 JAN = date(2026, 1, 10)
@@ -43,9 +44,9 @@ class Setup:
         ids = SequentialIdGenerator()
         clock = FixedClock(AT)
         self.record = RecordTransaction(
-            self.ledgers, FakeCatalog(SYMBOL), self.publisher, clock, ids
+            self.ledgers, FakeCatalog(SYMBOL), self.publisher, clock, ids, NoSymbolLock()
         )
-        self.edit = EditTransaction(self.ledgers, self.publisher, clock, ids)
+        self.edit = EditTransaction(self.ledgers, self.publisher, clock, ids, NoSymbolLock())
         self.delete = DeleteTransaction(self.ledgers, self.publisher, clock, ids)
 
     async def buy(self, quantity: str, on: date) -> UUID:
@@ -248,7 +249,9 @@ async def test_a_transaction_vanishing_between_lookup_and_load_is_unknown():
     unknown = UUID(int=7)
 
     with pytest.raises(UnknownTransactionError):
-        await EditTransaction(ledgers, publisher, clock, ids)(_edit_buy(unknown, "1", JAN))
+        await EditTransaction(ledgers, publisher, clock, ids, NoSymbolLock())(
+            _edit_buy(unknown, "1", JAN)
+        )
     with pytest.raises(UnknownTransactionError):
         await DeleteTransaction(ledgers, publisher, clock, ids)(unknown)
 

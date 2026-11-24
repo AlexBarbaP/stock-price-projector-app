@@ -13,6 +13,7 @@ from app.portfolio.domain.errors import InvalidTransactionError, UnknownTransact
 from app.portfolio.domain.transaction import Transaction
 from app.ports.events import EventPublisher
 from app.ports.ids import IdGenerator
+from app.ports.symbol_lock import SymbolLock
 from app.shared_kernel.clock import Clock
 
 
@@ -36,12 +37,18 @@ def refuse_changed_kind(before: Transaction, values: RecordTransactionCommand) -
 
 class EditTransaction:
     def __init__(
-        self, ledgers: LedgerRepository, publisher: EventPublisher, clock: Clock, ids: IdGenerator
+        self,
+        ledgers: LedgerRepository,
+        publisher: EventPublisher,
+        clock: Clock,
+        ids: IdGenerator,
+        symbol_lock: SymbolLock,
     ) -> None:
         self._ledgers = ledgers
         self._publisher = publisher
         self._clock = clock
         self._ids = ids
+        self._symbol_lock = symbol_lock
 
     async def __call__(self, command: EditTransactionCommand) -> Transaction:
         """Raises `UnknownTransactionError`, `InvalidTransactionError` (also for a changed type
@@ -56,6 +63,8 @@ class EditTransaction:
         )
         if before is None:  # deleted between the lookup and the load
             raise UnknownTransactionError(command.transaction_id)
+        if before.symbol_id is not None:
+            await self._symbol_lock.acquire(before.symbol_id)
         values = command.values
         refuse_changed_kind(before, values)
         after = build_transaction(
