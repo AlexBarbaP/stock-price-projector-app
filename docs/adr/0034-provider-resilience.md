@@ -1,4 +1,4 @@
-# 0032. Provider resilience: retries, breaker and budget
+# 0034. Provider resilience: retries, breaker and budget
 
 - **Status:** accepted
 - **Date:** 2026-11-24
