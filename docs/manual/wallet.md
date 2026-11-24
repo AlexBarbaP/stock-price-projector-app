@@ -21,15 +21,15 @@ One row per Symbol you hold:
 - **Realized**: gain or loss on shares you already sold.
 - **Dividends** and **Fees**: dividends received and fees paid on that Symbol.
 
-The bold **Total** row at the bottom adds up cost basis, value, unrealized gain and %, realized gain, dividends and fees. Shares and average cost have no total. Numbers use Dutch formatting (for example "€ 1.234,56" and "22,89%"). Unrealized gains carry a sign, so a gain reads "€ +900,00" and "+17,31%" and a loss reads "€ −120,00" (a zero has no sign); the sign is there so you never rely on colour alone. The screen only displays what the server worked out.
+The bold **Total** row at the bottom adds up cost basis, value, unrealized gain and %, realized gain, dividends and fees. Shares and average cost have no total. Numbers use Dutch formatting (for example "€ 1.234,56" and "22,89%"). Unrealized and realized gains carry a sign, so a gain reads "€ +900,00" and "+17,31%" and a loss reads "€ −120,00" (a zero has no sign). Every negative amount uses a true minus sign (−), not a hyphen. The sign is there so you never rely on colour alone. The screen only displays what the server worked out.
 
 A "–" means the figure is not available, usually because the Symbol has no price yet.
 
 ## Prices as of
 
-Above the table a badge reads "Prices as of …" and shows the age of the oldest price used, so you can tell how fresh the values are.
+Above the table a badge reads "Prices as of …" and shows the age of the oldest price used, so you can tell how fresh the values are. The server works out that age and sends it with the holdings; the screen only displays it.
 
-If the refresh on opening could not update the price of a Symbol you hold, the badge turns into a **Stale** warning. A Symbol you do not hold never triggers it. The flag comes from the server.
+If the refresh on opening could not update the price of a Symbol you hold, the badge turns into a **Stale** warning. A Symbol you do not hold never triggers it. The flag comes from the server. If the refresh request itself fails (for example you are offline), the badge does not turn stale: the holdings and their age are still the last ones the server has, and the badge keeps showing that age and date.
 
 ## When some prices are missing
 
@@ -37,7 +37,7 @@ If a Symbol you hold has no price yet, a note above the table says so: the value
 
 ## An empty Wallet
 
-With no holdings the table is replaced by "Import your history from DEGIRO or Interactive Brokers, or add a transaction by hand."
+With no holdings (a ledger with only fees counts as none) the table is replaced by "Import your history from DEGIRO or Interactive Brokers, or add a transaction by hand."
 
 ## Transactions
 
@@ -54,11 +54,11 @@ Columns:
 
 ### Filters
 
-Above the table you can filter by **Symbol**, **Type**, **Source** and a date range (**From** and **To**). Each choice applies at once. The filters and the page are kept in the address of the Wallet (`/wallet?symbol=...&type=...`), so you can bookmark a filtered view or reload it. Unknown values in the address are ignored. **Clear filters** appears once a filter is set and removes all of them.
+Above the table you can filter by **Symbol**, **Type**, **Source** and a date range (**From** and **To**). Each choice applies at once. The **Symbol** list holds every Symbol you track, however many there are. The filters and the page are kept in the address of the Wallet (`/wallet?symbol=...&type=...`), so you can bookmark a filtered view or reload it. Unknown values in the address are ignored. **Clear filters** appears once a filter is set and removes all of them.
 
 ### Paging
 
-The list shows 25 transactions per page. **Next** and **Previous** below the table move between pages; each is disabled when there is no page that way. Changing a filter returns you to the first page.
+The list shows 25 transactions per page. **Next** and **Previous** below the table move between pages; each is disabled when there is no page that way. Changing a filter returns you to the first page. The pages you have moved through are kept in the address (a `prev` entry), so **Previous** still works after you reload the page or open it from a bookmark.
 
 ### Empty list
 
@@ -66,13 +66,13 @@ With no transactions at all you see "No transactions yet." When filters hide eve
 
 ### Deleting a transaction
 
-**Delete** opens a confirmation naming the transaction (type, Symbol, date and amount) and saying your holdings are recalculated. **Cancel** or Esc closes it without changes. **Delete** in the dialog removes the transaction; the list and the holdings above then reload.
+**Delete** opens a confirmation naming the transaction (type, Symbol, date and amount) and saying your holdings are recalculated. Tab and Shift+Tab stay inside the dialog, and **Cancel** or Esc closes it without changes and puts the focus back on the **Delete** button you used. **Delete** in the dialog removes the transaction; the list and the holdings above then reload.
 
-The server can refuse. If removing a buy would leave you holding fewer shares than a later sell needs, the dialog stays open and says, for example, "You hold 5 shares on 3 feb 2025; you can't sell 8." (see [Wallet: transactions](wallet-transactions.md)). For any other refusal, such as someone else changing the same ledger at the same moment, the dialog shows the message the server sent; close it and try again. Only when the server sent no message does it read "Could not delete the transaction. Try again."
+The server can refuse and the dialog stays open. If removing a buy would leave you holding fewer shares than a later sell needs, it says, for example, "You hold 5 shares on 3 feb 2025; you can't sell 8." (see [Wallet: transactions](wallet-transactions.md)). For any other refusal, such as someone else changing the same ledger at the same moment, the dialog shows the message the server sent; close it and try again. Only when the server sent no message does it read "Could not delete the transaction. Try again."
 
 ### Adding and editing transactions
 
-**Add transaction** (top of the Transactions section) opens a form in a side panel. **Edit** on a row opens the same form filled with that transaction. **Save** stores it; the list and the holdings above then reload and the panel closes. **Esc** closes the panel without saving.
+**Add transaction** (top of the Transactions section) opens a form in a side panel. **Edit** on a row opens the same form filled with that transaction. **Save** stores it; the list and the holdings above then reload and the panel closes. **Esc** closes the panel without saving. Tab stays inside the panel, and closing it puts the focus back on the button that opened it. The **Symbol** list has every Symbol you track.
 
 The fields depend on the **Type**:
 
@@ -80,7 +80,7 @@ The fields depend on the **Type**:
 - **Dividend**: **Date**, **Symbol** and **Amount**.
 - **Fee**: **Date**, **Amount** and **Symbol (optional)**; a fee with no Symbol stays in your account ledger.
 
-You can type decimals with a comma ("12,5") or a point. For a buy or sell the panel shows a read-only **Amount**, the total the server works out from your quantity, price and fees, rounded to the cent. It updates as you type and is never calculated on the screen.
+You can type decimals with a comma ("12,5") or a point. For a buy or sell the panel shows a read-only **Amount**, the total the server works out from your quantity, price and fees, rounded to the cent. It clears while you change a field and shows the new amount once the server answers; it is never calculated on the screen. When you edit, the server applies the same refusal to the preview as to the save (see below), so the amount does not appear for a changed type or Symbol.
 
 When you edit, **Type** and **Symbol** are locked. To change either, delete the transaction and add a new one.
 
@@ -88,6 +88,7 @@ The server can refuse a save:
 
 - A bad value (a zero quantity, a missing date, an unknown Symbol) is shown next to its field.
 - A sell larger than your holding, or an edit that makes a later sell too big, says, for example, "You hold 40 shares on 1 mrt 2026; you can't sell 55." (the date is the day the holding falls short) The panel stays open.
+- An edit that changes the type or the Symbol is refused, in the preview as well as on save, with "An edit cannot change the type or the Symbol; delete the transaction and add a new one instead."
 - If someone else changed the same ledger at the same moment, the panel says so; close it or save again.
 
 See [Wallet: transactions](wallet-transactions.md) for the API behind the form.

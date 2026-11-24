@@ -21,9 +21,9 @@ Three tiles exist so far, **Portfolio value**, **Unread notifications** and **Sy
 
 **Portfolio value**:
 
-- It shows the total value of your holdings, the **Unrealized** gain in euros and in percent, each with a + or − sign (a dash when it cannot be worked out), a "Prices as of ..." badge for the oldest price used (it turns into a **Stale** warning when the price of a Symbol you hold could not be refreshed), and an **Open Wallet** link to the [Wallet](wallet.md).
+- It shows the total value of your holdings, the **Unrealized** gain in euros and in percent, each with a + or − sign (a dash when it cannot be worked out), a "Prices as of ..." badge for the oldest price used (the age comes from the server; it turns into a **Stale** warning when the price of a Symbol you hold could not be refreshed, and a failed refresh request alone does not make it stale), and an **Open Wallet** link to the [Wallet](wallet.md).
 - If some Symbols have no price yet, it adds "This total does not include Symbols without a price."
-- With no holdings it says "No transactions yet." with links **Import from DEGIRO or IBKR** and **Add a transaction**, and reports that it has no data.
+- With no holdings (including a ledger that holds only fees) it says "No holdings yet." with no links, and reports that it has no data. The Import and Add links live once, on the first-run card below.
 - Opening the Dashboard refreshes the quotes once (the server skips providers asked too recently) and then reloads the tile. All figures come from the server.
 
 **Unread notifications**:

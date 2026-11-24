@@ -32,7 +32,7 @@ Recording a Transaction also publishes a `portfolio.TransactionRecorded` event f
 
 `POST /api/v1/transactions/preview` takes the same body as `POST /api/v1/transactions` and answers `200` with `{ "amount": ... }`, the transaction's amount rounded to the cent. The Wallet form uses it for the read-only amount of a buy or sell. It checks the body like recording does, including the negative-holding `422` for a sell larger than your holding, but it stores nothing and publishes no event.
 
-To preview an edit, add `?transaction_id=<id>`: the preview replaces that transaction instead of adding a new one, so an edited sell is not counted twice. An unknown `transaction_id` answers `404`.
+To preview an edit, add `?transaction_id=<id>`: the preview replaces that transaction instead of adding a new one, so an edited sell is not counted twice. An unknown `transaction_id` answers `404`. Like the edit itself, the preview refuses a changed type or Symbol with the same `422` and detail.
 
 ## Listing transactions
 
