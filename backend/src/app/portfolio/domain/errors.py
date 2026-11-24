@@ -1,0 +1,32 @@
+"""Domain errors of the portfolio module."""
+
+from datetime import date
+from decimal import Decimal
+from uuid import UUID
+
+from app.shared_kernel.errors import DomainError, InvalidValueError
+
+
+class InvalidTransactionError(InvalidValueError):
+    """A Transaction's fields break its type's rules, or it does not fit the ledger."""
+
+
+class UnknownTransactionError(DomainError):
+    """The ledger holds no Transaction with this ID."""
+
+    def __init__(self, transaction_id: UUID) -> None:
+        super().__init__(f"No transaction {transaction_id} in this ledger.")
+        self.transaction_id = transaction_id
+
+
+class NegativeHoldingError(DomainError):
+    """A sell would take the Symbol's shares below zero on `trade_date`."""
+
+    def __init__(self, trade_date: date, held: Decimal, requested: Decimal) -> None:
+        super().__init__(
+            f"Selling {requested} shares on {trade_date.isoformat()} would leave a negative "
+            f"holding: only {held} held then."
+        )
+        self.trade_date = trade_date
+        self.held = held
+        self.requested = requested
