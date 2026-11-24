@@ -37,4 +37,39 @@ If a Symbol you hold has no price yet, a note above the table says so: the value
 
 With no holdings the table is replaced by "Import your history from DEGIRO or Interactive Brokers, or add a transaction by hand."
 
-Not on this screen yet: the performance chart, the Box 3 link, and the forms to record transactions (the API exists: see [Wallet: transactions](wallet-transactions.md)).
+## Transactions
+
+Below the holdings, the **Transactions** section lists every transaction you recorded or imported, newest first. While it loads you see "Loading transactions…"; if it fails, "Could not load transactions."
+
+Columns:
+
+- **Date**: the trade date.
+- **Type**: a badge: Buy, Sell, Dividend or Fee.
+- **Symbol**: the Symbol's name with its ticker under it; "–" when the transaction has no Symbol.
+- **Quantity**, **Price**, **Amount** and **Fees**: as the server stored them; "–" when a transaction has no quantity or price.
+- **Source**: DEGIRO import, IBKR import or Manual.
+- **Actions**: **Edit** and **Delete**.
+
+### Filters
+
+Above the table you can filter by **Symbol**, **Type**, **Source** and a date range (**From** and **To**). Each choice applies at once. The filters and the page are kept in the address of the Wallet (`/wallet?symbol=...&type=...`), so you can bookmark a filtered view or reload it. Unknown values in the address are ignored. **Clear filters** appears once a filter is set and removes all of them.
+
+### Paging
+
+The list shows 25 transactions per page. **Next** and **Previous** below the table move between pages; each is disabled when there is no page that way. Changing a filter returns you to the first page.
+
+### Empty list
+
+With no transactions at all you see "No transactions yet." When filters hide everything you see "No transactions match these filters."
+
+### Deleting a transaction
+
+**Delete** opens a confirmation naming the transaction (type, Symbol, date and amount) and saying your holdings are recalculated. **Cancel** or Esc closes it without changes. **Delete** in the dialog removes the transaction; the list and the holdings above then reload.
+
+The server can refuse. If removing a buy would leave you holding fewer shares than a later sell needs, the dialog stays open and says, for example, "You hold 5 shares on 3 feb 2025; you can't sell 8." (see [Wallet: transactions](wallet-transactions.md)). If someone else changed the same ledger at the same moment, the dialog shows the server's message about the conflict; close it and try again. Any other failure reads "Could not delete the transaction. Try again."
+
+### Editing
+
+**Edit** is disabled for now ("Editing arrives with the add/edit form"). The form to add and edit transactions is not on this screen yet.
+
+Not on this screen yet: the performance chart, the Box 3 link, and the add/edit form for transactions (the API exists: see [Wallet: transactions](wallet-transactions.md)).
