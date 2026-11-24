@@ -21,6 +21,7 @@ from app.marketdata.application.commands.backfill_price_history import BackfillP
 from app.marketdata.application.errors import SymbolAlreadyAddedError
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.symbol import BackfillState, Symbol
+from app.marketdata.domain.trading_calendar import TradingCalendar
 from app.platform.clock import FixedClock
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.ids import SequentialIdGenerator
@@ -172,6 +173,7 @@ async def test_a_backfill_on_postgres_stores_prices_and_publishes_prices_updated
         SqlBackfillUnits(factory, lambda: None),
         FixedClock(AT),
         SequentialIdGenerator(),
+        TradingCalendar(),
     )
 
     await backfill(SymbolId(UUID(int=1)))

@@ -29,7 +29,7 @@ from app.marketdata.application.ports.outbound.daily_price_units import (
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.job_run import JobRun, JobRunStatus
-from app.marketdata.domain.price import PriceBar
+from app.marketdata.domain.price import PriceBar, bars_through
 from app.marketdata.domain.symbol import BackfillState
 from app.marketdata.domain.trading_calendar import TradingCalendar
 from app.ports.events import DomainEvent
@@ -146,7 +146,7 @@ class UpdateDailyPrices:
             try:
                 history = await self._provider.daily_history(view.ticker, from_day)
                 # Never store a bar for a day that is not due yet: it may be unfinished.
-                fetched.bars[symbol_id] = [bar for bar in history if bar.day <= newest_due]
+                fetched.bars[symbol_id] = bars_through(history, newest_due)
             except ProviderUnavailableError:
                 unavailable = True
                 fetched.failures[symbol_id] = REASON_PROVIDER_UNAVAILABLE
@@ -188,7 +188,7 @@ class UpdateDailyPrices:
                 )
                 if not await scope.job_runs.add(run):
                     raise _DayAlreadySucceededError(step.day)
-                await self._publish(scope, step, job_run_id, updated, failed, plan)
+                await self._publish(scope, step, job_run_id, status, updated, failed, plan)
         except _DayAlreadySucceededError:
             # Another run finished this day first: nothing of ours is committed or published.
             log.info("daily_prices_day_already_succeeded", trading_day=step.day.isoformat())
@@ -211,6 +211,7 @@ class UpdateDailyPrices:
         scope: DailyPriceScope,
         step: _Day,
         job_run_id: UUID,
+        status: JobRunStatus,
         updated: list[SymbolId],
         failed: list[SymbolId],
         plan: _Plan,
@@ -226,7 +227,9 @@ class UpdateDailyPrices:
             )
             for symbol_id in updated
         ]
-        if updated:
+        # One per succeeded run, `symbol_ids` possibly empty, so the newest day of a catch-up
+        # always carries `is_latest`.
+        if status is JobRunStatus.SUCCEEDED:
             events.append(
                 DailyPricesUpdated(
                     event_id=self._ids.new_id(),

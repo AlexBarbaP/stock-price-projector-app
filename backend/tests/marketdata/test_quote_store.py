@@ -133,7 +133,7 @@ async def test_latest_prices_pick_the_newer_with_the_data_age_in_one_query_for_a
     assert set(latest) == {ONE, TWO}
     assert (latest[ONE].source, latest[ONE].price.amount) == ("quote", Decimal("5.0000"))
     assert latest[ONE].data_age == timedelta(hours=1)
-    assert (latest[TWO].source, latest[TWO].data_age) == ("close", timedelta(days=1, hours=12))
+    assert (latest[TWO].source, latest[TWO].data_age) == ("close", timedelta(hours=19, minutes=30))
     assert await api.latest_prices([]) == {}
 
 

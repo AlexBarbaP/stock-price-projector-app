@@ -18,6 +18,7 @@ from app.marketdata.application.queries.get_price_series import GetPriceSeries
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.symbol import BackfillState, Symbol
+from app.marketdata.domain.trading_calendar import TradingCalendar
 from app.platform.clock import FixedClock
 from app.platform.ids import SequentialIdGenerator
 from app.shared_kernel.isin import ISIN
@@ -53,7 +54,7 @@ class _World:
         self.provider = provider
         self.units = InMemoryUnits(self.symbols, self.prices, self.publisher)
         self.backfill = BackfillPriceHistory(
-            provider, self.units, FixedClock(AT), SequentialIdGenerator()
+            provider, self.units, FixedClock(AT), SequentialIdGenerator(), TradingCalendar()
         )
 
     async def with_symbol(self) -> _World:
@@ -178,6 +179,7 @@ async def test_a_failed_backfill_can_be_retried_to_completion():
         world.units,
         FixedClock(AT),
         SequentialIdGenerator(),
+        TradingCalendar(),
     )
     await retry(SYMBOL_ID)
 
@@ -256,3 +258,48 @@ async def test_the_series_of_an_unknown_symbol_is_refused():
         await GetPriceSeries(_Reader(None), InMemoryPrices(), FixedClock(AT))(  # pyright: ignore[reportArgumentType]
             SymbolId(UUID(int=9))
         )
+
+
+async def test_a_backfill_during_trading_hours_stores_no_bar_for_the_unfinished_day():
+    # Wednesday 11:00 Amsterdam: the 18:30 job has not run, so Tuesday is the newest due day.
+    during_session = datetime(2026, 11, 25, 10, 0, tzinfo=UTC)
+    history = [
+        PriceBar(date(2026, 11, 23), Decimal("41.0000")),
+        PriceBar(date(2026, 11, 24), Decimal("42.0000")),
+        PriceBar(date(2026, 11, 25), Decimal("43.5000")),
+    ]
+    world = await _World(FakeMarketDataProvider(history=history)).with_symbol()
+    world.backfill = BackfillPriceHistory(
+        world.provider,
+        world.units,
+        FixedClock(during_session),
+        SequentialIdGenerator(),
+        TradingCalendar(),
+    )
+
+    await world.backfill(SYMBOL_ID)
+
+    assert sorted(day for (_, day) in world.prices.rows) == [date(2026, 11, 23), date(2026, 11, 24)]
+    [event] = world.publisher.events
+    assert isinstance(event, PricesUpdated)
+    assert event.last_price_date == date(2026, 11, 24)
+
+
+async def test_a_listing_with_only_the_unfinished_day_fails_with_no_history():
+    during_session = datetime(2026, 11, 25, 10, 0, tzinfo=UTC)
+    history = [PriceBar(date(2026, 11, 25), Decimal("43.5000"))]
+    world = await _World(FakeMarketDataProvider(history=history)).with_symbol()
+    world.backfill = BackfillPriceHistory(
+        world.provider,
+        world.units,
+        FixedClock(during_session),
+        SequentialIdGenerator(),
+        TradingCalendar(),
+    )
+
+    await world.backfill(SYMBOL_ID)
+
+    assert world.symbols.stored[SYMBOL_ID].backfill_state is BackfillState.FAILED
+    assert not world.prices.rows
+    [event] = world.publisher.events
+    assert isinstance(event, PriceUpdateFailed) and event.reason == "no_history"

@@ -6,10 +6,14 @@ from typing import Literal
 
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
+from app.marketdata.domain.trading_calendar import AMSTERDAM
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.money import Money
 
 PriceSource = Literal["quote", "close"]
+
+SESSION_CLOSE = time(17, 30)
+"""The close of the Xetra, Euronext and Borsa Italiana sessions, Europe/Amsterdam time."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +24,7 @@ class LatestReading:
 
 
 def newest(quote: Quote | None, close: PriceBar | None, currency: Currency) -> LatestReading | None:
-    """A close counts as of the start of its day (UTC), so a quote taken on that day is newer.
+    """A close counts as of the market close (17:30 Amsterdam), so an earlier quote loses.
 
     A tie goes to the quote. `None` when there is neither.
     """
@@ -29,7 +33,7 @@ def newest(quote: Quote | None, close: PriceBar | None, currency: Currency) -> L
         if close is None
         else LatestReading(
             Money(close.adjusted_close, currency),
-            datetime.combine(close.day, time.min, UTC),
+            datetime.combine(close.day, SESSION_CLOSE, AMSTERDAM).astimezone(UTC),
             "close",
         )
     )

@@ -67,9 +67,10 @@ class _World:
         )
         backfill = BackfillPriceHistory(
             provider,
-            InMemoryUnits(self.symbols, self.prices, self.publisher),
+            InMemoryUnits(self.symbols, self.prices, self.publisher, self.settings),
             self.clock,
             ids,
+            TradingCalendar(),
         )
         self.update = UpdateDailyPrices(
             provider, self.units, backfill, self.clock, ids, TradingCalendar()
@@ -206,7 +207,23 @@ async def test_a_weekday_with_no_bar_is_skipped_without_error():
 
     run = world.job_runs.runs[-1]
     assert run.status is JobRunStatus.SUCCEEDED and run.symbols_updated == 0
-    assert world.publisher.events == []
+    [daily] = world.publisher.events
+    assert isinstance(daily, DailyPricesUpdated)
+    assert (daily.trading_day, daily.symbol_ids, daily.is_latest) == (WED, [], True)
+
+
+async def test_a_catch_up_whose_newest_day_has_no_bar_still_ends_with_an_is_latest_event():
+    world = _World(FakeMarketDataProvider(history=[_bar(MON), _bar(TUE)]))
+    await world.with_stored(FIRST, "FAKE.DE", FRIDAY)
+    await world.with_success_on(FRIDAY)
+
+    await world.update()
+
+    daily = world.of(DailyPricesUpdated)
+    assert [e.trading_day for e in daily] == [MON, TUE, WED]
+    assert [e.is_latest for e in daily] == [False, False, True]
+    assert daily[-1].symbol_ids == []
+    assert daily[0].symbol_ids == [FIRST.value]
 
 
 async def test_a_provider_outage_stops_further_calls_and_fails_the_remaining_symbols():

@@ -12,7 +12,8 @@ from app.marketdata.application.api import PricesUpdated, PriceUpdateFailed
 from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
 from app.marketdata.application.ports.outbound.backfill_units import BackfillUnits
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
-from app.marketdata.domain.price import PriceBar
+from app.marketdata.domain.price import PriceBar, bars_through
+from app.marketdata.domain.trading_calendar import TradingCalendar
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.symbol_id import SymbolId
@@ -32,11 +33,13 @@ class BackfillPriceHistory:
         units: BackfillUnits,
         clock: Clock,
         ids: IdGenerator,
+        calendar: TradingCalendar,
     ) -> None:
         self._provider = provider
         self._units = units
         self._clock = clock
         self._ids = ids
+        self._calendar = calendar
 
     async def __call__(self, symbol_id: SymbolId) -> None:
         """A Symbol that no longer exists is skipped (it may be removed while queued)."""
@@ -46,14 +49,18 @@ class BackfillPriceHistory:
                 return
             symbol.start_backfill()
             await scope.symbols.update(symbol)
+            settings = await scope.settings.get()
         try:
-            bars = await self._provider.daily_history(symbol.ticker, EARLIEST_HISTORY_DAY)
+            history = await self._provider.daily_history(symbol.ticker, EARLIEST_HISTORY_DAY)
         except ProviderUnavailableError:
             await self._fail(symbol_id, REASON_PROVIDER_UNAVAILABLE)
             return
         except ProviderError:
             await self._fail(symbol_id, REASON_PROVIDER_ERROR)
             return
+        # Never store the bar of a day that is not due yet: the daily job fetches it.
+        newest_due = self._calendar.latest_due_day(self._clock.now(), settings.job_time)
+        bars = bars_through(history, newest_due)
         if not bars:
             await self._fail(symbol_id, REASON_NO_HISTORY)
             return

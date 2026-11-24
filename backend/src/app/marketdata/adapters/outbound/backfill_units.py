@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.marketdata.adapters.outbound.prices import SqlPriceStore
+from app.marketdata.adapters.outbound.settings import SqlMarketDataSettingsRepository
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.ports.outbound.backfill_units import BackfillScope
 from app.platform.events.outbox import OutboxEventPublisher
@@ -27,4 +28,5 @@ class SqlBackfillUnits:
                 SqlSymbolRepository(session),
                 SqlPriceStore(session),
                 OutboxEventPublisher(session, "marketdata", self._on_commit),
+                SqlMarketDataSettingsRepository(session),
             )

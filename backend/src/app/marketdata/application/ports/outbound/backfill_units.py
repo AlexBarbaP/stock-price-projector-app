@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from app.marketdata.application.ports.outbound.price_store import PriceStore
+from app.marketdata.application.ports.outbound.settings import MarketDataSettingsReader
 from app.marketdata.application.ports.outbound.symbols import SymbolRepository
 from app.ports.events import EventPublisher
 
@@ -21,6 +22,7 @@ class BackfillScope:
     symbols: SymbolRepository
     prices: PriceStore
     publisher: EventPublisher
+    settings: MarketDataSettingsReader
 
 
 class BackfillUnits(Protocol):

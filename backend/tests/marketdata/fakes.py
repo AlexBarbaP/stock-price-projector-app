@@ -198,9 +198,13 @@ class InMemoryUnits:
     """Fake `BackfillUnits`: every scope shares the same stores and records its commits."""
 
     def __init__(
-        self, symbols: InMemorySymbols, prices: InMemoryPrices, publisher: RecordingPublisher
+        self,
+        symbols: InMemorySymbols,
+        prices: InMemoryPrices,
+        publisher: RecordingPublisher,
+        settings: InMemorySettings | None = None,
     ) -> None:
-        self._scope = BackfillScope(symbols, prices, publisher)
+        self._scope = BackfillScope(symbols, prices, publisher, settings or InMemorySettings())
 
     @asynccontextmanager
     async def begin(self) -> AsyncGenerator[BackfillScope]:

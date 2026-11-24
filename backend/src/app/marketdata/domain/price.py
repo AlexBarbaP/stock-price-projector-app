@@ -1,5 +1,6 @@
 """PriceBar: one trading day's adjusted close."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -10,3 +11,8 @@ class PriceBar:
     day: date
     adjusted_close: Decimal
     """Four decimal places (ADR 0004)."""
+
+
+def bars_through(bars: Iterable[PriceBar], day: date) -> list[PriceBar]:
+    """The bars up to and including `day`: the newest due trading day, never an unfinished one."""
+    return [bar for bar in bars if bar.day <= day]

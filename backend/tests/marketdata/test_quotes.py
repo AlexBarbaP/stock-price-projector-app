@@ -213,7 +213,7 @@ async def test_a_provider_error_without_a_quote_falls_back_to_the_last_close():
     assert result.latest is not None
     assert result.latest.source == "close"
     assert result.latest.price == Money(Decimal("42.5000"), EUR)
-    assert result.latest.data_age == NOON - datetime(2026, 11, 20, tzinfo=UTC)
+    assert result.latest.data_age == NOON - datetime(2026, 11, 20, 16, 30, tzinfo=UTC)
 
 
 async def test_a_provider_error_with_no_stored_price_gives_no_latest_and_stale():
@@ -243,8 +243,24 @@ async def test_the_latest_price_is_the_newer_of_the_quote_and_the_last_close():
     w.quotes.rows[symbol_id] = _quote("39.0000", datetime(2026, 11, 20, 10, 0, tzinfo=UTC))
     [latest] = (await w.latest()([symbol_id])).values()
     assert (latest.source, latest.price.amount) == ("close", Decimal("40.0000"))
-    assert latest.as_of == datetime(2026, 11, 23, tzinfo=UTC)
-    assert latest.data_age == timedelta(days=1, hours=12)
+    assert latest.as_of == datetime(2026, 11, 23, 16, 30, tzinfo=UTC)
+    assert latest.data_age == timedelta(hours=19, minutes=30)
+
+
+async def test_a_morning_quote_loses_to_the_close_of_the_same_day_and_a_later_quote_wins():
+    w = World()
+    symbol_id = await w.add_symbol(1, "FAKE.DE")
+    await w.prices.upsert(symbol_id, [PriceBar(date(2026, 11, 24), Decimal("40.0000"))])
+    w.quotes.rows[symbol_id] = _quote("41.0000", datetime(2026, 11, 24, 9, 0, tzinfo=UTC))
+
+    [latest] = (await w.latest()([symbol_id])).values()
+    assert (latest.source, latest.price.amount) == ("close", Decimal("40.0000"))
+    assert latest.as_of == datetime(2026, 11, 24, 16, 30, tzinfo=UTC)
+
+    # 17:45 Amsterdam (CET) is 16:45 UTC: after the 17:30 close.
+    w.quotes.rows[symbol_id] = _quote("41.0000", datetime(2026, 11, 24, 16, 45, tzinfo=UTC))
+    [latest] = (await w.latest()([symbol_id])).values()
+    assert latest.source == "quote"
 
 
 async def test_latest_prices_omit_symbols_with_no_price_and_read_once_for_any_batch():

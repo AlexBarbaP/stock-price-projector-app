@@ -26,6 +26,7 @@ def build_update_daily_prices(app: FastAPI, provider: MarketDataProvider) -> Upd
         SqlBackfillUnits(state.session_factory, state.dispatcher.wake),
         state.clock,
         state.ids,
+        TradingCalendar(),
     )
     return UpdateDailyPrices(
         provider,
