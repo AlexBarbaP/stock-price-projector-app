@@ -42,8 +42,11 @@ class EditTransaction:
         if ledger is None:
             raise UnknownTransactionError(command.transaction_id)
         before = next(
-            tx for tx in ledger.transactions if tx.transaction_id == command.transaction_id
+            (tx for tx in ledger.transactions if tx.transaction_id == command.transaction_id),
+            None,
         )
+        if before is None:  # deleted between the lookup and the load
+            raise UnknownTransactionError(command.transaction_id)
         values = command.values
         if values.type is not before.type or values.symbol_id != before.symbol_id:
             raise InvalidTransactionError(

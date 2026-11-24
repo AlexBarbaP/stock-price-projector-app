@@ -211,6 +211,28 @@ async def test_an_unknown_id_is_refused_for_edit_and_delete(setup: Setup):
     assert setup.ledgers.saves == 1
 
 
+class _VanishingLedgers(InMemoryLedgers):
+    """The lookup finds a ledger, but the transaction is gone by the time it is loaded."""
+
+    async def find_by_transaction(self, transaction_id: UUID) -> SymbolLedger:
+        return SymbolLedger(SYMBOL, [], 0)
+
+
+async def test_a_transaction_vanishing_between_lookup_and_load_is_unknown():
+    ledgers = _VanishingLedgers()
+    publisher = RecordingPublisher()
+    ids = SequentialIdGenerator()
+    clock = FixedClock(AT)
+    unknown = UUID(int=7)
+
+    with pytest.raises(UnknownTransactionError):
+        await EditTransaction(ledgers, publisher, clock, ids)(_edit_buy(unknown, "1", JAN))
+    with pytest.raises(UnknownTransactionError):
+        await DeleteTransaction(ledgers, publisher, clock, ids)(unknown)
+
+    assert ledgers.saves == 0
+
+
 async def test_edit_keeps_the_source_and_reference_of_the_transaction(setup: Setup):
     buy_id = await setup.buy("10", JAN)
     before = setup.ledgers.transactions(SYMBOL)[0]

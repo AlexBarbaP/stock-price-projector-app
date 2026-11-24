@@ -123,6 +123,7 @@ async def test_an_unknown_id_is_a_404_problem_for_edit_and_delete(client: AsyncC
     for r in (put, delete):
         assert r.status_code == 404
         assert r.headers["content-type"].startswith(PROBLEM)
+        assert r.json()["detail"] == "No such transaction."
 
 
 async def test_an_invalid_body_on_edit_is_a_422(client: AsyncClient):

@@ -25,7 +25,11 @@ class DeleteTransaction:
         ledger = await self._ledgers.find_by_transaction(transaction_id)
         if ledger is None:
             raise UnknownTransactionError(transaction_id)
-        removed = next(tx for tx in ledger.transactions if tx.transaction_id == transaction_id)
+        removed = next(
+            (tx for tx in ledger.transactions if tx.transaction_id == transaction_id), None
+        )
+        if removed is None:  # deleted between the lookup and the load
+            raise UnknownTransactionError(transaction_id)
         ledger.remove(transaction_id)
         await self._ledgers.save(ledger)
         await self._publisher.publish(
