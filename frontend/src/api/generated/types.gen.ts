@@ -28,6 +28,40 @@ export type AddSymbolRequest = {
 export type BackfillState = 'pending' | 'backfilling' | 'complete' | 'failed';
 
 /**
+ * BuyRequest
+ */
+export type BuyRequest = {
+    /**
+     * Currency
+     */
+    currency?: 'EUR';
+    /**
+     * Fees
+     */
+    fees?: number | string;
+    /**
+     * Price
+     */
+    price: number | string;
+    /**
+     * Quantity
+     */
+    quantity: number | string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+    /**
+     * Type
+     */
+    type: 'buy';
+};
+
+/**
  * ChangePasswordRequest
  */
 export type ChangePasswordRequest = {
@@ -67,6 +101,58 @@ export type CursorPageSymbolView = {
      * Next Cursor
      */
     next_cursor?: string | null;
+};
+
+/**
+ * DividendRequest
+ */
+export type DividendRequest = {
+    /**
+     * Amount
+     */
+    amount: number | string;
+    /**
+     * Currency
+     */
+    currency?: 'EUR';
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+    /**
+     * Type
+     */
+    type: 'dividend';
+};
+
+/**
+ * FeeRequest
+ */
+export type FeeRequest = {
+    /**
+     * Amount
+     */
+    amount: number | string;
+    /**
+     * Currency
+     */
+    currency?: 'EUR';
+    /**
+     * Symbol Id
+     */
+    symbol_id?: string | null;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+    /**
+     * Type
+     */
+    type: 'fee';
 };
 
 /**
@@ -209,6 +295,46 @@ export type MarketDataSettingsBody = {
 };
 
 /**
+ * NegativeHoldingProblem
+ *
+ * A sell or edit that would take a Symbol's shares below zero on `trade_date`.
+ */
+export type NegativeHoldingProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Held
+     */
+    held: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Requested
+     */
+    requested: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+    /**
+     * Type
+     */
+    type: string;
+};
+
+/**
  * NotificationKind
  *
  * Closed set; a spec that raises a new kind adds it here.
@@ -345,6 +471,40 @@ export type RegistrationStatusResponse = {
 };
 
 /**
+ * SellRequest
+ */
+export type SellRequest = {
+    /**
+     * Currency
+     */
+    currency?: 'EUR';
+    /**
+     * Fees
+     */
+    fees?: number | string;
+    /**
+     * Price
+     */
+    price: number | string;
+    /**
+     * Quantity
+     */
+    quantity: number | string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+    /**
+     * Type
+     */
+    type: 'sell';
+};
+
+/**
  * SessionResponse
  */
 export type SessionResponse = {
@@ -412,6 +572,58 @@ export type SystemStatus = {
      */
     status: 'ok';
 };
+
+/**
+ * TransactionResponse
+ *
+ * The stored Transaction: money to the cent, prices 4 dp, quantities 6 dp.
+ */
+export type TransactionResponse = {
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * External Reference
+     */
+    external_reference: string | null;
+    /**
+     * Fees
+     */
+    fees: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Price
+     */
+    price: string | null;
+    /**
+     * Quantity
+     */
+    quantity: string | null;
+    source: TransactionSource;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string | null;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+    type: TransactionType;
+};
+
+/**
+ * TransactionSource
+ */
+export type TransactionSource = 'degiro_import' | 'ibkr_import' | 'manual';
+
+/**
+ * TransactionType
+ */
+export type TransactionType = 'buy' | 'sell' | 'fee' | 'dividend';
 
 /**
  * UnreadCountResponse
@@ -1153,3 +1365,49 @@ export type GetSystemStatusResponses = {
 };
 
 export type GetSystemStatusResponse = GetSystemStatusResponses[keyof GetSystemStatusResponses];
+
+export type RecordTransactionData = {
+    /**
+     * Body
+     */
+    body: ({
+        type: 'buy';
+    } & BuyRequest) | ({
+        type: 'sell';
+    } & SellRequest) | ({
+        type: 'dividend';
+    } & DividendRequest) | ({
+        type: 'fee';
+    } & FeeRequest);
+    path?: never;
+    query?: never;
+    url: '/api/v1/transactions';
+};
+
+export type RecordTransactionErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Another change to the ledger won the race
+     */
+    409: ProblemDetails;
+    /**
+     * Response 422 Recordtransaction
+     *
+     * Invalid transaction, untracked Symbol or a negative holding
+     */
+    422: NegativeHoldingProblem | ValidationProblem;
+};
+
+export type RecordTransactionError = RecordTransactionErrors[keyof RecordTransactionErrors];
+
+export type RecordTransactionResponses = {
+    /**
+     * Successful Response
+     */
+    201: TransactionResponse;
+};
+
+export type RecordTransactionResponse = RecordTransactionResponses[keyof RecordTransactionResponses];

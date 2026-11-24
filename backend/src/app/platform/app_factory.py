@@ -11,6 +11,7 @@ from app.identity.adapters.inbound.http import require_session
 from app.identity.adapters.inbound.http import session_router as identity_session_router
 from app.identity.adapters.inbound.lifespan import purge_expired_sessions
 from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
+from app.marketdata.adapters.inbound.api import SqlMarketdataApi
 from app.marketdata.adapters.inbound.http import router as marketdata_router
 from app.marketdata.adapters.inbound.settings_http import router as marketdata_settings_router
 from app.notifications.adapters.inbound.api import SqlNotificationsApi
@@ -27,6 +28,7 @@ from app.platform.problems import ProblemDetails, register_problem_handlers
 from app.platform.settings import Settings, load_settings
 from app.platform.system import health_router, system_router
 from app.platform.tokens import SecretsTokenGenerator
+from app.portfolio.adapters.inbound.http import router as portfolio_router
 from app.ports.events import Subscription
 from app.shared_kernel.clock import Clock
 
@@ -62,7 +64,7 @@ def api_v1_router(*routers: APIRouter) -> APIRouter:
 def collected_event_publishers() -> list[str]:
     """Modules whose schema has event tables (`create_event_tables`); the dispatcher reads their
     outboxes. A module adds itself here with the migration that creates its tables."""
-    return ["marketdata", "notifications"]
+    return ["marketdata", "notifications", "portfolio"]
 
 
 def collected_event_subscriptions() -> list[Subscription[Any]]:
@@ -107,6 +109,7 @@ def create_app(
     app.state.clock = clock or SystemClock()
     app.state.ids = Uuid7Generator()
     app.state.tokens = SecretsTokenGenerator()
+    app.state.marketdata_api = SqlMarketdataApi(app.state.session_factory, app.state.clock)
     app.state.password_hasher = Argon2idPasswordHasher()
     app.state.session_idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
     # Modules build their `OutboxEventPublisher` with `on_commit=app.state.dispatcher.wake`.
@@ -132,6 +135,7 @@ def create_app(
             notifications_router,
             marketdata_router,
             marketdata_settings_router,
+            portfolio_router,
         )
     )
     app.add_middleware(CorrelationIdMiddleware)

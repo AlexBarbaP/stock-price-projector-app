@@ -37,6 +37,78 @@
         "title": "BackfillState",
         "type": "string"
       },
+      "BuyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "const": "EUR",
+            "default": "EUR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "fees": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Fees"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "type": {
+            "const": "buy",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trade_date",
+          "symbol_id",
+          "quantity",
+          "price",
+          "type"
+        ],
+        "title": "BuyRequest",
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -107,6 +179,104 @@
           "items"
         ],
         "title": "CursorPage[SymbolView]",
+        "type": "object"
+      },
+      "DividendRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "currency": {
+            "const": "EUR",
+            "default": "EUR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "type": {
+            "const": "dividend",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trade_date",
+          "type",
+          "symbol_id",
+          "amount"
+        ],
+        "title": "DividendRequest",
+        "type": "object"
+      },
+      "FeeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "currency": {
+            "const": "EUR",
+            "default": "EUR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "symbol_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Id"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "type": {
+            "const": "fee",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trade_date",
+          "type",
+          "amount"
+        ],
+        "title": "FeeRequest",
         "type": "object"
       },
       "FieldError": {
@@ -316,6 +486,55 @@
           "job_time"
         ],
         "title": "MarketDataSettingsBody",
+        "type": "object"
+      },
+      "NegativeHoldingProblem": {
+        "description": "A sell or edit that would take a Symbol's shares below zero on `trade_date`.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "held": {
+            "title": "Held",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "trade_date": {
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "held",
+          "requested",
+          "trade_date"
+        ],
+        "title": "NegativeHoldingProblem",
         "type": "object"
       },
       "NotificationKind": {
@@ -539,6 +758,78 @@
         "title": "RegistrationStatusResponse",
         "type": "object"
       },
+      "SellRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "const": "EUR",
+            "default": "EUR",
+            "title": "Currency",
+            "type": "string"
+          },
+          "fees": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Fees"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "type": {
+            "const": "sell",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trade_date",
+          "symbol_id",
+          "quantity",
+          "price",
+          "type"
+        ],
+        "title": "SellRequest",
+        "type": "object"
+      },
       "SessionResponse": {
         "properties": {
           "identifier": {
@@ -662,6 +953,113 @@
         ],
         "title": "SystemStatus",
         "type": "object"
+      },
+      "TransactionResponse": {
+        "description": "The stored Transaction: money to the cent, prices 4 dp, quantities 6 dp.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "external_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Reference"
+          },
+          "fees": {
+            "title": "Fees",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "source": {
+            "$ref": "#/components/schemas/TransactionSource"
+          },
+          "symbol_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Id"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "trade_date",
+          "symbol_id",
+          "quantity",
+          "price",
+          "amount",
+          "fees",
+          "source",
+          "external_reference"
+        ],
+        "title": "TransactionResponse",
+        "type": "object"
+      },
+      "TransactionSource": {
+        "enum": [
+          "degiro_import",
+          "ibkr_import",
+          "manual"
+        ],
+        "title": "TransactionSource",
+        "type": "string"
+      },
+      "TransactionType": {
+        "enum": [
+          "buy",
+          "sell",
+          "fee",
+          "dividend"
+        ],
+        "title": "TransactionType",
+        "type": "string"
       },
       "UnreadCountResponse": {
         "properties": {
@@ -1832,6 +2230,99 @@
         "summary": "Get System Status",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/transactions": {
+      "post": {
+        "description": "Record a buy, sell, dividend or fee by hand (source `manual`).",
+        "operationId": "recordTransaction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "buy": "#/components/schemas/BuyRequest",
+                    "dividend": "#/components/schemas/DividendRequest",
+                    "fee": "#/components/schemas/FeeRequest",
+                    "sell": "#/components/schemas/SellRequest"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BuyRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SellRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DividendRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FeeRequest"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Another change to the ledger won the race"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NegativeHoldingProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ],
+                  "title": "Response 422 Recordtransaction"
+                }
+              }
+            },
+            "description": "Invalid transaction, untracked Symbol or a negative holding"
+          }
+        },
+        "summary": "Record Transaction",
+        "tags": [
+          "transactions"
         ]
       }
     }
