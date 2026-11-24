@@ -64,8 +64,9 @@ class HandlerContext:
 
 @dataclass(frozen=True)
 class Subscription[E: DomainEvent]:
-    """A handler for one event type. Collections hold `Subscription[Any]`; building one checks
-    that the handler's event parameter matches `event_type`."""
+    """A handler for one event type. Collections hold `Subscription[Any]`. Build one with
+    `subscribe`, which makes the type checker verify that the handler's event parameter
+    matches `event_type` (the bare constructor in a `list[Subscription[Any]]` does not)."""
 
     event_type: type[E]
     handler_name: str
@@ -73,6 +74,17 @@ class Subscription[E: DomainEvent]:
     module: str
     """The subscribing module, whose schema holds the inbox."""
     handle: Callable[[E, HandlerContext], Awaitable[None]]
+
+
+def subscribe[E: DomainEvent](
+    event_type: type[E],
+    handler_name: str,
+    module: str,
+    handle: Callable[[E, HandlerContext], Awaitable[None]],
+) -> Subscription[Any]:
+    """Build a `Subscription`, checking `handle` against `event_type` (a handler taking a
+    wider event type, such as `DomainEvent`, is accepted)."""
+    return Subscription(event_type, handler_name, module, handle)
 
 
 class EventDeadLettered(DomainEvent):

@@ -32,7 +32,7 @@ from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.events.tables import tables_for
 from app.platform.logging import configure_logging
 from app.platform.settings import Settings
-from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, Subscription
+from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, Subscription, subscribe
 from tests.support.n_plus_one import query_budget
 
 PUBLISHER = "dispatch_pub"
@@ -94,7 +94,7 @@ def _recording(name: str) -> Subscription[Any]:
     async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
         await _record_effect(event, ctx, name)
 
-    return Subscription(ThingRecorded, name, SUBSCRIBER, handle)
+    return subscribe(ThingRecorded, name, SUBSCRIBER, handle)
 
 
 class FlakyError(RuntimeError):
@@ -111,7 +111,7 @@ def _failing(name: str, failures: int) -> Subscription[Any]:
         if calls[0] <= failures:
             raise FlakyError("handler broke")
 
-    return Subscription(ThingRecorded, name, SUBSCRIBER, handle)
+    return subscribe(ThingRecorded, name, SUBSCRIBER, handle)
 
 
 def _dispatcher(engine: AsyncEngine, clock: FixedClock, *subs: Subscription[Any]) -> Dispatcher:
@@ -289,7 +289,7 @@ async def test_a_dead_lettered_dead_letter_is_not_published_again(
         engine,
         clock,
         _failing("sub.broken", 99),
-        Subscription(EventDeadLettered, "sub.dead_letters", SUBSCRIBER, broken),
+        subscribe(EventDeadLettered, "sub.dead_letters", SUBSCRIBER, broken),
     )
 
     total = await _run_until_settled(dispatcher, clock)
@@ -321,7 +321,7 @@ async def test_run_once_stays_within_the_query_budget(engine: AsyncEngine, clock
         async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
             seen.append((event.event_id, name))
 
-        return Subscription(ThingRecorded, name, SUBSCRIBER, handle)
+        return subscribe(ThingRecorded, name, SUBSCRIBER, handle)
 
     await _publish(engine, *(_event(n) for n in range(1, 21)))
     dispatcher = _dispatcher(engine, clock, _in_memory("sub.a"), _in_memory("sub.b"))
@@ -539,7 +539,7 @@ async def test_a_database_error_in_a_handler_is_logged_without_row_or_parameter_
     capsys.readouterr()
 
     report = await _dispatcher(
-        engine, clock, Subscription(ThingRecorded, "sub.db", SUBSCRIBER, handle)
+        engine, clock, subscribe(ThingRecorded, "sub.db", SUBSCRIBER, handle)
     ).run_once()
 
     out = capsys.readouterr().out

@@ -10,7 +10,7 @@ from app.notifications.adapters.outbound.notifications import SqlNotificationRep
 from app.notifications.application.commands.raise_notification import RaiseNotification
 from app.notifications.domain.notification import NotificationKind, Severity
 from app.platform.ids import Uuid7Generator
-from app.ports.events import EventDeadLettered, HandlerContext, Subscription
+from app.ports.events import EventDeadLettered, HandlerContext, Subscription, subscribe
 
 DEAD_LETTER_TITLE = "Background task failed after retries"
 _ids = Uuid7Generator()
@@ -38,7 +38,7 @@ async def _on_event_dead_lettered(event: EventDeadLettered, ctx: HandlerContext)
 
 def subscriptions() -> list[Subscription[Any]]:
     return [
-        Subscription(
+        subscribe(
             EventDeadLettered,
             "notifications.raise_on_dead_letter",
             "notifications",

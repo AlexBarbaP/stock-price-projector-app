@@ -25,7 +25,7 @@ from app.platform.events.migration import create_event_tables
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.ids import SequentialIdGenerator
 from app.platform.settings import Settings
-from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, Subscription
+from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, subscribe
 
 PUBLISHER = "deadletter_pub"
 AT = datetime(2026, 11, 23, 9, 30, tzinfo=UTC)
@@ -45,7 +45,7 @@ async def _always_fails(event: DomainEvent, ctx: HandlerContext) -> None:
     raise HandlerBrokeError
 
 
-FAILING = Subscription(ThingRecorded, "deadletter_pub.always_fails", PUBLISHER, _always_fails)
+FAILING = subscribe(ThingRecorded, "deadletter_pub.always_fails", PUBLISHER, _always_fails)
 
 
 def _event_tables_in(schema: str) -> Callable[[Connection], None]:
