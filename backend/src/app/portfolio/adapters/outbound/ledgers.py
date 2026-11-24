@@ -56,6 +56,7 @@ class SqlLedgerRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
         self._loaded: dict[UUID, dict[UUID, Transaction]] = {}
+        self._versions: dict[UUID, int] = {}
 
     async def get(self, symbol_id: SymbolId | None) -> SymbolLedger | AccountLedger:
         key = _key(symbol_id)
@@ -71,6 +72,7 @@ class SqlLedgerRepository:
         version = rows[0].version if rows else 0
         transactions = [_transaction(row) for row in rows if row.id is not None]
         self._loaded[key] = {tx.transaction_id: tx for tx in transactions}
+        self._versions[key] = version
         if symbol_id is None:
             return AccountLedger(transactions, version)
         return SymbolLedger(symbol_id, transactions, version)
@@ -91,11 +93,13 @@ class SqlLedgerRepository:
         if key not in self._loaded:
             # Saving a ledger this instance did not load: read what is stored to diff against.
             await self.get(symbol_id)
+            self._versions[key] = ledger.version  # the caller's loaded version decides staleness
         loaded = self._loaded[key]
         current = {tx.transaction_id: tx for tx in ledger.transactions}
         if current == loaded:  # nothing to write: no version bump either
             return
-        await self._bump_version(key, ledger.version)
+        version = self._versions[key]  # the stored version, advanced by this instance's saves
+        await self._bump_version(key, version)
         try:
             await self._write_difference(key, loaded, current)
         except IntegrityError as e:
@@ -103,6 +107,7 @@ class SqlLedgerRepository:
                 raise DuplicateTransactionError from e
             raise
         self._loaded[key] = current
+        self._versions[key] = version + 1
 
     async def _write_difference(
         self, key: UUID, loaded: dict[UUID, Transaction], current: dict[UUID, Transaction]

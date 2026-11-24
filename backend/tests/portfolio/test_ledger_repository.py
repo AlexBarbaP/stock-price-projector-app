@@ -204,6 +204,21 @@ async def test_saving_the_same_ledger_twice_on_one_repository_inserts_nothing_ag
     assert (len(loaded.transactions), loaded.version) == (1, 1)
 
 
+async def test_a_second_transaction_saved_on_the_same_repository_lands_at_version_two(
+    sessions: Sessions,
+):
+    ledger = SymbolLedger(SYMBOL)
+    async with sessions() as session, session.begin():
+        repository = SqlLedgerRepository(session)
+        ledger.record(buy(D1, "1", "1"))
+        await repository.save(ledger)
+        ledger.record(buy(D2, "1", "1"))
+        await repository.save(ledger)
+
+    loaded = await _load(sessions)
+    assert (len(loaded.transactions), loaded.version) == (2, 2)
+
+
 async def test_the_same_reference_from_another_source_and_many_manual_rows_are_allowed(
     sessions: Sessions,
 ):
