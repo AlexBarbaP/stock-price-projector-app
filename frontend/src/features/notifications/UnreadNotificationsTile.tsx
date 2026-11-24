@@ -1,19 +1,17 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { listNotificationsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import type { TileProps } from "@/features/dashboard/tiles";
 import { notificationLink } from "./links";
-import { unreadCountOptions } from "./unread";
+import { unreadCountOptions, unreadLatestOptions } from "./unread";
 
 const linkClass = "font-medium text-primary underline-offset-4 hover:underline";
 
 /** D02: the unread count and the three latest unread notifications. */
 export function UnreadNotificationsTile({ onHasData }: TileProps) {
-  const { data: unread } = useSuspenseQuery(unreadCountOptions);
-  const { data: latest } = useSuspenseQuery(
-    listNotificationsOptions({ query: { unread: true, limit: 3 } }),
-  );
+  const [{ data: unread }, { data: latest }] = useSuspenseQueries({
+    queries: [unreadCountOptions, unreadLatestOptions],
+  });
   const count = unread.count;
   useEffect(() => onHasData(count > 0), [onHasData, count]);
 

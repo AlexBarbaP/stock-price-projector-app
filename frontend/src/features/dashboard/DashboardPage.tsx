@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from "react";
+import { Component, Suspense, useCallback, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackendStatus } from "@/features/system/BackendStatus";
@@ -44,6 +44,27 @@ function FirstRun() {
   );
 }
 
+/** Contains a failing tile so the rest of the Dashboard still renders. */
+class TileErrorBoundary extends Component<
+  { title: string; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {this.props.title} could not be loaded.
+      </p>
+    );
+  }
+}
+
 function DashboardTileCard({
   tile: { id, title, component: Tile },
   onHasData,
@@ -58,9 +79,11 @@ function DashboardTileCard({
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <Suspense fallback={<TileSkeleton title={title} />}>
-          <Tile onHasData={report} />
-        </Suspense>
+        <TileErrorBoundary title={title}>
+          <Suspense fallback={<TileSkeleton title={title} />}>
+            <Tile onHasData={report} />
+          </Suspense>
+        </TileErrorBoundary>
       </CardContent>
     </Card>
   );

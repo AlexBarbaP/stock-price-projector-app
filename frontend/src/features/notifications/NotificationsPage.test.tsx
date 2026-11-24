@@ -36,7 +36,7 @@ const item = (over: Partial<Item> & { id: string }): Item => ({
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-type Api = { items: Item[]; pageSize?: number };
+type Api = { items: Item[]; pageSize?: number; countFails?: boolean };
 
 /** A tiny in-memory notifications API behind `fetch`. */
 function stubApi(api: Api, delayMs = 0) {
@@ -60,7 +60,9 @@ function stubApi(api: Api, delayMs = 0) {
         return json({ items: all.slice(start, start + size), next_cursor: next });
       }
       if (key === "GET /api/v1/notifications/unread-count")
-        return json({ count: api.items.filter((i) => i.read_at === null).length });
+        return api.countFails
+          ? json({}, 500)
+          : json({ count: api.items.filter((i) => i.read_at === null).length });
       if (key === "POST /api/v1/notifications/read-all") {
         const unread = api.items.filter((i) => i.read_at === null);
         unread.forEach((i) => (i.read_at = NOW.toISOString()));
@@ -209,6 +211,14 @@ describe("Notifications screen", () => {
 
     expect(await screen.findByRole("tab", { name: "Unread (0)" })).toBeVisible();
     expect(button).toBeDisabled();
+  });
+
+  it("keeps mark all as read enabled while the unread count is unknown", async () => {
+    stubApi({ items: [item({ id: "1" })], countFails: true });
+    renderPage();
+    await screen.findByText("Title 1");
+
+    expect(screen.getByRole("button", { name: "Mark all as read" })).toBeEnabled();
   });
 
   it("shows 'No notifications' when there are none", async () => {

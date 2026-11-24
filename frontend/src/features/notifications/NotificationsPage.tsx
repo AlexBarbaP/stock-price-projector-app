@@ -151,7 +151,7 @@ export function NotificationsPage() {
         actions={
           <Button
             variant="outline"
-            disabled={markAll.isPending || !unreadCount.data?.count}
+            disabled={markAll.isPending || unreadCount.data?.count === 0}
             onClick={() => markAll.mutate({})}
           >
             Mark all as read

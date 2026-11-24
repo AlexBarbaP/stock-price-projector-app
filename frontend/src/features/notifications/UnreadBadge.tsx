@@ -6,11 +6,11 @@ export function UnreadBadge() {
   const count = data?.count ?? 0;
   if (count <= 0) return null;
   return (
-    <span
-      aria-label={`${count} unread notifications`}
-      className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground"
-    >
-      {count > 99 ? "99+" : count}
+    <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+      <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
+      <span className="sr-only">
+        {count} unread {count === 1 ? "notification" : "notifications"}
+      </span>
     </span>
   );
 }

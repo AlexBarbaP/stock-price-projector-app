@@ -99,4 +99,20 @@ describe("Dashboard", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Slow tile" })).toBeVisible();
     expect(screen.getByLabelText("Loading Slow tile")).toBeVisible();
   });
+
+  it("shows a small error card for a failing tile and still renders the others", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const Broken = () => {
+      throw new Error("boom");
+    };
+    dashboardTiles.push(
+      { id: "a", order: 1, title: "Broken tile", component: Broken },
+      { id: "b", order: 2, title: "Fine tile", component: () => <p>fine body</p> },
+    );
+    renderDashboard();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Broken tile");
+    expect(screen.getByText("fine body")).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  });
 });

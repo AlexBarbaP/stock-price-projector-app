@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { App } from "@/App";
 import { dashboardTiles } from "@/features/dashboard/tiles";
 import { createAppRouter } from "@/router";
-import { unreadCountOptions } from "./unread";
+import { unreadCountOptions, unreadLatestOptions } from "./unread";
 
 type Item = {
   id: string;
@@ -35,7 +35,7 @@ const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 
 /** In-memory API; `count` overrides the unread count so the cap can be tested. */
-function stubApi(items: Item[], count?: number) {
+function stubApi(items: Item[], count?: number, holdCount?: Promise<void>) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -47,8 +47,10 @@ function stubApi(items: Item[], count?: number) {
       if (key === "GET /api/v1/auth/registration") return json({ open: false });
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
-      if (key === "GET /api/v1/notifications/unread-count")
+      if (key === "GET /api/v1/notifications/unread-count") {
+        await holdCount;
         return json({ count: count ?? items.filter((i) => i.read_at === null).length });
+      }
       if (key === "GET /api/v1/notifications") {
         const unreadOnly = url.searchParams.get("unread") === "true";
         const limit = Number(url.searchParams.get("limit") ?? 25);
@@ -82,6 +84,11 @@ describe("unread count query", () => {
     expect(unreadCountOptions.refetchOnWindowFocus).toBe(true);
     expect(unreadCountOptions.refetchInterval).toBe(60_000);
   });
+
+  it("refetches the tile's list on the same schedule as the count", () => {
+    expect(unreadLatestOptions.refetchOnWindowFocus).toBe(true);
+    expect(unreadLatestOptions.refetchInterval).toBe(unreadCountOptions.refetchInterval);
+  });
 });
 
 describe("unread badge in the navigation", () => {
@@ -91,33 +98,36 @@ describe("unread badge in the navigation", () => {
 
     const link = await navLink();
     await waitFor(() => expect(link.textContent).toBe("Notifications"));
-    expect(screen.queryByLabelText(/unread notifications/i)).toBeNull();
+    expect(screen.queryByText(/unread notification/i)).toBeNull();
   });
 
   it("shows the count as readable text", async () => {
     stubApi([item("a"), item("b")]);
     renderAt("/settings");
 
-    const badge = await screen.findByLabelText("2 unread notifications");
-    expect(badge).toHaveTextContent("2");
-    expect(await navLink()).toContainElement(badge);
+    const label = await screen.findByText("2 unread notifications");
+    expect(label).toHaveClass("sr-only");
+    expect(await navLink()).toContainElement(label);
+    expect(label.parentElement).not.toHaveAttribute("aria-label");
+    expect(await screen.findByText("2", { selector: "[aria-hidden='true']" })).toBeVisible();
   });
 
   it("caps the display at 99+", async () => {
     stubApi([item("a")], 150);
     renderAt("/settings");
 
-    expect(await screen.findByLabelText("150 unread notifications")).toHaveTextContent("99+");
+    expect(await screen.findByText("150 unread notifications")).toBeInTheDocument();
+    expect(screen.getByText("99+")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("updates after marking a notification read on the screen", async () => {
     stubApi([item("a"), item("b")]);
     renderAt("/notifications");
 
-    await screen.findByLabelText("2 unread notifications");
+    await screen.findByText("2 unread notifications");
     fireEvent.click((await screen.findAllByRole("button", { name: "Mark as read" }))[0]);
 
-    expect(await screen.findByLabelText("1 unread notifications")).toHaveTextContent("1");
+    expect(await screen.findByText("1 unread notification")).toBeInTheDocument();
   });
 });
 
@@ -142,6 +152,17 @@ describe("Unread notifications dashboard tile", () => {
       "/notifications",
     );
     expect(calls.some((c) => c.includes("limit=3"))).toBe(true);
+  });
+
+  it("fetches the count and the list in parallel", async () => {
+    let release = () => {};
+    const hold = new Promise<void>((resolve) => (release = resolve));
+    const calls = stubApi([item("a")], undefined, hold);
+    renderAt("/");
+
+    await waitFor(() => expect(calls.some((c) => c.includes("limit=3"))).toBe(true));
+    release();
+    expect(await screen.findByText("1 unread")).toBeVisible();
   });
 
   it("links each notification like the list does", async () => {
