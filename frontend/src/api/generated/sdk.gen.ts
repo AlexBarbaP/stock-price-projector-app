@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses } from './types.gen';
+import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -100,6 +100,37 @@ export const getUnreadNotificationCount = <ThrowOnError extends boolean = false>
  * Idempotent: marking a read notification read again keeps its first read time.
  */
 export const markNotificationRead = <ThrowOnError extends boolean = false>(options: Options<MarkNotificationReadData, ThrowOnError>): RequestResult<MarkNotificationReadResponses, MarkNotificationReadErrors, ThrowOnError> => (options.client ?? client).post<MarkNotificationReadResponses, MarkNotificationReadErrors, ThrowOnError>({ url: '/api/v1/notifications/{notification_id}/read', ...options });
+
+/**
+ * List Symbols
+ *
+ * The added Symbols in the order they were added.
+ */
+export const listSymbols = <ThrowOnError extends boolean = false>(options?: Options<ListSymbolsData, ThrowOnError>): RequestResult<ListSymbolsResponses, ListSymbolsErrors, ThrowOnError> => (options?.client ?? client).get<ListSymbolsResponses, ListSymbolsErrors, ThrowOnError>({ url: '/api/v1/symbols', ...options });
+
+/**
+ * Add Symbol
+ *
+ * Re-resolve the listing at the provider and add it as a Symbol (EUR listings only).
+ */
+export const addSymbol = <ThrowOnError extends boolean = false>(options: Options<AddSymbolData, ThrowOnError>): RequestResult<AddSymbolResponses, AddSymbolErrors, ThrowOnError> => (options.client ?? client).post<AddSymbolResponses, AddSymbolErrors, ThrowOnError>({
+    url: '/api/v1/symbols',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove Symbol
+ */
+export const removeSymbol = <ThrowOnError extends boolean = false>(options: Options<RemoveSymbolData, ThrowOnError>): RequestResult<RemoveSymbolResponses, RemoveSymbolErrors, ThrowOnError> => (options.client ?? client).delete<RemoveSymbolResponses, RemoveSymbolErrors, ThrowOnError>({ url: '/api/v1/symbols/{symbol_id}', ...options });
+
+/**
+ * Get Symbol
+ */
+export const getSymbol = <ThrowOnError extends boolean = false>(options: Options<GetSymbolData, ThrowOnError>): RequestResult<GetSymbolResponses, GetSymbolErrors, ThrowOnError> => (options.client ?? client).get<GetSymbolResponses, GetSymbolErrors, ThrowOnError>({ url: '/api/v1/symbols/{symbol_id}', ...options });
 
 /**
  * Get System Status

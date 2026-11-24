@@ -1,0 +1,168 @@
+"""HTTP adapter of the marketdata module: add, list, get and remove Symbols."""
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request, Response, status
+from pydantic import BaseModel, Field
+
+from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
+from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
+from app.marketdata.application.commands.add_symbol import AddSymbol
+from app.marketdata.application.commands.remove_symbol import RemoveSymbol
+from app.marketdata.application.errors import (
+    InvalidCursorError,
+    ProviderError,
+    ProviderUnavailableError,
+    SymbolAlreadyAddedError,
+    SymbolNotFoundError,
+)
+from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
+from app.marketdata.application.queries.get_symbol import GetSymbol
+from app.marketdata.application.queries.list_symbols import ListSymbols
+from app.marketdata.application.queries.views import SymbolView
+from app.marketdata.domain.errors import NonEurListingError
+from app.platform.database import DbSession
+from app.platform.events.outbox import OutboxEventPublisher
+from app.platform.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, CursorPage
+from app.platform.problems import (
+    ProblemDetails,
+    ProblemError,
+    ValidationProblem,
+    validation_problem,
+)
+from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.isin import ISIN
+from app.shared_kernel.symbol_id import SymbolId
+
+# Needs a session: mounted on `api_v1`, which carries `require_session`.
+router = APIRouter(prefix="/symbols", tags=["symbols"])
+
+
+def get_market_data_provider() -> MarketDataProvider:
+    """The provider adapter (ticket 03 wires Yahoo). Tests override this dependency."""
+    raise ProblemError(503, "No market data provider is configured.")
+
+
+class AddSymbolRequest(BaseModel):
+    isin: str = Field(min_length=1)
+    exchange: str = Field(min_length=1)
+    ticker: str = Field(min_length=1)
+
+
+def _add(
+    request: Request,
+    session: DbSession,
+    provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
+) -> AddSymbol:
+    return AddSymbol(
+        provider,
+        SqlSymbolRepository(session),
+        OutboxEventPublisher(session, "marketdata", request.app.state.dispatcher.wake),
+        request.app.state.clock,
+        request.app.state.ids,
+    )
+
+
+def _remove(request: Request, session: DbSession) -> RemoveSymbol:
+    return RemoveSymbol(
+        SqlSymbolRepository(session),
+        OutboxEventPublisher(session, "marketdata", request.app.state.dispatcher.wake),
+        request.app.state.clock,
+        request.app.state.ids,
+    )
+
+
+def _list(session: DbSession) -> ListSymbols:
+    return ListSymbols(SqlSymbolReader(session))
+
+
+def _get(session: DbSession) -> GetSymbol:
+    return GetSymbol(SqlSymbolReader(session))
+
+
+def _not_found() -> ProblemError:
+    return ProblemError(404, "Symbol not found.")
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        409: {"model": ProblemDetails, "description": "The listing is already added"},
+        422: {"model": ValidationProblem, "description": "Invalid input or a non-EUR listing"},
+        502: {"model": ProblemDetails, "description": "The provider could not answer"},
+        503: {"model": ProblemDetails, "description": "The provider is unavailable"},
+    },
+)
+async def add_symbol(
+    body: AddSymbolRequest,
+    response: Response,
+    command: Annotated[AddSymbol, Depends(_add)],
+    query: Annotated[GetSymbol, Depends(_get)],
+) -> SymbolView:
+    """Re-resolve the listing at the provider and add it as a Symbol (EUR listings only)."""
+    try:
+        isin = ISIN(body.isin)
+    except InvalidValueError as e:
+        raise validation_problem("isin", "Not a valid ISIN.", "isin") from e
+    try:
+        symbol = await command(isin, body.exchange, body.ticker)
+    except NonEurListingError as e:
+        raise ProblemError(422, str(e)) from e
+    except SymbolAlreadyAddedError as e:
+        raise ProblemError(409, "This listing is already added.") from e
+    except ProviderUnavailableError as e:
+        raise ProblemError(503, "The market data provider is unavailable.") from e
+    except ProviderError as e:
+        raise ProblemError(502, "The market data provider could not resolve the listing.") from e
+    response.headers["Location"] = f"/api/v1/symbols/{symbol.symbol_id}"
+    return await query(symbol.symbol_id)
+
+
+@router.get(
+    "",
+    responses={422: {"model": ValidationProblem, "description": "Invalid cursor or limit"}},
+)
+async def list_symbols(
+    query: Annotated[ListSymbols, Depends(_list)],
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+) -> CursorPage[SymbolView]:
+    """The added Symbols in the order they were added."""
+    try:
+        page = await query(cursor=cursor, limit=limit)
+    except InvalidCursorError as e:
+        raise ProblemError(
+            422,
+            "Request validation failed.",
+            errors=[{"loc": ["query", "cursor"], "msg": "Invalid cursor.", "type": "cursor"}],
+        ) from e
+    return CursorPage[SymbolView](items=page.items, next_cursor=page.next_cursor)
+
+
+@router.get(
+    "/{symbol_id}",
+    responses={404: {"model": ProblemDetails, "description": "No such Symbol"}},
+)
+async def get_symbol(symbol_id: UUID, query: Annotated[GetSymbol, Depends(_get)]) -> SymbolView:
+    try:
+        return await query(SymbolId(symbol_id))
+    except SymbolNotFoundError as e:
+        raise _not_found() from e
+
+
+@router.delete(
+    "/{symbol_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={404: {"model": ProblemDetails, "description": "No such Symbol"}},
+)
+async def remove_symbol(
+    symbol_id: UUID, command: Annotated[RemoveSymbol, Depends(_remove)]
+) -> Response:
+    try:
+        await command(SymbolId(symbol_id))
+    except SymbolNotFoundError as e:
+        raise _not_found() from e
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

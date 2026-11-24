@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { changePassword, getRegistrationStatus, getSession, getSystemStatus, getUnreadNotificationCount, listNotifications, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, registerAccount } from '../sdk.gen';
-import type { ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RegisterAccountData, RegisterAccountError } from '../types.gen';
+import { addSymbol, changePassword, getRegistrationStatus, getSession, getSymbol, getSystemStatus, getUnreadNotificationCount, listNotifications, listSymbols, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, registerAccount, removeSymbol } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse } from '../types.gen';
 
 /**
  * Log In
@@ -285,6 +285,112 @@ export const markNotificationReadMutation = (options?: Partial<Options<MarkNotif
     };
     return mutationOptions;
 };
+
+export const listSymbolsQueryKey = (options?: Options<ListSymbolsData>) => createQueryKey('listSymbols', options);
+
+/**
+ * List Symbols
+ *
+ * The added Symbols in the order they were added.
+ */
+export const listSymbolsOptions = (options?: Options<ListSymbolsData>) => queryOptions<ListSymbolsResponse, ListSymbolsError, ListSymbolsResponse, ReturnType<typeof listSymbolsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSymbols({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSymbolsQueryKey(options)
+});
+
+export const listSymbolsInfiniteQueryKey = (options?: Options<ListSymbolsData>): QueryKey<Options<ListSymbolsData>> => createQueryKey('listSymbols', options, true);
+
+/**
+ * List Symbols
+ *
+ * The added Symbols in the order they were added.
+ */
+export const listSymbolsInfiniteOptions = (options?: Options<ListSymbolsData>) => {
+    const opts = infiniteQueryOptions<ListSymbolsResponse, ListSymbolsError, InfiniteData<ListSymbolsResponse>, QueryKey<Options<ListSymbolsData>>, string | null | Pick<QueryKey<Options<ListSymbolsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListSymbolsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listSymbols({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listSymbolsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Add Symbol
+ *
+ * Re-resolve the listing at the provider and add it as a Symbol (EUR listings only).
+ */
+export const addSymbolMutation = (options?: Partial<Options<AddSymbolData>>): UseMutationOptions<AddSymbolResponse, AddSymbolError, Options<AddSymbolData>> => {
+    const mutationOptions: UseMutationOptions<AddSymbolResponse, AddSymbolError, Options<AddSymbolData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await addSymbol({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Remove Symbol
+ */
+export const removeSymbolMutation = (options?: Partial<Options<RemoveSymbolData>>): UseMutationOptions<RemoveSymbolResponse, RemoveSymbolError, Options<RemoveSymbolData>> => {
+    const mutationOptions: UseMutationOptions<RemoveSymbolResponse, RemoveSymbolError, Options<RemoveSymbolData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await removeSymbol({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getSymbolQueryKey = (options: Options<GetSymbolData>) => createQueryKey('getSymbol', options);
+
+/**
+ * Get Symbol
+ */
+export const getSymbolOptions = (options: Options<GetSymbolData>) => queryOptions<GetSymbolResponse, GetSymbolError, GetSymbolResponse, ReturnType<typeof getSymbolQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSymbol({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSymbolQueryKey(options)
+});
 
 export const getSystemStatusQueryKey = (options?: Options<GetSystemStatusData>) => createQueryKey('getSystemStatus', options);
 

@@ -1,0 +1,167 @@
+"""The Symbols endpoints on real Postgres with a fake provider (HTTP seam)."""
+
+from httpx import AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.platform.pagination import MAX_PAGE_SIZE
+from tests.marketdata.fakes import FAKE_ISIN, OTHER_FAKE_ISIN, USD_FAKE_ISIN
+
+PROBLEM = "application/problem+json"
+FAKE_DE = {"isin": FAKE_ISIN, "exchange": "XETR", "ticker": "FAKE.DE"}
+FAKE_PA = {"isin": FAKE_ISIN, "exchange": "XPAR", "ticker": "FAKE.PA"}
+OTHER = {"isin": OTHER_FAKE_ISIN, "exchange": "XETR", "ticker": "OTHER.DE"}
+
+
+async def test_adding_an_eur_listing_answers_201_with_the_symbol(symbols_client: AsyncClient):
+    r = await symbols_client.post("/api/v1/symbols", json=FAKE_DE)
+
+    assert r.status_code == 201
+    body = r.json()
+    assert r.headers["location"] == f"/api/v1/symbols/{body['id']}"
+    assert body | {"id": "x"} == {
+        "id": "x",
+        "isin": FAKE_ISIN,
+        "exchange": "XETR",
+        "ticker": "FAKE.DE",
+        "name": "Fake World Fund",
+        "currency": "EUR",
+        "first_trading_date": None,
+        "backfill_state": "pending",
+        "backfill_finished_at": None,
+    }
+
+
+async def test_adding_a_non_eur_listing_is_a_422_problem_with_the_reason(
+    symbols_client: AsyncClient,
+):
+    r = await symbols_client.post(
+        "/api/v1/symbols",
+        json={"isin": USD_FAKE_ISIN, "exchange": "XETR", "ticker": "DOLLAR.US"},
+    )
+
+    assert r.status_code == 422
+    assert r.headers["content-type"].startswith(PROBLEM)
+    assert r.json()["detail"] == "Only EUR listings can be added"
+    assert (await symbols_client.get("/api/v1/symbols")).json()["items"] == []
+
+
+async def test_adding_the_same_listing_twice_is_a_409_problem(symbols_client: AsyncClient):
+    await symbols_client.post("/api/v1/symbols", json=FAKE_DE)
+
+    r = await symbols_client.post("/api/v1/symbols", json=FAKE_DE)
+
+    assert r.status_code == 409
+    assert r.headers["content-type"].startswith(PROBLEM)
+    assert len((await symbols_client.get("/api/v1/symbols")).json()["items"]) == 1
+
+
+async def test_the_same_isin_on_another_exchange_can_be_added(symbols_client: AsyncClient):
+    assert (await symbols_client.post("/api/v1/symbols", json=FAKE_DE)).status_code == 201
+    assert (await symbols_client.post("/api/v1/symbols", json=FAKE_PA)).status_code == 201
+
+
+async def test_a_malformed_isin_is_a_422_validation_problem(symbols_client: AsyncClient):
+    r = await symbols_client.post(
+        "/api/v1/symbols", json={"isin": "ZZTEST000005", "exchange": "XETR", "ticker": "X"}
+    )
+
+    assert r.status_code == 422
+    assert r.json()["errors"][0]["loc"] == ["body", "isin"]
+
+
+async def test_a_listing_the_provider_does_not_know_is_a_502_problem(
+    symbols_client: AsyncClient,
+):
+    r = await symbols_client.post(
+        "/api/v1/symbols", json={"isin": FAKE_ISIN, "exchange": "XNYS", "ticker": "NOPE"}
+    )
+
+    assert r.status_code == 502
+    assert r.headers["content-type"].startswith(PROBLEM)
+
+
+async def test_a_symbol_can_be_fetched_by_id(symbols_client: AsyncClient):
+    created = (await symbols_client.post("/api/v1/symbols", json=FAKE_DE)).json()
+
+    r = await symbols_client.get(f"/api/v1/symbols/{created['id']}")
+
+    assert r.status_code == 200
+    assert r.json() == created
+
+
+async def test_an_unknown_symbol_is_a_404_problem(symbols_client: AsyncClient):
+    unknown = "00000000-0000-0000-0000-000000000001"
+
+    for method in ("GET", "DELETE"):
+        r = await symbols_client.request(method, f"/api/v1/symbols/{unknown}")
+        assert r.status_code == 404, method
+        assert r.headers["content-type"].startswith(PROBLEM), method
+
+
+async def test_a_symbol_can_be_removed_and_added_again(symbols_client: AsyncClient):
+    created = (await symbols_client.post("/api/v1/symbols", json=FAKE_DE)).json()
+
+    r = await symbols_client.delete(f"/api/v1/symbols/{created['id']}")
+
+    assert r.status_code == 204
+    assert (await symbols_client.get(f"/api/v1/symbols/{created['id']}")).status_code == 404
+    assert (await symbols_client.post("/api/v1/symbols", json=FAKE_DE)).status_code == 201
+
+
+async def test_removing_a_symbol_records_symbol_removed_in_the_outbox(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    created = (await symbols_client.post("/api/v1/symbols", json=FAKE_DE)).json()
+    await symbols_client.delete(f"/api/v1/symbols/{created['id']}")
+
+    async with marketdata_engine.connect() as conn:
+        types = (
+            (
+                await conn.execute(
+                    text("SELECT event_type FROM marketdata.outbox ORDER BY occurred_at")
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert types == ["marketdata.SymbolAdded", "marketdata.SymbolRemoved"]
+
+
+async def test_the_list_is_cursor_paginated_in_insertion_order(symbols_client: AsyncClient):
+    for body in (FAKE_DE, FAKE_PA, OTHER):
+        await symbols_client.post("/api/v1/symbols", json=body)
+
+    first = (await symbols_client.get("/api/v1/symbols", params={"limit": 2})).json()
+    second = (
+        await symbols_client.get(
+            "/api/v1/symbols", params={"limit": 2, "cursor": first["next_cursor"]}
+        )
+    ).json()
+
+    assert [s["ticker"] for s in first["items"]] == ["FAKE.DE", "FAKE.PA"]
+    assert first["next_cursor"] is not None
+    assert [s["ticker"] for s in second["items"]] == ["OTHER.DE"]
+    assert second["next_cursor"] is None
+
+
+async def test_the_page_size_is_capped_and_a_bad_cursor_is_a_422(symbols_client: AsyncClient):
+    too_big = await symbols_client.get("/api/v1/symbols", params={"limit": MAX_PAGE_SIZE + 1})
+    bad_cursor = await symbols_client.get("/api/v1/symbols", params={"cursor": "not-a-cursor"})
+
+    assert too_big.status_code == 422
+    assert bad_cursor.status_code == 422
+    assert bad_cursor.json()["errors"][0]["loc"] == ["query", "cursor"]
+
+
+async def test_listing_runs_a_constant_number_of_queries(symbols_client: AsyncClient):
+    # The N+1 detector fails the request when one query shape repeats more than 3 times.
+    for body in (FAKE_DE, FAKE_PA, OTHER):
+        await symbols_client.post("/api/v1/symbols", json=body)
+    for _ in range(5):
+        await symbols_client.post("/api/v1/symbols", json=OTHER)  # refused duplicates
+
+    r = await symbols_client.get("/api/v1/symbols", params={"limit": MAX_PAGE_SIZE})
+
+    assert r.status_code == 200
+    assert len(r.json()["items"]) == 3

@@ -98,3 +98,28 @@ async def test_seed_runs_and_is_idempotent(fresh_url: str):
     await asyncio.to_thread(run_migrations, fresh_url)
     await run_seeds(fresh_url)
     await run_seeds(fresh_url)
+
+
+async def test_marketdata_migration_adds_symbol_and_outbox_and_downgrades_to_the_schema(
+    fresh_url: str,
+):
+    sql = (
+        "select table_name from information_schema.tables where table_schema='marketdata' "
+        "and table_name in ('symbol','outbox','outbox_delivery','inbox') order by table_name"
+    )
+    await asyncio.to_thread(run_migrations, fresh_url)
+    assert await _query(fresh_url, sql) == [
+        ("inbox",),
+        ("outbox",),
+        ("outbox_delivery",),
+        ("symbol",),
+    ]
+    constraints = await _query(
+        fresh_url,
+        "select conname from pg_constraint where conrelid='marketdata.symbol'::regclass",
+    )
+    assert "symbol_listing_key" in {r[0] for r in constraints}
+
+    cfg = alembic_config("marketdata", fresh_url)
+    await asyncio.to_thread(command.downgrade, cfg, "0001")
+    assert await _query(fresh_url, sql) == []

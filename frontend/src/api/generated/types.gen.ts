@@ -5,6 +5,29 @@ export type ClientOptions = {
 };
 
 /**
+ * AddSymbolRequest
+ */
+export type AddSymbolRequest = {
+    /**
+     * Exchange
+     */
+    exchange: string;
+    /**
+     * Isin
+     */
+    isin: string;
+    /**
+     * Ticker
+     */
+    ticker: string;
+};
+
+/**
+ * BackfillState
+ */
+export type BackfillState = 'pending' | 'backfilling' | 'complete' | 'failed';
+
+/**
  * ChangePasswordRequest
  */
 export type ChangePasswordRequest = {
@@ -26,6 +49,20 @@ export type CursorPageNotificationView = {
      * Items
      */
     items: Array<NotificationView>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+};
+
+/**
+ * CursorPage[SymbolView]
+ */
+export type CursorPageSymbolView = {
+    /**
+     * Items
+     */
+    items: Array<SymbolView>;
     /**
      * Next Cursor
      */
@@ -210,6 +247,45 @@ export type SessionResponse = {
  * Severity
  */
 export type Severity = 'info' | 'warning' | 'error';
+
+/**
+ * SymbolView
+ */
+export type SymbolView = {
+    /**
+     * Backfill Finished At
+     */
+    backfill_finished_at: string | null;
+    backfill_state: BackfillState;
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Exchange
+     */
+    exchange: string;
+    /**
+     * First Trading Date
+     */
+    first_trading_date: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Isin
+     */
+    isin: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Ticker
+     */
+    ticker: string;
+};
 
 /**
  * SystemStatus
@@ -579,6 +655,161 @@ export type MarkNotificationReadResponses = {
 };
 
 export type MarkNotificationReadResponse = MarkNotificationReadResponses[keyof MarkNotificationReadResponses];
+
+export type ListSymbolsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/symbols';
+};
+
+export type ListSymbolsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid cursor or limit
+     */
+    422: ValidationProblem;
+};
+
+export type ListSymbolsError = ListSymbolsErrors[keyof ListSymbolsErrors];
+
+export type ListSymbolsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CursorPageSymbolView;
+};
+
+export type ListSymbolsResponse = ListSymbolsResponses[keyof ListSymbolsResponses];
+
+export type AddSymbolData = {
+    body: AddSymbolRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/symbols';
+};
+
+export type AddSymbolErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * The listing is already added
+     */
+    409: ProblemDetails;
+    /**
+     * Invalid input or a non-EUR listing
+     */
+    422: ValidationProblem;
+    /**
+     * The provider could not answer
+     */
+    502: ProblemDetails;
+    /**
+     * The provider is unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type AddSymbolError = AddSymbolErrors[keyof AddSymbolErrors];
+
+export type AddSymbolResponses = {
+    /**
+     * Successful Response
+     */
+    201: SymbolView;
+};
+
+export type AddSymbolResponse = AddSymbolResponses[keyof AddSymbolResponses];
+
+export type RemoveSymbolData = {
+    body?: never;
+    path: {
+        /**
+         * Symbol Id
+         */
+        symbol_id: string;
+    };
+    query?: never;
+    url: '/api/v1/symbols/{symbol_id}';
+};
+
+export type RemoveSymbolErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such Symbol
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveSymbolError = RemoveSymbolErrors[keyof RemoveSymbolErrors];
+
+export type RemoveSymbolResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveSymbolResponse = RemoveSymbolResponses[keyof RemoveSymbolResponses];
+
+export type GetSymbolData = {
+    body?: never;
+    path: {
+        /**
+         * Symbol Id
+         */
+        symbol_id: string;
+    };
+    query?: never;
+    url: '/api/v1/symbols/{symbol_id}';
+};
+
+export type GetSymbolErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such Symbol
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSymbolError = GetSymbolErrors[keyof GetSymbolErrors];
+
+export type GetSymbolResponses = {
+    /**
+     * Successful Response
+     */
+    200: SymbolView;
+};
+
+export type GetSymbolResponse = GetSymbolResponses[keyof GetSymbolResponses];
 
 export type GetSystemStatusData = {
     body?: never;

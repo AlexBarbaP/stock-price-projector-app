@@ -1,0 +1,154 @@
+"""The Symbol repository, the outbox and the published interface on real Postgres."""
+
+from collections.abc import AsyncIterator, Generator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID
+
+import pytest
+from sqlalchemy import event, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from app.marketdata.adapters.inbound.api import SqlMarketdataApi
+from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
+from app.marketdata.application.api import SymbolAdded
+from app.marketdata.application.commands.add_symbol import AddSymbol
+from app.marketdata.application.errors import SymbolAlreadyAddedError
+from app.marketdata.domain.symbol import BackfillState, Symbol
+from app.platform.clock import FixedClock
+from app.platform.events.outbox import OutboxEventPublisher
+from app.platform.ids import SequentialIdGenerator
+from app.shared_kernel.isin import ISIN
+from app.shared_kernel.symbol_id import SymbolId
+from tests.marketdata.fakes import EUR, FAKE_ISIN, OTHER_FAKE_ISIN, FakeMarketDataProvider, listing
+
+AT = datetime(2026, 11, 24, 9, 30, tzinfo=UTC)
+
+
+@pytest.fixture
+async def factory(
+    marketdata_engine: AsyncEngine,
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    yield async_sessionmaker(marketdata_engine, expire_on_commit=False)
+
+
+def _symbol(n: int, isin: str = FAKE_ISIN, ticker: str = "FAKE.DE") -> Symbol:
+    return Symbol(SymbolId(UUID(int=n)), ISIN(isin), "XETR", ticker, f"Fund {n}", EUR)
+
+
+async def _outbox_count(engine: AsyncEngine) -> int:
+    async with engine.connect() as conn:
+        return (await conn.execute(text("SELECT count(*) FROM marketdata.outbox"))).scalar_one()
+
+
+async def test_a_rolled_back_add_leaves_no_symbol_and_no_outbox_row(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    class AbortError(Exception):
+        pass
+
+    with pytest.raises(AbortError):
+        async with factory() as session, session.begin():
+            add = AddSymbol(
+                FakeMarketDataProvider(listing()),
+                SqlSymbolRepository(session),
+                OutboxEventPublisher(session, "marketdata"),
+                FixedClock(AT),
+                SequentialIdGenerator(),
+            )
+            await add(ISIN(FAKE_ISIN), "XETR", "FAKE.DE")
+            raise AbortError
+
+    async with marketdata_engine.connect() as conn:
+        symbols = (await conn.execute(text("SELECT count(*) FROM marketdata.symbol"))).scalar_one()
+    assert (symbols, await _outbox_count(marketdata_engine)) == (0, 0)
+
+
+async def test_a_committed_add_writes_the_symbol_and_its_event_together(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    async with factory() as session, session.begin():
+        add = AddSymbol(
+            FakeMarketDataProvider(listing()),
+            SqlSymbolRepository(session),
+            OutboxEventPublisher(session, "marketdata"),
+            FixedClock(AT),
+            SequentialIdGenerator(),
+        )
+        await add(ISIN(FAKE_ISIN), "XETR", "FAKE.DE")
+
+    async with marketdata_engine.connect() as conn:
+        rows = (await conn.execute(text("SELECT event_type, payload FROM marketdata.outbox"))).all()
+    [(event_type, payload)] = rows
+    assert event_type == SymbolAdded.event_type
+    assert payload["ticker"] == "FAKE.DE"
+
+
+async def test_the_unique_constraint_backs_the_duplicate_check(
+    factory: async_sessionmaker[AsyncSession],
+):
+    async with factory() as session, session.begin():
+        await SqlSymbolRepository(session).add(_symbol(1))
+
+    with pytest.raises(SymbolAlreadyAddedError):
+        async with factory() as session, session.begin():
+            await SqlSymbolRepository(session).add(_symbol(2))
+
+
+async def test_the_database_itself_refuses_a_duplicate_listing(
+    marketdata_engine: AsyncEngine,
+):
+    insert = text(
+        "INSERT INTO marketdata.symbol (id, isin, exchange, ticker, name, currency,"
+        " backfill_state) VALUES (:id, :isin, 'XETR', 'FAKE.DE', 'n', 'EUR', 'pending')"
+    )
+    async with marketdata_engine.begin() as conn:
+        await conn.execute(insert, {"id": UUID(int=1), "isin": FAKE_ISIN})
+    with pytest.raises(IntegrityError):
+        async with marketdata_engine.begin() as conn:
+            await conn.execute(insert, {"id": UUID(int=2), "isin": FAKE_ISIN})
+
+
+@contextmanager
+def _counting_statements(engine: AsyncEngine) -> Generator[list[str]]:
+    seen: list[str] = []
+
+    def record(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        seen.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+
+
+async def test_added_symbol_ids_and_summaries_are_one_query_each(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    async with factory() as session, session.begin():
+        repo = SqlSymbolRepository(session)
+        await repo.add(_symbol(1))
+        await repo.add(_symbol(2, OTHER_FAKE_ISIN, "OTHER.DE"))
+    api = SqlMarketdataApi(factory)
+    one, unknown = SymbolId(UUID(int=1)), SymbolId(UUID(int=99))
+
+    with _counting_statements(marketdata_engine) as ids_statements:
+        ids = await api.added_symbol_ids()
+    with _counting_statements(marketdata_engine) as summary_statements:
+        summaries = await api.symbol_summaries([one, unknown])
+
+    assert len(ids_statements) == 1
+    assert len(summary_statements) == 1
+    assert set(ids) == {one, SymbolId(UUID(int=2))}
+    assert set(summaries) == {one}
+    summary = summaries[one]
+    assert (summary.isin, summary.exchange, summary.ticker) == (ISIN(FAKE_ISIN), "XETR", "FAKE.DE")
+    assert (summary.name, summary.currency) == ("Fund 1", EUR)
+    assert summary.backfill_state is BackfillState.PENDING
+
+
+async def test_summaries_of_no_ids_is_empty(factory: async_sessionmaker[AsyncSession]):
+    assert dict(await SqlMarketdataApi(factory).symbol_summaries([])) == {}

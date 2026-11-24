@@ -1,0 +1,23 @@
+"""Outbound port: read-side projections of Symbols (queries never use the repository)."""
+
+from collections.abc import Mapping, Sequence
+from typing import Protocol
+
+from app.marketdata.application.queries.views import SymbolView
+from app.shared_kernel.symbol_id import SymbolId
+
+
+class SymbolReader(Protocol):
+    async def page(self, *, after: SymbolId | None, limit: int) -> list[SymbolView]:
+        """In ID order (insertion order: IDs are UUIDv7); only rows strictly after `after`."""
+        ...
+
+    async def get(self, symbol_id: SymbolId) -> SymbolView | None: ...
+
+    async def views(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, SymbolView]:
+        """One query; unknown IDs are absent."""
+        ...
+
+    async def all_ids(self) -> Sequence[SymbolId]:
+        """Every added Symbol's ID, one query."""
+        ...

@@ -1,0 +1,40 @@
+"""The marketdata module's published interface, backed by its own database transactions."""
+
+from collections.abc import Mapping, Sequence
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
+from app.marketdata.application.api import SymbolSummary
+from app.shared_kernel.currency import Currency
+from app.shared_kernel.isin import ISIN
+from app.shared_kernel.symbol_id import SymbolId
+
+
+class SqlMarketdataApi:
+    """`MarketdataApi`: each call runs in a fresh transaction of its own."""
+
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def symbol_summaries(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, SymbolSummary]:
+        async with self._session_factory() as session, session.begin():
+            views = await SqlSymbolReader(session).views(symbol_ids)
+        return {
+            symbol_id: SymbolSummary(
+                symbol_id=symbol_id,
+                isin=ISIN(view.isin),
+                exchange=view.exchange,
+                ticker=view.ticker,
+                name=view.name,
+                currency=Currency(view.currency),
+                backfill_state=view.backfill_state,
+            )
+            for symbol_id, view in views.items()
+        }
+
+    async def added_symbol_ids(self) -> Sequence[SymbolId]:
+        async with self._session_factory() as session, session.begin():
+            return await SqlSymbolReader(session).all_ids()
