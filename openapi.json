@@ -93,6 +93,16 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "LinkScreen": {
+        "description": "Screens a notification can point to (spec-defined or glossary-named); the frontend maps each\nto a route.",
+        "enum": [
+          "symbol",
+          "withdrawal_plan",
+          "settings"
+        ],
+        "title": "LinkScreen",
+        "type": "string"
+      },
       "LogInRequest": {
         "properties": {
           "identifier": {
@@ -124,6 +134,15 @@
         "title": "MarkedResponse",
         "type": "object"
       },
+      "NotificationKind": {
+        "description": "Closed set; a spec that raises a new kind adds it here.",
+        "enum": [
+          "event_dead_lettered",
+          "unexpected_error"
+        ],
+        "title": "NotificationKind",
+        "type": "string"
+      },
       "NotificationLinkView": {
         "properties": {
           "id": {
@@ -138,8 +157,7 @@
             "title": "Id"
           },
           "screen": {
-            "title": "Screen",
-            "type": "string"
+            "$ref": "#/components/schemas/LinkScreen"
           }
         },
         "required": [
@@ -161,8 +179,7 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/NotificationKind"
           },
           "link": {
             "anyOf": [
@@ -195,8 +212,7 @@
             "title": "Read At"
           },
           "severity": {
-            "title": "Severity",
-            "type": "string"
+            "$ref": "#/components/schemas/Severity"
           },
           "title": {
             "title": "Title",
@@ -294,6 +310,15 @@
         ],
         "title": "SessionResponse",
         "type": "object"
+      },
+      "Severity": {
+        "enum": [
+          "info",
+          "warning",
+          "error"
+        ],
+        "title": "Severity",
+        "type": "string"
       },
       "SystemStatus": {
         "properties": {

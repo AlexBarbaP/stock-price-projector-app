@@ -12,12 +12,17 @@ class NotificationRepository(Protocol):
 
     async def exists_for_source_event(self, source_event_id: UUID) -> bool: ...
 
-    async def newest_for_fingerprint(self, fingerprint: str) -> Notification | None: ...
+    async def newest_for_fingerprint(self, fingerprint: str) -> Notification | None:
+        """The newest notification for `fingerprint`. Also serializes concurrent reports of the
+        same fingerprint until the transaction ends."""
+        ...
 
-    async def get(self, notification_id: UUID) -> Notification | None: ...
+    async def get(self, notification_id: UUID) -> Notification | None:
+        """Loads for update: a concurrent command on the same notification waits."""
+        ...
 
     async def save(self, notification: Notification) -> None:
-        """Persist the notification's read state and occurrence count."""
+        """Persist read state and count; the first read time stays and the count never drops."""
         ...
 
     async def mark_all_read(self, now: datetime) -> int:

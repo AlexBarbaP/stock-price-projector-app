@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.notifications.adapters.outbound.tables import NotificationRow
@@ -47,12 +47,18 @@ class SqlNotificationRepository:
         return found is not None
 
     async def newest_for_fingerprint(self, fingerprint: str) -> Notification | None:
+        # Held until the transaction ends: concurrent reports of one fingerprint run one by one,
+        # so a first report is never created twice and no occurrence is lost.
+        await self._session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtextextended(fingerprint, 0)))
+        )
         row = (
             await self._session.execute(
                 select(NotificationRow)
                 .where(NotificationRow.fingerprint == fingerprint)
                 .order_by(NotificationRow.created_at.desc(), NotificationRow.id.desc())
                 .limit(1)
+                .execution_options(populate_existing=True)
             )
         ).scalar_one_or_none()
         if row is None:
@@ -77,15 +83,24 @@ class SqlNotificationRepository:
         )
 
     async def save(self, notification: Notification) -> None:
-        row = await self._session.get(NotificationRow, notification.id)
-        if row is None:
+        """Guarded writes: the first read time stays and the count never goes down."""
+        result = await self._session.execute(
+            update(NotificationRow)
+            .where(NotificationRow.id == notification.id)
+            .values(
+                read_at=func.coalesce(NotificationRow.read_at, notification.read_at),
+                occurrences=func.greatest(NotificationRow.occurrences, notification.occurrences),
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if getattr(result, "rowcount", 0) == 0:
             raise LookupError("Notification does not exist.")
-        row.read_at = notification.read_at
-        row.occurrences = notification.occurrences
-        await self._session.flush()
 
     async def get(self, notification_id: UUID) -> Notification | None:
-        row = await self._session.get(NotificationRow, notification_id)
+        # Locked until the transaction ends, so a concurrent command sees this one's result.
+        row = await self._session.get(
+            NotificationRow, notification_id, with_for_update=True, populate_existing=True
+        )
         if row is None:
             return None
         link = None

@@ -63,6 +63,14 @@ export type HttpValidationError = {
 };
 
 /**
+ * LinkScreen
+ *
+ * Screens a notification can point to (spec-defined or glossary-named); the frontend maps each
+ * to a route.
+ */
+export type LinkScreen = 'symbol' | 'withdrawal_plan' | 'settings';
+
+/**
  * LogInRequest
  */
 export type LogInRequest = {
@@ -87,6 +95,13 @@ export type MarkedResponse = {
 };
 
 /**
+ * NotificationKind
+ *
+ * Closed set; a spec that raises a new kind adds it here.
+ */
+export type NotificationKind = 'event_dead_lettered' | 'unexpected_error';
+
+/**
  * NotificationLinkView
  */
 export type NotificationLinkView = {
@@ -94,10 +109,7 @@ export type NotificationLinkView = {
      * Id
      */
     id?: string | null;
-    /**
-     * Screen
-     */
-    screen: string;
+    screen: LinkScreen;
 };
 
 /**
@@ -112,10 +124,7 @@ export type NotificationView = {
      * Id
      */
     id: string;
-    /**
-     * Kind
-     */
-    kind: string;
+    kind: NotificationKind;
     link: NotificationLinkView | null;
     /**
      * Message
@@ -129,10 +138,7 @@ export type NotificationView = {
      * Read At
      */
     read_at: string | null;
-    /**
-     * Severity
-     */
-    severity: string;
+    severity: Severity;
     /**
      * Title
      */
@@ -200,6 +206,11 @@ export type SessionResponse = {
      */
     identifier: string;
 };
+
+/**
+ * Severity
+ */
+export type Severity = 'info' | 'warning' | 'error';
 
 /**
  * SystemStatus

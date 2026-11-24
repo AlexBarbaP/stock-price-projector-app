@@ -1,6 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
+import type { LinkScreen } from "@/api/generated";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
 import { navItems } from "@/features/shell/nav";
@@ -254,9 +255,9 @@ describe("Notifications screen", () => {
   it("links to the related screen where there is one", async () => {
     stubApi({
       items: [
-        item({ id: "w", link: { screen: "wallet", id: null } }),
+        item({ id: "w", link: { screen: "settings", id: null } }),
         item({ id: "n" }),
-        item({ id: "x", link: { screen: "from_the_future", id: null } }),
+        item({ id: "x", link: { screen: "symbol", id: "VWCE" } }),
       ],
     });
     renderPage();
@@ -264,7 +265,7 @@ describe("Notifications screen", () => {
 
     expect(within(entry("Title w")).getByRole("link", { name: /open/i })).toHaveAttribute(
       "href",
-      "/wallet",
+      "/settings",
     );
     expect(within(entry("Title n")).queryByRole("link")).toBeNull();
     expect(within(entry("Title x")).queryByRole("link")).toBeNull();
@@ -276,17 +277,14 @@ describe("Notifications screen", () => {
 });
 
 describe("notificationLink", () => {
-  it.each([
-    ["wallet", "/wallet"],
+  it.each<[LinkScreen, string]>([
     ["withdrawal_plan", "/withdrawal-plan"],
-    ["import", "/import"],
     ["settings", "/settings"],
   ])("maps %s to %s", (screenName, path) => {
     expect(notificationLink({ screen: screenName, id: null })).toBe(path);
   });
 
-  it("gives no link for an unknown screen, a screen without a route yet or no link", () => {
-    expect(notificationLink({ screen: "nope", id: null })).toBeNull();
+  it("gives no link for a screen without a route yet or no link", () => {
     expect(notificationLink({ screen: "symbol", id: "VWCE" })).toBeNull();
     expect(notificationLink(null)).toBeNull();
   });

@@ -151,7 +151,7 @@ async def test_a_failing_job_raises_one_notification_naming_it_and_reraises(
     run_id = UUID("abcdef01-2345-6789-abcd-ef0123456789")
 
     with pytest.raises(JobBrokeError):
-        async with reporting_unhandled_errors("job:test", run_id):
+        async with reporting_unhandled_errors(app.state.error_reporter, "job:test", run_id):
             raise JobBrokeError(FAKE_DETAIL)
 
     [row] = await _rows(engine)
@@ -160,3 +160,38 @@ async def test_a_failing_job_raises_one_notification_naming_it_and_reraises(
     assert FAKE_DETAIL not in row.message
     [logged] = [line for line in _log_lines(capsys) if line["event"] == "unhandled_job_exception"]
     assert logged["run_id"] == str(run_id)
+
+
+async def test_the_error_reporter_belongs_to_its_app_not_to_the_last_app_built(
+    app: FastAPI, engine: AsyncEngine
+):
+    # Building a second app (here one whose database is unreachable) must not redirect the first.
+    create_app(
+        Settings(
+            db_password="test",
+            database_url="postgresql+asyncpg://nobody:nopass@127.0.0.1:1/none",
+            events_dispatcher_enabled=False,
+        )
+    )
+
+    async with _client(app) as c:
+        assert (await c.get("/boom/1")).status_code == 500
+
+    assert len(await _rows(engine)) == 1
+
+
+async def test_without_a_correlation_id_the_500_carries_a_generated_reference_that_is_logged(
+    app: FastAPI, engine: AsyncEngine, capsys: pytest.CaptureFixture[str]
+):
+    app.user_middleware.clear()  # no CorrelationIdMiddleware: the handler must make its own
+    app.middleware_stack = None
+
+    async with _client(app) as c:
+        r = await c.get("/boom/1")
+
+    reference = r.json()["reference_id"]
+    assert reference and r.headers["X-Correlation-ID"] == reference
+    [logged] = [line for line in _log_lines(capsys) if line["event"] == "unhandled_exception"]
+    assert logged["correlation_id"] == reference
+    [row] = await _rows(engine)
+    assert reference in row.message

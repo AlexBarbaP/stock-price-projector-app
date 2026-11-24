@@ -20,7 +20,10 @@ def decode_cursor(cursor: str) -> tuple[datetime, UUID]:
     try:
         raw = base64.urlsafe_b64decode(cursor.encode()).decode()
         created_at, _, id_ = raw.partition("|")
-        return datetime.fromisoformat(created_at), UUID(id_)
+        timestamp = datetime.fromisoformat(created_at)
+        if timestamp.utcoffset() is None:
+            raise ValueError("The cursor timestamp is naive.")
+        return timestamp, UUID(id_)
     except (binascii.Error, ValueError) as e:
         raise InvalidCursorError from e
 

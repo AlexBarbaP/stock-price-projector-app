@@ -93,6 +93,15 @@ def test_recording_an_occurrence_counts_it():
     assert n.occurrences == 3
 
 
+def test_an_occurrence_before_the_notification_was_created_is_rejected():
+    n = _notification()
+
+    with pytest.raises(InvalidValueError):
+        n.record_occurrence(AT - timedelta(seconds=1))
+
+    assert n.occurrences == 1
+
+
 @pytest.mark.parametrize("title", ["", "   ", "x" * (MAX_TITLE_LENGTH + 1)])
 def test_a_title_must_be_non_empty_and_bounded(title: str):
     with pytest.raises(InvalidValueError):

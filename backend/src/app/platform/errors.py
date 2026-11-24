@@ -17,13 +17,6 @@ import structlog
 from app.notifications.application.api import NotificationsApi
 
 log = structlog.get_logger("errors")
-_api: NotificationsApi | None = None
-
-
-def configure_error_reporting(api: NotificationsApi) -> None:
-    """Called by the app factory; the last app built wins (one app per process in production)."""
-    global _api
-    _api = api
 
 
 def _innermost_app_frame(tb: TracebackType | None) -> tuple[str, str]:
@@ -46,23 +39,31 @@ def fingerprint(exc: BaseException) -> str:
     return hashlib.sha256(f"{kind}|{module}|{function}".encode()).hexdigest()[:32]
 
 
-async def report_unhandled_error(exc: BaseException, source: str, reference_id: str) -> None:
-    """Never raises."""
-    try:
-        if _api is None:
-            raise RuntimeError("Error reporting is not configured.")
-        await _api.report_unhandled_error(fingerprint(exc), source, reference_id)
-    except Exception as failure:
-        # Class name only: a driver error's text can echo bound values.
-        log.error("error_report_failed", reference_id=reference_id, error=type(failure).__name__)
+class ErrorReporter:
+    """Reports unhandled errors through one `NotificationsApi`; held on the app that built it."""
+
+    def __init__(self, api: NotificationsApi) -> None:
+        self._api = api
+
+    async def report(self, exc: BaseException, source: str, reference_id: str) -> None:
+        """Never raises."""
+        try:
+            await self._api.report_unhandled_error(fingerprint(exc), source, reference_id)
+        except Exception as failure:
+            # Class name only: a driver error's text can echo bound values.
+            log.error(
+                "error_report_failed", reference_id=reference_id, error=type(failure).__name__
+            )
 
 
 @asynccontextmanager
-async def reporting_unhandled_errors(source: str, run_id: UUID) -> AsyncGenerator[None]:
+async def reporting_unhandled_errors(
+    reporter: ErrorReporter, source: str, run_id: UUID
+) -> AsyncGenerator[None]:
     """Wrap a background job's run: report an unhandled exception, then re-raise it."""
     try:
         yield
     except Exception as exc:
         log.error("unhandled_job_exception", job=source, run_id=str(run_id), exc_info=exc)
-        await report_unhandled_error(exc, source, str(run_id))
+        await reporter.report(exc, source, str(run_id))
         raise

@@ -12,7 +12,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.platform.errors import report_unhandled_error
 from app.platform.middleware import CORRELATION_HEADER, CORRELATION_STATE_KEY
 
 MEDIA_TYPE = "application/problem+json"
@@ -120,7 +119,9 @@ def register_problem_handlers(app: FastAPI) -> None:
             correlation_id=reference_id,
             exc_info=exc,
         )
-        await report_unhandled_error(exc, f"{request.method} {template}", reference_id)
+        await request.app.state.error_reporter.report(
+            exc, f"{request.method} {template}", reference_id
+        )
         return problem(
             request,
             500,

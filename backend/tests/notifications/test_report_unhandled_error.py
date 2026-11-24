@@ -2,10 +2,13 @@
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from app.notifications.application.commands.report_unhandled_error import ReportUnhandledError
 from app.notifications.domain.notification import NotificationKind, Severity
 from app.platform.clock import FixedClock
 from app.platform.ids import SequentialIdGenerator, Uuid7Generator
+from app.shared_kernel.errors import InvalidValueError
 from tests.notifications.fakes import InMemoryNotifications
 
 AT = datetime(2026, 11, 24, 10, 0, tzinfo=UTC)
@@ -75,11 +78,10 @@ async def test_back_to_back_uuid7_run_ids_give_distinguishable_references():
     assert messages[0] != messages[1]
 
 
-async def test_a_missing_reference_is_replaced_by_a_generated_one():
+async def test_a_missing_reference_is_rejected_not_invented():
     report, store = _use_case(FixedClock(AT))
 
-    await report("fp-1", "GET /boom", "")
+    with pytest.raises(InvalidValueError):
+        await report("fp-1", "GET /boom", "")
 
-    [n] = store.notifications
-    assert "Reference ." not in n.message
-    assert n.message.rstrip(".").split("Reference ")[-1].strip()
+    assert store.notifications == []

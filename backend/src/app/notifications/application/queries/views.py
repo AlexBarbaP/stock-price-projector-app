@@ -5,16 +5,18 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from app.notifications.domain.notification import LinkScreen, NotificationKind, Severity
+
 
 class NotificationLinkView(BaseModel, frozen=True):
-    screen: str
+    screen: LinkScreen
     id: str | None = None
 
 
 class NotificationView(BaseModel, frozen=True):
     id: UUID
-    kind: str
-    severity: str
+    kind: NotificationKind
+    severity: Severity
     title: str
     message: str
     link: NotificationLinkView | None

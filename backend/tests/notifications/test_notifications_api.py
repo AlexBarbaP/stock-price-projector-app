@@ -1,5 +1,6 @@
 """Seam 2: the notifications endpoints over HTTP against the Postgres container."""
 
+import base64
 from datetime import timedelta
 
 from httpx import AsyncClient
@@ -199,3 +200,29 @@ async def test_listing_fifty_notifications_runs_a_constant_number_of_queries(
 
     assert r.status_code == 200
     assert len(r.json()["items"]) == 50
+
+
+async def test_a_cursor_with_a_naive_timestamp_is_rejected(
+    logged_in_client: AsyncClient, notifications_engine: AsyncEngine
+):
+    raw = f"2026-11-23T09:30:00|{UNKNOWN}"
+    cursor = base64.urlsafe_b64encode(raw.encode()).decode()
+
+    r = await logged_in_client.get(LIST, params={"cursor": cursor})
+
+    assert r.status_code == 422
+    assert r.json()["errors"][0]["loc"] == ["query", "cursor"]
+
+
+async def test_kind_severity_and_link_screen_are_enums_in_the_api_schema(
+    logged_in_client: AsyncClient,
+):
+    schemas = (await logged_in_client.get("/openapi.json")).json()["components"]["schemas"]
+
+    assert set(schemas["NotificationView"]["properties"]["kind"]["$ref"].split("/")[-1:]) == {
+        "NotificationKind"
+    }
+    assert schemas["NotificationKind"]["enum"] == ["event_dead_lettered", "unexpected_error"]
+    assert schemas["Severity"]["enum"] == ["info", "warning", "error"]
+    assert schemas["LinkScreen"]["enum"] == ["symbol", "withdrawal_plan", "settings"]
+    assert "$ref" in schemas["NotificationLinkView"]["properties"]["screen"]

@@ -29,12 +29,11 @@ class Severity(StrEnum):
 
 
 class LinkScreen(StrEnum):
-    """Screens a notification can point to; the frontend maps each to a route."""
+    """Screens a notification can point to (spec-defined or glossary-named); the frontend maps each
+    to a route."""
 
     SYMBOL = "symbol"
     WITHDRAWAL_PLAN = "withdrawal_plan"
-    WALLET = "wallet"
-    IMPORT = "import"
     SETTINGS = "settings"
 
 

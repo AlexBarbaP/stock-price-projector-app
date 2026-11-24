@@ -16,7 +16,7 @@ from app.notifications.adapters.inbound.events import subscriptions as notificat
 from app.notifications.adapters.inbound.http import router as notifications_router
 from app.platform.clock import SystemClock
 from app.platform.database import create_engine, create_session_factory
-from app.platform.errors import configure_error_reporting
+from app.platform.errors import ErrorReporter
 from app.platform.events.dispatcher import Dispatcher
 from app.platform.ids import Uuid7Generator
 from app.platform.logging import configure_logging
@@ -117,7 +117,7 @@ def create_app(
         ids=app.state.ids,
     )
 
-    configure_error_reporting(
+    app.state.error_reporter = ErrorReporter(
         SqlNotificationsApi(app.state.session_factory, app.state.clock, app.state.ids)
     )
     register_problem_handlers(app)

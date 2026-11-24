@@ -8,16 +8,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.notifications.adapters.outbound.tables import NotificationRow
 from app.notifications.application.queries.views import NotificationLinkView, NotificationView
+from app.notifications.domain.notification import LinkScreen, NotificationKind, Severity
 
 
 def _view(row: NotificationRow) -> NotificationView:
     link = None
     if row.link_screen is not None:
-        link = NotificationLinkView(screen=row.link_screen, id=row.link_id)
+        link = NotificationLinkView(screen=LinkScreen(row.link_screen), id=row.link_id)
     return NotificationView(
         id=row.id,
-        kind=row.kind,
-        severity=row.severity,
+        kind=NotificationKind(row.kind),
+        severity=Severity(row.severity),
         title=row.title,
         message=row.message,
         link=link,

@@ -5,6 +5,7 @@ roll back the `HandlerContext` session. Titles and messages are never logged.
 """
 
 from typing import Any
+from uuid import UUID
 
 from app.notifications.adapters.outbound.notifications import SqlNotificationRepository
 from app.notifications.application.commands.raise_notification import RaiseNotification
@@ -16,7 +17,7 @@ DEAD_LETTER_TITLE = "Background task failed after retries"
 _ids = Uuid7Generator()
 
 
-def short_reference(event_id: object) -> str:
+def short_reference(event_id: UUID) -> str:
     """The first eight hex digits of an ID: enough to find it in the logs."""
     return str(event_id).replace("-", "")[:8]
 

@@ -105,6 +105,8 @@ async def test_a_handler_that_keeps_failing_ends_as_one_notification(engine: Asy
     for _ in range(SETTINGS.events_max_attempts):
         await dispatcher.run_once()
         clock.advance(BEYOND_ANY_BACKOFF)
+    # The last attempt in the loop dead-letters the event and writes `EventDeadLettered` to the
+    # outbox; this extra pass delivers that dead letter to the notifications handler.
     await dispatcher.run_once()
 
     [(kind, severity, title, message, link)] = await _notifications(engine)
