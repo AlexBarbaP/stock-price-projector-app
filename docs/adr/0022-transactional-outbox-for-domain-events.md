@@ -21,7 +21,7 @@ The dispatcher needs a wake-up after events commit. The publisher takes an optio
 - A module adopting events needs one migration calling `create_event_tables`; publishing without the tables fails.
 - Payloads hold IDs and enums only and are never logged.
 - Use cases that mix publishing with repositories using savepoints still wake the dispatcher only after the real commit.
-- Every `DomainEvent` subclass defines its own `event_type`, so an intermediate abstract event base needs a deliberate change to that rule.
+- Every concrete `DomainEvent` subclass defines its own `event_type`; an abstract event base opts out with `abstract=True` (see "Update (2026-11-24)").
 - The dispatcher design is described below (ticket 02).
 
 ## Dispatcher
@@ -41,3 +41,13 @@ One `Dispatcher` (`app/platform/events/dispatcher.py`) runs in the API process a
 **Single-dispatcher assumption.** The design is one dispatcher in one process (one uvicorn worker). An `asyncio.Lock` serialises passes within an instance. There is no guard against concurrent dispatchers: the outcome UPDATE matches on the key only and collection takes no row lock. A second dispatcher (another process, or a CLI or script instance next to the app's) could overwrite statuses or double-count attempts. The inbox still prevents a double effect. Adding `WHERE status = 'pending' AND attempts = :old` or `FOR UPDATE SKIP LOCKED` is the route if this changes.
 
 **Settings and wiring.** `Settings` holds `events_dispatcher_enabled` (default true; tests turn it off and call `run_once()`), `events_max_attempts` (5), `events_backoff_base_seconds` (1), `events_backoff_cap_seconds` (300) and `events_poll_interval_seconds` (5). `create_app` builds the dispatcher as `app.state.dispatcher` from `collected_event_publishers()` and `collected_event_subscriptions()` (explicit lists, empty until a module adds itself; `create_app` also takes `event_publishers` and `event_subscriptions` overrides for tests), and starts and stops it in the lifespan when enabled. A module builds its publisher with `OutboxEventPublisher(session, schema, on_commit=app.state.dispatcher.wake)`, so a commit that wrote events wakes the dispatcher at once, and the 5 s poll covers anything missed.
+
+## Update (2026-11-24)
+
+Task 02-10 tightened the typing of the event port. The outbox and dispatcher design above is unchanged.
+
+- **Typed subscriptions.** A module builds each subscription with the generic factory `subscribe(event_type, handler_name, module, handle)` (`app/ports/events.py`). Pyright then checks that `handle` accepts the event class. A bare `Subscription(...)` placed in a `list[Subscription[Any]]` is not checked, so modules use the factory.
+- **Aware timestamps.** `DomainEvent.occurred_at` is an aware `datetime`; a naive value is refused.
+- **Abstract event bases.** An abstract base opts out of the own-`event_type` rule with `abstract=True` in the class statement. Concrete subclasses still must define a non-empty, unique `event_type`.
+- **`HandlerContext.session` is adapter-facing.** Handlers are inbound adapters (for example `app/notifications/adapters/inbound/events.py`). Domain and application code never use the session. The rule that handlers never commit or roll back still applies.
+- **Publisher list guard.** A test keeps `collected_event_publishers()` equal to the set of modules whose migrations create event tables, so a module that adopts events cannot be left out of the dispatcher.
