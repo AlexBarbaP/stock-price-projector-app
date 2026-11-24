@@ -12,6 +12,32 @@ const euro = new Intl.NumberFormat(LOCALE, {
 /** Display only: the API sends the price as a decimal string in euro ("€ 1.234,56"). */
 export const formatPrice = (price: string) => euro.format(Number(price));
 
+const money = (currency: string) =>
+  new Intl.NumberFormat(LOCALE, {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+/** Display only: a money amount (decimal string) with 2 dp, "€ 1.234,56" (ADR 0004). */
+export const formatMoney = (amount: string, currency = "EUR") =>
+  money(currency).format(Number(amount));
+
+const date = new Intl.DateTimeFormat(LOCALE, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: TIME_ZONE,
+});
+
+/** An ISO calendar date ("2026-11-21") as "21 nov 2026"; not shifted by any time zone. */
+export const formatDate = (isoDate: string) => {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  // Noon UTC is the same calendar day in Amsterdam all year.
+  return date.format(new Date(Date.UTC(year, month - 1, day, 12)));
+};
+
 const dateTime = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",
   month: "short",

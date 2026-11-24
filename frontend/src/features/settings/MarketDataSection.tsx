@@ -71,7 +71,7 @@ export function MarketDataSection() {
   return (
     <section aria-labelledby="market-data-settings" className="max-w-md">
       <h3 id="market-data-settings" className="text-base font-medium">
-        Price fetching
+        Market data
       </h3>
       {settings.data ? (
         <MarketDataForm

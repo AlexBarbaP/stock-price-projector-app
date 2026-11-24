@@ -15,16 +15,14 @@ const keyOf = (l: ListingView) => `${l.isin}|${l.exchange}|${l.ticker}`;
 
 function Listing({
   listing,
-  added,
   adding,
   onAdd,
 }: {
   listing: ListingView;
-  added: boolean;
   adding: boolean;
   onAdd: () => void;
 }) {
-  const tracked = added || listing.symbol_id !== null;
+  const tracked = listing.symbol_id !== null;
   const reasonId = `reason-${keyOf(listing)}`;
   return (
     <li className="flex items-center justify-between gap-4 rounded-md border bg-card p-3 text-sm">
@@ -65,16 +63,11 @@ export function SymbolSearch() {
     enabled: searching,
     retry: false,
   });
-  const [added, setAdded] = useState<string[]>([]);
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const add = useMutation({
     ...addSymbolMutation(),
-    onSuccess: async (symbol, variables) => {
-      setAdded((prev) => [
-        ...prev,
-        `${variables.body.isin}|${variables.body.exchange}|${variables.body.ticker}`,
-      ]);
+    onSuccess: async (symbol) => {
       setConfirmation(`Added ${symbol.name} (${symbol.exchange}, ${symbol.ticker}).`);
       await invalidateSymbols(queryClient);
     },
@@ -135,7 +128,6 @@ export function SymbolSearch() {
             <Listing
               key={keyOf(listing)}
               listing={listing}
-              added={added.includes(keyOf(listing))}
               adding={pending === keyOf(listing)}
               onAdd={() => addListing(listing)}
             />

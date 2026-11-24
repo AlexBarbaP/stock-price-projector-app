@@ -44,6 +44,13 @@ describe("Market data section", () => {
     expect(screen.getByLabelText("Daily job time (Europe/Amsterdam)")).toHaveValue("18:30");
   });
 
+  it("titles the section Market data", async () => {
+    renderSection(() => json(CURRENT));
+
+    expect(await screen.findByRole("region", { name: "Market data" })).toBeVisible();
+    expect(screen.queryByText("Price fetching")).toBeNull();
+  });
+
   it("sends the edited values and shows the saved toast", async () => {
     let sent: unknown;
     renderSection(async (request) => {

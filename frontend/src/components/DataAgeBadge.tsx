@@ -8,6 +8,8 @@ export type DataAgeBadgeProps = {
   dataAge: number | null;
   /** The provider failed, so this is the last stored price. */
   stale: boolean;
+  /** Announce changes to screen readers (one screen header); off in lists and tables. */
+  live?: boolean;
 };
 
 /** Presentation only: the API decides the age and whether the data is stale. */
@@ -22,17 +24,21 @@ const base =
   "inline-flex w-fit items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium";
 
 /** D04: how old a price is. Warning style when stale; "No price yet" when missing. */
-export function DataAgeBadge({ asOf, dataAge, stale }: DataAgeBadgeProps) {
+export function DataAgeBadge({ asOf, dataAge, stale, live = false }: DataAgeBadgeProps) {
   if (asOf === null || dataAge === null) {
     return (
-      <span role="status" data-stale="false" className={cn(base, "text-muted-foreground")}>
+      <span
+        role={live ? "status" : undefined}
+        data-stale="false"
+        className={cn(base, "text-muted-foreground")}
+      >
         No price yet
       </span>
     );
   }
   return (
     <span
-      role="status"
+      role={live ? "status" : undefined}
       data-stale={stale}
       className={cn(
         base,

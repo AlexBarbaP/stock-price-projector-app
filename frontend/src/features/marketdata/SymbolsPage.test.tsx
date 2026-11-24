@@ -78,6 +78,8 @@ type Api = {
   addResponse?: () => Response;
   staleIds?: string[];
   removeResponse?: () => Response;
+  /** Search results carry `symbol_id` of a tracked Symbol, as the API does. */
+  trackFromSymbols?: boolean;
 };
 
 function stubApi(api: Api) {
@@ -107,7 +109,17 @@ function stubApi(api: Api) {
       if (key === "GET /api/v1/symbols/search") {
         if (api.searchStatus)
           return problem(api.searchStatus, "Symbol search is unavailable right now.");
-        return json(api.listings ?? []);
+        const listings = api.listings ?? [];
+        if (!api.trackFromSymbols) return json(listings);
+        return json(
+          listings.map((l) => ({
+            ...l,
+            symbol_id:
+              api.symbols.find(
+                (s) => s.isin === l.isin && s.exchange === l.exchange && s.ticker === l.ticker,
+              )?.id ?? null,
+          })),
+        );
       }
       if (key === "POST /api/v1/symbols") {
         bodies.push(await request.json());
@@ -166,7 +178,7 @@ describe("Symbols page: tracked symbols", () => {
     expect(first.getByText("XETRA")).toBeVisible();
     expect(first.getByText("EXS5")).toBeVisible();
     expect(first.getByText("€ 98,31")).toBeVisible();
-    expect(first.getByRole("status")).toHaveTextContent("2 h old");
+    expect(first.getByText("2 h old")).toBeVisible();
     expect(first.getByText("Complete")).toBeVisible();
     expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
     expect(first.getByRole("link", { name: "Example S&P 500 UCITS ETF" })).toHaveAttribute(
@@ -175,7 +187,7 @@ describe("Symbols page: tracked symbols", () => {
     );
 
     const second = within(row("Example World ETF"));
-    expect(second.getByRole("status")).toHaveTextContent("No price yet");
+    expect(second.getByText("No price yet")).toBeVisible();
     expect(second.getByText("Pending")).toBeVisible();
   });
 
@@ -184,10 +196,11 @@ describe("Symbols page: tracked symbols", () => {
     renderAt("/symbols");
 
     await waitFor(() =>
-      expect(within(row("Example S&P 500 UCITS ETF")).getByRole("status")).toHaveAttribute(
-        "data-stale",
-        "true",
-      ),
+      expect(
+        within(row("Example S&P 500 UCITS ETF"))
+          .getByText(/Prices as of/)
+          .closest("[data-stale]"),
+      ).toHaveAttribute("data-stale", "true"),
     );
     expect(calls).toContain("POST /api/v1/symbols/quotes/refresh");
   });
@@ -307,7 +320,7 @@ describe("Symbols page: search and add", () => {
   });
 
   it("adds the exact listing, confirms it and shows it in the table", async () => {
-    const { bodies } = stubApi({ symbols: [], listings: [xetra, lse] });
+    const { bodies } = stubApi({ symbols: [], listings: [xetra, lse], trackFromSymbols: true });
     renderAt("/symbols");
     await screen.findByRole("searchbox");
     search("EXS5");
@@ -325,6 +338,27 @@ describe("Symbols page: search and add", () => {
     expect(bodies).toEqual([{ isin: "IE00FAKE0001", exchange: "XETRA", ticker: "EXS5" }]);
     expect(await screen.findByRole("table")).toBeVisible();
     expect(within(results).getByRole("button", { name: "Added" })).toBeDisabled();
+  });
+
+  it("offers Add again after the added symbol is removed", async () => {
+    stubApi({ symbols: [], listings: [xetra], trackFromSymbols: true });
+    renderAt("/symbols");
+    await screen.findByRole("searchbox");
+    search("EXS5");
+    const results = await screen.findByRole("list", { name: "Search results" });
+    fireEvent.click(within(results).getByRole("button", { name: /^Add Example/ }));
+    await waitFor(() =>
+      expect(within(results).getByRole("button", { name: "Added" })).toBeDisabled(),
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remove Example S&P 500 UCITS ETF" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm remove" }));
+
+    await waitFor(() =>
+      expect(within(results).getByRole("button", { name: /^Add Example/ })).toBeEnabled(),
+    );
   });
 
   it("shows 'already added' on a 409", async () => {
