@@ -37,9 +37,11 @@ One ISIN on two exchanges shows as two results, each with its own status. Search
 - `GET /api/v1/symbols` lists the added symbols in the order you added them, in pages (`limit`, `cursor`).
 - `GET /api/v1/symbols/{id}` shows one; an unknown ID gives 404 "Symbol not found."
 
+Both show the symbol's **latest price** (see "Latest price and quotes" below).
+
 ## Removing a symbol
 
-`DELETE /api/v1/symbols/{id}` removes it (204). An unknown ID gives 404. Removing a symbol also deletes its stored prices. Holdings arrive in later tickets.
+`DELETE /api/v1/symbols/{id}` removes it (204). An unknown ID gives 404. Removing a symbol also deletes its stored prices and its stored quote. Holdings arrive in later tickets.
 
 ## Price history and backfill
 
@@ -64,3 +66,27 @@ Automatic backfill after adding a symbol is not wired yet (task 13).
 - `from` and `to` are optional. The range is clamped to the symbol's first trading date and today, so you never get days outside the stored history. A symbol with no history yet gives empty arrays.
 - `from` after `to` gives 422.
 - An unknown symbol ID gives 404 "Symbol not found."
+
+## Latest price and quotes
+
+The list and the detail show `latest_price`, the newer of the symbol's stored quote and its last stored close:
+
+```json
+{"price": "101.8000", "as_of": "2024-01-03T00:00:00Z", "source": "close", "data_age_seconds": 86400}
+```
+
+- `price` is in euro, 4 decimal places.
+- `source` is `quote` or `close`. A close counts as of the start of its day (UTC); if a quote is as new, the quote wins.
+- `data_age_seconds` is how old the price is now.
+- `latest_price` is `null` when the symbol has neither a quote nor any stored close (for example a new symbol that is still `pending`).
+
+Reading never calls the provider, so a quote only appears after you refresh.
+
+### Refreshing quotes
+
+- `POST /api/v1/symbols/{id}/quote/refresh` refreshes one symbol (404 for an unknown ID).
+- `POST /api/v1/symbols/quotes/refresh` refreshes every added symbol.
+
+Each answer has the symbol ID, its `latest_price` and `stale`. A symbol whose stored quote is younger than the **minimum quote interval** (see [Market data settings](market-data-settings.md)) is not fetched again; its stored quote comes back. If the provider fails or is unavailable, the call still succeeds: you get the stored price (the quote, otherwise the last close) with `stale: true`. When the provider is unavailable, the remaining symbols are marked stale without more calls.
+
+Quotes are not refreshed on a schedule yet (task 13), and the real provider adapter is not wired yet (task 03), so refreshing works only against the provider the app is configured with.

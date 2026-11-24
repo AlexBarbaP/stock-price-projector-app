@@ -15,6 +15,10 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Backfill state | Where a Symbol's price-history download stands: `pending` (just added, nothing fetched), `backfilling`, `complete` or `failed`. |
 | Price history | The daily adjusted closing prices stored for one Symbol, one per trading day, at 4 decimal places, in the `marketdata` context. It is read as two parallel arrays (dates, closes) sorted by date. |
 | Backfill | Loading a Symbol's full Price history from its first trading day. The Symbol's Backfill state moves `pending` -> `backfilling` -> `complete` (it then records its first trading date and finish time), or `failed` (a `PriceUpdateFailed` event with scope `backfill` is published). Running it again stores no duplicate days. |
+| Quote | A delayed price for one Symbol with the time it refers to (`as_of`) and the time it was fetched (`fetched_at`, stamped by the Clock). One is stored per Symbol, in the `marketdata` context, and replaced on each refresh. Removing the Symbol deletes it. |
+| Latest price | The newer of a Symbol's stored Quote and its last adjusted close, with its `source` (`quote` or `close`) and Data age. A close counts as of the start of its day (UTC); a tie goes to the Quote. None when the Symbol has neither. |
+| Data age | How old a Latest price is: the Clock's now minus its `as_of`, never negative. Shown in whole seconds (`data_age_seconds`). |
+| Market data settings | The owner's two market-data options: the minimum quote interval (1 to 1440 minutes, default 15; minutes that must pass before a Symbol's Quote is fetched again) and the daily job time (`HH:MM` in Europe/Amsterdam, default 18:30). One set for the whole app. |
 | Analysis period | The stretch of past prices the models learn from: a preset (6M, 1Y, 3Y, 5Y, 10Y, Max) or custom dates. A shorter period follows recent moves more closely. |
 | Sell window | How soon the owner wants to sell, in weeks, months or years, counted from today. Targets are projected to the end of the window. |
 | Target prices | Low / fair / high price at the end of the sell window. **High** is the suggested limit sell price. |
