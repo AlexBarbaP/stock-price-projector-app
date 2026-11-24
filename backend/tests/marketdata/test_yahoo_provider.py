@@ -23,7 +23,10 @@ from app.marketdata.adapters.outbound.yahoo import YahooMarketDataProvider
 from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
+from app.platform.app_factory import create_production_app
 from app.platform.clock import FixedClock
+from app.platform.problems import ProblemError
+from app.platform.settings import Settings
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
@@ -359,6 +362,14 @@ async def test_a_call_over_the_timeout_is_a_provider_unavailable_error(
         await yahoo_module._call(lambda: time.sleep(0.5))  # pyright: ignore[reportPrivateUsage]
 
 
-async def test_the_app_wires_yahoo_as_the_default_provider(migrated_app: FastAPI) -> None:
-    request = Request({"type": "http", "app": migrated_app, "headers": []})
+def test_the_production_app_wires_yahoo_as_the_provider() -> None:
+    app = create_production_app(Settings(db_password="test"))
+    request = Request({"type": "http", "app": app, "headers": []})
     assert isinstance(get_market_data_provider(request), YahooMarketDataProvider)
+
+
+async def test_an_app_built_without_a_provider_answers_503(migrated_app: FastAPI) -> None:
+    request = Request({"type": "http", "app": migrated_app, "headers": []})
+    with pytest.raises(ProblemError) as raised:
+        get_market_data_provider(request)
+    assert raised.value.status == 503

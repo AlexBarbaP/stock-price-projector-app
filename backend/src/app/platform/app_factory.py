@@ -17,6 +17,7 @@ from app.marketdata.adapters.inbound.events import subscriptions as marketdata_s
 from app.marketdata.adapters.inbound.http import router as marketdata_router
 from app.marketdata.adapters.inbound.scheduler import MarketDataScheduler
 from app.marketdata.adapters.inbound.settings_http import router as marketdata_settings_router
+from app.marketdata.adapters.outbound.yahoo import YahooMarketDataProvider
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.notifications.adapters.inbound.api import SqlNotificationsApi
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
@@ -170,3 +171,12 @@ def create_app(
     )
     app.add_middleware(CorrelationIdMiddleware)
     return app
+
+
+def create_production_app(settings: Settings | None = None) -> FastAPI:
+    """The app `app.main` serves: `create_app` with Yahoo Finance as the market data provider.
+
+    Tests build `create_app` directly, so they get no provider (503) unless they pass a fake.
+    """
+    clock = SystemClock()
+    return create_app(settings, clock, market_data_provider=YahooMarketDataProvider(clock))
