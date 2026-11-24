@@ -29,4 +29,15 @@ Left to spec 99: an absolute session timeout, session-ID rotation during a sessi
 
 ## Update (2026-11-23)
 
+Later update: see "Update (2026-11-24)" at the end of this file.
+
 The return-not-raise rule above is superseded by [ADR 0020](0020-endpoints-are-protected-by-default.md). `require_session` runs `AuthenticateSession` in its own committed transaction and raises the 401 `ProblemError`, so the deletion of an expired row still commits. `getSession` raises too. New endpoints get this from the protected `/api/v1` router and must not hand-roll return-not-raise rejections. The rest of this ADR stands.
+
+## Update (2026-11-24)
+
+Spec 01 ticket 08 hardened identity without changing the decisions above.
+
+- Every 401 from the identity adapter (no or expired session, wrong credentials) carries `WWW-Authenticate: Session`, a custom scheme naming the session cookie as the credential (RFC 9110).
+- The `PasswordHasher` port is async (`hash`, `verify`, `dummy_hash`); the Argon2id adapter runs the work in a worker thread so it does not block the event loop.
+- `LogIn` verifies credentials before deleting the presented session, so a failed login changes nothing, as stated above.
+- Bulk Session deletion in `LogIn` and `ChangePassword` is recorded in [ADR 0024](0024-bulk-session-deletion-in-login-and-change-password.md).
