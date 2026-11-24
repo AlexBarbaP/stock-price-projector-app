@@ -27,6 +27,7 @@ A **Transaction** is one entry in your history: a buy, a sell, a dividend or a f
 
 Recording a Transaction also publishes a `portfolio.TransactionRecorded` event for the other parts of the app. Holdings and the Wallet screen come in later tickets.
 
+<<<<<<< HEAD
 ## Listing transactions
 
 `GET /api/v1/transactions` returns your Transactions, newest first: by trade date, and on the same date by ID. Every call needs a logged-in session. The answer is a page, `{ "items": [...], "next_cursor": ... }`.
@@ -46,3 +47,19 @@ Each item holds the stored values (`id`, `type`, `trade_date`, `symbol_id`, `qua
 
 - **Paging.** When `next_cursor` is `null` you have reached the end. Otherwise pass it back as `cursor`, with the same filters, to get the next page.
 - **When it is refused.** A bad `limit` (below 1 or above 100), an unknown `type` or `source`, or a `cursor` that did not come from this API answers `422` with the offending field.
+=======
+## Editing and deleting transactions
+
+- `PUT /api/v1/transactions/{id}` replaces a Transaction's values. The body is the same as for `POST` (including `type` and `symbol_id`); it answers `200` with the stored values.
+- `DELETE /api/v1/transactions/{id}` removes it and answers `204` with no body.
+
+Both re-check the whole history in date order, not just the changed entry. A change that would make any holding negative is refused with `422`, type `negative-holding`, naming the `trade_date` and the `held` and `requested` quantities. For example, deleting a buy that a later sell needs, or moving a sell before the buy that covers it, is refused. Nothing is saved.
+
+- **Type and Symbol cannot change.** An edit that changes either answers `422`; delete the Transaction and add a new one instead.
+- **Unknown transaction** answers `404`.
+- **Two changes at once** answer `409` ("The ledger changed meanwhile; try again."). Nothing is saved; repeat the call.
+- **Source and external reference are kept** as they were; an edit does not change where the Transaction came from.
+- Values are validated and rounded as when recording.
+
+An edit publishes `portfolio.TransactionEdited` (the values before and after) and a delete publishes `portfolio.TransactionDeleted` (the deleted Transaction).
+>>>>>>> f28f4e3 (docs(portfolio): editing and deleting transactions in the manual)
