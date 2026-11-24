@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addSymbol, changePassword, deleteTransaction, editTransaction, getHolding, getMarketDataSettings, getRegistrationStatus, getSession, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, listHoldings, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, updateMarketDataSettings } from '../sdk.gen';
-import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse } from '../types.gen';
+import { addSymbol, changePassword, deleteTransaction, editTransaction, getHolding, getMarketDataSettings, getRegistrationStatus, getSession, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, listHoldings, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, previewTransaction, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, updateMarketDataSettings } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, PreviewTransactionData, PreviewTransactionError, PreviewTransactionResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse } from '../types.gen';
 
 /**
  * Log In
@@ -630,6 +630,26 @@ export const recordTransactionMutation = (options?: Partial<Options<RecordTransa
     const mutationOptions: UseMutationOptions<RecordTransactionResponse, RecordTransactionError, Options<RecordTransactionData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await recordTransaction({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Preview Transaction
+ *
+ * Validate like record and answer the amount that would be stored; writes nothing.
+ * `transaction_id` previews an edit of that Transaction instead of a new one.
+ */
+export const previewTransactionMutation = (options?: Partial<Options<PreviewTransactionData>>): UseMutationOptions<PreviewTransactionResponse, PreviewTransactionError, Options<PreviewTransactionData>> => {
+    const mutationOptions: UseMutationOptions<PreviewTransactionResponse, PreviewTransactionError, Options<PreviewTransactionData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await previewTransaction({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

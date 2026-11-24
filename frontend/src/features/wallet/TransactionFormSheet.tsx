@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   editTransaction,
+  previewTransaction,
   recordTransaction,
   type NegativeHoldingProblem,
   type ProblemDetails,
@@ -13,7 +14,7 @@ import {
 import { listSymbolsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
-import { formatShares } from "@/lib/format";
+import { formatMoney, formatShares } from "@/lib/format";
 import { problemMessages } from "@/lib/problem";
 import { refreshLedgerViews } from "./ledgerViews";
 import { TYPE_LABELS } from "./transactions";
@@ -131,6 +132,33 @@ function SelectField({
   );
 }
 
+const PREVIEW_DELAY_MS = 300;
+
+/** The amount the server would store for a buy or sell, asked for as the values change.
+ * Nothing is computed here; a refused preview shows no amount (the save shows the refusal). */
+function usePreviewAmount(draft: Draft, editingId: string | undefined): string | null {
+  const [amount, setAmount] = useState<string | null>(null);
+  const { type, trade_date, symbol_id, quantity, price, fees } = draft;
+  const ready = (type === "buy" || type === "sell") && trade_date && symbol_id && quantity && price;
+  useEffect(() => {
+    if (!ready) return;
+    let current = true;
+    const timer = setTimeout(async () => {
+      const body = toBody({ type, trade_date, symbol_id, quantity, price, fees, amount: "" });
+      const answer = await previewTransaction({
+        body,
+        query: editingId ? { transaction_id: editingId } : undefined,
+      }).catch(() => undefined);
+      if (current) setAmount(answer?.data?.amount ?? null);
+    }, PREVIEW_DELAY_MS);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [ready, type, trade_date, symbol_id, quantity, price, fees, editingId]);
+  return ready ? amount : null;
+}
+
 export function TransactionFormSheet({
   mode,
   lockedType,
@@ -191,6 +219,7 @@ export function TransactionFormSheet({
       onClose();
     },
   });
+  const previewAmount = usePreviewAmount(draft, mode === "edit" ? initialValues?.id : undefined);
   const { fields: errors, form: formError } = refusalMessages(save.error);
 
   const trade = draft.type === "buy" || draft.type === "sell";
@@ -237,6 +266,12 @@ export function TransactionFormSheet({
             <FormField label="Quantity" inputMode="decimal" {...bind("quantity", "quantity")} />
             <FormField label="Price" inputMode="decimal" {...bind("price", "price")} />
             <FormField label="Fees" inputMode="decimal" {...bind("fees", "fees")} />
+            {previewAmount !== null && (
+              <p className="flex justify-between text-sm">
+                <span className="font-medium">Amount</span>
+                <output data-testid="preview-amount">{formatMoney(previewAmount)}</output>
+              </p>
+            )}
           </>
         )}
         {!trade && <FormField label="Amount" inputMode="decimal" {...bind("amount", "amount")} />}

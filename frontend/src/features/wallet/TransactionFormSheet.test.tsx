@@ -42,8 +42,12 @@ const negativeHolding = problem(422, "Holdings of this Symbol would go negative 
 
 type Sent = { method: string; path: string; body: unknown };
 
+/** The preview requests of the last `stubApi`, kept apart from the saves in `sent`. */
+let previews: Sent[] = [];
+
 function stubApi(answer?: (sent: Sent) => Response) {
   const sent: Sent[] = [];
+  previews = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -59,6 +63,11 @@ function stubApi(answer?: (sent: Sent) => Response) {
         });
       }
       const text = await request.text();
+      if (url.pathname === "/api/v1/transactions/preview") {
+        const body = JSON.parse(text);
+        previews.push({ method: "POST", path: url.pathname + url.search, body });
+        return json({ amount: body.quantity === "40" ? "3200.00" : "1234.57" });
+      }
       const entry = {
         method: request.method,
         path: url.pathname,
@@ -123,6 +132,37 @@ describe("TransactionFormSheet, add", () => {
       },
     ]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows the amount the server previews, read-only, as quantity and price change", async () => {
+    stubApi();
+    renderSheet();
+    await fillBuy();
+
+    await waitFor(() => expect(screen.getByTestId("preview-amount")).toHaveTextContent("3.200,00"));
+    expect(previews.at(-1)?.body).toEqual({
+      type: "buy",
+      trade_date: "2026-03-01",
+      symbol_id: "sym-1",
+      quantity: "40",
+      price: "80.00",
+      fees: "1.50",
+    });
+    expect(screen.queryByLabelText("Amount")).toBeNull();
+
+    fill("Quantity", "41");
+    await waitFor(() => expect(screen.getByTestId("preview-amount")).toHaveTextContent("1.234,57"));
+  });
+
+  it("does not ask for a preview until the trade is filled in", async () => {
+    stubApi();
+    renderSheet();
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+    fill("Quantity", "40");
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(previews).toEqual([]);
+    expect(screen.queryByTestId("preview-amount")).toBeNull();
   });
 
   it("shows the fields of the chosen type", async () => {

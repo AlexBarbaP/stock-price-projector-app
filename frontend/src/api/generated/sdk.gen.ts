@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, EditTransactionData, EditTransactionErrors, EditTransactionResponses, GetHoldingData, GetHoldingErrors, GetHoldingResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
+import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, EditTransactionData, EditTransactionErrors, EditTransactionResponses, GetHoldingData, GetHoldingErrors, GetHoldingResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, PreviewTransactionData, PreviewTransactionErrors, PreviewTransactionResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -216,6 +216,21 @@ export const listTransactions = <ThrowOnError extends boolean = false>(options?:
  */
 export const recordTransaction = <ThrowOnError extends boolean = false>(options: Options<RecordTransactionData, ThrowOnError>): RequestResult<RecordTransactionResponses, RecordTransactionErrors, ThrowOnError> => (options.client ?? client).post<RecordTransactionResponses, RecordTransactionErrors, ThrowOnError>({
     url: '/api/v1/transactions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Preview Transaction
+ *
+ * Validate like record and answer the amount that would be stored; writes nothing.
+ * `transaction_id` previews an edit of that Transaction instead of a new one.
+ */
+export const previewTransaction = <ThrowOnError extends boolean = false>(options: Options<PreviewTransactionData, ThrowOnError>): RequestResult<PreviewTransactionResponses, PreviewTransactionErrors, ThrowOnError> => (options.client ?? client).post<PreviewTransactionResponses, PreviewTransactionErrors, ThrowOnError>({
+    url: '/api/v1/transactions/preview',
     ...options,
     headers: {
         'Content-Type': 'application/json',

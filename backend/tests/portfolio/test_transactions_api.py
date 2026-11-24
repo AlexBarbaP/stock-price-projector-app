@@ -277,3 +277,66 @@ async def test_an_amount_that_rounds_to_zero_is_a_validation_problem_on_amount(
 
     assert r.status_code == 422
     assert [e["loc"] for e in r.json()["errors"]] == [["body", "amount"]]
+
+
+# --- POST /transactions/preview (ticket 10) --------------------------------------------------
+
+PREVIEW_URL = "/api/v1/transactions/preview"
+
+
+async def test_a_preview_answers_the_amount_rounded_to_the_cent(client: AsyncClient):
+    r = await client.post(PREVIEW_URL, json=BUY | {"quantity": "1.5", "price": "10.005"})
+
+    assert r.status_code == 200
+    assert r.json() == {"amount": "15.01"}
+
+
+async def test_a_preview_stores_and_publishes_nothing(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    await client.post(PREVIEW_URL, json=BUY)
+    await client.post(PREVIEW_URL, json=BUY | {"type": "sell"})
+
+    assert await _count(portfolio_engine, "transaction") == 0
+    assert await _count(portfolio_engine, "outbox") == 0
+
+
+async def test_a_preview_of_an_oversell_is_the_negative_holding_problem(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    await client.post(URL, json=BUY)
+
+    r = await client.post(PREVIEW_URL, json=BUY | {"type": "sell", "quantity": "10.5"})
+
+    assert r.status_code == 422
+    body = r.json()
+    assert body["type"] == "negative-holding"
+    assert (body["held"], body["requested"]) == ("10.000000", "10.500000")
+    assert body["trade_date"] == "2026-11-20"
+    assert await _count(portfolio_engine, "transaction") == 1
+    assert await _count(portfolio_engine, "outbox") == 1
+
+
+async def test_a_preview_with_bad_values_is_a_validation_problem(client: AsyncClient):
+    r = await client.post(PREVIEW_URL, json=BUY | {"quantity": "0"})
+
+    assert r.status_code == 422
+    assert any("quantity" in e["loc"] for e in r.json()["errors"])
+
+
+async def test_a_preview_of_an_untracked_symbol_is_a_422(client: AsyncClient):
+    r = await client.post(PREVIEW_URL, json=BUY | {"symbol_id": str(OTHER_SYMBOL.value)})
+
+    assert r.status_code == 422
+    assert any("symbol_id" in e["loc"] for e in r.json()["errors"])
+
+
+async def test_a_preview_while_editing_ignores_the_transaction_being_replaced(client: AsyncClient):
+    await client.post(URL, json=BUY)
+    sell = (await client.post(URL, json=BUY | {"type": "sell", "quantity": "10"})).json()
+
+    edited = BUY | {"type": "sell", "price": "5"}
+    r = await client.post(PREVIEW_URL, params={"transaction_id": sell["id"]}, json=edited)
+
+    assert r.status_code == 200
+    assert r.json() == {"amount": "50.00"}

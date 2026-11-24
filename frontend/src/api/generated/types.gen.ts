@@ -764,6 +764,18 @@ export type TransactionListItem = {
 };
 
 /**
+ * TransactionPreview
+ *
+ * What the server would store for these values.
+ */
+export type TransactionPreview = {
+    /**
+     * Amount
+     */
+    amount: string;
+};
+
+/**
  * TransactionResponse
  *
  * The stored Transaction: money to the cent, prices 4 dp, quantities 6 dp.
@@ -1726,6 +1738,57 @@ export type RecordTransactionResponses = {
 };
 
 export type RecordTransactionResponse = RecordTransactionResponses[keyof RecordTransactionResponses];
+
+export type PreviewTransactionData = {
+    /**
+     * Body
+     */
+    body: ({
+        type: 'buy';
+    } & BuyRequest) | ({
+        type: 'sell';
+    } & SellRequest) | ({
+        type: 'dividend';
+    } & DividendRequest) | ({
+        type: 'fee';
+    } & FeeRequest);
+    path?: never;
+    query?: {
+        /**
+         * Transaction Id
+         */
+        transaction_id?: string | null;
+    };
+    url: '/api/v1/transactions/preview';
+};
+
+export type PreviewTransactionErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No Transaction to replace
+     */
+    404: ProblemDetails;
+    /**
+     * Response 422 Previewtransaction
+     *
+     * Invalid transaction, untracked Symbol or a negative holding
+     */
+    422: NegativeHoldingProblem | ValidationProblem;
+};
+
+export type PreviewTransactionError = PreviewTransactionErrors[keyof PreviewTransactionErrors];
+
+export type PreviewTransactionResponses = {
+    /**
+     * Successful Response
+     */
+    200: TransactionPreview;
+};
+
+export type PreviewTransactionResponse = PreviewTransactionResponses[keyof PreviewTransactionResponses];
 
 export type DeleteTransactionData = {
     body?: never;

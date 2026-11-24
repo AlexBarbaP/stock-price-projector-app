@@ -28,6 +28,7 @@ from app.portfolio.application.commands.edit_transaction import (
     EditTransaction,
     EditTransactionCommand,
 )
+from app.portfolio.application.commands.preview_transaction import PreviewTransaction
 from app.portfolio.application.commands.record_transaction import (
     RecordTransaction,
     RecordTransactionCommand,
@@ -219,6 +220,52 @@ async def record_transaction(
     except ConcurrentChangeError as e:
         raise ProblemError(409, "The ledger changed meanwhile; try again.") from e
     return TransactionResponse.of(tx)
+
+
+# --- POST /transactions/preview (ticket 10) ------------------------------------------------
+
+
+class TransactionPreview(BaseModel):
+    """What the server would store for these values."""
+
+    amount: Decimal
+    """Quantity x price rounded half-even to the cent for a buy or sell, else the amount."""
+
+
+def _preview(request: Request, session: DbSession) -> PreviewTransaction:
+    return PreviewTransaction(
+        SqlLedgerRepository(session),
+        MarketdataSymbolCatalog(request.app.state.marketdata_api),
+        request.app.state.ids,
+    )
+
+
+@router.post(
+    "/preview",
+    responses={
+        404: {"model": ProblemDetails, "description": "No Transaction to replace"},
+        422: {
+            "model": NegativeHoldingProblem | ValidationProblem,
+            "description": "Invalid transaction, untracked Symbol or a negative holding",
+        },
+    },
+)
+async def preview_transaction(
+    body: TransactionRequest,
+    command: Annotated[PreviewTransaction, Depends(_preview)],
+    transaction_id: UUID | None = None,
+) -> TransactionPreview:
+    """Validate like record and answer the amount that would be stored; writes nothing.
+    `transaction_id` previews an edit of that Transaction instead of a new one."""
+    try:
+        tx = await command(_command(body), transaction_id)
+    except SymbolNotTrackedError as e:
+        raise validation_problem(
+            "symbol_id", "This Symbol is not tracked.", "symbol_not_tracked"
+        ) from e
+    except (UnknownTransactionError, NegativeHoldingError, InvalidValueError) as e:
+        raise _ledger_problem(e) from e
+    return TransactionPreview(amount=tx.amount.amount)
 
 
 # --- GET /transactions (ticket 04) ---------------------------------------------------------

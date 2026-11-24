@@ -1324,6 +1324,20 @@
         "title": "TransactionListItem",
         "type": "object"
       },
+      "TransactionPreview": {
+        "description": "What the server would store for these values.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "TransactionPreview",
+        "type": "object"
+      },
       "TransactionResponse": {
         "description": "The stored Transaction: money to the cent, prices 4 dp, quantities 6 dp.",
         "properties": {
@@ -2950,6 +2964,118 @@
           }
         },
         "summary": "Record Transaction",
+        "tags": [
+          "transactions"
+        ]
+      }
+    },
+    "/api/v1/transactions/preview": {
+      "post": {
+        "description": "Validate like record and answer the amount that would be stored; writes nothing.\n`transaction_id` previews an edit of that Transaction instead of a new one.",
+        "operationId": "previewTransaction",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "transaction_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Transaction Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "buy": "#/components/schemas/BuyRequest",
+                    "dividend": "#/components/schemas/DividendRequest",
+                    "fee": "#/components/schemas/FeeRequest",
+                    "sell": "#/components/schemas/SellRequest"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BuyRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SellRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DividendRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FeeRequest"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No Transaction to replace"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NegativeHoldingProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ],
+                  "title": "Response 422 Previewtransaction"
+                }
+              }
+            },
+            "description": "Invalid transaction, untracked Symbol or a negative holding"
+          }
+        },
+        "summary": "Preview Transaction",
         "tags": [
           "transactions"
         ]
