@@ -93,6 +93,41 @@ describe("session freshness", () => {
   });
 });
 
+describe("expiry notice on navigation", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("flags expired when a cached session is revalidated and refused", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let live = true;
+    stubApi({
+      "GET /api/v1/auth/session": () =>
+        live
+          ? json({ identifier: "owner" })
+          : json(problemBody(401), 401, "application/problem+json"),
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    await requireSession(queryClient, "/");
+    live = false;
+    vi.setSystemTime(Date.now() + SESSION_STALE_MS + 1);
+
+    await expect(requireSession(queryClient, "/x")).rejects.toMatchObject({
+      options: { to: "/login", search: { redirect: "/x", expired: true } },
+    });
+  });
+
+  it("does not flag expired on a direct visit without a cached session", async () => {
+    stubApi({
+      "GET /api/v1/auth/session": () => json(problemBody(401), 401, "application/problem+json"),
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    await expect(requireSession(queryClient, "/x")).rejects.toMatchObject({
+      options: { to: "/login", search: { redirect: "/x", expired: false } },
+    });
+  });
+});
+
 describe("router", () => {
   it("carries its own query client, so it works outside App", () => {
     const router = createAppRouter();

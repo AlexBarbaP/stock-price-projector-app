@@ -29,12 +29,14 @@ client.interceptors.error.use((error, response) => {
   return tagged;
 });
 
-function isUnauthorized(error: unknown): boolean {
+export function isUnauthorized(error: unknown): boolean {
   return typeof error === "object" && error !== null && unauthorizedErrors.has(error);
 }
 
-/** `beforeLoad` of the authenticated layout: no live session sends the visit to Login. */
+/** `beforeLoad` of the authenticated layout: no live session sends the visit to Login.
+ * If the app had a session and the server now refuses it, the visit carries the expiry notice. */
 export async function requireSession(queryClient: QueryClient, href: string): Promise<void> {
+  const hadSession = queryClient.getQueryData(getSessionOptions().queryKey) !== undefined;
   try {
     await queryClient.fetchQuery({
       ...getSessionOptions(),
@@ -43,7 +45,7 @@ export async function requireSession(queryClient: QueryClient, href: string): Pr
     });
   } catch (error) {
     if (!isUnauthorized(error)) throw error;
-    throw redirect({ to: "/login", search: { redirect: href, expired: false } });
+    throw redirect({ to: "/login", search: { redirect: href, expired: hadSession } });
   }
 }
 

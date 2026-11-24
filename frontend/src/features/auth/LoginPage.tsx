@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AuthLayout } from "./AuthLayout";
 import { FormField } from "@/components/FormField";
 import { safeRedirect } from "./redirect";
+import { isUnauthorized } from "./session";
 
 const WRONG_CREDENTIALS = "Wrong username or password.";
 const SOMETHING_WRONG = "Something went wrong. Try again.";
@@ -26,7 +27,7 @@ export function LoginPage({ redirect, expired = false }: LoginPageProps) {
     onSuccess: () => navigate({ href: safeRedirect(redirect), replace: true }),
   });
   const error = logIn.error
-    ? "status" in logIn.error && logIn.error.status === 401
+    ? isUnauthorized(logIn.error)
       ? WRONG_CREDENTIALS
       : SOMETHING_WRONG
     : undefined;
