@@ -21,13 +21,15 @@ One row per Symbol you hold:
 - **Realized**: gain or loss on shares you already sold.
 - **Dividends** and **Fees**: dividends received and fees paid on that Symbol.
 
-The bold **Total** row at the bottom adds up cost basis, value, unrealized gain and %, realized gain, dividends and fees. Shares and average cost have no total. Numbers use Dutch formatting (for example "€ 1.234,56" and "22,89%"). The screen only displays what the server worked out.
+The bold **Total** row at the bottom adds up cost basis, value, unrealized gain and %, realized gain, dividends and fees. Shares and average cost have no total. Numbers use Dutch formatting (for example "€ 1.234,56" and "22,89%"). Unrealized gains carry a sign, so a gain reads "€ +900,00" and "+17,31%" and a loss reads "€ −120,00" (a zero has no sign); the sign is there so you never rely on colour alone. The screen only displays what the server worked out.
 
 A "–" means the figure is not available, usually because the Symbol has no price yet.
 
 ## Prices as of
 
 Above the table a badge reads "Prices as of …" and shows the age of the oldest price used, so you can tell how fresh the values are.
+
+If the refresh on opening could not update the price of a Symbol you hold, the badge turns into a **Stale** warning. A Symbol you do not hold never triggers it. The flag comes from the server.
 
 ## When some prices are missing
 
@@ -66,7 +68,7 @@ With no transactions at all you see "No transactions yet." When filters hide eve
 
 **Delete** opens a confirmation naming the transaction (type, Symbol, date and amount) and saying your holdings are recalculated. **Cancel** or Esc closes it without changes. **Delete** in the dialog removes the transaction; the list and the holdings above then reload.
 
-The server can refuse. If removing a buy would leave you holding fewer shares than a later sell needs, the dialog stays open and says, for example, "You hold 5 shares on 3 feb 2025; you can't sell 8." (see [Wallet: transactions](wallet-transactions.md)). If someone else changed the same ledger at the same moment, the dialog shows the server's message about the conflict; close it and try again. Any other failure reads "Could not delete the transaction. Try again."
+The server can refuse. If removing a buy would leave you holding fewer shares than a later sell needs, the dialog stays open and says, for example, "You hold 5 shares on 3 feb 2025; you can't sell 8." (see [Wallet: transactions](wallet-transactions.md)). For any other refusal, such as someone else changing the same ledger at the same moment, the dialog shows the message the server sent; close it and try again. Only when the server sent no message does it read "Could not delete the transaction. Try again."
 
 ### Adding and editing transactions
 
@@ -85,7 +87,7 @@ When you edit, **Type** and **Symbol** are locked. To change either, delete the 
 The server can refuse a save:
 
 - A bad value (a zero quantity, a missing date, an unknown Symbol) is shown next to its field.
-- A sell larger than your holding, or an edit that makes a later sell too big, says "You hold 40 shares; you can't sell 55." The panel stays open.
+- A sell larger than your holding, or an edit that makes a later sell too big, says, for example, "You hold 40 shares on 1 mrt 2026; you can't sell 55." (the date is the day the holding falls short) The panel stays open.
 - If someone else changed the same ledger at the same moment, the panel says so; close it or save again.
 
 See [Wallet: transactions](wallet-transactions.md) for the API behind the form.
