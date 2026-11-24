@@ -12,6 +12,7 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 - [Notifications](notifications.md): the list, kinds, unread dot, repeat count, All/Unread filter, Mark as read, Mark all as read, Load more, Open links, empty states.
 - [Symbols](symbols.md): adding an EUR listing, why a non-EUR or duplicate listing is refused, latest price and quote refresh, removing a symbol (API only for now).
 - [Wallet: transactions](wallet-transactions.md): recording a buy, sell, dividend or fee, EUR only, rounding, the tracked-Symbol rule, why a sell beyond your holding is refused, the 409 on a race (API only for now).
+- [Holdings](holdings.md): per-Symbol shares, cost, current value, unrealized and realized gain, dividends, fees paid, totals, the `incomplete` flag, why the list is not paginated (API only for now).
 - [Market data settings](market-data-settings.md): the minimum quote interval and the daily job time (API only for now).
 - [Browser journeys](e2e-journeys.md): what `make gate` checks in the browser, journey 1 (access), how session expiry is simulated.
 - [When something fails unexpectedly](unexpected-errors.md): the error with a reference, the "Unexpected error" notification, repeats.

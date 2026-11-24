@@ -59,3 +59,6 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Cost basis | What the shares still held cost: the sum of quantity x price of buys, less the average cost of each share sold (`cost_basis`). Fees are not in it. A sell to zero clears it, so the next buy starts a fresh average. |
 | Realized gain | The sum over sells of proceeds (quantity x price) minus the cost basis removed by the sell (`realized_gain`). Fees are not in it. |
 | Fees paid | The total of trade fees on buys and sells plus fee Transactions (`fees_paid`). Kept apart from the Cost basis and the Realized gain. |
+| Current value | What a Holding's shares are worth at the Latest price: shares x price (`current_value`). Empty when a held Symbol has no price yet; a closed position (zero shares) is worth zero. |
+| Unrealized gain | Current value minus Cost basis (`unrealized_gain`), before fees, and its percentage of the Cost basis (`unrealized_gain_pct`, empty when the basis is zero). Empty when there is no Current value. |
+| Holding valuation | The pure domain service `HoldingValuation` that values Holdings at their Latest prices and totals them: sums over all Holdings, Fees paid including fees without a Symbol, `prices_as_of` (the oldest price among held Symbols) and `incomplete` (a held Symbol has no price, so the totals cover only the priced ones). |
