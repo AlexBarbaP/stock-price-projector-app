@@ -28,18 +28,19 @@ def test_grill_decision_2_worked_example() -> None:
 
 
 def test_full_sell_to_zero_then_a_fresh_buy_starts_a_new_average() -> None:
-    # Buy 3 @ 10 and 3 @ 20 (average 15), sell all 6 @ 12: realized 6 x (12 - 15) = -18.
+    # Buy 1 @ 10 and 2 @ 20: basis 50 over 3 shares, an average (16.666...) that does not divide
+    # exactly. Sell all 3 @ 12: proceeds 36, realized 36 - 50 = -14, exactly.
     # Closed position: 0 shares, basis 0, average 0. Then buy 4 @ 30: average 30, basis 120.
     ledger = SymbolLedger(SYMBOL)
-    ledger.record(buy(date(2025, 1, 6), "3", "10", fees="1"))
-    ledger.record(buy(date(2025, 1, 7), "3", "20", fees="1"))
-    ledger.record(sell(date(2025, 1, 8), "6", "12", fees="1"))
+    ledger.record(buy(date(2025, 1, 6), "1", "10", fees="1"))
+    ledger.record(buy(date(2025, 1, 7), "2", "20", fees="1"))
+    ledger.record(sell(date(2025, 1, 8), "3", "12", fees="1"))
 
     closed = ledger.holding()
     assert closed.shares == Decimal("0")
     assert closed.average_cost == eur("0")
     assert closed.cost_basis == eur("0")
-    assert closed.realized_gain == eur("-18")
+    assert closed.realized_gain == eur("-14")
     assert closed.fees_paid == eur("3")
 
     ledger.record(buy(date(2025, 2, 3), "4", "30", fees="1"))
@@ -48,7 +49,7 @@ def test_full_sell_to_zero_then_a_fresh_buy_starts_a_new_average() -> None:
     assert reopened.shares == Decimal("4")
     assert reopened.average_cost == eur("30")
     assert reopened.cost_basis == eur("120")
-    assert reopened.realized_gain == eur("-18")
+    assert reopened.realized_gain == eur("-14")
     assert reopened.fees_paid == eur("4")
 
 
@@ -88,3 +89,21 @@ def test_same_date_buy_applies_before_a_sell_recorded_earlier() -> None:
     assert holding.average_cost == eur("65")
     assert holding.cost_basis == eur("975")
     assert holding.realized_gain == eur("25")
+
+
+def test_same_date_sell_recorded_before_its_covering_buy_is_accepted() -> None:
+    # Nothing held before 1 April. The sell of 5 @ 70 is stored before a buy of 10 @ 80 (a
+    # reloaded ledger; `record` would refuse the lone sell, as it is checked one command at a time).
+    # Order rule: the buy applies first, so the sell is covered: 10 @ 80 then sell 5 leaves
+    # 5 shares at average 80, basis 400; realized 5 x (70 - 80) = -50.
+    ledger = SymbolLedger(
+        SYMBOL,
+        [sell(date(2025, 4, 1), "5", "70"), buy(date(2025, 4, 1), "10", "80")],
+    )
+
+    holding = ledger.holding()
+
+    assert holding.shares == Decimal("5")
+    assert holding.average_cost == eur("80")
+    assert holding.cost_basis == eur("400")
+    assert holding.realized_gain == eur("-50")
