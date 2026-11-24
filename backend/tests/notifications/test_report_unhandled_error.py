@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from app.notifications.application.commands.report_unhandled_error import ReportUnhandledError
 from app.notifications.domain.notification import NotificationKind, Severity
 from app.platform.clock import FixedClock
-from app.platform.ids import SequentialIdGenerator
+from app.platform.ids import SequentialIdGenerator, Uuid7Generator
 from tests.notifications.fakes import InMemoryNotifications
 
 AT = datetime(2026, 11, 24, 10, 0, tzinfo=UTC)
@@ -27,8 +27,7 @@ async def test_a_first_failure_raises_an_unexpected_error_notification():
         Severity.ERROR,
         "Unexpected error",
     )
-    assert "GET /boom" in n.message and "01234567" in n.message
-    assert "89abcdef" not in n.message
+    assert "GET /boom" in n.message and "Reference 0123456789abcdef." in n.message
     assert (n.fingerprint, n.occurrences) == ("fp-1", 1)
 
 
@@ -61,3 +60,26 @@ async def test_another_fingerprint_is_not_throttled():
     await report("fp-1", "GET /boom", "aaaaaaaa")
     await report("fp-2", "GET /boom", "bbbbbbbb")
     assert len(store.notifications) == 2
+
+
+async def test_back_to_back_uuid7_run_ids_give_distinguishable_references():
+    report, store = _use_case(FixedClock(AT))
+    ids = Uuid7Generator()
+    first, second = str(ids.new_id()), str(ids.new_id())
+
+    await report("fp-1", "job:a", first)
+    await report("fp-2", "job:a", second)
+
+    messages = [n.message for n in store.notifications]
+    assert first in messages[0] and second in messages[1]
+    assert messages[0] != messages[1]
+
+
+async def test_a_missing_reference_is_replaced_by_a_generated_one():
+    report, store = _use_case(FixedClock(AT))
+
+    await report("fp-1", "GET /boom", "")
+
+    [n] = store.notifications
+    assert "Reference ." not in n.message
+    assert n.message.rstrip(".").split("Reference ")[-1].strip()

@@ -111,6 +111,7 @@ def register_problem_handlers(app: FastAPI) -> None:
         # Read from the request scope: ServerErrorMiddleware runs this handler outside
         # `CorrelationIdMiddleware`, whose log context is already cleared.
         reference_id = str(request.scope.get("state", {}).get(CORRELATION_STATE_KEY, ""))
+        reference_id = reference_id or str(request.app.state.ids.new_id())
         route = request.scope.get("route")
         template = getattr(route, "path", None) or request.url.path
         log.error(
@@ -120,7 +121,10 @@ def register_problem_handlers(app: FastAPI) -> None:
             exc_info=exc,
         )
         await report_unhandled_error(exc, f"{request.method} {template}", reference_id)
-        headers = {CORRELATION_HEADER: reference_id} if reference_id else None
         return problem(
-            request, 500, "An unexpected error occurred.", headers, reference_id=reference_id
+            request,
+            500,
+            "An unexpected error occurred.",
+            {CORRELATION_HEADER: reference_id},
+            reference_id=reference_id,
         )

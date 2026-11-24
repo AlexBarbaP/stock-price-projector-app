@@ -9,7 +9,6 @@ from app.shared_kernel.clock import Clock
 
 THROTTLE_WINDOW = timedelta(hours=1)
 TITLE = "Unexpected error"
-REFERENCE_LENGTH = 8
 MAX_SOURCE_LENGTH = 200
 
 
@@ -27,7 +26,7 @@ class ReportUnhandledError:
             newest.record_occurrence(now)
             await self._notifications.save(newest)
             return
-        reference = reference_id[:REFERENCE_LENGTH]
+        reference = reference_id or str(self._ids.new_id())
         await self._notifications.add(
             Notification.raised(
                 id=self._ids.new_id(),

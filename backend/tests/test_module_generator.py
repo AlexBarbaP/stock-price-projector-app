@@ -38,8 +38,10 @@ def test_committed_module_matches_generator_output(name: str, tmp_path: Path):
     """
     generate_module(name, tmp_path)
     generated = tree(tmp_path / name)
+    assert "application/api.py" in generated
     generated.pop("application/api.py")
     committed = tree(APP_DIR / name)
+    assert "application/api.py" in committed
     assert {path: committed.get(path) for path in generated} == generated
 
 
