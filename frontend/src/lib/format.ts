@@ -24,6 +24,22 @@ const money = (currency: string) =>
 export const formatMoney = (amount: string, currency = "EUR") =>
   money(currency).format(Number(amount));
 
+const shares = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 6,
+});
+
+/** Display only: a share quantity (decimal string), up to 6 dp without trailing zeros. */
+export const formatShares = (quantity: string) => shares.format(Number(quantity));
+
+const percent = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** Display only: a percentage the API already worked out ("22.89" becomes "22,89%"). */
+export const formatPercent = (value: string) => `${percent.format(Number(value))}%`;
+
 const date = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",
   month: "short",

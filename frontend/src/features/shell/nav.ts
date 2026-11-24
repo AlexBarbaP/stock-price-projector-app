@@ -11,7 +11,7 @@ export type NavItem = {
 /** The shell navigation. A later spec flips an item to `ready` when its screen exists. */
 export const navItems: NavItem[] = [
   { id: "dashboard", label: "Dashboard", to: "/", status: "ready" },
-  { id: "wallet", label: "Wallet", to: "/wallet", status: "coming-soon" },
+  { id: "wallet", label: "Wallet", to: "/wallet", status: "ready" },
   {
     id: "withdrawal-plan",
     label: "Withdrawal plan",

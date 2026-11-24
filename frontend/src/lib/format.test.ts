@@ -1,4 +1,4 @@
-import { formatDate, formatMoney } from "./format";
+import { formatDate, formatMoney, formatPercent, formatShares } from "./format";
 
 // Intl uses a no-break space between the symbol and the amount; compare with plain spaces.
 const plain = (text: string) => text.replace(/\u00a0/g, " ");
@@ -24,5 +24,20 @@ describe("formatDate", () => {
 
   it("treats the date as a calendar date, not a UTC instant", () => {
     expect(formatDate("2026-01-01")).toBe("1 jan 2026");
+  });
+});
+
+describe("formatShares", () => {
+  it("drops trailing zeros and keeps up to six decimals", () => {
+    expect(formatShares("40.000000")).toBe("40");
+    expect(formatShares("12.345600")).toBe("12,3456");
+    expect(formatShares("1234.5")).toBe("1.234,5");
+  });
+});
+
+describe("formatPercent", () => {
+  it("shows the API percentage with two decimals and a percent sign", () => {
+    expect(formatPercent("22.89")).toBe("22,89%");
+    expect(formatPercent("-3.5")).toBe("-3,50%");
   });
 });
