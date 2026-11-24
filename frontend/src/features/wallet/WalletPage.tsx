@@ -10,6 +10,8 @@ import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
 import { HoldingsTable } from "./HoldingsTable";
+import { TransactionsSection } from "./TransactionsSection";
+import type { TransactionSearch } from "./transactions";
 
 /** The age the API gave the row whose price is the oldest one (`prices_as_of`). */
 function oldestPriceAge(holdings: HoldingsResponse): number | null {
@@ -55,7 +57,13 @@ function HoldingsSection({ holdings }: { holdings: HoldingsResponse }) {
 }
 
 /** D05: what you hold, what it cost and what it is worth. */
-export function WalletPage() {
+export function WalletPage({
+  search = {},
+  onSearchChange = () => {},
+}: {
+  search?: TransactionSearch;
+  onSearchChange?: (next: TransactionSearch) => void;
+}) {
   const holdings = useQuery(listHoldingsOptions());
   const { refetch } = holdings;
   const { mutate: refresh } = useMutation({
@@ -85,6 +93,8 @@ export function WalletPage() {
         </p>
       )}
       {holdings.isSuccess && <HoldingsSection holdings={holdings.data} />}
+      {/* Ticket 10 passes onEdit here to open the add/edit sheet. */}
+      <TransactionsSection search={search} onSearchChange={onSearchChange} />
     </>
   );
 }

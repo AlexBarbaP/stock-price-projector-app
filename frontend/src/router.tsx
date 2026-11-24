@@ -19,6 +19,7 @@ import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 import { SymbolsPage } from "@/features/marketdata/SymbolsPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { WalletPage } from "@/features/wallet/WalletPage";
+import { validateTransactionSearch } from "@/features/wallet/transactions";
 
 export type RouterContext = { queryClient: QueryClient };
 
@@ -51,7 +52,14 @@ function placeholderRoute(path: PlaceholderPath, title: string) {
 const walletRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: "/wallet",
-  component: WalletPage,
+  validateSearch: validateTransactionSearch,
+  component: function WalletRoute() {
+    const search = walletRoute.useSearch();
+    const navigate = walletRoute.useNavigate();
+    return (
+      <WalletPage search={search} onSearchChange={(next) => void navigate({ search: next })} />
+    );
+  },
 });
 
 const notificationsRoute = createRoute({

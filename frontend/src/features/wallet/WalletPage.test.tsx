@@ -73,6 +73,8 @@ function stubApi(holdings: Holdings | Response) {
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
       if (key === "POST /api/v1/symbols/quotes/refresh") return json([]);
+      if (key === "GET /api/v1/symbols") return json({ items: [], next_cursor: null });
+      if (key === "GET /api/v1/transactions") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/holdings") {
         return holdings instanceof Response ? holdings : json(holdings);
       }
