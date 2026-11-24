@@ -6,6 +6,8 @@ use-case facade as use cases land.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import ClassVar, Protocol
@@ -13,16 +15,78 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from app.portfolio.application.queries.views import HoldingRow, HoldingsView
 from app.portfolio.domain.transaction import Transaction, TransactionSource, TransactionType
 from app.ports.events import DomainEvent
+from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.symbol_id import SymbolId
+
+__all__ = [
+    "CashFlow",
+    "HoldingRow",
+    "HoldingsView",
+    "PortfolioApi",
+    "RecordSell",
+    "TransactionDeleted",
+    "TransactionEdited",
+    "TransactionRecorded",
+    "TransactionRecordedResult",
+    "TransactionSnapshot",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class RecordSell:
+    """A manual sell as entered; the amount is quantity x price, rounded by the use case."""
+
+    symbol_id: SymbolId
+    trade_date: date
+    quantity: Decimal
+    price: Decimal
+    """Per share, euro."""
+    fees: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class TransactionRecordedResult:
+    transaction_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class CashFlow:
+    """One Transaction as money moving in or out, euro, at stored scale (money 2 dp).
+
+    `gross_amount` is quantity x price (or the amount for a dividend or fee); `net_amount` is
+    signed: buy -(gross + fees), sell +(gross - fees), dividend +amount, fee -amount."""
+
+    transaction_id: UUID
+    trade_date: date
+    type: TransactionType
+    symbol_id: SymbolId | None
+    quantity: Decimal | None
+    gross_amount: Decimal
+    fees: Decimal
+    net_amount: Decimal
 
 
 class PortfolioApi(Protocol):
     """The portfolio module's published interface."""
 
+    async def holdings(self) -> HoldingsView:
+        """Every Holding and the totals at the Latest prices, as `GET /holdings` serves them."""
+        ...
+
+    async def record_sell(self, command: RecordSell) -> TransactionRecordedResult:
+        """Record a manual sell. Raises `NegativeHoldingError` when it oversells,
+        `SymbolNotTrackedError`, `InvalidTransactionError` or `ConcurrentChangeError`."""
+        ...
+
     async def symbol_in_use(self, symbol_id: SymbolId) -> bool:
         """True while at least one Transaction references the Symbol."""
+        ...
+
+    async def cash_flows(self, period: DateRange | None) -> Sequence[CashFlow]:
+        """Every Transaction in the (inclusive) period, or all, sorted by trade date."""
         ...
 
 

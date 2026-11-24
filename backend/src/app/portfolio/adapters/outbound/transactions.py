@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.portfolio.adapters.outbound.tables import TransactionRow as TransactionTable
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
 from app.portfolio.domain.transaction import TransactionSource, TransactionType
+from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.symbol_id import SymbolId
 
 
@@ -42,6 +43,13 @@ class SqlTransactionReadModel:
 
     async def ledger_rows(self, symbol_id: SymbolId) -> list[TransactionRow]:
         return await self._ledger_rows(symbol_id)
+
+    async def cash_flows(self, period: DateRange | None) -> list[TransactionRow]:
+        t = TransactionTable
+        query = select(*_COLUMNS).order_by(t.trade_date, t.recorded_seq)
+        if period is not None:
+            query = query.where(t.trade_date >= period.start, t.trade_date <= period.end)
+        return [_row(r) for r in await self._session.execute(query)]
 
     async def _ledger_rows(self, symbol_id: SymbolId | None) -> list[TransactionRow]:
         """Recording order (`recorded_seq`): the replay's last tie-break (Grill Decision 7)."""

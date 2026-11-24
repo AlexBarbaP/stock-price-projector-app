@@ -4,6 +4,9 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.marketdata.adapters.inbound.api import SqlMarketdataApi
+from app.platform.clock import SystemClock
+from app.platform.ids import Uuid7Generator
 from app.portfolio.adapters.inbound.api import SqlPortfolioApi
 from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL
 from tests.portfolio.conftest import add_tracked_symbol
@@ -22,7 +25,8 @@ async def test_a_symbol_is_in_use_exactly_while_it_has_a_transaction(
     client: AsyncClient,
     sessions: async_sessionmaker[AsyncSession],
 ):
-    api = SqlPortfolioApi(sessions)
+    clock = SystemClock()
+    api = SqlPortfolioApi(sessions, SqlMarketdataApi(sessions, clock), clock, Uuid7Generator())
     assert not await api.symbol_in_use(SYMBOL)
 
     r = await client.post(

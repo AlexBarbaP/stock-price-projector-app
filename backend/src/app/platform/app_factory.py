@@ -112,7 +112,6 @@ def create_app(
     app.state.ids = Uuid7Generator()
     app.state.tokens = SecretsTokenGenerator()
     app.state.marketdata_api = SqlMarketdataApi(app.state.session_factory, app.state.clock)
-    app.state.portfolio_api = SqlPortfolioApi(app.state.session_factory)
     app.state.password_hasher = Argon2idPasswordHasher()
     app.state.session_idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
     # Modules build their `OutboxEventPublisher` with `on_commit=app.state.dispatcher.wake`.
@@ -123,6 +122,13 @@ def create_app(
         collected_event_publishers() if event_publishers is None else event_publishers,
         collected_event_subscriptions() if event_subscriptions is None else event_subscriptions,
         ids=app.state.ids,
+    )
+    app.state.portfolio_api = SqlPortfolioApi(
+        app.state.session_factory,
+        app.state.marketdata_api,
+        app.state.clock,
+        app.state.ids,
+        app.state.dispatcher.wake,
     )
 
     app.state.error_reporter = ErrorReporter(

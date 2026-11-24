@@ -9,7 +9,7 @@ from app.marketdata.application.api import SymbolSummary
 from app.portfolio.application.queries.list_transactions import ListTransactions
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
 from app.portfolio.domain.transaction import TransactionSource, TransactionType
-from app.shared_kernel import SymbolId
+from app.shared_kernel import DateRange, SymbolId
 from tests.portfolio.fakes import FakeCatalog
 
 SYMBOLS = [SymbolId(UUID(f"00000000-0000-7000-8000-00000000000{n}")) for n in range(1, 6)]
@@ -33,6 +33,9 @@ class FixedReader:
         self, filters: TransactionFilters, after: tuple[date, UUID] | None, limit: int
     ) -> list[TransactionRow]:
         return self._rows[:limit]
+
+    async def cash_flows(self, period: DateRange | None) -> list[TransactionRow]:
+        raise NotImplementedError
 
     async def all_ledger_rows(self) -> list[TransactionRow]:
         raise NotImplementedError

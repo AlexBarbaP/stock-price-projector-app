@@ -12,7 +12,7 @@ from app.portfolio.application.errors import HoldingNotFoundError
 from app.portfolio.application.queries.holdings import GetHolding, GetHoldings
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
 from app.portfolio.domain.transaction import Transaction
-from app.shared_kernel import SymbolId
+from app.shared_kernel import DateRange, SymbolId
 from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL, buy, eur, fee, sell
 from tests.portfolio.fakes import FAKE_ISIN, FakeCatalog
 
@@ -48,6 +48,9 @@ class FixedReader:
     async def list(
         self, filters: TransactionFilters, after: tuple[date, UUID] | None, limit: int
     ) -> list[TransactionRow]:
+        raise NotImplementedError
+
+    async def cash_flows(self, period: DateRange | None) -> list[TransactionRow]:
         raise NotImplementedError
 
     async def all_ledger_rows(self) -> list[TransactionRow]:

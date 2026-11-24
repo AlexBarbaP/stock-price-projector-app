@@ -5,6 +5,7 @@ from typing import Protocol
 from uuid import UUID
 
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
+from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.symbol_id import SymbolId
 
 
@@ -18,6 +19,11 @@ class TransactionReadModel(Protocol):
 
     async def all_ledger_rows(self) -> list[TransactionRow]:
         """Every Transaction of every ledger, in recording order, in one query (for holdings)."""
+        ...
+
+    async def cash_flows(self, period: DateRange | None) -> list[TransactionRow]:
+        """Transactions with a trade date inside the inclusive period (all when `None`), by
+        trade date then recording order, in one query."""
         ...
 
     async def ledger_rows(self, symbol_id: SymbolId) -> list[TransactionRow]:
