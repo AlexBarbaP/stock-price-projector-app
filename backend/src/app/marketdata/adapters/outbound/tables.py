@@ -98,3 +98,15 @@ class JobRunRow(Base):
     symbols_updated: Mapped[int] = mapped_column(Integer)
     symbols_failed: Mapped[int] = mapped_column(Integer)
     provider_calls: Mapped[int] = mapped_column(Integer)
+
+
+class RequestBudgetRow(Base):
+    """Provider calls made on one Europe/Amsterdam day."""
+
+    __tablename__ = "request_budget"
+    __table_args__ = (
+        CheckConstraint("calls_used >= 0", name="request_budget_calls_used_not_negative"),
+    )
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    calls_used: Mapped[int] = mapped_column(Integer)

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.routing import APIRoute
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.identity.adapters.inbound.http import public_router as identity_public_router
 from app.identity.adapters.inbound.http import require_session
@@ -18,6 +19,9 @@ from app.marketdata.adapters.inbound.http import router as marketdata_router
 from app.marketdata.adapters.inbound.scheduler import MarketDataScheduler
 from app.marketdata.adapters.inbound.settings_http import router as marketdata_settings_router
 from app.marketdata.adapters.outbound.fake_provider import FakeMarketDataProvider
+from app.marketdata.adapters.outbound.provider_notices import OutboxProviderNotices
+from app.marketdata.adapters.outbound.request_budget import SqlRequestBudget
+from app.marketdata.adapters.outbound.resilience import Resilience
 from app.marketdata.adapters.outbound.yahoo import YahooMarketDataProvider
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.notifications.adapters.inbound.api import SqlNotificationsApi
@@ -38,6 +42,7 @@ from app.portfolio.adapters.inbound.api import SqlPortfolioApi
 from app.portfolio.adapters.inbound.holdings_http import router as holdings_router
 from app.portfolio.adapters.inbound.http import router as portfolio_router
 from app.ports.events import Subscription
+from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 
 
@@ -89,10 +94,17 @@ def create_app(
     event_publishers: list[str] | None = None,
     event_subscriptions: list[Subscription[Any]] | None = None,
     market_data_provider: MarketDataProvider | None = None,
+    market_data_provider_factory: Callable[
+        [async_sessionmaker[AsyncSession], IdGenerator, Callable[[], None]], MarketDataProvider
+    ]
+    | None = None,
 ) -> FastAPI:
     """Build the app. The event arguments default to the collected modules; tests pass their own.
 
     `market_data_provider` is the one provider instance shared by HTTP and the scheduled jobs.
+    `market_data_provider_factory` builds it from the app's session factory, ID generator and
+    outbox wake-up (the request budget and the unavailability notices live in the database);
+    `market_data_provider` wins when both are given.
     """
     # db_password is required and read from the environment, which pyright cannot see.
     settings = settings or load_settings()
@@ -127,7 +139,13 @@ def create_app(
     app.state.clock = clock or SystemClock()
     app.state.ids = Uuid7Generator()
     app.state.tokens = SecretsTokenGenerator()
-    app.state.market_data_provider = market_data_provider
+    app.state.market_data_provider = market_data_provider or (
+        market_data_provider_factory(
+            app.state.session_factory, app.state.ids, lambda: app.state.dispatcher.wake()
+        )
+        if market_data_provider_factory
+        else None
+    )
     app.state.market_data_scheduler = MarketDataScheduler(app)
     app.state.marketdata_api = SqlMarketdataApi(app.state.session_factory, app.state.clock)
     app.state.password_hasher = Argon2idPasswordHasher()
@@ -182,9 +200,17 @@ def create_production_app(settings: Settings | None = None) -> FastAPI:
     """
     settings = settings or load_settings()
     clock = SystemClock()
-    provider: MarketDataProvider = (
-        FakeMarketDataProvider(clock)
-        if settings.market_data_provider == "fake"
-        else YahooMarketDataProvider(clock)
-    )
-    return create_app(settings, clock, market_data_provider=provider)
+
+    def provider(
+        session_factory: async_sessionmaker[AsyncSession],
+        ids: IdGenerator,
+        on_commit: Callable[[], None],
+    ) -> MarketDataProvider:
+        # The fake provider is canned and offline: a plain provider, no retries, breaker or budget.
+        if settings.market_data_provider == "fake":
+            return FakeMarketDataProvider(clock)
+        budget = SqlRequestBudget(session_factory, settings.marketdata_daily_request_budget)
+        notices = OutboxProviderNotices(session_factory, clock, ids, on_commit)
+        return YahooMarketDataProvider(clock, Resilience(clock, budget=budget, notices=notices))
+
+    return create_app(settings, clock, market_data_provider_factory=provider)

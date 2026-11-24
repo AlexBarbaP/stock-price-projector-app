@@ -19,6 +19,7 @@ from fastapi import FastAPI, Request
 
 from app.marketdata.adapters.inbound.http import get_market_data_provider
 from app.marketdata.adapters.outbound import yahoo as yahoo_module
+from app.marketdata.adapters.outbound.resilience import Resilience
 from app.marketdata.adapters.outbound.yahoo import YahooMarketDataProvider
 from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
 from app.marketdata.domain.price import PriceBar
@@ -112,9 +113,27 @@ def _yfinance_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator
     singletons.clear()
 
 
+class _Naps:
+    """Records every backoff sleep: a recorded response must never need a retry."""
+
+    def __init__(self) -> None:
+        self.slept: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.slept.append(seconds)
+
+
+def _provider(naps: _Naps | None = None) -> YahooMarketDataProvider:
+    """A provider whose retries do not wait."""
+    clock = FixedClock(NOW)
+    return YahooMarketDataProvider(clock, Resilience(clock, sleep=naps or _Naps()))
+
+
 @pytest.fixture
-def yahoo() -> YahooMarketDataProvider:
-    return YahooMarketDataProvider(FixedClock(NOW))
+def yahoo() -> Iterator[YahooMarketDataProvider]:
+    naps = _Naps()
+    yield _provider(naps)
+    assert naps.slept == [], "a recorded response triggered a retry"
 
 
 @pytest.mark.vcr
@@ -218,7 +237,7 @@ async def test_a_result_without_an_isin_is_left_out(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(yahoo_module, "_isin_for", _no_isin)
     monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(_one_candidate))
 
-    assert await YahooMarketDataProvider(FixedClock(NOW)).search("anything") == []
+    assert await _provider().search("anything") == []
 
 
 async def test_a_failed_isin_lookup_is_a_provider_unavailable_error(
@@ -231,7 +250,7 @@ async def test_a_failed_isin_lookup_is_a_provider_unavailable_error(
     monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(_one_candidate))
 
     with pytest.raises(ProviderUnavailableError):
-        await YahooMarketDataProvider(FixedClock(NOW)).search("anything")
+        await _provider().search("anything")
 
 
 async def test_a_non_transient_isin_lookup_failure_drops_only_that_result(
@@ -252,7 +271,7 @@ async def test_a_non_transient_isin_lookup_failure_drops_only_that_result(
     monkeypatch.setattr(yahoo_module, "_metadata", metadata)
     monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(candidates))
 
-    found = await YahooMarketDataProvider(FixedClock(NOW)).search("anything")
+    found = await _provider().search("anything")
 
     assert [x.ticker for x in found] == ["GOOD.DE"]
 
@@ -330,6 +349,87 @@ async def test_a_delisted_ticker_is_still_a_provider_error(
 
     with pytest.raises(ProviderError):
         await yahoo.daily_history("X.DE", date(2026, 11, 21))
+
+
+async def test_a_reason_less_missing_prices_error_with_a_status_code_is_a_provider_error(
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
+) -> None:
+    def rate_limited_body(_ticker: str, **_kw: Any) -> None:
+        raise yahoo_module.yf.exceptions.YFPricesMissingError(
+            "X.DE", "range(Yahoo status_code = 500)"
+        )
+
+    monkeypatch.setattr(yahoo_module, "_chart", rate_limited_body)
+
+    with pytest.raises(ProviderError):
+        await yahoo.daily_history("X.DE", date(2026, 11, 21))
+
+
+async def test_a_history_frame_of_an_unexpected_shape_is_a_provider_error(
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
+) -> None:
+    def no_close_column(_ticker: str, **_kw: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+        return {"Open": {}}, {}
+
+    monkeypatch.setattr(yahoo_module, "_chart", no_close_column)
+
+    with pytest.raises(ProviderError):
+        await yahoo.daily_history("X.DE", date(2026, 11, 21))
+
+
+async def test_a_transient_failure_is_retried_and_the_second_attempt_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempts: list[int] = []
+
+    def metadata(_ticker: str) -> dict[str, Any]:
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise yahoo_module.requests.ConnectionError
+        return {"currency": "EUR", "exchangeName": "GER", "longName": "Fund"}
+
+    monkeypatch.setattr(yahoo_module, "_metadata", metadata)
+
+    listing = await _provider().resolve(SP500_ISIN, "XETR", "EUNL.DE")
+
+    assert listing.ticker == "EUNL.DE" and len(attempts) == 2
+
+
+async def test_a_slow_isin_lookup_drops_only_its_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    def lookup(ticker: str) -> ISIN | None:
+        if ticker == "SLOW.DE":
+            raise yahoo_module.requests.Timeout
+        return APPLE_ISIN
+
+    def metadata(_ticker: str) -> dict[str, Any]:
+        return {"currency": "EUR", "exchangeName": "GER"}
+
+    def candidates(_query: str) -> list[dict[str, Any]]:
+        return [{"symbol": "SLOW.DE"}, {"symbol": "GOOD.DE"}]
+
+    monkeypatch.setattr(yahoo_module, "_isin_for", lookup)
+    monkeypatch.setattr(yahoo_module, "_metadata", metadata)
+    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(candidates))
+
+    found = await _provider().search("anything")
+
+    assert [x.ticker for x in found] == ["GOOD.DE"]
+
+
+async def test_a_search_where_every_lookup_is_unavailable_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def lookup(_ticker: str) -> ISIN | None:
+        raise yahoo_module.requests.Timeout
+
+    def candidates(_query: str) -> list[dict[str, Any]]:
+        return [{"symbol": "A.DE"}, {"symbol": "B.DE"}]
+
+    monkeypatch.setattr(yahoo_module, "_isin_for", lookup)
+    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(candidates))
+
+    with pytest.raises(ProviderUnavailableError):
+        await _provider().search("anything")
 
 
 @pytest.mark.vcr

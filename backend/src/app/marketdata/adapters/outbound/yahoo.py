@@ -2,8 +2,9 @@
 
 Only this module imports `yfinance`: Yahoo's names, exchange codes and number types stop here and
 the rest of the module sees `Listing`, `PriceBar` and `Quote`. `yfinance` is blocking, so each call
-runs in a worker thread under a 10 second timeout. Retries, circuit breaker and budget wrap this
-adapter in ticket 08.
+runs in a worker thread (a small dedicated pool, so a hung call cannot starve other `to_thread`
+users) under a 10 second timeout. Each call also goes through `Resilience` (retries, circuit
+breaker, daily request budget).
 
 Yahoo gives no ISIN for a listing: `search` gets it from the query (an ISIN) or from yfinance's
 lookup on markets.businessinsider.com; `resolve` trusts the caller's ISIN and checks exchange and
@@ -13,6 +14,7 @@ currency only.
 import asyncio
 import os
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -23,6 +25,7 @@ os.environ.setdefault("YF_DISABLE_CURL_CFFI", "1")
 import requests
 import yfinance  # pyright: ignore[reportMissingTypeStubs]
 
+from app.marketdata.adapters.outbound.resilience import Resilience
 from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
 from app.marketdata.domain.listing import Listing
 from app.marketdata.domain.price import PriceBar
@@ -40,6 +43,10 @@ yf.config.debug.hide_exceptions = False  # failures raise, and map to `ProviderE
 CALL_TIMEOUT_SECONDS = 10
 MAX_SEARCH_RESULTS = 20
 MAX_ENRICHED_RESULTS = 8  # each result costs an ISIN lookup and a chart call
+SEARCH_CONCURRENCY = 4
+# `wait_for` stops waiting for a hung call but cannot stop its thread, so provider calls get their
+# own workers: hung calls can fill this pool, never the default executor.
+_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="marketdata-provider")
 _LISTED_TYPES = frozenset({"ETF", "EQUITY"})
 
 # Yahoo's exchange codes to ISO 10383 market identifier codes (unknown codes pass through).
@@ -78,7 +85,8 @@ def _exchange(code: object) -> str:
 async def _call[T](fn: Callable[[], T]) -> T:
     """Run a blocking `yfinance` call off the event loop; every failure becomes a port error."""
     try:
-        return await asyncio.wait_for(asyncio.to_thread(fn), CALL_TIMEOUT_SECONDS)
+        loop = asyncio.get_running_loop()
+        return await asyncio.wait_for(loop.run_in_executor(_EXECUTOR, fn), CALL_TIMEOUT_SECONDS)
     except ProviderError:
         raise
     except (TimeoutError, *_UNAVAILABLE) as e:
@@ -119,12 +127,15 @@ def _is_no_trading_day(cause: BaseException | None) -> bool:
     """True when yfinance says the range holds no bar (not a failure of Yahoo or the ticker).
 
     That is an empty chart, a start after today (Yahoo answers "Invalid input - start date ...") or
-    Yahoo's "Data doesn't exist" for a range without a trading day.
+    Yahoo's "Data doesn't exist" for a range without a trading day. A reason-less error whose
+    debug info carries a `status_code` is Yahoo's error body, a provider fault.
     """
     if not isinstance(cause, yf.exceptions.YFPricesMissingError):
         return False
     reason = getattr(cause, "yahoo_reason", None)
-    return reason is None or str(reason).startswith(_NO_BARS_REASONS)
+    if reason is None:
+        return "status_code" not in str(getattr(cause, "debug_info", ""))
+    return str(reason).startswith(_NO_BARS_REASONS)
 
 
 def _listing(isin: ISIN, ticker: str, meta: dict[str, Any]) -> Listing:
@@ -137,8 +148,13 @@ def _listing(isin: ISIN, ticker: str, meta: dict[str, Any]) -> Listing:
 
 
 class YahooMarketDataProvider:
-    def __init__(self, clock: Clock) -> None:
+    def __init__(self, clock: Clock, resilience: Resilience | None = None) -> None:
         self._clock = clock
+        self._resilience = resilience or Resilience(clock)
+
+    async def _call[T](self, fn: Callable[[], T]) -> T:
+        """One provider round trip through the breaker, the budget and the retries."""
+        return await self._resilience.run(lambda: _call(fn))
 
     async def search(self, query: str) -> list[Listing]:
         """Listings matching a name, ticker or ISIN, each with its ISIN, exchange and currency.
@@ -152,19 +168,32 @@ class YahooMarketDataProvider:
             known: ISIN | None = ISIN(text.upper())
         except InvalidValueError:
             known = None
-        quotes = await _call(lambda: self.search_quotes(known.value if known else text))
-        listings: list[Listing] = []
-        for quote in quotes[:MAX_ENRICHED_RESULTS]:
+        quotes = await self._call(lambda: self.search_quotes(known.value if known else text))
+        gate = asyncio.Semaphore(SEARCH_CONCURRENCY)
+
+        async def enrich(quote: dict[str, Any]) -> Listing | None:
             ticker = str(quote["symbol"])
-            try:
-                isin = known or await _call(lambda t=ticker: _isin_for(t))
-                if isin is None:
-                    continue
-                listings.append(_listing(isin, ticker, await _call(lambda t=ticker: _metadata(t))))
-            except ProviderUnavailableError:
-                raise
-            except ProviderError:
-                continue  # no ISIN found, or a listing Yahoo cannot price: not offered
+            async with gate:
+                try:
+                    isin = known or await self._call(lambda: _isin_for(ticker))
+                    if isin is None:
+                        return None
+                    return _listing(isin, ticker, await self._call(lambda: _metadata(ticker)))
+                except ProviderUnavailableError:
+                    raise
+                except ProviderError:
+                    return None  # no ISIN found, or a listing Yahoo cannot price: not offered
+
+        outcomes = await asyncio.gather(
+            *(enrich(q) for q in quotes[:MAX_ENRICHED_RESULTS]), return_exceptions=True
+        )
+        listings = [o for o in outcomes if isinstance(o, Listing)]
+        failures = [o for o in outcomes if isinstance(o, ProviderUnavailableError)]
+        if failures and not listings:
+            raise failures[0]  # nothing could be looked up: say so rather than "no results"
+        unexpected = [o for o in outcomes if isinstance(o, BaseException) and o not in failures]
+        if unexpected:
+            raise unexpected[0]
         return listings
 
     @staticmethod
@@ -178,25 +207,28 @@ class YahooMarketDataProvider:
         return [q for q in found if q.get("quoteType") in _LISTED_TYPES and q.get("symbol")]
 
     async def resolve(self, isin: ISIN, exchange: str, ticker: str) -> Listing:
-        listing = _listing(isin, ticker, await _call(lambda: _metadata(ticker)))
+        listing = _listing(isin, ticker, await self._call(lambda: _metadata(ticker)))
         if listing.exchange != exchange:
             raise ProviderError("The provider lists this ticker on another exchange.")
         return listing
 
     async def daily_history(self, ticker: str, from_day: date) -> list[PriceBar]:
         try:
-            frame, _ = await _call(lambda: _chart(ticker, start=from_day.isoformat()))
+            frame, _ = await self._call(lambda: _chart(ticker, start=from_day.isoformat()))
         except ProviderError as e:
             if _is_no_trading_day(e.__cause__):
                 return []  # a weekday or holiday without a bar is skipped, not an error
             raise
-        bars: list[PriceBar] = []
-        for stamp, close in frame["Close"].dropna().items():
-            bars.append(PriceBar(stamp.date(), round_price(from_model_float(float(close)))))
-        return bars
+        try:
+            return [
+                PriceBar(stamp.date(), round_price(from_model_float(float(close))))
+                for stamp, close in frame["Close"].dropna().items()
+            ]
+        except (KeyError, AttributeError, TypeError, ValueError) as e:
+            raise ProviderError("The provider returned an unreadable price history.") from e
 
     async def quote(self, ticker: str) -> Quote:
-        meta = await _call(lambda: _metadata(ticker))
+        meta = await self._call(lambda: _metadata(ticker))
         try:
             currency = Currency(str(meta["currency"]))
             price = round_price(from_model_float(float(meta["regularMarketPrice"])))

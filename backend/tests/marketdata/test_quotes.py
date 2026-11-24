@@ -45,6 +45,7 @@ from tests.marketdata.fakes import (
     InMemorySymbolReader,
     InMemorySymbols,
     RecordingPublisher,
+    budget_exhausted,
 )
 from tests.support.symbol_lock import NoSymbolLock
 
@@ -419,3 +420,17 @@ async def test_removing_a_symbol_also_deletes_its_quote():
     )(symbol_id)
 
     assert set(w.quotes.rows) == {other}
+
+
+async def test_an_exhausted_budget_falls_back_to_the_stored_data():
+    w = World()
+    first = await w.add_symbol(1, "FAKE.DE")
+    await w.add_symbol(2, "OTHER.DE")
+    await w.prices.upsert(first, [PriceBar(date(2026, 11, 20), Decimal("42.5000"))])
+    w.provider.quote_error = budget_exhausted()
+
+    results = await w.refresh_all()()
+
+    assert [r.stale for r in results] == [True, True]
+    assert results[0].latest is not None and results[0].latest.source == "close"
+    assert results[0].latest.data_age == NOON - datetime(2026, 11, 20, 16, 30, tzinfo=UTC)

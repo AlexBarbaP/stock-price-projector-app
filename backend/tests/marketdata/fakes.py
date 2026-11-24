@@ -9,7 +9,11 @@ from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
 
-from app.marketdata.application.errors import ProviderError
+from app.marketdata.application.errors import (
+    REASON_BUDGET_EXHAUSTED,
+    ProviderError,
+    ProviderUnavailableError,
+)
 from app.marketdata.application.ports.outbound.backfill_units import BackfillScope
 from app.marketdata.application.ports.outbound.daily_price_units import DailyPriceScope
 from app.marketdata.application.ports.outbound.price_reader import PriceReading
@@ -357,3 +361,20 @@ class InMemoryDailyUnits:
             yield self._scope
         finally:
             self.open_scopes -= 1
+
+
+class RecordingNotices:
+    """`ProviderNotices` that keeps the errors it was told to announce."""
+
+    def __init__(self) -> None:
+        self.announced: list[ProviderUnavailableError] = []
+
+    async def unavailable(self, error: ProviderUnavailableError) -> None:
+        if error.announce:
+            self.announced.append(error)
+
+
+def budget_exhausted(announce: bool = True) -> ProviderUnavailableError:
+    return ProviderUnavailableError(
+        "budget spent", reason=REASON_BUDGET_EXHAUSTED, announce=announce
+    )

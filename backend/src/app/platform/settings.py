@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # Market data scheduler (spec 03, ticket 13): the daily price job, the catch-up at startup and
     # the backfill jobs. Off in tests (`tests/conftest.py`); a test turns it on explicitly.
     marketdata_scheduler_enabled: bool = True
+    # Provider resilience (spec 03, ticket 08): calls per Europe/Amsterdam day (configuration).
+    marketdata_daily_request_budget: int = Field(default=500, gt=0)
     # `fake` is a canned, offline provider for the e2e gate stack (`MARKET_DATA_PROVIDER=fake`).
     market_data_provider: Literal["yahoo", "fake"] = "yahoo"
 

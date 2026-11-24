@@ -28,8 +28,8 @@ async def marketdata_engine(
         await conn.execute(
             text(
                 "TRUNCATE marketdata.symbol, marketdata.price_daily, marketdata.quote,"
-                " marketdata.market_data_settings, marketdata.job_run, marketdata.outbox,"
-                " marketdata.outbox_delivery"
+                " marketdata.market_data_settings, marketdata.job_run, marketdata.request_budget,"
+                " marketdata.outbox, marketdata.outbox_delivery"
             )
         )
     yield eng

@@ -10,6 +10,8 @@ from decimal import Decimal
 from typing import ClassVar, Protocol
 from uuid import UUID
 
+from pydantic import AwareDatetime
+
 from app.marketdata.domain.latest_price import PriceSource
 from app.marketdata.domain.symbol import BackfillState
 from app.ports.events import DomainEvent
@@ -92,6 +94,18 @@ class PriceUpdateFailed(DomainEvent):
     symbol_ids: list[UUID]
     reason: str
     data_as_of: date | None
+
+
+class ProviderUnavailable(DomainEvent):
+    """The provider is refusing calls: its circuit breaker opened or the daily budget ran out.
+
+    `reason` is `circuit_open` or `budget_exhausted`; `until` is when calls may resume.
+    Published once per breaker opening and once per budget day.
+    """
+
+    event_type: ClassVar[str] = "marketdata.ProviderUnavailable"
+    reason: str
+    until: AwareDatetime | None
 
 
 class DailyPricesUpdated(DomainEvent):

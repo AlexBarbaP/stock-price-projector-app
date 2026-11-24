@@ -31,6 +31,7 @@ from tests.marketdata.fakes import (
     InMemorySymbols,
     InMemoryUnits,
     RecordingPublisher,
+    budget_exhausted,
 )
 
 AT = datetime(2026, 11, 24, 9, 30, tzinfo=UTC)
@@ -54,7 +55,11 @@ class _World:
         self.provider = provider
         self.units = InMemoryUnits(self.symbols, self.prices, self.publisher)
         self.backfill = BackfillPriceHistory(
-            provider, self.units, FixedClock(AT), SequentialIdGenerator(), TradingCalendar()
+            provider,
+            self.units,
+            FixedClock(AT),
+            SequentialIdGenerator(),
+            TradingCalendar(),
         )
 
     async def with_symbol(self) -> _World:
@@ -327,3 +332,13 @@ async def test_a_backfill_can_run_again_after_the_first_finished():
     await world.backfill(SYMBOL_ID)
 
     assert len(world.provider.history_requests) == 2
+
+
+async def test_an_exhausted_budget_fails_the_backfill():
+    world = await _World(FakeMarketDataProvider(history_error=budget_exhausted())).with_symbol()
+
+    await world.backfill(SYMBOL_ID)
+
+    assert world.symbols.stored[SYMBOL_ID].backfill_state is BackfillState.FAILED
+    [event] = world.publisher.events
+    assert isinstance(event, PriceUpdateFailed) and event.reason == "provider_unavailable"

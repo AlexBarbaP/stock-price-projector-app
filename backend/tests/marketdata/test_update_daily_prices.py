@@ -32,6 +32,7 @@ from tests.marketdata.fakes import (
     InMemorySymbols,
     InMemoryUnits,
     RecordingPublisher,
+    budget_exhausted,
 )
 
 # Wednesday 2026-11-25 21:00 in Amsterdam: the 18:30 job time has passed.
@@ -354,3 +355,18 @@ async def test_a_day_another_run_already_succeeded_publishes_nothing():
 
     assert world.publisher.events == []
     assert [r.trading_day for r in world.job_runs.runs] == [TUE, WED]
+
+
+async def test_an_exhausted_budget_fails_the_symbols():
+    world = _World(FakeMarketDataProvider(history_error=budget_exhausted()))
+    await world.with_stored(FIRST, "FAKE.DE", TUE)
+    await world.with_stored(SECOND, "OTHER.DE", TUE)
+    await world.with_success_on(TUE)
+
+    await world.update()
+
+    [failed_run] = world.job_runs.runs[1:]
+    assert failed_run.status is JobRunStatus.FAILED
+    assert failed_run.symbols_failed == 2
+    [failure] = world.of(PriceUpdateFailed)
+    assert failure.reason == "provider_unavailable" and failure.data_as_of == TUE
