@@ -37,6 +37,7 @@ from tests.marketdata.fakes import (
     EUR,
     FAKE_ISIN,
     FakeMarketDataProvider,
+    FakeSymbolUsage,
     InMemoryPriceReader,
     InMemoryPrices,
     InMemoryQuotes,
@@ -406,7 +407,13 @@ async def test_removing_a_symbol_also_deletes_its_quote():
     w.quotes.rows[other] = _quote("2.0000", NOON)
 
     await RemoveSymbol(
-        w.symbols, w.prices, w.quotes, RecordingPublisher(), w.clock, SequentialIdGenerator()
+        w.symbols,
+        w.prices,
+        w.quotes,
+        RecordingPublisher(),
+        w.clock,
+        SequentialIdGenerator(),
+        FakeSymbolUsage(),
     )(symbol_id)
 
     assert set(w.quotes.rows) == {other}

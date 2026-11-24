@@ -1455,6 +1455,10 @@ export type RemoveSymbolErrors = {
      */
     404: ProblemDetails;
     /**
+     * The Symbol has Transactions
+     */
+    409: ProblemDetails;
+    /**
      * Validation Error
      */
     422: HttpValidationError;

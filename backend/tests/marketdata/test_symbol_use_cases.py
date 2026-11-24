@@ -16,6 +16,7 @@ from app.marketdata.application.errors import (
     ProviderError,
     ProviderUnavailableError,
     SymbolAlreadyAddedError,
+    SymbolInUseError,
     SymbolNotFoundError,
 )
 from app.marketdata.application.ports.outbound.symbol_reader import SymbolReader
@@ -34,6 +35,7 @@ from tests.marketdata.fakes import (
     USD,
     USD_FAKE_ISIN,
     FakeMarketDataProvider,
+    FakeSymbolUsage,
     InMemoryPrices,
     InMemoryQuotes,
     InMemorySymbols,
@@ -154,7 +156,13 @@ async def test_removing_a_symbol_deletes_it_and_publishes_symbol_removed():
     await prices.upsert(symbol.symbol_id, [PriceBar(date(2026, 11, 20), Decimal("10.0000"))])
 
     await RemoveSymbol(
-        symbols, prices, InMemoryQuotes(), publisher, FixedClock(AT), SequentialIdGenerator()
+        symbols,
+        prices,
+        InMemoryQuotes(),
+        publisher,
+        FixedClock(AT),
+        SequentialIdGenerator(),
+        FakeSymbolUsage(),
     )(symbol.symbol_id)
 
     assert symbols.stored == {}
@@ -162,6 +170,30 @@ async def test_removing_a_symbol_deletes_it_and_publishes_symbol_removed():
     [event] = publisher.events
     assert isinstance(event, SymbolRemoved)
     assert event.symbol_id == UUID(int=1)
+
+
+async def test_removing_a_symbol_with_transactions_is_refused_and_nothing_changes():
+    provider = FakeMarketDataProvider(listing())
+    symbols, publisher = InMemorySymbols(), RecordingPublisher()
+    symbol = await _add_symbol(provider, symbols, publisher)(FAKE, "XETR", "FAKE.DE")
+    publisher.events.clear()
+    prices = InMemoryPrices()
+    await prices.upsert(symbol.symbol_id, [PriceBar(date(2026, 11, 20), Decimal("10.0000"))])
+
+    with pytest.raises(SymbolInUseError):
+        await RemoveSymbol(
+            symbols,
+            prices,
+            InMemoryQuotes(),
+            publisher,
+            FixedClock(AT),
+            SequentialIdGenerator(),
+            FakeSymbolUsage(symbol.symbol_id),
+        )(symbol.symbol_id)
+
+    assert list(symbols.stored) == [symbol.symbol_id]
+    assert prices.rows != {}
+    assert publisher.events == []
 
 
 async def test_removing_an_unknown_symbol_is_refused_and_publishes_nothing():
@@ -175,6 +207,7 @@ async def test_removing_an_unknown_symbol_is_refused_and_publishes_nothing():
             publisher,
             FixedClock(AT),
             SequentialIdGenerator(),
+            FakeSymbolUsage(),
         )(SymbolId(UUID(int=9)))
 
     assert publisher.events == []

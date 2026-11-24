@@ -5,6 +5,10 @@ class SymbolNotFoundError(Exception):
     """No Symbol has the given ID."""
 
 
+class SymbolInUseError(Exception):
+    """The Symbol has Transactions in the portfolio, so it cannot be removed."""
+
+
 class SymbolAlreadyAddedError(Exception):
     """A Symbol with this ISIN, exchange and ticker is already added."""
 

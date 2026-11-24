@@ -181,6 +181,16 @@ class InMemoryPrices:
         return found
 
 
+class FakeSymbolUsage:
+    """Fake `SymbolUsage`: the Symbols named here are in use."""
+
+    def __init__(self, *in_use: SymbolId) -> None:
+        self._in_use = set(in_use)
+
+    async def in_use(self, symbol_id: SymbolId) -> bool:
+        return symbol_id in self._in_use
+
+
 class RecordingPublisher:
     """Fake `EventPublisher`."""
 

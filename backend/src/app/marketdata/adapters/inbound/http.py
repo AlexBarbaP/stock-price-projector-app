@@ -11,6 +11,7 @@ from app.marketdata.adapters.outbound.prices import SqlPriceStore
 from app.marketdata.adapters.outbound.quotes import SqlPriceReader, SqlQuoteStore
 from app.marketdata.adapters.outbound.settings import SqlMarketDataSettingsRepository
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
+from app.marketdata.adapters.outbound.symbol_usage import PortfolioSymbolUsage
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.commands.add_symbol import AddSymbol
 from app.marketdata.application.commands.refresh_quote import (
@@ -25,6 +26,7 @@ from app.marketdata.application.errors import (
     ProviderError,
     ProviderUnavailableError,
     SymbolAlreadyAddedError,
+    SymbolInUseError,
     SymbolNotFoundError,
 )
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
@@ -95,6 +97,7 @@ def _remove(request: Request, session: DbSession) -> RemoveSymbol:
         OutboxEventPublisher(session, "marketdata", request.app.state.dispatcher.wake),
         request.app.state.clock,
         request.app.state.ids,
+        PortfolioSymbolUsage(request.app.state.portfolio_api),
     )
 
 
@@ -312,7 +315,10 @@ async def get_symbol_prices(
     "/{symbol_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
-    responses={404: {"model": ProblemDetails, "description": "No such Symbol"}},
+    responses={
+        404: {"model": ProblemDetails, "description": "No such Symbol"},
+        409: {"model": ProblemDetails, "description": "The Symbol has Transactions"},
+    },
 )
 async def remove_symbol(
     symbol_id: UUID, command: Annotated[RemoveSymbol, Depends(_remove)]
@@ -321,4 +327,6 @@ async def remove_symbol(
         await command(SymbolId(symbol_id))
     except SymbolNotFoundError as e:
         raise _not_found() from e
+    except SymbolInUseError as e:
+        raise ProblemError(409, "This symbol has transactions and can't be removed") from e
     return Response(status_code=status.HTTP_204_NO_CONTENT)

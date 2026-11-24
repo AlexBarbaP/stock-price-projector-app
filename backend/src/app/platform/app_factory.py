@@ -28,6 +28,7 @@ from app.platform.problems import ProblemDetails, register_problem_handlers
 from app.platform.settings import Settings, load_settings
 from app.platform.system import health_router, system_router
 from app.platform.tokens import SecretsTokenGenerator
+from app.portfolio.adapters.inbound.api import SqlPortfolioApi
 from app.portfolio.adapters.inbound.holdings_http import router as holdings_router
 from app.portfolio.adapters.inbound.http import router as portfolio_router
 from app.ports.events import Subscription
@@ -111,6 +112,7 @@ def create_app(
     app.state.ids = Uuid7Generator()
     app.state.tokens = SecretsTokenGenerator()
     app.state.marketdata_api = SqlMarketdataApi(app.state.session_factory, app.state.clock)
+    app.state.portfolio_api = SqlPortfolioApi(app.state.session_factory)
     app.state.password_hasher = Argon2idPasswordHasher()
     app.state.session_idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
     # Modules build their `OutboxEventPublisher` with `on_commit=app.state.dispatcher.wake`.

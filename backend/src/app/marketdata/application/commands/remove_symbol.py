@@ -1,9 +1,10 @@
 """Command: remove a Symbol with its stored prices and quote."""
 
 from app.marketdata.application.api import SymbolRemoved
-from app.marketdata.application.errors import SymbolNotFoundError
+from app.marketdata.application.errors import SymbolInUseError, SymbolNotFoundError
 from app.marketdata.application.ports.outbound.price_store import PriceStore
 from app.marketdata.application.ports.outbound.quote_store import QuoteStore
+from app.marketdata.application.ports.outbound.symbol_usage import SymbolUsage
 from app.marketdata.application.ports.outbound.symbols import SymbolRepository
 from app.ports.events import EventPublisher
 from app.ports.ids import IdGenerator
@@ -20,7 +21,9 @@ class RemoveSymbol:
         publisher: EventPublisher,
         clock: Clock,
         ids: IdGenerator,
+        usage: SymbolUsage,
     ) -> None:
+        self._usage = usage
         self._symbols = symbols
         self._prices = prices
         self._quotes = quotes
@@ -29,6 +32,9 @@ class RemoveSymbol:
         self._ids = ids
 
     async def __call__(self, symbol_id: SymbolId) -> None:
+        """Raises `SymbolInUseError` (Transactions reference it), `SymbolNotFoundError`."""
+        if await self._usage.in_use(symbol_id):
+            raise SymbolInUseError
         if not await self._symbols.delete(symbol_id):
             raise SymbolNotFoundError
         await self._prices.delete_all(symbol_id)

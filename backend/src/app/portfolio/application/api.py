@@ -15,10 +15,15 @@ from pydantic import BaseModel, ConfigDict
 
 from app.portfolio.domain.transaction import Transaction, TransactionSource, TransactionType
 from app.ports.events import DomainEvent
+from app.shared_kernel.symbol_id import SymbolId
 
 
 class PortfolioApi(Protocol):
-    """Placeholder for the portfolio module's published interface."""
+    """The portfolio module's published interface."""
+
+    async def symbol_in_use(self, symbol_id: SymbolId) -> bool:
+        """True while at least one Transaction references the Symbol."""
+        ...
 
 
 class TransactionSnapshot(BaseModel):
