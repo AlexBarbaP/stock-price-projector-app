@@ -8,17 +8,21 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import ROUND_HALF_EVEN, Decimal
+from decimal import Decimal
 
 from app.portfolio.domain.holding import Holding
 from app.portfolio.domain.transaction import EUR
 from app.shared_kernel.money import Money
-from app.shared_kernel.rounding import round_money, round_price, round_quantity
+from app.shared_kernel.rounding import (
+    round_money,
+    round_percent,
+    round_price,
+    round_quantity,
+)
 from app.shared_kernel.symbol_id import SymbolId
 
 _ZERO = Decimal(0)
 _NO_FEES = Money(_ZERO, EUR)
-_PERCENT_QUANTUM = Decimal("0.01")
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +104,7 @@ def _percent(gain: Decimal | None, basis: Decimal) -> Decimal | None:
     """Gain as a percentage of the cost basis, 2 dp; empty when the basis is zero."""
     if gain is None or basis == 0:
         return None
-    return (gain / basis * 100).quantize(_PERCENT_QUANTUM, rounding=ROUND_HALF_EVEN)
+    return round_percent(gain / basis * 100)
 
 
 def _money(value: Decimal | None) -> Decimal | None:

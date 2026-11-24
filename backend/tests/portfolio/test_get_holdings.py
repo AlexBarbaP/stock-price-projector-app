@@ -7,8 +7,9 @@ from uuid import UUID
 
 import pytest
 
-from app.marketdata.application.api import LatestPrice, SymbolSummary
 from app.portfolio.application.errors import HoldingNotFoundError
+from app.portfolio.application.ports.outbound.latest_prices import MarketPrice
+from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol
 from app.portfolio.application.queries.holdings import GetHolding, GetHoldings
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
 from app.portfolio.domain.transaction import Transaction
@@ -26,7 +27,7 @@ def _row(tx: Transaction) -> TransactionRow:
         id=tx.transaction_id,
         type=tx.type,
         trade_date=tx.trade_date,
-        symbol_id=None if tx.symbol_id is None else tx.symbol_id.value,
+        symbol_id=tx.symbol_id,
         symbol_name=None,
         ticker=None,
         quantity=tx.quantity,
@@ -59,7 +60,7 @@ class FixedReader:
 
     async def ledger_rows(self, symbol_id: SymbolId) -> list[TransactionRow]:
         self.calls += 1
-        return [r for r in self._rows if r.symbol_id == symbol_id.value]
+        return [r for r in self._rows if r.symbol_id == symbol_id]
 
 
 class FakePrices:
@@ -69,10 +70,10 @@ class FakePrices:
         self._prices = prices
         self.calls: list[list[SymbolId]] = []
 
-    async def latest(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:
+    async def latest(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, MarketPrice]:
         self.calls.append(list(symbol_ids))
         return {
-            s: LatestPrice(s, eur(self._prices[s]), AS_OF, "close", AGE)
+            s: MarketPrice(eur(self._prices[s]), AS_OF, AGE)
             for s in symbol_ids
             if s in self._prices
         }
@@ -83,7 +84,7 @@ class CountingCatalog(FakeCatalog):
         super().__init__(*tracked)
         self.calls: list[list[SymbolId]] = []
 
-    async def summaries(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, SymbolSummary]:
+    async def summaries(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, CatalogSymbol]:
         self.calls.append(list(symbol_ids))
         return await super().summaries(symbol_ids)
 

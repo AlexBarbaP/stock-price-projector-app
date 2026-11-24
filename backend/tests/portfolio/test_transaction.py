@@ -27,6 +27,23 @@ def test_a_trade_derives_its_amount_rounded_to_the_cent() -> None:
     assert buy(DAY, "0.5", "0.0103").amount == eur("0.01")
 
 
+@pytest.mark.parametrize(
+    ("quantity", "price", "field"),
+    [("1.0000001", "10", "quantity"), ("1", "10.00001", "price")],
+)
+def test_a_trade_beyond_its_stored_scale_is_refused(quantity: str, price: str, field: str) -> None:
+    # Use cases round at the boundary (ADR 0004); the domain refuses what they let through,
+    # so a stored row can never fail the amount check on reload.
+    with pytest.raises(InvalidTransactionError) as refused:
+        buy(DAY, quantity, price)
+
+    assert refused.value.field == field
+
+
+def test_a_trade_at_its_stored_scale_is_accepted_with_trailing_zeros() -> None:
+    assert buy(DAY, "1.500000", "10.5000").quantity == Decimal("1.5")
+
+
 def test_valid_transactions_of_every_type() -> None:
     assert (BUY.type, SELL.type, DIVIDEND.type, FEE.type) == (
         TransactionType.BUY,

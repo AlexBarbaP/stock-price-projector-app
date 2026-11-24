@@ -7,11 +7,9 @@ The ledger rows come from the read model in one query and are replayed by the pu
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
-from app.marketdata.application.api import LatestPrice as MarketPrice
-from app.marketdata.application.api import SymbolSummary
 from app.portfolio.application.errors import HoldingNotFoundError
-from app.portfolio.application.ports.outbound.latest_prices import LatestPrices
-from app.portfolio.application.ports.outbound.symbol_catalog import SymbolCatalog
+from app.portfolio.application.ports.outbound.latest_prices import LatestPrices, MarketPrice
+from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol, SymbolCatalog
 from app.portfolio.application.ports.outbound.transaction_read_model import TransactionReadModel
 from app.portfolio.application.queries.views import HoldingRow, HoldingsView, TransactionRow
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
@@ -26,7 +24,7 @@ def _transaction(row: TransactionRow) -> Transaction:
         transaction_id=row.id,
         type=row.type,
         trade_date=row.trade_date,
-        symbol_id=None if row.symbol_id is None else SymbolId(row.symbol_id),
+        symbol_id=row.symbol_id,
         quantity=row.quantity,
         price=None if row.price is None else Money(row.price, EUR),
         amount=Money(row.amount, EUR),
@@ -50,12 +48,12 @@ def _ledgers(rows: Sequence[TransactionRow]) -> tuple[list[SymbolLedger], Accoun
 
 
 def _row(
-    valued: ValuedHolding, summary: SymbolSummary | None, price: MarketPrice | None
+    valued: ValuedHolding, summary: CatalogSymbol | None, price: MarketPrice | None
 ) -> HoldingRow:
     return HoldingRow(
         symbol_id=valued.symbol_id,
         name=None if summary is None else summary.name,
-        isin=None if summary is None else summary.isin.value,
+        isin=None if summary is None else summary.isin,
         shares=valued.shares,
         average_cost=valued.average_cost,
         cost_basis=valued.cost_basis,
@@ -88,7 +86,7 @@ class _Valuer:
         ledgers, account = _ledgers(rows)
         symbol_ids = [ledger.symbol_id for ledger in ledgers]
         prices: Mapping[SymbolId, MarketPrice] = {}
-        summaries: Mapping[SymbolId, SymbolSummary] = {}
+        summaries: Mapping[SymbolId, CatalogSymbol] = {}
         if symbol_ids:
             prices = await self._prices.latest(symbol_ids)
             summaries = await self._catalog.summaries(symbol_ids)

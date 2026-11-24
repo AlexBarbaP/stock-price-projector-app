@@ -11,7 +11,7 @@ from uuid import UUID
 from app.portfolio.domain.errors import InvalidTransactionError
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.money import Money
-from app.shared_kernel.rounding import round_money
+from app.shared_kernel.rounding import round_money, round_price, round_quantity
 from app.shared_kernel.symbol_id import SymbolId
 
 EUR = Currency("EUR")
@@ -60,6 +60,10 @@ class Transaction:
             raise InvalidTransactionError(f"A {self.type} needs a quantity above zero.", "quantity")
         if self.price is None or self.price.amount <= 0:
             raise InvalidTransactionError(f"A {self.type} needs a price above zero.", "price")
+        if self.quantity != round_quantity(self.quantity):
+            raise InvalidTransactionError("The quantity has more than 6 decimals.", "quantity")
+        if self.price.amount != round_price(self.price.amount):
+            raise InvalidTransactionError("The price has more than 4 decimals.", "price")
         if self.fees.amount < 0:
             raise InvalidTransactionError("The fees cannot be negative.", "fees")
         if self.amount.amount != round_money(self.quantity * self.price.amount):

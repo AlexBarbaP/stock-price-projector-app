@@ -10,10 +10,12 @@ from decimal import ROUND_HALF_EVEN, Decimal
 MONEY_DP = 2
 PRICE_DP = 4
 QUANTITY_DP = 6
+PERCENT_DP = 2
 
 _MONEY_QUANTUM = Decimal(1).scaleb(-MONEY_DP)
 _PRICE_QUANTUM = Decimal(1).scaleb(-PRICE_DP)
 _QUANTITY_QUANTUM = Decimal(1).scaleb(-QUANTITY_DP)
+_PERCENT_QUANTUM = Decimal(1).scaleb(-PERCENT_DP)
 
 
 def round_money(value: Decimal) -> Decimal:
@@ -26,6 +28,10 @@ def round_price(value: Decimal) -> Decimal:
 
 def round_quantity(value: Decimal) -> Decimal:
     return value.quantize(_QUANTITY_QUANTUM, rounding=ROUND_HALF_EVEN)
+
+
+def round_percent(value: Decimal) -> Decimal:
+    return value.quantize(_PERCENT_QUANTUM, rounding=ROUND_HALF_EVEN)
 
 
 def from_model_float(x: float) -> Decimal:

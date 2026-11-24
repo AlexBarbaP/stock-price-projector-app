@@ -18,7 +18,7 @@ class TransactionRow:
     id: UUID
     type: TransactionType
     trade_date: date
-    symbol_id: UUID | None
+    symbol_id: SymbolId | None
     symbol_name: str | None
     ticker: str | None
     quantity: Decimal | None

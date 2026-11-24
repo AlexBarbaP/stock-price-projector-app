@@ -7,9 +7,8 @@ from dataclasses import replace
 from datetime import date
 from uuid import UUID
 
-from app.marketdata.application.api import SymbolSummary
 from app.portfolio.application.errors import InvalidCursorError
-from app.portfolio.application.ports.outbound.symbol_catalog import SymbolCatalog
+from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol, SymbolCatalog
 from app.portfolio.application.ports.outbound.transaction_read_model import TransactionReadModel
 from app.portfolio.application.queries.views import (
     TransactionFilters,
@@ -47,15 +46,13 @@ class ListTransactions:
         rows = await self._reader.list(filters, after, limit + 1)
         items = rows[:limit]
         next_cursor = encode_cursor(items[-1]) if len(rows) > limit else None
-        symbol_ids = sorted(
-            {SymbolId(r.symbol_id) for r in items if r.symbol_id is not None}, key=str
-        )
-        summaries: Mapping[SymbolId, SymbolSummary] = {}
+        symbol_ids = sorted({r.symbol_id for r in items if r.symbol_id is not None}, key=str)
+        summaries: Mapping[SymbolId, CatalogSymbol] = {}
         if symbol_ids:
             summaries = await self._catalog.summaries(symbol_ids)
         named: list[TransactionRow] = []
         for row in items:
-            summary = None if row.symbol_id is None else summaries.get(SymbolId(row.symbol_id))
+            summary = None if row.symbol_id is None else summaries.get(row.symbol_id)
             named.append(
                 row
                 if summary is None

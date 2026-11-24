@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.portfolio.adapters.outbound.tables import TransactionRow as TransactionTable
+from app.portfolio.adapters.outbound.tables import TransactionTable
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
 from app.portfolio.domain.transaction import TransactionSource, TransactionType
 from app.shared_kernel.date_range import DateRange
@@ -79,7 +79,7 @@ def _row(r: Any) -> TransactionRow:
         id=r.id,
         type=TransactionType(r.type),
         trade_date=r.trade_date,
-        symbol_id=r.symbol_id,
+        symbol_id=None if r.symbol_id is None else SymbolId(r.symbol_id),
         symbol_name=None,
         ticker=None,
         quantity=r.quantity,

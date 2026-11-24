@@ -35,7 +35,9 @@ URL = "/api/v1/transactions"
 @pytest.fixture
 def api(sessions: async_sessionmaker[AsyncSession]) -> PortfolioApi:
     clock = SystemClock()
-    return SqlPortfolioApi(sessions, SqlMarketdataApi(sessions, clock), clock, Uuid7Generator())
+    return SqlPortfolioApi(
+        sessions, SqlMarketdataApi(sessions, clock), clock, Uuid7Generator(), lambda: None
+    )
 
 
 @pytest.fixture
@@ -125,8 +127,8 @@ async def test_cash_flows_of_the_worked_example(client: AsyncClient, api: Portfo
     assert flows[-1].type is TransactionType.SELL
     assert flows[-1].symbol_id == SYMBOL
     assert flows[-1].quantity == Decimal("5.000000")
-    net_invested = Decimal("2204.00") - Decimal("649.00")
-    assert net_invested == Decimal("1555.00")
+    # Net invested is the sum of the signed net amounts: 1,002 + 1,202 - 649.
+    assert -sum((f.net_amount for f in flows), Decimal(0)) == Decimal("1555.00")
 
 
 async def test_cash_flows_for_a_period_run_one_query_and_filter_inclusively(

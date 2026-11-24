@@ -32,7 +32,7 @@ def _row(tx: Transaction) -> TransactionRow:
         id=tx.transaction_id,
         type=tx.type,
         trade_date=tx.trade_date,
-        symbol_id=None if tx.symbol_id is None else tx.symbol_id.value,
+        symbol_id=tx.symbol_id,
         symbol_name=None,
         ticker=None,
         quantity=tx.quantity,

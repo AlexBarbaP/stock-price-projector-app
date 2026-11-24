@@ -10,7 +10,7 @@ from app.shared_kernel.errors import DomainError, InvalidValueError
 class InvalidTransactionError(InvalidValueError):
     """A Transaction's fields break its type's rules, or it does not fit the ledger.
 
-    `field` names the request field at fault, when one applies.
+    `field` names the Transaction attribute at fault, when one applies.
     """
 
     def __init__(self, message: str, field: str | None = None) -> None:

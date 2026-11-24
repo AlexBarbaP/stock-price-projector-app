@@ -125,6 +125,28 @@ async def test_a_valid_edit_updates_the_transaction_and_the_holding(setup: Setup
     assert ledger.holding().shares == Decimal("12.5")
 
 
+async def test_an_edit_that_changes_nothing_saves_and_publishes_nothing(setup: Setup):
+    buy_id = await setup.buy("10", JAN)
+    saves, events = setup.ledgers.saves, len(setup.publisher.events)
+
+    unchanged = await setup.edit(_edit_buy(buy_id, "10", JAN))
+
+    assert unchanged.transaction_id == buy_id
+    assert setup.ledgers.saves == saves
+    assert len(setup.publisher.events) == events
+    ledger = await setup.ledgers.get(SYMBOL)
+    assert ledger.version == 1
+
+
+async def test_an_edit_whose_values_round_to_the_stored_ones_is_a_no_op(setup: Setup):
+    buy_id = await setup.buy("10", JAN)
+    events = len(setup.publisher.events)
+
+    await setup.edit(_edit_buy(buy_id, "10.0000004", JAN, price="100.00004"))
+
+    assert len(setup.publisher.events) == events
+
+
 async def test_an_edit_lowering_a_buy_below_a_later_sell_is_refused_naming_the_date(setup: Setup):
     buy_id = await setup.buy("10", JAN)
     await setup.sell("8", FEB)

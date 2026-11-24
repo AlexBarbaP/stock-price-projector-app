@@ -8,7 +8,6 @@ from app.portfolio.application.ports.outbound.transaction_read_model import Tran
 from app.portfolio.application.queries.views import TransactionRow
 from app.portfolio.domain.transaction import TransactionType
 from app.shared_kernel.date_range import DateRange
-from app.shared_kernel.symbol_id import SymbolId
 
 
 def _net(row: TransactionRow) -> Decimal:
@@ -29,7 +28,7 @@ def _cash_flow(row: TransactionRow) -> CashFlow:
         transaction_id=row.id,
         trade_date=row.trade_date,
         type=row.type,
-        symbol_id=None if row.symbol_id is None else SymbolId(row.symbol_id),
+        symbol_id=row.symbol_id,
         quantity=row.quantity,
         gross_amount=row.amount,
         fees=row.fees,

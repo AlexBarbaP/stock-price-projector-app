@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from app.marketdata.application.api import SymbolSummary
+from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol
 from app.portfolio.application.queries.list_transactions import ListTransactions
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
 from app.portfolio.domain.transaction import TransactionSource, TransactionType
@@ -20,7 +20,7 @@ class CountingCatalog:
         self._inner = inner
         self.calls: list[list[SymbolId]] = []
 
-    async def summaries(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, SymbolSummary]:
+    async def summaries(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, CatalogSymbol]:
         self.calls.append(list(symbol_ids))
         return await self._inner.summaries(symbol_ids)
 
@@ -49,7 +49,7 @@ def _row(n: int, symbol_id: SymbolId | None) -> TransactionRow:
         id=UUID(int=n),
         type=TransactionType.BUY,
         trade_date=date(2026, 1, 5),
-        symbol_id=None if symbol_id is None else symbol_id.value,
+        symbol_id=symbol_id,
         symbol_name=None,
         ticker=None,
         quantity=Decimal("1.000000"),

@@ -8,7 +8,7 @@ from sqlalchemy import CursorResult, Table, delete, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.portfolio.adapters.outbound.tables import ACCOUNT_LEDGER_KEY, LedgerRow, TransactionRow
+from app.portfolio.adapters.outbound.tables import ACCOUNT_LEDGER_KEY, LedgerRow, TransactionTable
 from app.portfolio.application.errors import ConcurrentChangeError
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
 from app.portfolio.domain.transaction import (
@@ -20,7 +20,7 @@ from app.portfolio.domain.transaction import (
 from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
 
-_TRANSACTIONS = cast("Table", TransactionRow.__table__)
+_TRANSACTIONS = cast("Table", TransactionTable.__table__)
 
 
 def _key(symbol_id: SymbolId | None) -> UUID:

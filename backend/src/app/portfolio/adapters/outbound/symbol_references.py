@@ -3,7 +3,7 @@
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.portfolio.adapters.outbound.tables import TransactionRow
+from app.portfolio.adapters.outbound.tables import TransactionTable
 from app.shared_kernel.symbol_id import SymbolId
 
 
@@ -13,6 +13,6 @@ class SqlSymbolReferences:
 
     async def any_for(self, symbol_id: SymbolId) -> bool:
         found = await self._session.scalar(
-            select(exists().where(TransactionRow.symbol_id == symbol_id.value))
+            select(exists().where(TransactionTable.symbol_id == symbol_id.value))
         )
         return bool(found)

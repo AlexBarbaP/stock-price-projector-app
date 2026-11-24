@@ -26,7 +26,9 @@ async def test_a_symbol_is_in_use_exactly_while_it_has_a_transaction(
     sessions: async_sessionmaker[AsyncSession],
 ):
     clock = SystemClock()
-    api = SqlPortfolioApi(sessions, SqlMarketdataApi(sessions, clock), clock, Uuid7Generator())
+    api = SqlPortfolioApi(
+        sessions, SqlMarketdataApi(sessions, clock), clock, Uuid7Generator(), lambda: None
+    )
     assert not await api.symbol_in_use(SYMBOL)
 
     r = await client.post(

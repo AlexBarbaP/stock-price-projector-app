@@ -3,14 +3,12 @@
 from collections.abc import Mapping, Sequence
 from uuid import UUID
 
-from app.marketdata.application.api import SymbolSummary
-from app.marketdata.domain.symbol import BackfillState
 from app.portfolio.application.errors import ConcurrentChangeError
+from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
 from app.portfolio.domain.transaction import Transaction
 from app.ports.events import DomainEvent
-from app.shared_kernel import Currency, SymbolId
-from app.shared_kernel.isin import ISIN
+from app.shared_kernel import SymbolId
 
 FAKE_ISIN = "ZZTEST000004"
 
@@ -54,17 +52,9 @@ class FakeCatalog:
     def __init__(self, *tracked: SymbolId) -> None:
         self._tracked = set(tracked)
 
-    async def summaries(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, SymbolSummary]:
+    async def summaries(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, CatalogSymbol]:
         return {
-            s: SymbolSummary(
-                symbol_id=s,
-                isin=ISIN(FAKE_ISIN),
-                exchange="XETR",
-                ticker="FAKE.DE",
-                name="Fake World Fund",
-                currency=Currency("EUR"),
-                backfill_state=BackfillState.COMPLETE,
-            )
+            s: CatalogSymbol(symbol_id=s, isin=FAKE_ISIN, ticker="FAKE.DE", name="Fake World Fund")
             for s in symbol_ids
             if s in self._tracked
         }

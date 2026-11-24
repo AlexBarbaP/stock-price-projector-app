@@ -39,8 +39,17 @@ def test_quantity_rounds_half_even_to_six_dp(raw: str, expected: str):
     assert str(rounding.round_quantity(Decimal(raw))) == expected
 
 
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("12.345", "12.34"), ("12.355", "12.36"), ("-3.335", "-3.34"), ("7", "7.00")],
+)
+def test_percent_rounds_half_even_to_two_dp(raw: str, expected: str):
+    assert str(rounding.round_percent(Decimal(raw))) == expected
+
+
 def test_scales_are_documented_constants():
     assert (rounding.MONEY_DP, rounding.PRICE_DP, rounding.QUANTITY_DP) == (2, 4, 6)
+    assert rounding.PERCENT_DP == 2
 
 
 def test_from_model_float_uses_shortest_repr_not_binary_expansion():

@@ -12,9 +12,7 @@ from pydantic import BaseModel
 
 from app.platform.database import DbSession
 from app.platform.problems import ProblemDetails, ProblemError, ValidationProblem
-from app.portfolio.adapters.outbound.latest_prices import MarketdataLatestPrices
-from app.portfolio.adapters.outbound.symbol_catalog import MarketdataSymbolCatalog
-from app.portfolio.adapters.outbound.transactions import SqlTransactionReadModel
+from app.portfolio.adapters.inbound.holdings_wiring import build_get_holding, build_get_holdings
 from app.portfolio.application.errors import HoldingNotFoundError
 from app.portfolio.application.queries.holdings import GetHolding, GetHoldings
 from app.portfolio.application.queries.views import HoldingRow
@@ -104,23 +102,12 @@ class HoldingsResponse(BaseModel):
     """True when a held Symbol has no price yet, so the totals miss its value."""
 
 
-def _sources(
-    request: Request, session: DbSession
-) -> tuple[SqlTransactionReadModel, MarketdataLatestPrices, MarketdataSymbolCatalog]:
-    marketdata = request.app.state.marketdata_api
-    return (
-        SqlTransactionReadModel(session),
-        MarketdataLatestPrices(marketdata),
-        MarketdataSymbolCatalog(marketdata),
-    )
-
-
 def _get_holdings(request: Request, session: DbSession) -> GetHoldings:
-    return GetHoldings(*_sources(request, session))
+    return build_get_holdings(session, request.app.state.marketdata_api)
 
 
 def _get_holding(request: Request, session: DbSession) -> GetHolding:
-    return GetHolding(*_sources(request, session))
+    return build_get_holding(session, request.app.state.marketdata_api)
 
 
 @router.get("")

@@ -57,6 +57,8 @@ class EditTransaction:
             command.transaction_id,
             replace(values, source=before.source, external_reference=before.external_reference),
         )
+        if after == before:  # nothing changed: no version bump, no event
+            return before
         ledger.replace(command.transaction_id, after)
         await self._ledgers.save(ledger)
         await self._publisher.publish(

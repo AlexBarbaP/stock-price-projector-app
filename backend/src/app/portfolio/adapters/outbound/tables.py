@@ -23,7 +23,7 @@ class LedgerRow(Base):
     version: Mapped[int] = mapped_column(Integer)
 
 
-class TransactionRow(Base):
+class TransactionTable(Base):
     """One Transaction. Money is NUMERIC at 2 dp, prices 4 dp, quantities 6 dp (ADR 0004)."""
 
     __tablename__ = "transaction"

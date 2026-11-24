@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Literal
@@ -140,10 +139,41 @@ class NegativeHoldingProblem(ProblemDetails):
     trade_date: str
 
 
-def _invalid_value_problem(e: Exception) -> ProblemError:
+_REFUSALS = (
+    SymbolNotTrackedError,
+    UnknownTransactionError,
+    NegativeHoldingError,
+    ConcurrentChangeError,
+    InvalidValueError,
+)
+
+
+def _invalid_value_problem(e: InvalidValueError) -> ProblemError:
     """A domain refusal as a `ValidationProblem` the form can attach to a field."""
     field = e.field if isinstance(e, InvalidTransactionError) else None
     return validation_problem(field, str(e), "invalid_transaction")
+
+
+def _problem(e: Exception) -> ProblemError:
+    """The one mapping of what a command can refuse (it saved nothing) to a problem."""
+    if isinstance(e, SymbolNotTrackedError):
+        return validation_problem("symbol_id", "This Symbol is not tracked.", "symbol_not_tracked")
+    if isinstance(e, UnknownTransactionError):
+        return ProblemError(404, "No such transaction.")
+    if isinstance(e, NegativeHoldingError):
+        return ProblemError(
+            422,
+            str(e),
+            type="negative-holding",
+            held=str(round_quantity(e.held)),
+            requested=str(round_quantity(e.requested)),
+            trade_date=e.trade_date.isoformat(),
+        )
+    if isinstance(e, ConcurrentChangeError):
+        return ProblemError(409, "The ledger changed meanwhile; try again.")
+    if isinstance(e, InvalidValueError):
+        return _invalid_value_problem(e)
+    raise e
 
 
 def _command(
@@ -202,23 +232,8 @@ async def record_transaction(
     """Record a buy, sell, dividend or fee by hand (source `manual`)."""
     try:
         tx = await command(_command(body))
-    except SymbolNotTrackedError as e:
-        raise validation_problem(
-            "symbol_id", "This Symbol is not tracked.", "symbol_not_tracked"
-        ) from e
-    except NegativeHoldingError as e:
-        raise ProblemError(
-            422,
-            str(e),
-            type="negative-holding",
-            held=str(round_quantity(e.held)),
-            requested=str(round_quantity(e.requested)),
-            trade_date=e.trade_date.isoformat(),
-        ) from e
-    except InvalidValueError as e:
-        raise _invalid_value_problem(e) from e
-    except ConcurrentChangeError as e:
-        raise ProblemError(409, "The ledger changed meanwhile; try again.") from e
+    except _REFUSALS as e:
+        raise _problem(e) from e
     return TransactionResponse.of(tx)
 
 
@@ -259,12 +274,8 @@ async def preview_transaction(
     `transaction_id` previews an edit of that Transaction instead of a new one."""
     try:
         tx = await command(_command(body), transaction_id)
-    except SymbolNotTrackedError as e:
-        raise validation_problem(
-            "symbol_id", "This Symbol is not tracked.", "symbol_not_tracked"
-        ) from e
-    except (UnknownTransactionError, NegativeHoldingError, InvalidValueError) as e:
-        raise _ledger_problem(e) from e
+    except _REFUSALS as e:
+        raise _problem(e) from e
     return TransactionPreview(amount=tx.amount.amount)
 
 
@@ -289,7 +300,20 @@ class TransactionListItem(BaseModel):
 
     @classmethod
     def of(cls, row: TransactionRow) -> TransactionListItem:
-        return cls(**asdict(row))
+        return cls(
+            id=row.id,
+            type=row.type,
+            trade_date=row.trade_date,
+            symbol_id=None if row.symbol_id is None else row.symbol_id.value,
+            symbol_name=row.symbol_name,
+            ticker=row.ticker,
+            quantity=row.quantity,
+            price=row.price,
+            amount=row.amount,
+            fees=row.fees,
+            source=row.source,
+            external_reference=row.external_reference,
+        )
 
 
 def _list(request: Request, session: DbSession) -> ListTransactions:
@@ -355,30 +379,6 @@ def _delete(request: Request, session: DbSession) -> DeleteTransaction:
     )
 
 
-def _ledger_problem(e: Exception) -> ProblemError:
-    """Problem for what a refused edit or delete can raise (the use case saved nothing)."""
-    if isinstance(e, UnknownTransactionError):
-        return ProblemError(404, "No such transaction.")
-    if isinstance(e, NegativeHoldingError):
-        return ProblemError(
-            422,
-            str(e),
-            type="negative-holding",
-            held=str(round_quantity(e.held)),
-            requested=str(round_quantity(e.requested)),
-            trade_date=e.trade_date.isoformat(),
-        )
-    if isinstance(e, ConcurrentChangeError):
-        return ProblemError(409, "The ledger changed meanwhile; try again.")
-    return _invalid_value_problem(e)
-
-
-_LEDGER_ERRORS = (
-    UnknownTransactionError,
-    NegativeHoldingError,
-    ConcurrentChangeError,
-    InvalidValueError,
-)
 _LEDGER_RESPONSES: dict[int | str, dict[str, Any]] = {
     404: {"model": ProblemDetails, "description": "No such transaction"},
     409: {"model": ProblemDetails, "description": "Another change to the ledger won the race"},
@@ -399,8 +399,8 @@ async def edit_transaction(
     fixed: delete it and add another instead."""
     try:
         tx = await command(EditTransactionCommand(transaction_id, _command(body)))
-    except _LEDGER_ERRORS as e:
-        raise _ledger_problem(e) from e
+    except _REFUSALS as e:
+        raise _problem(e) from e
     return TransactionResponse.of(tx)
 
 
@@ -413,5 +413,5 @@ async def delete_transaction(
     """Delete a Transaction; refused if a later sell needs its shares."""
     try:
         await command(transaction_id)
-    except _LEDGER_ERRORS as e:
-        raise _ledger_problem(e) from e
+    except _REFUSALS as e:
+        raise _problem(e) from e
