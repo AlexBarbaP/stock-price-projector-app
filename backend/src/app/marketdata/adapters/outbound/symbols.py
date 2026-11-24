@@ -35,8 +35,10 @@ class SqlSymbolRepository:
         except IntegrityError as e:
             raise SymbolAlreadyAddedError from e
 
-    async def get(self, symbol_id: SymbolId) -> Symbol | None:
-        row = await self._session.get(SymbolRow, symbol_id.value)
+    async def get(self, symbol_id: SymbolId, *, for_update: bool = False) -> Symbol | None:
+        row = await self._session.get(
+            SymbolRow, symbol_id.value, with_for_update=for_update, populate_existing=for_update
+        )
         if row is None:
             return None
         return Symbol(

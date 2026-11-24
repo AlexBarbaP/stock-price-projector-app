@@ -13,7 +13,6 @@ from app.marketdata.application.errors import ProviderError, ProviderUnavailable
 from app.marketdata.application.ports.outbound.backfill_units import BackfillUnits
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.marketdata.domain.price import PriceBar
-from app.marketdata.domain.symbol import Symbol
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.symbol_id import SymbolId
@@ -50,20 +49,24 @@ class BackfillPriceHistory:
         try:
             bars = await self._provider.daily_history(symbol.ticker, EARLIEST_HISTORY_DAY)
         except ProviderUnavailableError:
-            await self._fail(symbol, REASON_PROVIDER_UNAVAILABLE)
+            await self._fail(symbol_id, REASON_PROVIDER_UNAVAILABLE)
             return
         except ProviderError:
-            await self._fail(symbol, REASON_PROVIDER_ERROR)
+            await self._fail(symbol_id, REASON_PROVIDER_ERROR)
             return
         if not bars:
-            await self._fail(symbol, REASON_NO_HISTORY)
+            await self._fail(symbol_id, REASON_NO_HISTORY)
             return
-        await self._complete(symbol, bars)
+        await self._complete(symbol_id, bars)
 
-    async def _complete(self, symbol: Symbol, bars: list[PriceBar]) -> None:
+    async def _complete(self, symbol_id: SymbolId, bars: list[PriceBar]) -> None:
         first_day = min(bar.day for bar in bars)
         last_day = max(bar.day for bar in bars)
         async with self._units.begin() as scope:
+            # The provider call ran outside any transaction: the Symbol may be gone by now.
+            symbol = await scope.symbols.get(symbol_id, for_update=True)
+            if symbol is None:
+                return
             await scope.prices.upsert(symbol.symbol_id, bars)
             symbol.complete_backfill(first_day, self._clock.now())
             await scope.symbols.update(symbol)
@@ -76,8 +79,11 @@ class BackfillPriceHistory:
                 )
             )
 
-    async def _fail(self, symbol: Symbol, reason: str) -> None:
+    async def _fail(self, symbol_id: SymbolId, reason: str) -> None:
         async with self._units.begin() as scope:
+            symbol = await scope.symbols.get(symbol_id, for_update=True)
+            if symbol is None:
+                return
             symbol.fail_backfill()
             await scope.symbols.update(symbol)
             await scope.publisher.publish(

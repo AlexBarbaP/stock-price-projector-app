@@ -49,6 +49,32 @@ async def test_prices_round_trip_at_four_decimal_places(
     assert await _read(factory, ONE) == [PriceBar(DAY, Decimal("123.4567"))]
 
 
+@pytest.mark.parametrize(
+    ("given", "stored"),
+    [
+        ("1.00005", "1.0000"),  # tie rounds to the even neighbour (down)
+        ("1.00015", "1.0002"),  # tie rounds to the even neighbour (up)
+        ("1.00006", "1.0001"),
+    ],
+)
+async def test_prices_beyond_four_decimal_places_round_half_even(
+    factory: async_sessionmaker[AsyncSession], given: str, stored: str
+):
+    await _store(factory, ONE, PriceBar(DAY, Decimal(given)))
+
+    assert await _read(factory, ONE) == [PriceBar(DAY, Decimal(stored))]
+
+
+async def test_the_series_is_sorted_by_day_whatever_the_insertion_order(
+    factory: async_sessionmaker[AsyncSession],
+):
+    days = [DAY + timedelta(i) for i in (5, 1, 9, 3, 0, 7)]
+    for day in days:
+        await _store(factory, ONE, PriceBar(day, Decimal("1.0000")))
+
+    assert [bar.day for bar in await _read(factory, ONE)] == sorted(days)
+
+
 async def test_a_repeated_day_replaces_its_close(factory: async_sessionmaker[AsyncSession]):
     await _store(factory, ONE, PriceBar(DAY, Decimal("1.0000")))
     await _store(factory, ONE, PriceBar(DAY, Decimal("2.0000")), PriceBar(DAY, Decimal("3.0000")))

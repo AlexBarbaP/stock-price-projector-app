@@ -61,7 +61,7 @@ async def test_adding_a_listing_stores_a_pending_symbol_and_publishes_symbol_add
     assert symbol.name == "Fake World Fund"
     assert symbol.backfill_state is BackfillState.PENDING
     assert symbol.first_trading_date is None
-    assert symbols.stored == {symbol.symbol_id: symbol}
+    assert list(symbols.stored) == [symbol.symbol_id]
     [event] = publisher.events
     assert isinstance(event, SymbolAdded)
     assert event.symbol_id == UUID(int=1)

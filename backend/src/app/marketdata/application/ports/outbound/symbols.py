@@ -12,7 +12,9 @@ class SymbolRepository(Protocol):
         """Raises `SymbolAlreadyAddedError` when the listing is already stored."""
         ...
 
-    async def get(self, symbol_id: SymbolId) -> Symbol | None: ...
+    async def get(self, symbol_id: SymbolId, *, for_update: bool = False) -> Symbol | None:
+        """`for_update` locks the row until the scope ends, so a concurrent removal waits."""
+        ...
 
     async def update(self, symbol: Symbol) -> None:
         """Write the Symbol's current state (backfill progress)."""

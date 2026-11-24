@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -77,11 +78,42 @@ async def test_a_backfill_stores_the_full_history_and_completes():
 
 
 async def test_the_backfilling_state_is_committed_before_the_provider_is_called():
-    world = await _World(FakeMarketDataProvider(history=HISTORY)).with_symbol()
+    seen: list[BackfillState] = []
+
+    async def peek() -> None:
+        seen.append(world.symbols.stored[SYMBOL_ID].backfill_state)
+
+    world = _World(FakeMarketDataProvider(history=HISTORY, during_history=peek))
+    await world.with_symbol()
 
     await world.backfill(SYMBOL_ID)
 
-    assert world.units.states_seen == ["backfilling", "complete"]
+    assert seen == [BackfillState.BACKFILLING]
+    assert world.symbols.stored[SYMBOL_ID].backfill_state is BackfillState.COMPLETE
+
+
+@pytest.mark.parametrize(
+    "provider_kwargs",
+    [
+        {"history": HISTORY},
+        {"history": []},
+        {"history_error": ProviderError("bad response")},
+    ],
+)
+async def test_a_symbol_removed_during_the_provider_call_leaves_no_prices_and_no_event(
+    provider_kwargs: dict[str, Any],
+):
+    async def remove() -> None:
+        await world.symbols.delete(SYMBOL_ID)
+
+    world = _World(FakeMarketDataProvider(during_history=remove, **provider_kwargs))
+    await world.with_symbol()
+
+    await world.backfill(SYMBOL_ID)
+
+    assert world.symbols.stored == {}
+    assert world.prices.rows == {}
+    assert world.publisher.events == []
 
 
 async def test_a_completed_backfill_publishes_prices_updated_with_the_last_price_date():

@@ -1,7 +1,6 @@
 """SQLAlchemy `PriceStore` on the caller's session. Never commits."""
 
 from collections.abc import Mapping, Sequence
-from decimal import ROUND_HALF_EVEN, Decimal
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
@@ -10,9 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.marketdata.adapters.outbound.tables import PriceDailyRow
 from app.marketdata.domain.price import PriceBar
 from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.rounding import round_price
 from app.shared_kernel.symbol_id import SymbolId
 
-_FOUR_DP = Decimal("0.0001")
 # asyncpg allows 32767 parameters per statement; three per row.
 _ROWS_PER_STATEMENT = 10_000
 
@@ -29,7 +28,7 @@ class SqlPriceStore:
             {
                 "symbol_id": symbol_id.value,
                 "day": day,
-                "adjusted_close": close.quantize(_FOUR_DP, rounding=ROUND_HALF_EVEN),
+                "adjusted_close": round_price(close),
             }
             for day, close in latest.items()
         ]

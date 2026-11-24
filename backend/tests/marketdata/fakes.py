@@ -3,7 +3,8 @@
 The ISINs are clearly fake (`ZZTEST...`) and pass the shared-kernel check digit.
 """
 
-from collections.abc import AsyncGenerator, Mapping, Sequence
+import copy
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
@@ -45,12 +46,14 @@ class FakeMarketDataProvider:
         *listings: Listing,
         history: Sequence[PriceBar] = (),
         history_error: Exception | None = None,
+        during_history: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._listings = {(item.isin, item.exchange, item.ticker): item for item in listings}
         self.resolved: list[tuple[ISIN, str, str]] = []
         self.search_error: ProviderError | None = None
         self._history = list(history)
         self._history_error = history_error
+        self._during_history = during_history
         self.history_requests: list[tuple[str, date]] = []
 
     async def search(self, query: str) -> list[Listing]:
@@ -75,6 +78,8 @@ class FakeMarketDataProvider:
 
     async def daily_history(self, ticker: str, from_day: date) -> list[PriceBar]:
         self.history_requests.append((ticker, from_day))
+        if self._during_history is not None:
+            await self._during_history()
         if self._history_error is not None:
             raise self._history_error
         return [bar for bar in self._history if bar.day >= from_day]
@@ -90,18 +95,19 @@ class InMemorySymbols:
         self.stored: dict[SymbolId, Symbol] = {}
 
     async def add(self, symbol: Symbol) -> None:
-        self.stored[symbol.symbol_id] = symbol
+        self.stored[symbol.symbol_id] = copy.copy(symbol)
 
     async def listing_exists(self, isin: ISIN, exchange: str, ticker: str) -> bool:
         return any(
             (s.isin, s.exchange, s.ticker) == (isin, exchange, ticker) for s in self.stored.values()
         )
 
-    async def get(self, symbol_id: SymbolId) -> Symbol | None:
-        return self.stored.get(symbol_id)
+    async def get(self, symbol_id: SymbolId, *, for_update: bool = False) -> Symbol | None:
+        found = self.stored.get(symbol_id)
+        return None if found is None else copy.copy(found)
 
     async def update(self, symbol: Symbol) -> None:
-        self.stored[symbol.symbol_id] = symbol
+        self.stored[symbol.symbol_id] = copy.copy(symbol)
 
     async def delete(self, symbol_id: SymbolId) -> bool:
         return self.stored.pop(symbol_id, None) is not None
@@ -147,10 +153,7 @@ class InMemoryUnits:
         self, symbols: InMemorySymbols, prices: InMemoryPrices, publisher: RecordingPublisher
     ) -> None:
         self._scope = BackfillScope(symbols, prices, publisher)
-        self.states_seen: list[str] = []
-        self._symbols = symbols
 
     @asynccontextmanager
     async def begin(self) -> AsyncGenerator[BackfillScope]:
         yield self._scope
-        self.states_seen.extend(s.backfill_state.value for s in self._symbols.stored.values())
