@@ -17,14 +17,21 @@ The menu lists six items: **Dashboard**, **Wallet**, **Withdrawal plan**, **Impo
 
 The Dashboard is the page you land on after login. It is a grid of tiles, one per feature (for example the portfolio value, or the next withdrawal). A tile that is still loading shows a grey placeholder.
 
-Two tiles exist so far, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page has no menu item yet; the tile is its way in.
+Three tiles exist so far, **Portfolio value**, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page has no menu item yet; the tile is its way in.
+
+**Portfolio value**:
+
+- It shows the total value of your holdings, the **Unrealized** gain in euros and in percent (a dash when it cannot be worked out), a "Prices as of ..." badge for the oldest price used, and an **Open Wallet** link to the [Wallet](wallet.md).
+- If some Symbols have no price yet, it adds "This total does not include Symbols without a price."
+- With no holdings it says "No transactions yet." with links **Import from DEGIRO or IBKR** and **Add a transaction**, and reports that it has no data.
+- Opening the Dashboard refreshes the quotes once (the server skips providers asked too recently) and then reloads the tile. All figures come from the server.
 
 **Unread notifications**:
 
 - It shows the number of unread notifications (for example "3 unread"), the titles of the latest three unread ones, and an **All notifications** link to the [Notifications](notifications.md) screen. A title is a link to the related screen when the notification has one, plain text otherwise.
 - At 0 unread it says "No unread notifications".
 
-The first-run message, "Nothing to show yet", with links to **Import** (your transactions from DEGIRO or IBKR) and **Settings** (your yearly target), shows when no tile is registered, or when every tile reports that it has no data yet. Registering a tile does not hide it by itself. Each tile receives an `onHasData(hasData)` callback and calls it from an effect, with `true` once it shows real user data (the unread tile reports `false` at 0 unread). A tile that has not reported yet counts as having data, so the message appears only after the tiles have reported. As soon as one tile reports data, the message goes away. So with 0 unread, you see the tile saying "No unread notifications" and the first-run message together.
+The first-run message, "Nothing to show yet", with links to **Import** (your transactions from DEGIRO or IBKR), **Add a transaction** (opens the Wallet) and **Settings** (your yearly target), shows when no tile is registered, or when every tile reports that it has no data yet. Registering a tile does not hide it by itself. Each tile receives an `onHasData(hasData)` callback and calls it from an effect, with `true` once it shows real user data (the unread tile reports `false` at 0 unread). A tile that has not reported yet counts as having data, so the message appears only after the tiles have reported. As soon as one tile reports data, the message goes away. So with 0 unread, you see the tile saying "No unread notifications" and the first-run message together.
 
 If a tile fails to load, it shows "<title> could not be loaded." with a **Retry** button, and the rest of the Dashboard keeps working. Retry loads the tile again. Leaving the Dashboard and coming back also retries it. A tile that fails before it has reported counts as having data, so the first-run message does not appear because of an error.
 

@@ -90,4 +90,6 @@ The server can refuse a save:
 
 See [Wallet: transactions](wallet-transactions.md) for the API behind the form.
 
+The **Portfolio value** tile on the [Dashboard](app-shell.md) summarises the same totals as the holdings table.
+
 Not on this screen yet: the performance chart and the Box 3 link.
