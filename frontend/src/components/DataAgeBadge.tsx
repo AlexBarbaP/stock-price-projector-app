@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type DataAgeBadgeProps = {
@@ -16,9 +17,6 @@ function ageLabel(seconds: number): string {
   if (seconds < 86_400) return `${Math.floor(seconds / 3600)} h old`;
   return `${Math.floor(seconds / 86_400)} d old`;
 }
-
-const dateLabel = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 const base =
   "inline-flex w-fit items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium";
@@ -42,7 +40,7 @@ export function DataAgeBadge({ asOf, dataAge, stale }: DataAgeBadgeProps) {
       )}
     >
       {stale && <span>Stale</span>}
-      <span>{dateLabel(asOf)}</span>
+      <span>Prices as of {formatDateTime(asOf)}</span>
       <span aria-hidden>·</span>
       <span>{ageLabel(dataAge)}</span>
     </span>

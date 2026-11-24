@@ -9,7 +9,8 @@ import {
 import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { BACKFILL_LABELS, errorDetail, formatPrice } from "./format";
+import { formatPrice } from "@/lib/format";
+import { BACKFILL_LABELS, errorDetail } from "./format";
 import { invalidateSymbols } from "./invalidate";
 
 export type Refreshed = Record<string, QuoteRefreshView>;
@@ -23,7 +24,12 @@ function RemoveControl({ symbol }: { symbol: SymbolView }) {
   });
   if (!confirming) {
     return (
-      <Button variant="outline" className="h-8 px-3" onClick={() => setConfirming(true)}>
+      <Button
+        variant="outline"
+        className="h-8 px-3"
+        aria-label={`Remove ${symbol.name}`}
+        onClick={() => setConfirming(true)}
+      >
         Remove
       </Button>
     );
@@ -101,7 +107,7 @@ const HEADINGS = [
   "Last price",
   "Data age",
   "Backfill",
-  "",
+  "Actions",
 ] as const;
 
 /** D04: the tracked Symbols, one list request however many there are. */
@@ -138,7 +144,7 @@ export function SymbolsTable({ refreshed }: { refreshed: Refreshed }) {
           <tr className="border-b text-xs text-muted-foreground">
             {HEADINGS.map((heading, n) => (
               <th key={n} scope="col" className="pb-2 pr-4 font-medium">
-                {heading}
+                {heading === "Actions" ? <span className="sr-only">Actions</span> : heading}
               </th>
             ))}
           </tr>

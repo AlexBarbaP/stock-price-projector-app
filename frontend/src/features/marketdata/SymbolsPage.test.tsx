@@ -165,9 +165,10 @@ describe("Symbols page: tracked symbols", () => {
     expect(first.getByText("IE00FAKE0001")).toBeVisible();
     expect(first.getByText("XETRA")).toBeVisible();
     expect(first.getByText("EXS5")).toBeVisible();
-    expect(first.getByText("€98.31")).toBeVisible();
+    expect(first.getByText("€ 98,31")).toBeVisible();
     expect(first.getByRole("status")).toHaveTextContent("2 h old");
     expect(first.getByText("Complete")).toBeVisible();
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
     expect(first.getByRole("link", { name: "Example S&P 500 UCITS ETF" })).toHaveAttribute(
       "href",
       "/symbols/a",
@@ -216,12 +217,12 @@ describe("Symbols page: tracked symbols", () => {
     renderAt("/symbols");
     const tracked = within(await waitFor(() => row("Example S&P 500 UCITS ETF")));
 
-    fireEvent.click(tracked.getByRole("button", { name: "Remove" }));
+    fireEvent.click(tracked.getByRole("button", { name: "Remove Example S&P 500 UCITS ETF" }));
     expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
     fireEvent.click(tracked.getByRole("button", { name: "Cancel" }));
-    expect(tracked.getByRole("button", { name: "Remove" })).toBeVisible();
+    expect(tracked.getByRole("button", { name: "Remove Example S&P 500 UCITS ETF" })).toBeVisible();
 
-    fireEvent.click(tracked.getByRole("button", { name: "Remove" }));
+    fireEvent.click(tracked.getByRole("button", { name: "Remove Example S&P 500 UCITS ETF" }));
     fireEvent.click(tracked.getByRole("button", { name: "Confirm remove" }));
 
     expect(await screen.findByText("No symbols yet. Search above to add one.")).toBeVisible();
@@ -236,7 +237,7 @@ describe("Symbols page: tracked symbols", () => {
     renderAt("/symbols");
     const tracked = within(await waitFor(() => row("Example S&P 500 UCITS ETF")));
 
-    fireEvent.click(tracked.getByRole("button", { name: "Remove" }));
+    fireEvent.click(tracked.getByRole("button", { name: "Remove Example S&P 500 UCITS ETF" }));
     fireEvent.click(tracked.getByRole("button", { name: "Confirm remove" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This symbol has transactions.");
@@ -286,8 +287,8 @@ describe("Symbols page: search and add", () => {
 
     const results = await screen.findByRole("list", { name: "Search results" });
     const [eur, usd] = within(results).getAllByRole("listitem");
-    expect(within(eur).getByRole("button", { name: "Add" })).toBeEnabled();
-    expect(within(usd).getByRole("button", { name: "Add" })).toBeDisabled();
+    expect(within(eur).getByRole("button", { name: /^Add Example .*XETRA/ })).toBeEnabled();
+    expect(within(usd).getByRole("button", { name: /^Add Example .*LSE/ })).toBeDisabled();
     expect(within(usd).getByText("Only EUR listings can be added")).toBeVisible();
   });
 
@@ -313,7 +314,9 @@ describe("Symbols page: search and add", () => {
     const results = await screen.findByRole("list", { name: "Search results" });
 
     fireEvent.click(
-      within(within(results).getAllByRole("listitem")[0]).getByRole("button", { name: "Add" }),
+      within(within(results).getAllByRole("listitem")[0]).getByRole("button", {
+        name: /^Add Example/,
+      }),
     );
 
     expect(await screen.findByRole("status", { name: "Symbol added" })).toHaveTextContent(
@@ -335,7 +338,7 @@ describe("Symbols page: search and add", () => {
     search("EXS5");
     const results = await screen.findByRole("list", { name: "Search results" });
 
-    fireEvent.click(within(results).getByRole("button", { name: "Add" }));
+    fireEvent.click(within(results).getByRole("button", { name: /^Add Example/ }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This listing is already added.");
   });

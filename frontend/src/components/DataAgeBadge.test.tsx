@@ -6,7 +6,7 @@ describe("DataAgeBadge", () => {
     render(<DataAgeBadge asOf="2026-11-24T12:00:00Z" dataAge={7200} stale={false} />);
 
     const badge = screen.getByRole("status");
-    expect(badge).toHaveTextContent("24 Nov");
+    expect(badge).toHaveTextContent("Prices as of 24 nov 2026, 13:00");
     expect(badge).toHaveTextContent("2 h old");
     expect(badge).toHaveAttribute("data-stale", "false");
     expect(badge).not.toHaveTextContent(/stale/i);
@@ -28,8 +28,14 @@ describe("DataAgeBadge", () => {
     const badge = screen.getByRole("status");
     expect(badge).toHaveAttribute("data-stale", "true");
     expect(badge).toHaveTextContent("Stale");
-    expect(badge).toHaveTextContent("20 Nov");
+    expect(badge).toHaveTextContent("20 nov 2026, 13:00");
     expect(badge.className).toMatch(/amber/);
+  });
+
+  it("shows the time in Europe/Amsterdam, so a late UTC time is the next local day", () => {
+    render(<DataAgeBadge asOf="2026-11-24T23:30:00Z" dataAge={60} stale={false} />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("25 nov 2026, 00:30");
   });
 
   it("says there is no price yet when the price is missing", () => {

@@ -42,6 +42,9 @@ function Listing({
       <Button
         variant="outline"
         disabled={tracked || !listing.can_add || adding}
+        aria-label={
+          tracked ? undefined : `Add ${listing.name} on ${listing.exchange} (${listing.ticker})`
+        }
         aria-describedby={!tracked && listing.reason ? reasonId : undefined}
         onClick={onAdd}
       >
