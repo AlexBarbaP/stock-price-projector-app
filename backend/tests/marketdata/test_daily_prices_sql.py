@@ -186,3 +186,48 @@ class _RecordingReporter:
 
     async def report(self, exc: BaseException, source: str, reference_id: str) -> None:
         self.reports.append((source, reference_id))
+
+
+async def test_a_retried_failed_day_replaces_its_row_and_a_succeeded_day_is_never_replaced(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    async with factory() as session, session.begin():
+        repo = SqlJobRunRepository(session)
+        assert await repo.add(JobRun(UUID(int=1), MON, JobRunStatus.FAILED, AT, AT, 0, 1, 1))
+        assert await repo.add(JobRun(UUID(int=2), MON, JobRunStatus.SUCCEEDED, AT, AT, 1, 0, 1))
+        assert not await repo.add(JobRun(UUID(int=3), MON, JobRunStatus.SUCCEEDED, AT, AT, 5, 0, 5))
+        assert not await repo.add(JobRun(UUID(int=4), MON, JobRunStatus.FAILED, AT, AT, 0, 1, 1))
+
+    async with marketdata_engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                text("SELECT id, job, status, symbols_updated FROM marketdata.job_run")
+            )
+        ).all()
+    assert [tuple(r) for r in rows] == [(UUID(int=2), "daily_prices", "succeeded", 1)]
+
+
+async def test_a_day_that_succeeded_elsewhere_rolls_back_the_runs_writes_and_events(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    await _seed(factory, 1)
+    provider = FakeMarketDataProvider(
+        history=[PriceBar(d, Decimal("41.5000")) for d in (MON, TUE, WED)]
+    )
+
+    async def other_run_wins() -> None:
+        async with factory() as session, session.begin():
+            await SqlJobRunRepository(session).add(
+                JobRun(UUID(int=901), MON, JobRunStatus.SUCCEEDED, AT, AT, 1, 0, 1)
+            )
+
+    provider.set_during_history(other_run_wins)
+
+    await _use_case(factory, provider)()
+
+    async with marketdata_engine.connect() as conn:
+        outbox = (await conn.execute(text("SELECT count(*) FROM marketdata.outbox"))).scalar_one()
+        prices = (
+            await conn.execute(text("SELECT count(*) FROM marketdata.price_daily"))
+        ).scalar_one()
+    assert outbox == 0 and prices == 1

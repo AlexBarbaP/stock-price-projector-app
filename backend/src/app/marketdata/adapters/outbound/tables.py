@@ -84,11 +84,13 @@ class JobRunRow(Base):
 
     __tablename__ = "job_run"
     __table_args__ = (
+        UniqueConstraint("job", "trading_day", name="job_run_job_day_key"),
         CheckConstraint("status IN ('succeeded', 'failed')", name="job_run_status_known"),
         Index("job_run_status_day", "status", "trading_day"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
+    job: Mapped[str] = mapped_column(Text)
     trading_day: Mapped[date] = mapped_column(Date)
     status: Mapped[str] = mapped_column(Text)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

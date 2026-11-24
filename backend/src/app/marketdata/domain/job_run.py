@@ -12,6 +12,9 @@ class JobRunStatus(StrEnum):
     FAILED = "failed"
 
 
+JOB_DAILY_PRICES = "daily_prices"
+
+
 class JobRun:
     """A finished run: counts and provider calls, never prices."""
 
@@ -44,6 +47,10 @@ class JobRun:
     @property
     def job_run_id(self) -> UUID:
         return self._job_run_id
+
+    @property
+    def job(self) -> str:
+        return JOB_DAILY_PRICES
 
     @property
     def trading_day(self) -> date:

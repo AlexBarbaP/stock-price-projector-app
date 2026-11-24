@@ -193,6 +193,8 @@ async def test_a_partial_failure_still_succeeds_and_the_failed_symbol_catches_up
     assert thursday.trading_day == date(2026, 11, 26)
     assert set(thursday.symbol_ids) == {FIRST.value, SECOND.value}
     assert (SECOND, WED) in world.prices.rows
+    # Thursday's bar was not stored on Wednesday, so FIRST is fetched again, from Thursday.
+    assert ("FAKE.DE", date(2026, 11, 26)) in world.provider.history_requests
 
 
 async def test_a_weekday_with_no_bar_is_skipped_without_error():
@@ -265,3 +267,73 @@ async def test_the_run_logs_duration_counts_and_provider_calls_but_no_price():
     assert entry["provider_calls"] == 1 and entry["duration_ms"] == 3000
     assert entry["status"] == "succeeded"
     assert "77.7777" not in str(logs) and "49.0000" not in str(logs)
+
+
+THU = date(2026, 11, 26)
+THURSDAY_MORNING = datetime(2026, 11, 26, 9, 0, tzinfo=UTC)
+THURSDAY_EVENING = datetime(2026, 11, 26, 20, 0, tzinfo=UTC)
+
+
+async def test_a_bar_for_a_day_that_is_not_due_yet_is_not_stored_and_is_fetched_again():
+    world = _World(
+        FakeMarketDataProvider(history=[_bar(WED), _bar(THU, "60.0000")]), THURSDAY_MORNING
+    )
+    await world.with_stored(FIRST, "FAKE.DE", TUE)
+    await world.with_success_on(TUE)
+
+    await world.update()
+
+    assert (FIRST, WED) in world.prices.rows and (FIRST, THU) not in world.prices.rows
+
+    world.clock.advance(THURSDAY_EVENING - THURSDAY_MORNING)
+    await world.update()
+
+    assert world.prices.rows[(FIRST, THU)] == Decimal("60.0000")
+    assert [d for _, d in world.provider.history_requests] == [WED, THU]
+    assert [e.trading_day for e in world.of(DailyPricesUpdated)] == [WED, THU]
+
+
+async def test_a_symbol_already_current_gets_no_provider_call():
+    world = _World(FakeMarketDataProvider(history=[_bar(WED)]))
+    await world.with_stored(FIRST, "FAKE.DE", WED)
+    await world.with_stored(SECOND, "OTHER.DE", TUE)
+    await world.with_success_on(TUE)
+
+    await world.update()
+
+    assert world.provider.history_requests == [("OTHER.DE", WED)]
+    [daily] = world.of(DailyPricesUpdated)
+    assert set(daily.symbol_ids) == {FIRST.value, SECOND.value}
+
+
+async def test_a_symbol_removed_during_the_fetch_gets_no_rows_and_no_events():
+    world = _World(FakeMarketDataProvider(history=[_bar(WED)]))
+    await world.with_stored(FIRST, "FAKE.DE", TUE)
+    await world.with_stored(SECOND, "OTHER.DE", TUE)
+    await world.with_success_on(TUE)
+
+    async def remove_first() -> None:
+        world.symbols.stored.pop(FIRST, None)
+
+    world.provider.set_during_history(remove_first)
+    await world.update()
+
+    assert (FIRST, WED) not in world.prices.rows and (SECOND, WED) in world.prices.rows
+    assert [e.symbol_id for e in world.of(PricesUpdated)] == [SECOND.value]
+    [daily] = world.of(DailyPricesUpdated)
+    assert daily.symbol_ids == [SECOND.value]
+
+
+async def test_a_day_another_run_already_succeeded_publishes_nothing():
+    world = _World(FakeMarketDataProvider(history=[_bar(WED)]))
+    await world.with_stored(FIRST, "FAKE.DE", TUE)
+    await world.with_success_on(TUE)
+
+    async def other_run_wins() -> None:
+        await world.with_success_on(WED)
+
+    world.provider.set_during_history(other_run_wins)
+    await world.update()
+
+    assert world.publisher.events == []
+    assert [r.trading_day for r in world.job_runs.runs] == [TUE, WED]

@@ -17,6 +17,7 @@ def upgrade() -> None:
     op.create_table(
         "job_run",
         sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("job", sa.Text(), nullable=False),
         sa.Column("trading_day", sa.Date(), nullable=False),
         sa.Column("status", sa.Text(), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=False),
@@ -25,6 +26,7 @@ def upgrade() -> None:
         sa.Column("symbols_failed", sa.Integer(), nullable=False),
         sa.Column("provider_calls", sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint("id", name="job_run_pkey"),
+        sa.UniqueConstraint("job", "trading_day", name="job_run_job_day_key"),
         sa.CheckConstraint("status IN ('succeeded', 'failed')", name="job_run_status_known"),
         schema="marketdata",
     )

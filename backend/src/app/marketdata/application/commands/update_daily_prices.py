@@ -56,10 +56,16 @@ class _Fetched:
         return REASON_PROVIDER_ERROR
 
 
+class _DayAlreadySucceededError(Exception):
+    """Raised inside a day's scope to roll it back."""
+
+
 @dataclass(frozen=True, slots=True)
 class _Plan:
     symbols: list[SymbolId]
     fetched: _Fetched
+    removed: set[SymbolId]
+    """Symbols that disappeared during the fetch; filled by the first day."""
     last_days: dict[SymbolId, date]
     """Each Symbol's newest stored day before the fetch."""
     fetch_started_at: datetime
@@ -104,7 +110,7 @@ class UpdateDailyPrices:
             return
         fetch_started_at = self._clock.now()
         fetched = await self._fetch(views, last_days, due[-1])
-        plan = _Plan(symbols, fetched, last_days, fetch_started_at)
+        plan = _Plan(symbols, fetched, set(), last_days, fetch_started_at)
         for index, day in enumerate(due):
             step = _Day(day, index == len(due) - 1, index == 0)
             if not await self._run_day(step, plan):
@@ -138,7 +144,9 @@ class UpdateDailyPrices:
             from_day = EARLIEST_HISTORY_DAY if last is None else last + timedelta(days=1)
             fetched.calls += 1
             try:
-                fetched.bars[symbol_id] = await self._provider.daily_history(view.ticker, from_day)
+                history = await self._provider.daily_history(view.ticker, from_day)
+                # Never store a bar for a day that is not due yet: it may be unfinished.
+                fetched.bars[symbol_id] = [bar for bar in history if bar.day <= newest_due]
             except ProviderUnavailableError:
                 unavailable = True
                 fetched.failures[symbol_id] = REASON_PROVIDER_UNAVAILABLE
@@ -152,17 +160,23 @@ class UpdateDailyPrices:
         job_run_id = self._ids.new_id()
         failures = plan.fetched.failures
         calls = plan.fetched.calls if step.first else 0
-        async with self._units.begin() as scope:
-            if step.first and plan.fetched.bars:
-                await scope.prices.upsert_many(plan.fetched.bars)
-            healthy = [s for s in plan.symbols if s not in failures]
-            stored = await scope.prices.series(healthy, DateRange(step.day, step.day))
-            updated = [s for s in healthy if s in stored]
-            failed = [s for s in plan.symbols if s in failures]
-            all_failed = bool(plan.symbols) and len(failed) == len(plan.symbols)
-            status = JobRunStatus.FAILED if all_failed else JobRunStatus.SUCCEEDED
-            await scope.job_runs.add(
-                JobRun(
+        try:
+            async with self._units.begin() as scope:
+                if step.first:
+                    # A Symbol removed during the fetch gets no rows and no events (ADR 0027).
+                    present = set(await scope.symbols.all_ids())
+                    plan.removed.update(s for s in plan.symbols if s not in present)
+                    bars = {s: b for s, b in plan.fetched.bars.items() if s in present}
+                    if bars:
+                        await scope.prices.upsert_many(bars)
+                symbols = [s for s in plan.symbols if s not in plan.removed]
+                healthy = [s for s in symbols if s not in failures]
+                stored = await scope.prices.series(healthy, DateRange(step.day, step.day))
+                updated = [s for s in healthy if s in stored]
+                failed = [s for s in symbols if s in failures]
+                all_failed = bool(symbols) and len(failed) == len(symbols)
+                status = JobRunStatus.FAILED if all_failed else JobRunStatus.SUCCEEDED
+                run = JobRun(
                     job_run_id,
                     step.day,
                     status,
@@ -172,8 +186,13 @@ class UpdateDailyPrices:
                     len(failed),
                     calls,
                 )
-            )
-            await self._publish(scope, step, job_run_id, updated, failed, plan)
+                if not await scope.job_runs.add(run):
+                    raise _DayAlreadySucceededError(step.day)
+                await self._publish(scope, step, job_run_id, updated, failed, plan)
+        except _DayAlreadySucceededError:
+            # Another run finished this day first: nothing of ours is committed or published.
+            log.info("daily_prices_day_already_succeeded", trading_day=step.day.isoformat())
+            return False
         duration = self._clock.now() - started_at
         log.info(
             "daily_prices_run",

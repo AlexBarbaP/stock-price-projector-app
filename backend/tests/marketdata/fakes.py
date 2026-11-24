@@ -304,8 +304,16 @@ class InMemoryJobRuns:
     def __init__(self) -> None:
         self.runs: list[JobRun] = []
 
-    async def add(self, run: JobRun) -> None:
+    async def add(self, run: JobRun) -> bool:
+        """Like the table: one run per trading day; a succeeded one is never replaced."""
+        for index, existing in enumerate(self.runs):
+            if existing.trading_day == run.trading_day:
+                if existing.status is JobRunStatus.SUCCEEDED:
+                    return False
+                self.runs[index] = run
+                return True
         self.runs.append(run)
+        return True
 
     async def last_succeeded_day(self) -> date | None:
         days = [r.trading_day for r in self.runs if r.status is JobRunStatus.SUCCEEDED]
