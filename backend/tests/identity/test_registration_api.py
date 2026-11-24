@@ -1,5 +1,6 @@
 """Seam 1: registration over HTTP against the Postgres container."""
 
+import asyncio
 import json
 
 import pytest
@@ -91,3 +92,18 @@ async def test_registered_is_logged_without_secrets_or_identifier(
     assert PASSWORD not in out
     assert "owner@example.com" not in out
     assert "$argon2id$" not in out
+
+
+async def test_two_racing_registrations_yield_one_account_and_one_409(
+    api: AsyncClient, engine: AsyncEngine
+):
+    body = {"identifier": "owner@example.com", "password": PASSWORD}
+
+    first, second = await asyncio.gather(
+        api.post(REGISTER, json=body), api.post(REGISTER, json=body)
+    )
+
+    assert sorted([first.status_code, second.status_code]) == [201, 409]
+    async with engine.connect() as conn:
+        count = (await conn.execute(text("SELECT count(*) FROM identity.account"))).scalar_one()
+    assert count == 1

@@ -9,7 +9,7 @@ from collections.abc import AsyncGenerator, MutableMapping
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 
 from app.platform.database import DbSession
 
@@ -48,6 +48,11 @@ def _app_with(events: list[str]) -> FastAPI:
         _: object = Depends(use_case),
     ) -> None:
         events.append("endpoint")
+
+    @app.post("/conflict")
+    async def conflict(session: DbSession) -> None:  # pyright: ignore[reportUnusedFunction]
+        events.append("endpoint")
+        raise HTTPException(409)
 
     return app
 
@@ -88,3 +93,9 @@ async def test_transaction_used_through_a_use_case_dependency_commits_before_the
     events: list[str] = []
     await _call(_app_with(events), "/nested", events)
     assert events == ["endpoint", "commit", "response 201"]
+
+
+async def test_transaction_rolls_back_before_a_409_response_is_sent() -> None:
+    events: list[str] = []
+    await _call(_app_with(events), "/conflict", events)
+    assert events == ["endpoint", "rollback", "response 409"]

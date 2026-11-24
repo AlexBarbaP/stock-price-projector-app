@@ -184,3 +184,14 @@ async def test_auth_events_are_logged_without_secrets(
         "$argon2id$",
     ):
         assert secret.lower() not in out
+
+
+async def test_a_401_without_a_session_cookie_logs_no_expiry(
+    api: AsyncClient, registered: None, capsys: pytest.CaptureFixture[str]
+):
+    capsys.readouterr()
+    r = await api.get(SESSION)
+
+    assert r.status_code == 401
+    out = capsys.readouterr().out
+    assert "auth.session_expired" not in out
