@@ -33,14 +33,6 @@ HISTORY = [PriceBar(date(2026, 11, d), Decimal("41.5000")) for d in (20, 23, 24,
 TIMEOUT = 5.0
 
 
-class _RecordingReporter:
-    def __init__(self) -> None:
-        self.reports: list[tuple[str, str]] = []
-
-    async def report(self, exc: BaseException, source: str, reference_id: str) -> None:
-        self.reports.append((source, reference_id))
-
-
 @pytest.fixture
 async def engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
     eng = create_async_engine(migrated_url)
@@ -49,7 +41,7 @@ async def engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
             text(
                 "TRUNCATE identity.account, identity.session, marketdata.symbol,"
                 " marketdata.price_daily, marketdata.job_run, marketdata.outbox,"
-                " marketdata.outbox_delivery, marketdata.inbox"
+                " marketdata.outbox_delivery, marketdata.inbox, notifications.notification"
             )
         )
     yield eng
@@ -57,7 +49,7 @@ async def engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
 
 
 def _app(migrated_url: str, provider: FakeMarketDataProvider | None) -> FastAPI:
-    app = create_app(
+    return create_app(
         Settings(
             db_password="test",
             database_url=migrated_url,
@@ -67,8 +59,6 @@ def _app(migrated_url: str, provider: FakeMarketDataProvider | None) -> FastAPI:
         FixedClock(AT),
         market_data_provider=provider,
     )
-    app.state.error_reporter = _RecordingReporter()
-    return app
 
 
 @asynccontextmanager
@@ -144,10 +134,8 @@ async def test_a_queued_backfill_runs_and_a_failing_one_is_reported_while_the_sc
 
     async with _running(app):
         scheduler.queue_backfill(UUID(int=1))
-        await _until(lambda: _reported(app))
+        await _until(lambda: _reported(engine))
         assert scheduler.running
-        sources = [source for source, _ in app.state.error_reporter.reports]
-        assert "marketdata.backfill" in sources
 
         scheduler.queue_backfill(UUID(int=2))
 
@@ -157,8 +145,15 @@ async def test_a_queued_backfill_runs_and_a_failing_one_is_reported_while_the_sc
         await _until(second_done)
 
 
-async def _reported(app: FastAPI) -> bool:
-    return any(s == "marketdata.backfill" for s, _ in app.state.error_reporter.reports)
+async def _reported(engine: AsyncEngine) -> bool:
+    async with engine.connect() as conn:
+        row = await conn.execute(
+            text(
+                "SELECT count(*) FROM notifications.notification"
+                " WHERE kind = 'unexpected_error' AND message LIKE '%marketdata.backfill%'"
+            )
+        )
+        return int(row.scalar_one()) >= 1
 
 
 async def test_adding_a_symbol_queues_its_backfill_after_it_commits(
