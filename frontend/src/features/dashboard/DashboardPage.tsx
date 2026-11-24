@@ -30,7 +30,14 @@ function FirstRun() {
           >
             Import
           </Link>{" "}
-          your transactions from DEGIRO or IBKR, or add one by hand.
+          your transactions from DEGIRO or IBKR, or{" "}
+          <Link
+            to="/wallet"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Add a transaction
+          </Link>{" "}
+          by hand.
         </p>
         <p>
           <Link

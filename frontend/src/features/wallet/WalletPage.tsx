@@ -1,11 +1,8 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { HoldingsResponse, TransactionListItem } from "@/api/generated";
-import {
-  listHoldingsOptions,
-  refreshAllQuotesMutation,
-} from "@/api/generated/@tanstack/react-query.gen";
+import { listHoldingsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +11,7 @@ import { HoldingsTable } from "./HoldingsTable";
 import { TransactionFormSheet, type TransactionFormValues } from "./TransactionFormSheet";
 import { TransactionsSection } from "./TransactionsSection";
 import type { TransactionSearch } from "./transactions";
+import { useRefreshQuotesOnOpen } from "./useRefreshQuotesOnOpen";
 
 /** The age the API gave the row whose price is the oldest one (`prices_as_of`). */
 function oldestPriceAge(holdings: HoldingsResponse): number | null {
@@ -83,12 +81,8 @@ export function WalletPage({
   const [form, setForm] = useState<FormTarget | null>(null);
   const holdings = useQuery(listHoldingsOptions());
   const { refetch } = holdings;
-  const { mutate: refresh } = useMutation({
-    ...refreshAllQuotesMutation(),
-    onSuccess: () => void refetch(),
-  });
-  // Opening the Wallet refreshes every quote; the API skips providers inside the minimum interval.
-  useEffect(() => refresh({}), [refresh]);
+  const reload = useCallback(() => void refetch(), [refetch]);
+  useRefreshQuotesOnOpen(reload);
 
   return (
     <>

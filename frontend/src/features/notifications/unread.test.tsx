@@ -57,6 +57,24 @@ function stubApi(items: Item[], count?: number, holdCount?: Promise<void>) {
         const rows = items.filter((i) => !unreadOnly || i.read_at === null).slice(0, limit);
         return json({ items: rows, next_cursor: null });
       }
+      if (key === "POST /api/v1/symbols/quotes/refresh") return json([]);
+      if (key === "GET /api/v1/holdings") {
+        const zero = "0.00";
+        return json({
+          rows: [],
+          totals: {
+            cost_basis: zero,
+            current_value: zero,
+            unrealized_gain: zero,
+            unrealized_gain_pct: null,
+            realized_gain: zero,
+            dividends: zero,
+            fees_paid: zero,
+          },
+          prices_as_of: null,
+          incomplete: false,
+        });
+      }
       const read = /^POST \/api\/v1\/notifications\/([^/]+)\/read$/.exec(key);
       if (read) {
         const found = items.find((i) => i.id === read[1]);

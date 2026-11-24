@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { SymbolsTile } from "@/features/marketdata/SymbolsTile";
+import { PortfolioValueTile } from "@/features/wallet/PortfolioValueTile";
 import { UnreadNotificationsTile } from "@/features/notifications/UnreadNotificationsTile";
 
 export type TileProps = {
@@ -23,6 +24,7 @@ export type DashboardTile = {
 
 /** Tiles of the Dashboard. A later spec pushes its tile here. */
 export const dashboardTiles: DashboardTile[] = [
+  { id: "portfolio-value", order: 10, title: "Portfolio value", component: PortfolioValueTile },
   {
     id: "unread-notifications",
     order: 50,
