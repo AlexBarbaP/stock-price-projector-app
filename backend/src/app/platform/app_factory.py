@@ -23,6 +23,7 @@ from app.marketdata.adapters.outbound.provider_notices import OutboxProviderNoti
 from app.marketdata.adapters.outbound.request_budget import SqlRequestBudget
 from app.marketdata.adapters.outbound.resilience import Resilience
 from app.marketdata.adapters.outbound.yahoo import YahooMarketDataProvider
+from app.marketdata.application.api import MarketdataApi
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.notifications.adapters.inbound.api import SqlNotificationsApi
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
@@ -81,10 +82,10 @@ def collected_event_publishers() -> list[str]:
 
 
 def collected_event_subscriptions(
-    queue_backfill: Callable[[UUID], None],
+    queue_backfill: Callable[[UUID], None], marketdata: MarketdataApi
 ) -> list[Subscription[Any]]:
     """Every module's `subscriptions()` from its `adapters/inbound/events.py`."""
-    return [*marketdata_subscriptions(queue_backfill), *notifications_subscriptions()]
+    return [*marketdata_subscriptions(queue_backfill), *notifications_subscriptions(marketdata)]
 
 
 def create_app(
@@ -157,7 +158,9 @@ def create_app(
         settings,
         collected_event_publishers() if event_publishers is None else event_publishers,
         (
-            collected_event_subscriptions(app.state.market_data_scheduler.queue_backfill)
+            collected_event_subscriptions(
+                app.state.market_data_scheduler.queue_backfill, app.state.marketdata_api
+            )
             if event_subscriptions is None
             else event_subscriptions
         ),

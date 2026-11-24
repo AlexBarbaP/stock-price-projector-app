@@ -358,7 +358,7 @@ export type LatestPriceView = {
  *
  * Screens a notification can point to; the frontend maps each to a route.
  */
-export type LinkScreen = 'symbol' | 'withdrawal_plan' | 'wallet' | 'import' | 'settings';
+export type LinkScreen = 'symbol' | 'symbols' | 'withdrawal_plan' | 'wallet' | 'import' | 'settings';
 
 /**
  * ListingView
@@ -483,7 +483,7 @@ export type NegativeHoldingProblem = {
  *
  * Closed set; a spec that raises a new kind adds it here.
  */
-export type NotificationKind = 'event_dead_lettered' | 'unexpected_error';
+export type NotificationKind = 'event_dead_lettered' | 'unexpected_error' | 'price_update_failed' | 'provider_unavailable';
 
 /**
  * NotificationLinkView

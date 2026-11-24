@@ -20,6 +20,8 @@ class NotificationKind(StrEnum):
 
     EVENT_DEAD_LETTERED = "event_dead_lettered"
     UNEXPECTED_ERROR = "unexpected_error"
+    PRICE_UPDATE_FAILED = "price_update_failed"
+    PROVIDER_UNAVAILABLE = "provider_unavailable"
 
 
 class Severity(StrEnum):
@@ -32,6 +34,7 @@ class LinkScreen(StrEnum):
     """Screens a notification can point to; the frontend maps each to a route."""
 
     SYMBOL = "symbol"
+    SYMBOLS = "symbols"
     WITHDRAWAL_PLAN = "withdrawal_plan"
     WALLET = "wallet"
     IMPORT = "import"

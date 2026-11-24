@@ -634,6 +634,7 @@
         "description": "Screens a notification can point to; the frontend maps each to a route.",
         "enum": [
           "symbol",
+          "symbols",
           "withdrawal_plan",
           "wallet",
           "import",
@@ -811,7 +812,9 @@
         "description": "Closed set; a spec that raises a new kind adds it here.",
         "enum": [
           "event_dead_lettered",
-          "unexpected_error"
+          "unexpected_error",
+          "price_update_failed",
+          "provider_unavailable"
         ],
         "title": "NotificationKind",
         "type": "string"
