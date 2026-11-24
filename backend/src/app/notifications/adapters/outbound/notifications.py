@@ -1,8 +1,9 @@
 """SQLAlchemy `NotificationRepository` on the caller's session. Never commits."""
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.notifications.adapters.outbound.tables import NotificationRow
@@ -82,3 +83,30 @@ class SqlNotificationRepository:
         row.read_at = notification.read_at
         row.occurrences = notification.occurrences
         await self._session.flush()
+
+    async def get(self, notification_id: UUID) -> Notification | None:
+        row = await self._session.get(NotificationRow, notification_id)
+        if row is None:
+            return None
+        link = None
+        if row.link_screen is not None:
+            link = NotificationLink(LinkScreen(row.link_screen), row.link_id)
+        return Notification(
+            id=row.id,
+            kind=NotificationKind(row.kind),
+            severity=Severity(row.severity),
+            title=row.title,
+            message=row.message,
+            link=link,
+            created_at=row.created_at,
+            read_at=row.read_at,
+            source_event_id=row.source_event_id,
+            fingerprint=row.fingerprint,
+            occurrences=row.occurrences,
+        )
+
+    async def mark_all_read(self, now: datetime) -> int:
+        result = await self._session.execute(
+            update(NotificationRow).where(NotificationRow.read_at.is_(None)).values(read_at=now)
+        )
+        return int(getattr(result, "rowcount", 0))

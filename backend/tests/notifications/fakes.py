@@ -1,5 +1,6 @@
 """In-memory fake of the notifications outbound port (seam 2)."""
 
+from datetime import datetime
 from uuid import UUID
 
 from app.notifications.domain.notification import Notification
@@ -21,5 +22,14 @@ class InMemoryNotifications:
         matching = [n for n in self.notifications if n.fingerprint == fingerprint]
         return max(matching, key=lambda n: n.created_at, default=None)
 
+    async def get(self, notification_id: UUID) -> Notification | None:
+        return next((n for n in self.notifications if n.id == notification_id), None)
+
     async def save(self, notification: Notification) -> None:
-        pass  # the in-memory aggregate is already the stored one
+        return None
+
+    async def mark_all_read(self, now: datetime) -> int:
+        unread = [n for n in self.notifications if n.read_at is None]
+        for n in unread:
+            n.mark_read(now)
+        return len(unread)

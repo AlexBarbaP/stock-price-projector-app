@@ -1,5 +1,6 @@
 """Outbound port: the store of Notifications."""
 
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -13,6 +14,12 @@ class NotificationRepository(Protocol):
 
     async def newest_for_fingerprint(self, fingerprint: str) -> Notification | None: ...
 
+    async def get(self, notification_id: UUID) -> Notification | None: ...
+
     async def save(self, notification: Notification) -> None:
-        """Persist the changes of a notification that already exists."""
+        """Persist the notification's read state and occurrence count."""
+        ...
+
+    async def mark_all_read(self, now: datetime) -> int:
+        """Set `read_at = now` on every unread notification; the number changed."""
         ...

@@ -19,6 +19,20 @@ export type ChangePasswordRequest = {
 };
 
 /**
+ * CursorPage[NotificationView]
+ */
+export type CursorPageNotificationView = {
+    /**
+     * Items
+     */
+    items: Array<NotificationView>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+};
+
+/**
  * FieldError
  *
  * One invalid input: `loc` is the path (e.g. ["body", "password"]), `msg` is user-facing.
@@ -60,6 +74,69 @@ export type LogInRequest = {
      * Password
      */
     password: string;
+};
+
+/**
+ * MarkedResponse
+ */
+export type MarkedResponse = {
+    /**
+     * Marked
+     */
+    marked: number;
+};
+
+/**
+ * NotificationLinkView
+ */
+export type NotificationLinkView = {
+    /**
+     * Id
+     */
+    id?: string | null;
+    /**
+     * Screen
+     */
+    screen: string;
+};
+
+/**
+ * NotificationView
+ */
+export type NotificationView = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    link: NotificationLinkView | null;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Occurrences
+     */
+    occurrences: number;
+    /**
+     * Read At
+     */
+    read_at: string | null;
+    /**
+     * Severity
+     */
+    severity: string;
+    /**
+     * Title
+     */
+    title: string;
 };
 
 /**
@@ -136,6 +213,16 @@ export type SystemStatus = {
      * Status
      */
     status: 'ok';
+};
+
+/**
+ * UnreadCountResponse
+ */
+export type UnreadCountResponse = {
+    /**
+     * Count
+     */
+    count: number;
 };
 
 /**
@@ -352,6 +439,136 @@ export type GetSessionResponses = {
 };
 
 export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type ListNotificationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Unread
+         */
+        unread?: boolean;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/notifications';
+};
+
+export type ListNotificationsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid cursor or limit
+     */
+    422: ValidationProblem;
+};
+
+export type ListNotificationsError = ListNotificationsErrors[keyof ListNotificationsErrors];
+
+export type ListNotificationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CursorPageNotificationView;
+};
+
+export type ListNotificationsResponse = ListNotificationsResponses[keyof ListNotificationsResponses];
+
+export type MarkAllNotificationsReadData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/read-all';
+};
+
+export type MarkAllNotificationsReadErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type MarkAllNotificationsReadError = MarkAllNotificationsReadErrors[keyof MarkAllNotificationsReadErrors];
+
+export type MarkAllNotificationsReadResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarkedResponse;
+};
+
+export type MarkAllNotificationsReadResponse = MarkAllNotificationsReadResponses[keyof MarkAllNotificationsReadResponses];
+
+export type GetUnreadNotificationCountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notifications/unread-count';
+};
+
+export type GetUnreadNotificationCountErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetUnreadNotificationCountError = GetUnreadNotificationCountErrors[keyof GetUnreadNotificationCountErrors];
+
+export type GetUnreadNotificationCountResponses = {
+    /**
+     * Successful Response
+     */
+    200: UnreadCountResponse;
+};
+
+export type GetUnreadNotificationCountResponse = GetUnreadNotificationCountResponses[keyof GetUnreadNotificationCountResponses];
+
+export type MarkNotificationReadData = {
+    body?: never;
+    path: {
+        /**
+         * Notification Id
+         */
+        notification_id: string;
+    };
+    query?: never;
+    url: '/api/v1/notifications/{notification_id}/read';
+};
+
+export type MarkNotificationReadErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such notification
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MarkNotificationReadError = MarkNotificationReadErrors[keyof MarkNotificationReadErrors];
+
+export type MarkNotificationReadResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type MarkNotificationReadResponse = MarkNotificationReadResponses[keyof MarkNotificationReadResponses];
 
 export type GetSystemStatusData = {
     body?: never;

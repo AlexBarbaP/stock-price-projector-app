@@ -12,6 +12,7 @@ from app.identity.adapters.inbound.lifespan import purge_expired_sessions
 from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
 from app.notifications.adapters.inbound.api import SqlNotificationsApi
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
+from app.notifications.adapters.inbound.http import router as notifications_router
 from app.platform.clock import SystemClock
 from app.platform.database import create_engine, create_session_factory
 from app.platform.errors import configure_error_reporting
@@ -121,6 +122,6 @@ def create_app(
     register_problem_handlers(app)
     app.include_router(health_router)
     app.include_router(_public_v1())
-    app.include_router(api_v1_router(system_router, identity_session_router))
+    app.include_router(api_v1_router(system_router, identity_session_router, notifications_router))
     app.add_middleware(CorrelationIdMiddleware)
     return app

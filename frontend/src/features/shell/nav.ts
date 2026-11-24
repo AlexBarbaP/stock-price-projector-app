@@ -19,6 +19,6 @@ export const navItems: NavItem[] = [
     status: "coming-soon",
   },
   { id: "import", label: "Import", to: "/import", status: "coming-soon" },
-  { id: "notifications", label: "Notifications", to: "/notifications", status: "coming-soon" },
+  { id: "notifications", label: "Notifications", to: "/notifications", status: "ready" },
   { id: "settings", label: "Settings", to: "/settings", status: "ready" },
 ];

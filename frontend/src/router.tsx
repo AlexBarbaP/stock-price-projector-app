@@ -15,6 +15,7 @@ import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import type { PlaceholderPath } from "@/features/shell/paths";
 import { AppShell } from "@/features/shell/AppShell";
 import { PlaceholderPage } from "@/features/shell/PlaceholderPage";
+import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 
 export type RouterContext = { queryClient: QueryClient };
@@ -44,6 +45,12 @@ function placeholderRoute(path: PlaceholderPath, title: string) {
     component: () => <PlaceholderPage title={title} />,
   });
 }
+
+const notificationsRoute = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: "/notifications",
+  component: NotificationsPage,
+});
 
 const settingsRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -90,7 +97,7 @@ const routeTree = rootRoute.addChildren([
     placeholderRoute("/wallet", "Wallet"),
     placeholderRoute("/withdrawal-plan", "Withdrawal plan"),
     placeholderRoute("/import", "Import"),
-    placeholderRoute("/notifications", "Notifications"),
+    notificationsRoute,
     settingsRoute,
   ]),
   registerRoute,

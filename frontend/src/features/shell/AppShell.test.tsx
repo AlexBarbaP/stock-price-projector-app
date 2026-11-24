@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe("navigation", () => {
-  it("lists all six items, four of them marked coming soon", async () => {
+  it("lists all six items, three of them marked coming soon", async () => {
     stubApi({});
     renderAt("/");
 
@@ -59,10 +59,10 @@ describe("navigation", () => {
       "WalletComing soon",
       "Withdrawal planComing soon",
       "ImportComing soon",
-      "NotificationsComing soon",
+      "Notifications",
       "Settings",
     ]);
-    expect(within(nav).getAllByText("Coming soon")).toHaveLength(4);
+    expect(within(nav).getAllByText("Coming soon")).toHaveLength(3);
   });
 
   it("marks the current page and shows the signed-in identifier", async () => {
@@ -95,7 +95,6 @@ describe("navigation", () => {
     ["/wallet", "Wallet"],
     ["/withdrawal-plan", "Withdrawal plan"],
     ["/import", "Import"],
-    ["/notifications", "Notifications"],
   ])("opens a coming-soon placeholder at %s", async (path, title) => {
     stubApi({});
     renderAt(path);

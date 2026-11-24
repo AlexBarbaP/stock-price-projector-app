@@ -3,4 +3,4 @@ export type AppPath =
   "/" | "/wallet" | "/withdrawal-plan" | "/import" | "/notifications" | "/settings";
 
 /** Paths served by a placeholder page until their spec ships. */
-export type PlaceholderPath = Exclude<AppPath, "/" | "/settings">;
+export type PlaceholderPath = Exclude<AppPath, "/" | "/settings" | "/notifications">;

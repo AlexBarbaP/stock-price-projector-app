@@ -1,0 +1,276 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { vi } from "vitest";
+import { App } from "@/App";
+import { createAppRouter } from "@/router";
+import { navItems } from "@/features/shell/nav";
+import { notificationLink } from "./links";
+
+type Item = {
+  id: string;
+  kind: string;
+  severity: string;
+  title: string;
+  message: string;
+  link: { screen: string; id: string | null } | null;
+  created_at: string;
+  read_at: string | null;
+  occurrences: number;
+};
+
+const NOW = new Date("2026-11-24T12:00:00Z");
+
+const item = (over: Partial<Item> & { id: string }): Item => ({
+  kind: "unexpected_error",
+  severity: "error",
+  title: `Title ${over.id}`,
+  message: `Message ${over.id}`,
+  link: null,
+  created_at: "2026-11-24T11:00:00Z",
+  read_at: null,
+  occurrences: 1,
+  ...over,
+});
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+type Api = { items: Item[]; pageSize?: number };
+
+/** A tiny in-memory notifications API behind `fetch`. */
+function stubApi(api: Api, delayMs = 0) {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const url = new URL(request.url);
+      const key = `${request.method} ${url.pathname}`;
+      calls.push(`${key}${url.search}`);
+      if (key === "GET /api/v1/auth/registration") return json({ open: false });
+      if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
+      if (key === "GET /api/v1/notifications") {
+        if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        const unreadOnly = url.searchParams.get("unread") === "true";
+        const all = api.items.filter((i) => !unreadOnly || i.read_at === null);
+        const start = Number(url.searchParams.get("cursor") ?? 0);
+        const size = api.pageSize ?? 25;
+        const next = start + size < all.length ? String(start + size) : null;
+        return json({ items: all.slice(start, start + size), next_cursor: next });
+      }
+      if (key === "GET /api/v1/notifications/unread-count")
+        return json({ count: api.items.filter((i) => i.read_at === null).length });
+      if (key === "POST /api/v1/notifications/read-all") {
+        const unread = api.items.filter((i) => i.read_at === null);
+        unread.forEach((i) => (i.read_at = NOW.toISOString()));
+        return json({ marked: unread.length });
+      }
+      const read = /^POST \/api\/v1\/notifications\/([^/]+)\/read$/.exec(key);
+      if (read) {
+        const found = api.items.find((i) => i.id === read[1]);
+        if (found) found.read_at ??= NOW.toISOString();
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`unexpected request ${key}`);
+    }),
+  );
+  return calls;
+}
+
+function renderPage() {
+  const router = createAppRouter(createMemoryHistory({ initialEntries: ["/notifications"] }));
+  render(<App router={router} />);
+  return router;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const entry = (title: string) => screen.getByText(title).closest("li") as HTMLElement;
+
+describe("Notifications screen", () => {
+  it("shows each kind with title, message, relative time, unread dot and count above one", async () => {
+    stubApi({
+      items: [
+        item({
+          id: "a",
+          kind: "event_dead_lettered",
+          title: "Background task failed",
+          occurrences: 3,
+          created_at: "2026-11-24T11:00:00Z",
+        }),
+        item({
+          id: "b",
+          kind: "unexpected_error",
+          title: "Unexpected error",
+          read_at: "2026-11-24T11:30:00Z",
+          created_at: "2026-11-22T12:00:00Z",
+        }),
+        item({ id: "c", kind: "something_new", severity: "info", title: "Future kind" }),
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
+    const first = within(await waitFor(() => entry("Background task failed")));
+    expect(first.getByText("Message a")).toBeVisible();
+    expect(first.getByText("1 hour ago")).toBeVisible();
+    expect(first.getByText("3 times")).toBeVisible();
+    expect(first.getByLabelText("Unread")).toBeVisible();
+    expect(first.getByRole("button", { name: "Mark as read" })).toBeVisible();
+    expect(first.getByTestId("kind-event_dead_lettered")).toBeVisible();
+
+    const second = within(entry("Unexpected error"));
+    expect(second.getByText("2 days ago")).toBeVisible();
+    expect(second.queryByLabelText("Unread")).toBeNull();
+    expect(second.queryByRole("button", { name: "Mark as read" })).toBeNull();
+    expect(second.queryByText(/times/)).toBeNull();
+    expect(second.getByTestId("kind-unexpected_error")).toBeVisible();
+
+    // An unknown kind still renders, with the default icon.
+    expect(within(entry("Future kind")).getByTestId("kind-default")).toBeVisible();
+  });
+
+  it("lists in the order the API returns them", async () => {
+    stubApi({ items: [item({ id: "1" }), item({ id: "2" })] });
+    renderPage();
+
+    await screen.findByText("Title 1");
+    const titles = within(screen.getByRole("main"))
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(titles[0]).toContain("Title 1");
+    expect(titles[1]).toContain("Title 2");
+  });
+
+  it("switches between All and Unread", async () => {
+    const calls = stubApi({
+      items: [item({ id: "u" }), item({ id: "r", read_at: "2026-11-24T11:30:00Z" })],
+    });
+    renderPage();
+    await screen.findByText("Title r");
+    expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(screen.getByRole("tab", { name: /^Unread/ }));
+
+    expect(await screen.findByText("Title u")).toBeVisible();
+    expect(screen.queryByText("Title r")).toBeNull();
+    expect(screen.getByRole("tab", { name: /^Unread/ })).toHaveAttribute("aria-selected", "true");
+    expect(calls.some((c) => c.includes("unread=true"))).toBe(true);
+  });
+
+  it("marks one notification read and refreshes the list and the unread count", async () => {
+    const calls = stubApi({ items: [item({ id: "u" })] });
+    renderPage();
+    const row = within(await waitFor(() => entry("Title u")));
+    expect(await screen.findByRole("tab", { name: "Unread (1)" })).toBeVisible();
+
+    fireEvent.click(row.getByRole("button", { name: "Mark as read" }));
+
+    expect(await screen.findByRole("tab", { name: "Unread (0)" })).toBeVisible();
+    expect(row.queryByRole("button", { name: "Mark as read" })).toBeNull();
+    expect(calls).toContain("POST /api/v1/notifications/u/read");
+  });
+
+  it("marks all as read and then shows every item read", async () => {
+    stubApi({ items: [item({ id: "1" }), item({ id: "2" })] });
+    renderPage();
+    await screen.findByText("Title 1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark all as read" }));
+
+    await waitFor(() =>
+      expect(screen.queryAllByRole("button", { name: "Mark as read" })).toEqual([]),
+    );
+    expect(screen.queryAllByLabelText("Unread")).toEqual([]);
+    expect(await screen.findByRole("tab", { name: "Unread (0)" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
+  });
+
+  it("shows 'No notifications' when there are none", async () => {
+    stubApi({ items: [] });
+    renderPage();
+
+    expect(await screen.findByText("No notifications")).toBeVisible();
+  });
+
+  it("shows 'No notifications' in the Unread filter when everything is read", async () => {
+    stubApi({ items: [item({ id: "r", read_at: "2026-11-24T11:30:00Z" })] });
+    renderPage();
+    await screen.findByText("Title r");
+
+    fireEvent.click(screen.getByRole("tab", { name: /^Unread/ }));
+
+    expect(await screen.findByText("No notifications")).toBeVisible();
+  });
+
+  it("shows a loading skeleton while the first page loads", async () => {
+    stubApi({ items: [item({ id: "1" })] }, 50);
+    renderPage();
+
+    expect(await screen.findByLabelText("Loading notifications")).toBeVisible();
+    expect(await screen.findByText("Title 1")).toBeVisible();
+    expect(screen.queryByLabelText("Loading notifications")).toBeNull();
+  });
+
+  it("loads more pages on request", async () => {
+    stubApi({
+      pageSize: 2,
+      items: [item({ id: "1" }), item({ id: "2" }), item({ id: "3" })],
+    });
+    renderPage();
+    await screen.findByText("Title 1");
+    expect(screen.queryByText("Title 3")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+
+    expect(await screen.findByText("Title 3")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("links to the related screen where there is one", async () => {
+    stubApi({
+      items: [
+        item({ id: "w", link: { screen: "wallet", id: null } }),
+        item({ id: "n" }),
+        item({ id: "x", link: { screen: "from_the_future", id: null } }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("Title w");
+
+    expect(within(entry("Title w")).getByRole("link", { name: /open/i })).toHaveAttribute(
+      "href",
+      "/wallet",
+    );
+    expect(within(entry("Title n")).queryByRole("link")).toBeNull();
+    expect(within(entry("Title x")).queryByRole("link")).toBeNull();
+  });
+
+  it("is a ready item in the navigation", () => {
+    expect(navItems.find((n) => n.id === "notifications")?.status).toBe("ready");
+  });
+});
+
+describe("notificationLink", () => {
+  it.each([
+    ["wallet", "/wallet"],
+    ["withdrawal_plan", "/withdrawal-plan"],
+    ["import", "/import"],
+    ["settings", "/settings"],
+  ])("maps %s to %s", (screenName, path) => {
+    expect(notificationLink({ screen: screenName, id: null })).toBe(path);
+  });
+
+  it("gives no link for an unknown screen, a screen without a route yet or no link", () => {
+    expect(notificationLink({ screen: "nope", id: null })).toBeNull();
+    expect(notificationLink({ screen: "symbol", id: "VWCE" })).toBeNull();
+    expect(notificationLink(null)).toBeNull();
+  });
+});
