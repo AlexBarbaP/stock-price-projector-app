@@ -34,3 +34,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0028](0028-daily-price-job.md) | Daily price job: trading days, catch-up and idempotency | accepted |
 | [0029](0029-one-ledger-aggregate-per-symbol-fees-outside-cost-basis.md) | One ledger aggregate per Symbol; fees outside the cost basis | accepted |
 | [0030](0030-in-process-market-data-scheduler.md) | In-process scheduler (APScheduler 3.x) for market data jobs | accepted |
+| [0031](0031-yahoo-finance-adapter-and-recorded-responses.md) | Yahoo Finance adapter and recorded responses | accepted |

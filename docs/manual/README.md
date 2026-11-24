@@ -15,6 +15,7 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 - [Wallet](wallet.md): the Wallet screen, quotes refreshed on open, the holdings table and totals row, "Prices as of", missing prices and "–", the empty wallet, Manage symbols.
 - [Holdings](holdings.md): per-Symbol shares, cost, current value, unrealized and realized gain, dividends, fees paid, totals, the `incomplete` flag, why the list is not paginated (API only for now).
 - [Market data settings](market-data-settings.md): the minimum quote interval and the daily job time (API only for now).
+- [Re-recording Yahoo cassettes](re-recording-cassettes.md): developer note on the record command, redaction and re-pinning expected values.
 - [Browser journeys](e2e-journeys.md): what `make gate` checks in the browser, journey 1 (access), how session expiry is simulated.
 - [When something fails unexpectedly](unexpected-errors.md): the error with a reference, the "Unexpected error" notification, repeats.
 
