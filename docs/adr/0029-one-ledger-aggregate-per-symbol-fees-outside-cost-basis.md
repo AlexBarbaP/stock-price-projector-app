@@ -9,7 +9,7 @@ Spec 04 (Grill Decisions 1, 2, 7) needs Transactions whose holdings never go neg
 
 ## Decision
 
-One ledger aggregate per Symbol (`SymbolLedger`) holds that Symbol's Transactions, plus one `AccountLedger` for fees without a Symbol. Aggregates reference a Symbol by ID only. Each command (`record`, `replace`, `remove`) builds the new Transaction sequence, replays the whole sequence, and only then swaps it in. A refused command changes nothing. A sell that would take shares below zero on its date raises `NegativeHoldingError`; other refusals are `InvalidTransactionError` (a subclass of `InvalidValueError`) and `UnknownTransactionError`. The ledger's `version` is read-only in the domain; the repository checks and bumps it.
+One ledger aggregate per Symbol (`SymbolLedger`) holds that Symbol's Transactions, plus one `AccountLedger` for fees without a Symbol. Aggregates reference a Symbol by ID only. Each command (`record`, `replace`, `remove`) builds the new Transaction sequence, replays the whole sequence, and only then swaps it in. A refused command changes nothing. A sell that would take shares below zero on its date raises `NegativeHoldingError`; other refusals are `InvalidTransactionError` (a subclass of `InvalidValueError`) and `UnknownTransactionError`. The ledger's `version` is read-only in the domain; the repository checks and bumps it. That is optimistic concurrency: a save whose version was overtaken fails with `ConcurrentChangeError`, which the HTTP adapter answers as 409, and nothing is saved.
 
 Replay order is by trade date; on the same date buys, then sells, then dividends and fees, then recording order. A buy and a sell on one day therefore never fail for order alone.
 
