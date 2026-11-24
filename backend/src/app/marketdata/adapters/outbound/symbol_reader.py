@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.marketdata.adapters.outbound.tables import SymbolRow
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.symbol import BackfillState
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 
 
@@ -51,3 +52,19 @@ class SqlSymbolReader:
     async def all_ids(self) -> Sequence[SymbolId]:
         ids = await self._session.scalars(select(SymbolRow.id).order_by(SymbolRow.id))
         return [SymbolId(i) for i in ids]
+
+    async def symbol_ids_of_listings(
+        self, listings: Sequence[tuple[ISIN, str, str]]
+    ) -> Mapping[tuple[ISIN, str, str], SymbolId]:
+        if not listings:
+            return {}
+        wanted = set(listings)
+        rows = await self._session.execute(
+            select(SymbolRow.id, SymbolRow.isin, SymbolRow.exchange, SymbolRow.ticker).where(
+                SymbolRow.isin.in_({isin.value for isin, _, _ in listings})
+            )
+        )
+        found = {
+            (ISIN(isin), exchange, ticker): SymbolId(id_) for id_, isin, exchange, ticker in rows
+        }
+        return {key: symbol_id for key, symbol_id in found.items() if key in wanted}

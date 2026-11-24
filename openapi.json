@@ -168,6 +168,70 @@
         "title": "LinkScreen",
         "type": "string"
       },
+      "ListingView": {
+        "description": "A provider search result with whether it can be added; `symbol_id` when already tracked.",
+        "properties": {
+          "can_add": {
+            "title": "Can Add",
+            "type": "boolean"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "exchange": {
+            "title": "Exchange",
+            "type": "string"
+          },
+          "isin": {
+            "title": "Isin",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "symbol_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Id"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isin",
+          "exchange",
+          "ticker",
+          "name",
+          "currency",
+          "can_add",
+          "reason",
+          "symbol_id"
+        ],
+        "title": "ListingView",
+        "type": "object"
+      },
       "LogInRequest": {
         "properties": {
           "identifier": {
@@ -1150,6 +1214,74 @@
           }
         },
         "summary": "Add Symbol",
+        "tags": [
+          "symbols"
+        ]
+      }
+    },
+    "/api/v1/symbols/search": {
+      "get": {
+        "description": "Up to 20 provider listings by name, ticker or ISIN; the same ETF on two exchanges is two.",
+        "operationId": "searchSymbols",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ListingView"
+                  },
+                  "title": "Response Searchsymbols",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The query is shorter than 2 characters"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The provider failed or is unavailable"
+          }
+        },
+        "summary": "Search Symbols",
         "tags": [
           "symbols"
         ]

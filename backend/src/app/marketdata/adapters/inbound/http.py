@@ -21,7 +21,8 @@ from app.marketdata.application.errors import (
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.marketdata.application.queries.get_symbol import GetSymbol
 from app.marketdata.application.queries.list_symbols import ListSymbols
-from app.marketdata.application.queries.views import SymbolView
+from app.marketdata.application.queries.search_symbols import SearchSymbols
+from app.marketdata.application.queries.views import ListingView, SymbolView
 from app.marketdata.domain.errors import NonEurListingError
 from app.platform.database import DbSession
 from app.platform.events.outbox import OutboxEventPublisher
@@ -80,6 +81,13 @@ def _list(session: DbSession) -> ListSymbols:
 
 def _get(session: DbSession) -> GetSymbol:
     return GetSymbol(SqlSymbolReader(session))
+
+
+def _search(
+    session: DbSession,
+    provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
+) -> SearchSymbols:
+    return SearchSymbols(provider, SqlSymbolReader(session))
 
 
 def _not_found() -> ProblemError:
@@ -145,6 +153,24 @@ async def list_symbols(
             errors=[{"loc": ["query", "cursor"], "msg": "Invalid cursor.", "type": "cursor"}],
         ) from e
     return CursorPage[SymbolView](items=page.items, next_cursor=page.next_cursor)
+
+
+@router.get(
+    "/search",
+    responses={
+        422: {"model": ValidationProblem, "description": "The query is shorter than 2 characters"},
+        503: {"model": ProblemDetails, "description": "The provider failed or is unavailable"},
+    },
+)
+async def search_symbols(
+    query: Annotated[SearchSymbols, Depends(_search)],
+    q: Annotated[str, Query(min_length=2)],
+) -> list[ListingView]:
+    """Up to 20 provider listings by name, ticker or ISIN; the same ETF on two exchanges is two."""
+    try:
+        return await query(q)
+    except ProviderError as e:  # includes ProviderUnavailableError; no stored fallback
+        raise ProblemError(503, "Symbol search is unavailable right now.") from e
 
 
 @router.get(

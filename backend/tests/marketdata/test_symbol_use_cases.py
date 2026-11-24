@@ -1,6 +1,8 @@
 """AddSymbol and RemoveSymbol against in-memory fakes (use-case seam)."""
 
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
+from typing import cast
 from uuid import UUID
 
 import pytest
@@ -11,9 +13,12 @@ from app.marketdata.application.commands.remove_symbol import RemoveSymbol
 from app.marketdata.application.errors import (
     ListingMismatchError,
     ProviderError,
+    ProviderUnavailableError,
     SymbolAlreadyAddedError,
     SymbolNotFoundError,
 )
+from app.marketdata.application.ports.outbound.symbol_reader import SymbolReader
+from app.marketdata.application.queries.search_symbols import SearchSymbols
 from app.marketdata.domain.errors import NonEurListingError
 from app.marketdata.domain.listing import Listing
 from app.marketdata.domain.symbol import BackfillState
@@ -160,3 +165,95 @@ async def test_removing_an_unknown_symbol_is_refused_and_publishes_nothing():
         )
 
     assert publisher.events == []
+
+
+class InMemorySymbolReader:
+    """Fake `SymbolReader` that only knows the listing lookup."""
+
+    def __init__(self, tracked: dict[tuple[ISIN, str, str], SymbolId]) -> None:
+        self._tracked = tracked
+        self.lookups = 0
+
+    async def symbol_ids_of_listings(
+        self, listings: Sequence[tuple[ISIN, str, str]]
+    ) -> Mapping[tuple[ISIN, str, str], SymbolId]:
+        self.lookups += 1
+        return {key: self._tracked[key] for key in listings if key in self._tracked}
+
+
+def _search(provider: FakeMarketDataProvider, reader: InMemorySymbolReader) -> SearchSymbols:
+    return SearchSymbols(provider, cast(SymbolReader, reader))
+
+
+def _search_provider() -> FakeMarketDataProvider:
+    return FakeMarketDataProvider(
+        listing(),
+        listing(exchange="XPAR", ticker="FAKE.PA", name="Fake World Fund (Paris)"),
+        listing(isin=OTHER_FAKE_ISIN, ticker="OTHER.DE", name="Other Fake Fund"),
+        listing(isin=USD_FAKE_ISIN, ticker="DOLLAR.US", currency=USD, name="Dollar Fund"),
+    )
+
+
+@pytest.mark.parametrize("query", ["World", "other.de", OTHER_FAKE_ISIN])
+async def test_a_name_ticker_or_isin_query_returns_the_listing_fields(query: str):
+    results = await _search(_search_provider(), InMemorySymbolReader({}))(query)
+
+    hit = next(r for r in results if r.isin == OTHER_FAKE_ISIN or "World" in r.name)
+    assert hit.model_dump(exclude={"name", "isin", "exchange", "ticker"}) == {
+        "currency": "EUR",
+        "can_add": True,
+        "reason": None,
+        "symbol_id": None,
+    }
+    assert (hit.exchange, hit.ticker) in {
+        ("XETR", "FAKE.DE"),
+        ("XPAR", "FAKE.PA"),
+        ("XETR", "OTHER.DE"),
+    }
+
+
+async def test_a_non_eur_listing_cannot_be_added_and_says_why():
+    [result] = await _search(_search_provider(), InMemorySymbolReader({}))("Dollar")
+
+    assert result.currency == "USD"
+    assert result.can_add is False
+    assert result.reason == "Only EUR listings can be added"
+    assert result.symbol_id is None
+
+
+async def test_an_already_added_listing_carries_its_symbol_id_and_cannot_be_added_again():
+    known = SymbolId(UUID(int=7))
+    reader = InMemorySymbolReader({(ISIN(OTHER_FAKE_ISIN), "XETR", "OTHER.DE"): known})
+
+    [result] = await _search(_search_provider(), reader)("Other")
+
+    assert result.symbol_id == known.value
+    assert result.can_add is False
+    assert result.reason == "Already added"
+
+
+async def test_one_isin_on_two_exchanges_is_two_results_and_one_lookup():
+    reader = InMemorySymbolReader({})
+
+    results = await _search(_search_provider(), reader)("Fake World")
+
+    assert sorted(r.exchange for r in results) == ["XETR", "XPAR"]
+    assert {r.isin for r in results} == {FAKE_ISIN}
+    assert reader.lookups == 1
+
+
+async def test_at_most_twenty_results_are_returned():
+    many = [listing(ticker=f"T{n}.DE") for n in range(25)]
+    provider = FakeMarketDataProvider(*many)
+
+    results = await _search(provider, InMemorySymbolReader({}))("Fake")
+
+    assert len(results) == 20
+
+
+async def test_a_provider_failure_propagates_as_a_provider_error():
+    provider = _search_provider()
+    provider.search_error = ProviderUnavailableError("down")
+
+    with pytest.raises(ProviderUnavailableError):
+        await _search(provider, InMemorySymbolReader({}))("Fake")

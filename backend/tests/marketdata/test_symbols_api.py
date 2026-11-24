@@ -4,8 +4,14 @@ from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.marketdata.application.errors import ProviderUnavailableError
 from app.platform.pagination import MAX_PAGE_SIZE
-from tests.marketdata.fakes import FAKE_ISIN, OTHER_FAKE_ISIN, USD_FAKE_ISIN
+from tests.marketdata.fakes import (
+    FAKE_ISIN,
+    OTHER_FAKE_ISIN,
+    USD_FAKE_ISIN,
+    FakeMarketDataProvider,
+)
 
 PROBLEM = "application/problem+json"
 FAKE_DE = {"isin": FAKE_ISIN, "exchange": "XETR", "ticker": "FAKE.DE"}
@@ -167,3 +173,55 @@ async def test_listing_runs_a_constant_number_of_queries(symbols_client: AsyncCl
 
     assert r.status_code == 200
     assert len(r.json()["items"]) == 3
+
+
+async def test_a_query_shorter_than_two_characters_is_a_422_problem(symbols_client: AsyncClient):
+    r = await symbols_client.get("/api/v1/symbols/search", params={"q": "a"})
+
+    assert r.status_code == 422
+    assert r.headers["content-type"].startswith(PROBLEM)
+    assert r.json()["errors"][0]["loc"] == ["query", "q"]
+
+
+async def test_search_returns_the_listing_shape_with_the_eur_rule(symbols_client: AsyncClient):
+    r = await symbols_client.get("/api/v1/symbols/search", params={"q": "dollar"})
+
+    assert r.status_code == 200
+    assert r.json() == [
+        {
+            "isin": USD_FAKE_ISIN,
+            "exchange": "XETR",
+            "ticker": "DOLLAR.US",
+            "name": "Dollar Fund",
+            "currency": "USD",
+            "can_add": False,
+            "reason": "Only EUR listings can be added",
+            "symbol_id": None,
+        }
+    ]
+
+
+async def test_search_marks_added_listings_with_one_lookup_for_any_result_count(
+    symbols_client: AsyncClient,
+):
+    added = (await symbols_client.post("/api/v1/symbols", json=FAKE_DE)).json()
+
+    r = await symbols_client.get("/api/v1/symbols/search", params={"q": "fake world"})
+
+    by_exchange = {item["exchange"]: item for item in r.json()}
+    assert set(by_exchange) == {"XETR", "XPAR"}
+    assert by_exchange["XETR"]["symbol_id"] == added["id"]
+    assert by_exchange["XETR"]["can_add"] is False
+    assert by_exchange["XPAR"]["symbol_id"] is None
+    assert by_exchange["XPAR"]["can_add"] is True
+
+
+async def test_a_provider_failure_on_search_is_a_503_problem(
+    symbols_client: AsyncClient, provider: FakeMarketDataProvider
+):
+    provider.search_error = ProviderUnavailableError("down")
+
+    r = await symbols_client.get("/api/v1/symbols/search", params={"q": "fake"})
+
+    assert r.status_code == 503
+    assert r.headers["content-type"].startswith(PROBLEM)

@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addSymbol, changePassword, getRegistrationStatus, getSession, getSymbol, getSystemStatus, getUnreadNotificationCount, listNotifications, listSymbols, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, registerAccount, removeSymbol } from '../sdk.gen';
-import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse } from '../types.gen';
+import { addSymbol, changePassword, getRegistrationStatus, getSession, getSymbol, getSystemStatus, getUnreadNotificationCount, listNotifications, listSymbols, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, registerAccount, removeSymbol, searchSymbols } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse } from '../types.gen';
 
 /**
  * Log In
@@ -356,6 +356,26 @@ export const addSymbolMutation = (options?: Partial<Options<AddSymbolData>>): Us
     };
     return mutationOptions;
 };
+
+export const searchSymbolsQueryKey = (options: Options<SearchSymbolsData>) => createQueryKey('searchSymbols', options);
+
+/**
+ * Search Symbols
+ *
+ * Up to 20 provider listings by name, ticker or ISIN; the same ETF on two exchanges is two.
+ */
+export const searchSymbolsOptions = (options: Options<SearchSymbolsData>) => queryOptions<SearchSymbolsResponse, SearchSymbolsError, SearchSymbolsResponse, ReturnType<typeof searchSymbolsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await searchSymbols({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: searchSymbolsQueryKey(options)
+});
 
 /**
  * Remove Symbol

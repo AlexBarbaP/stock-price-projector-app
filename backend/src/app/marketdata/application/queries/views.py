@@ -18,3 +18,16 @@ class SymbolView(BaseModel, frozen=True):
     first_trading_date: date | None
     backfill_state: BackfillState
     backfill_finished_at: datetime | None
+
+
+class ListingView(BaseModel, frozen=True):
+    """A provider search result with whether it can be added; `symbol_id` when already tracked."""
+
+    isin: str
+    exchange: str
+    ticker: str
+    name: str
+    currency: str
+    can_add: bool
+    reason: str | None
+    symbol_id: UUID | None

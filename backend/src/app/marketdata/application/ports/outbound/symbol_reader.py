@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from app.marketdata.application.queries.views import SymbolView
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 
 
@@ -20,4 +21,10 @@ class SymbolReader(Protocol):
 
     async def all_ids(self) -> Sequence[SymbolId]:
         """Every added Symbol's ID, one query."""
+        ...
+
+    async def symbol_ids_of_listings(
+        self, listings: Sequence[tuple[ISIN, str, str]]
+    ) -> Mapping[tuple[ISIN, str, str], SymbolId]:
+        """The added Symbol of each (ISIN, exchange, ticker) listing, one query; absent if none."""
         ...

@@ -38,9 +38,20 @@ class FakeMarketDataProvider:
     def __init__(self, *listings: Listing) -> None:
         self._listings = {(item.isin, item.exchange, item.ticker): item for item in listings}
         self.resolved: list[tuple[ISIN, str, str]] = []
+        self.search_error: ProviderError | None = None
 
     async def search(self, query: str) -> list[Listing]:
-        raise NotImplementedError
+        """Case-insensitive substring match on name, ticker or ISIN, like a real search box."""
+        if self.search_error is not None:
+            raise self.search_error
+        needle = query.casefold()
+        return [
+            item
+            for item in self._listings.values()
+            if needle in item.name.casefold()
+            or needle in item.ticker.casefold()
+            or needle in item.isin.value.casefold()
+        ]
 
     async def resolve(self, isin: ISIN, exchange: str, ticker: str) -> Listing:
         self.resolved.append((isin, exchange, ticker))

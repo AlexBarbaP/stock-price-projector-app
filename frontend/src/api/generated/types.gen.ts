@@ -107,6 +107,46 @@ export type HttpValidationError = {
 export type LinkScreen = 'symbol' | 'withdrawal_plan' | 'wallet' | 'import' | 'settings';
 
 /**
+ * ListingView
+ *
+ * A provider search result with whether it can be added; `symbol_id` when already tracked.
+ */
+export type ListingView = {
+    /**
+     * Can Add
+     */
+    can_add: boolean;
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Exchange
+     */
+    exchange: string;
+    /**
+     * Isin
+     */
+    isin: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string | null;
+    /**
+     * Ticker
+     */
+    ticker: string;
+};
+
+/**
  * LogInRequest
  */
 export type LogInRequest = {
@@ -734,6 +774,46 @@ export type AddSymbolResponses = {
 };
 
 export type AddSymbolResponse = AddSymbolResponses[keyof AddSymbolResponses];
+
+export type SearchSymbolsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+    };
+    url: '/api/v1/symbols/search';
+};
+
+export type SearchSymbolsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * The query is shorter than 2 characters
+     */
+    422: ValidationProblem;
+    /**
+     * The provider failed or is unavailable
+     */
+    503: ProblemDetails;
+};
+
+export type SearchSymbolsError = SearchSymbolsErrors[keyof SearchSymbolsErrors];
+
+export type SearchSymbolsResponses = {
+    /**
+     * Response Searchsymbols
+     *
+     * Successful Response
+     */
+    200: Array<ListingView>;
+};
+
+export type SearchSymbolsResponse = SearchSymbolsResponses[keyof SearchSymbolsResponses];
 
 export type RemoveSymbolData = {
     body?: never;
