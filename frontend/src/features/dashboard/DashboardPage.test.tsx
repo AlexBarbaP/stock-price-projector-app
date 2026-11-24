@@ -1,5 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { vi } from "vitest";
 import { App } from "@/App";
@@ -22,6 +23,7 @@ function renderDashboard() {
   );
   const router = createAppRouter(createMemoryHistory({ initialEntries: ["/"] }));
   render(<App router={router} />);
+  return router;
 }
 
 const reporting =
@@ -114,5 +116,70 @@ describe("Dashboard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Broken tile");
     expect(screen.getByText("fine body")).toBeVisible();
     expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  });
+
+  it("keeps the first-run state hidden when a tile fails before it reports (ADR 0021)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const Broken = () => {
+      throw new Error("boom");
+    };
+    dashboardTiles.push(
+      { id: "a", order: 1, title: "Empty tile", component: reporting(false, "nothing") },
+      { id: "b", order: 2, title: "Broken tile", component: Broken },
+    );
+    renderDashboard();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Broken tile");
+    expect(screen.getByText("nothing")).toBeVisible();
+    expect(screen.queryByText("Nothing to show yet")).toBeNull();
+  });
+
+  describe("a tile whose query fails", () => {
+    function flakyTile(load: () => Promise<string>) {
+      dashboardTiles.push({
+        id: "flaky",
+        order: 1,
+        title: "Flaky tile",
+        component: function Flaky() {
+          const { data } = useSuspenseQuery({ queryKey: ["flaky-tile"], queryFn: load });
+          return <p>{data}</p>;
+        },
+      });
+    }
+
+    it("recovers through the Retry button", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const load = vi
+        .fn<() => Promise<string>>()
+        .mockRejectedValueOnce(new Error("blip"))
+        .mockResolvedValue("tile data");
+      flakyTile(load);
+      renderDashboard();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Flaky tile");
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+      expect(await screen.findByText("tile data")).toBeVisible();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it("refetches when the Dashboard is left and revisited", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const load = vi
+        .fn<() => Promise<string>>()
+        .mockRejectedValueOnce(new Error("blip"))
+        .mockResolvedValue("tile data");
+      flakyTile(load);
+      const router = renderDashboard();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Flaky tile");
+
+      await act(() => router.navigate({ to: "/settings" }));
+      await screen.findByRole("heading", { level: 1, name: "Settings" });
+      await act(() => router.navigate({ to: "/" }));
+
+      expect(await screen.findByText("tile data")).toBeVisible();
+      expect(load).toHaveBeenCalledTimes(2);
+    });
   });
 });

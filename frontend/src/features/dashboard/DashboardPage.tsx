@@ -1,5 +1,7 @@
 import { Component, Suspense, useCallback, useState, type ReactNode } from "react";
+import { QueryErrorResetBoundary } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackendStatus } from "@/features/system/BackendStatus";
 import { PageHeader } from "@/features/shell/PageHeader";
@@ -44,9 +46,22 @@ function FirstRun() {
   );
 }
 
-/** Contains a failing tile so the rest of the Dashboard still renders. */
+/**
+ * A fresh query error reset boundary counts as "not reset", which makes
+ * suspense queries rethrow a cached error without refetching. Resetting once
+ * before the tile first renders makes a remount retry the failed query.
+ */
+function RetryOnMount({ reset, children }: { reset: () => void; children: ReactNode }) {
+  useState(reset);
+  return children;
+}
+
+/**
+ * Contains a failing tile so the rest of the Dashboard still renders. Retry
+ * clears both the query error state (`onReset`) and this boundary.
+ */
 class TileErrorBoundary extends Component<
-  { title: string; children: ReactNode },
+  { title: string; onReset: () => void; children: ReactNode },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -55,12 +70,20 @@ class TileErrorBoundary extends Component<
     return { failed: true };
   }
 
+  retry = () => {
+    this.props.onReset();
+    this.setState({ failed: false });
+  };
+
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {this.props.title} could not be loaded.
-      </p>
+      <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
+        <p>{this.props.title} could not be loaded.</p>
+        <Button type="button" variant="outline" onClick={this.retry}>
+          Retry
+        </Button>
+      </div>
     );
   }
 }
@@ -79,11 +102,17 @@ function DashboardTileCard({
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <TileErrorBoundary title={title}>
-          <Suspense fallback={<TileSkeleton title={title} />}>
-            <Tile onHasData={report} />
-          </Suspense>
-        </TileErrorBoundary>
+        <QueryErrorResetBoundary>
+          {({ reset }) => (
+            <TileErrorBoundary title={title} onReset={reset}>
+              <RetryOnMount reset={reset}>
+                <Suspense fallback={<TileSkeleton title={title} />}>
+                  <Tile onHasData={report} />
+                </Suspense>
+              </RetryOnMount>
+            </TileErrorBoundary>
+          )}
+        </QueryErrorResetBoundary>
       </CardContent>
     </Card>
   );
