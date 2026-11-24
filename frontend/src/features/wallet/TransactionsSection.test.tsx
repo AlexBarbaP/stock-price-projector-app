@@ -404,4 +404,19 @@ describe("Add and edit from the Wallet", () => {
       },
     ]);
   });
+
+  it("closes on Escape pressed where the focus is and returns focus to the button", async () => {
+    stubApi({});
+    renderWallet();
+    await inTable();
+    const opener = screen.getByRole("button", { name: "Add transaction" });
+    opener.focus();
+
+    fireEvent.click(opener);
+    await screen.findByRole("dialog", { name: "Add transaction" });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(opener).toHaveFocus();
+  });
 });

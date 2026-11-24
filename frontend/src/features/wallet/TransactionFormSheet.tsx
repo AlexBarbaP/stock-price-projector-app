@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   editTransaction,
   previewTransaction,
@@ -159,6 +159,33 @@ function usePreviewAmount(draft: Draft, editingId: string | undefined): string |
   return ready ? amount : null;
 }
 
+const FOCUSABLE = "input:not(:disabled), select:not(:disabled), button:not(:disabled)";
+
+/** Focus enters the sheet on open (the first enabled field) and goes back to the opener on close. */
+function useSheetFocus(sheet: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const opener = document.activeElement;
+    sheet.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [sheet]);
+}
+
+/** Escape closes; Tab wraps at the ends so focus never leaves the sheet. */
+function sheetKeys(sheet: HTMLElement, event: React.KeyboardEvent, onClose: () => void) {
+  if (event.key === "Escape") return onClose();
+  if (event.key !== "Tab") return;
+  const items = Array.from(sheet.querySelectorAll<HTMLElement>(FOCUSABLE));
+  const [first, last] = [items[0], items[items.length - 1]];
+  if (!first || !last) return;
+  const edge = event.shiftKey ? first : last;
+  if (document.activeElement === edge || !sheet.contains(document.activeElement)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
+}
+
 export function TransactionFormSheet({
   mode,
   lockedType,
@@ -176,6 +203,8 @@ export function TransactionFormSheet({
   onClose: () => void;
 }) {
   const titleId = useId();
+  const sheet = useRef<HTMLDivElement>(null);
+  useSheetFocus(sheet);
   const queryClient = useQueryClient();
   const symbols = useQuery(listSymbolsOptions({ query: { limit: 100 } }));
   const [draft, setDraft] = useState<Draft>({
@@ -225,11 +254,12 @@ export function TransactionFormSheet({
   const trade = draft.type === "buy" || draft.type === "sell";
   return (
     <div
+      ref={sheet}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       className="fixed inset-0 z-50 flex justify-end bg-black/40"
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      onKeyDown={(e) => sheet.current && sheetKeys(sheet.current, e, onClose)}
     >
       <form
         className="flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto border-l bg-card p-6 shadow-lg"

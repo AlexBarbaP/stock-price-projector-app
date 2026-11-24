@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { TransactionFormSheet } from "./TransactionFormSheet";
 
@@ -19,8 +19,9 @@ const saved = {
   external_reference: null,
 };
 
-// The exact bodies the backend answers with (backend/src/app/platform/problems.py and the
-// portfolio HTTP adapter): a ValidationProblem for a refused field, a negative-holding problem.
+// Bodies as the backend answers them (captured from POST /api/v1/transactions): a
+// ValidationProblem from `validation_problem` or pydantic (`loc` starts with "body", a trade
+// field has the type tag in between), and the negative-holding problem with 6 dp strings.
 const problem = (status: number, detail: string, extra: Record<string, unknown> = {}) => ({
   type: "about:blank",
   title: status === 409 ? "Conflict" : "Unprocessable Content",
@@ -29,16 +30,18 @@ const problem = (status: number, detail: string, extra: Record<string, unknown> 
   instance: "/api/v1/transactions",
   ...extra,
 });
-const fieldProblem = (loc: string[], msg: string) =>
-  problem(422, "Request validation failed.", {
-    errors: [{ loc, msg, type: "invalid_transaction" }],
-  });
-const negativeHolding = problem(422, "Holdings of this Symbol would go negative on 2026-03-01.", {
-  type: "negative-holding",
-  held: "40",
-  requested: "55",
-  trade_date: "2026-03-01",
-});
+const fieldProblem = (loc: string[], msg: string, type: string) =>
+  problem(422, "Request validation failed.", { errors: [{ loc, msg, type }] });
+const negativeHolding = problem(
+  422,
+  "Selling 55.000000 shares on 2026-03-01 would leave a negative holding: only 40.000000 held then.",
+  {
+    type: "negative-holding",
+    held: "40.000000",
+    requested: "55.000000",
+    trade_date: "2026-03-01",
+  },
+);
 
 type Sent = { method: string; path: string; body: unknown };
 
@@ -284,7 +287,12 @@ describe("TransactionFormSheet, refusals", () => {
   });
 
   it("puts a field problem next to its field", async () => {
-    stubApi(() => json(fieldProblem(["body", "quantity"], "Input should be greater than 0"), 422));
+    stubApi(() =>
+      json(
+        fieldProblem(["body", "buy", "quantity"], "Input should be greater than 0", "greater_than"),
+        422,
+      ),
+    );
     renderSheet();
     await fillBuy();
 
@@ -299,13 +307,15 @@ describe("TransactionFormSheet, refusals", () => {
   });
 
   it("shows a problem for the whole body as a form-level alert", async () => {
-    stubApi(() => json(fieldProblem(["body"], "A sell needs a Symbol."), 422));
+    const msg =
+      "An edit cannot change the type or the Symbol; delete the transaction and add a new one instead.";
+    stubApi(() => json(fieldProblem(["body"], msg, "invalid_transaction"), 422));
     renderSheet();
     await fillBuy();
 
     submit();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("A sell needs a Symbol.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(msg);
   });
 
   it("shows the detail of a 409 race and stays open", async () => {
@@ -355,15 +365,29 @@ describe("TransactionFormSheet, after saving", () => {
     expect(predicate(key("getHolding"))).toBe(true);
     expect(predicate(key("listSymbols"))).toBe(false);
   });
+});
 
-  it("closes without a request on Escape", async () => {
-    const sent = stubApi();
-    const { onClose } = renderSheet();
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    expect(onClose).toHaveBeenCalled();
-    expect(sent).toEqual([]);
-    expect(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }),
-    ).toBeVisible();
+describe("TransactionFormSheet, focus", () => {
+  it("focuses Type when adding", async () => {
+    stubApi();
+    renderSheet();
+    expect(field("Type")).toHaveFocus();
+  });
+
+  it("focuses Date when the type is locked", async () => {
+    stubApi();
+    renderSheet({ lockedType: "sell", initialValues: SELL_VALUES });
+    expect(field("Date")).toHaveFocus();
+  });
+
+  it("keeps Tab inside the sheet", async () => {
+    stubApi();
+    renderSheet();
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+    screen.getByRole("button", { name: "Save" }).focus();
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    expect(field("Type")).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+    expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
   });
 });

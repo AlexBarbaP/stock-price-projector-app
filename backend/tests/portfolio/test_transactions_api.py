@@ -294,9 +294,11 @@ async def test_a_preview_answers_the_amount_rounded_to_the_cent(client: AsyncCli
 async def test_a_preview_stores_and_publishes_nothing(
     client: AsyncClient, portfolio_engine: AsyncEngine
 ):
-    await client.post(PREVIEW_URL, json=BUY)
-    await client.post(PREVIEW_URL, json=BUY | {"type": "sell"})
+    buy = await client.post(PREVIEW_URL, json=BUY)
+    oversell = await client.post(PREVIEW_URL, json=BUY | {"type": "sell"})
 
+    assert buy.status_code == 200
+    assert oversell.status_code == 422
     assert await _count(portfolio_engine, "transaction") == 0
     assert await _count(portfolio_engine, "outbox") == 0
 
