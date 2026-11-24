@@ -47,3 +47,7 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Link screen | The screen a Notification points to (`LinkScreen`: `symbol`, `withdrawal_plan`, `wallet`, `import`, `settings`), with an optional ID of the thing to show. The frontend maps each screen to a route. A Notification with no link has none; the Dead letter one has none. |
 | Gate | An automated check that blocks a commit, task or milestone when it fails. |
 | Suppression | An inline exemption from one check, with a comment giving the reason (Q14). |
+| Job run | One run of the daily price job for one Trading day, kept in `marketdata.job_run`, unique per job and Trading day. It records `succeeded` or `failed`, the Symbols updated and failed, and the provider calls used, never prices. A succeeded Job run is never replaced; a failed one is replaced by its retry. |
+| Trading day | A weekday in Europe/Amsterdam. Public holidays are not modelled: a Trading day with no bar from the provider is skipped, not failed. |
+| Trading calendar | The pure `TradingCalendar` that says which Trading days are due: the weekdays after the last succeeded Job run up to the newest one whose job time has passed, oldest first. |
+| Catch-up | Running the daily price job for every due Trading day missed since the last succeeded Job run, oldest first. The first run makes one history request per Symbol; `DailyPricesUpdated` has `is_latest` true only for the newest day. |

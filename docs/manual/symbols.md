@@ -90,3 +90,16 @@ Reading never calls the provider, so a quote only appears after you refresh.
 Each answer has the symbol ID, its `latest_price` and `stale`. A symbol whose stored quote is younger than the **minimum quote interval** (see [Market data settings](market-data-settings.md)) is not fetched again; its stored quote comes back. If the provider fails or is unavailable, the call still succeeds: you get the stored price (the quote, otherwise the last close) with `stale: true`. When the provider is unavailable, the remaining symbols are marked stale without more calls.
 
 Quotes are not refreshed on a schedule yet (task 13), and the real provider adapter is not wired yet (task 03), so refreshing works only against the provider the app is configured with.
+
+## The daily price job
+
+The daily price job keeps stored prices current. It is built but **not scheduled yet** (task 13): nothing runs it at the job time or at startup, so today it does not run by itself and has no screen or endpoint.
+
+Once scheduled, a run works like this:
+
+- A trading day is any weekday (Europe/Amsterdam); public holidays are not known, so a weekday with no price from the provider is skipped without error.
+- A day is due once the job time (see [Market data settings](market-data-settings.md)) has passed. If the app was off for days, the run catches up: it handles every missed weekday, oldest first.
+- The first run of a catch-up asks the provider once per symbol for everything after its last stored day. Prices for days that are not due yet are not stored. Later days need no provider call.
+- Each trading day is recorded once. A day that succeeded is never redone, even if two runs overlap.
+- A run fails only if every symbol failed. If only some failed, the run still succeeds and those symbols catch up next time. A failed day stops the catch-up and is retried at the next run.
+- Each day announces the symbols updated, and the symbols that failed (which can raise a notification). Logs show duration and counts, never prices.

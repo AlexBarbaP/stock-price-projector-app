@@ -16,6 +16,6 @@ Two options control how the app fetches prices. They are kept in the API only fo
 
 An interval outside 1 to 1440, or a `job_time` that is not `HH:MM`, gives 422 and changes nothing.
 
-The interval applies at once to quote refreshes. The job time is stored but has no effect yet: the daily job does not exist until task 13, and changing the time will take effect once it does.
+The interval applies at once to quote refreshes. The job time is stored but has no effect yet: the daily price job is built (see [Symbols](symbols.md#the-daily-price-job)) but nothing runs it yet (task 13), so changing the time will take effect once the scheduler exists.
 
 See [Symbols](symbols.md) for refreshing quotes.

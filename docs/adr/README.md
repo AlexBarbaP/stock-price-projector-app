@@ -31,3 +31,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0025](0025-unhandled-errors-reported-through-notifications-interface.md) | Unhandled errors are reported through the notifications interface | accepted |
 | [0026](0026-mark-all-notifications-read-in-one-update.md) | MarkAllRead updates all unread Notifications in one statement | accepted |
 | [0027](0027-stepwise-backfill-commits-outside-the-provider-call.md) | A Backfill commits in steps and keeps the provider call outside any transaction | accepted |
+| [0028](0028-daily-price-job.md) | Daily price job: trading days, catch-up and idempotency | accepted |
