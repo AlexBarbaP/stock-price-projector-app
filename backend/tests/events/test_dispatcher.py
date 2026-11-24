@@ -361,14 +361,14 @@ async def test_handlers_in_many_subscriber_modules_stay_within_the_query_budget(
         if statement.lstrip().upper().startswith("SAVEPOINT"):
             savepoints.append(statement)
 
-    def _in_memory(schema: str) -> Subscription:
+    def _in_memory(schema: str) -> Subscription[Any]:
         async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
             # Real work through the session, so the handler's savepoint is actually sent.
             # Schema names are test constants.
             await ctx.session.execute(text(f'SELECT count(*) FROM "{schema}".inbox'))  # noqa: S608
             seen.append(schema)
 
-        return Subscription(ThingRecorded, f"{schema}.h", schema, handle)
+        return subscribe(ThingRecorded, f"{schema}.h", schema, handle)
 
     sync_engine = engine.sync_engine
     try:
@@ -446,7 +446,7 @@ async def test_backoff_runs_from_the_failure_time_not_the_pass_start(
 
     await _publish(engine, _event(1))
     dispatcher = _dispatcher(
-        engine, clock, Subscription(ThingRecorded, "sub.slow", SUBSCRIBER, slow_failure)
+        engine, clock, subscribe(ThingRecorded, "sub.slow", SUBSCRIBER, slow_failure)
     )
 
     await dispatcher.run_once()
