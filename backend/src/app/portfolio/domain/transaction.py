@@ -46,7 +46,7 @@ class Transaction:
     def __post_init__(self) -> None:
         for label, money in (("amount", self.amount), ("fees", self.fees), ("price", self.price)):
             if money is not None and money.currency != EUR:
-                raise InvalidTransactionError(f"The {label} must be in EUR.")
+                raise InvalidTransactionError(f"The {label} must be in EUR.", label)
         if self.type in (TransactionType.BUY, TransactionType.SELL):
             self._check_trade()
         else:
@@ -55,13 +55,13 @@ class Transaction:
 
     def _check_trade(self) -> None:
         if self.symbol_id is None:
-            raise InvalidTransactionError(f"A {self.type} needs a Symbol.")
+            raise InvalidTransactionError(f"A {self.type} needs a Symbol.", "symbol_id")
         if self.quantity is None or self.quantity <= 0:
-            raise InvalidTransactionError(f"A {self.type} needs a quantity above zero.")
+            raise InvalidTransactionError(f"A {self.type} needs a quantity above zero.", "quantity")
         if self.price is None or self.price.amount <= 0:
-            raise InvalidTransactionError(f"A {self.type} needs a price above zero.")
+            raise InvalidTransactionError(f"A {self.type} needs a price above zero.", "price")
         if self.fees.amount < 0:
-            raise InvalidTransactionError("The fees cannot be negative.")
+            raise InvalidTransactionError("The fees cannot be negative.", "fees")
         if self.amount.amount != round_money(self.quantity * self.price.amount):
             raise InvalidTransactionError(
                 "The amount must be quantity x price rounded to the cent."
@@ -70,15 +70,15 @@ class Transaction:
     def _check_cash(self) -> None:
         """Dividend (Symbol required) or fee (Symbol optional): an amount only."""
         if self.type is TransactionType.DIVIDEND and self.symbol_id is None:
-            raise InvalidTransactionError("A dividend needs a Symbol.")
+            raise InvalidTransactionError("A dividend needs a Symbol.", "symbol_id")
         if self.quantity is not None:
             raise InvalidTransactionError(f"A {self.type} has no quantity.")
         if self.price is not None:
             raise InvalidTransactionError(f"A {self.type} has no price.")
         if self.amount.amount <= 0:
-            raise InvalidTransactionError(f"A {self.type} needs an amount above zero.")
+            raise InvalidTransactionError(f"A {self.type} needs an amount above zero.", "amount")
         if self.fees.amount != 0:
-            raise InvalidTransactionError(f"A {self.type} has no separate fees.")
+            raise InvalidTransactionError(f"A {self.type} has no separate fees.", "fees")
 
     def _check_source(self) -> None:
         if self.external_reference is None:

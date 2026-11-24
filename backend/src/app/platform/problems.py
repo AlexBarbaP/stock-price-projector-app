@@ -62,12 +62,14 @@ class ProblemError(Exception):
         self.extensions = extensions
 
 
-def validation_problem(field: str, msg: str, kind: str) -> ProblemError:
-    """A 422 for one request-body field, shaped like the framework's validation problems."""
+def validation_problem(field: str | None, msg: str, kind: str) -> ProblemError:
+    """A 422 for one request-body field (`None`: the body as a whole), shaped like the
+    framework's validation problems."""
+    loc = ["body"] if field is None else ["body", field]
     return ProblemError(
         422,
         "Request validation failed.",
-        errors=[{"loc": ["body", field], "msg": msg, "type": kind}],
+        errors=[{"loc": loc, "msg": msg, "type": kind}],
     )
 
 

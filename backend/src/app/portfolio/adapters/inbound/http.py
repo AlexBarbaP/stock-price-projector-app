@@ -39,7 +39,11 @@ from app.portfolio.application.errors import (
 )
 from app.portfolio.application.queries.list_transactions import ListTransactions
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
-from app.portfolio.domain.errors import NegativeHoldingError, UnknownTransactionError
+from app.portfolio.domain.errors import (
+    InvalidTransactionError,
+    NegativeHoldingError,
+    UnknownTransactionError,
+)
 from app.portfolio.domain.transaction import Transaction, TransactionSource, TransactionType
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.rounding import round_quantity
@@ -135,6 +139,12 @@ class NegativeHoldingProblem(ProblemDetails):
     trade_date: str
 
 
+def _invalid_value_problem(e: Exception) -> ProblemError:
+    """A domain refusal as a `ValidationProblem` the form can attach to a field."""
+    field = e.field if isinstance(e, InvalidTransactionError) else None
+    return validation_problem(field, str(e), "invalid_transaction")
+
+
 def _command(
     body: BuyRequest | SellRequest | DividendRequest | FeeRequest,
 ) -> RecordTransactionCommand:
@@ -205,7 +215,7 @@ async def record_transaction(
             trade_date=e.trade_date.isoformat(),
         ) from e
     except InvalidValueError as e:
-        raise ProblemError(422, str(e)) from e
+        raise _invalid_value_problem(e) from e
     except ConcurrentChangeError as e:
         raise ProblemError(409, "The ledger changed meanwhile; try again.") from e
     return TransactionResponse.of(tx)
@@ -313,7 +323,7 @@ def _ledger_problem(e: Exception) -> ProblemError:
         )
     if isinstance(e, ConcurrentChangeError):
         return ProblemError(409, "The ledger changed meanwhile; try again.")
-    return ProblemError(422, str(e))
+    return _invalid_value_problem(e)
 
 
 _LEDGER_ERRORS = (

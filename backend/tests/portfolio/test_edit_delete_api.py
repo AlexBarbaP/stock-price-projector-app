@@ -101,19 +101,6 @@ async def test_an_edit_that_lowers_a_buy_below_a_later_sell_is_a_422_negative_ho
     assert await _quantities(portfolio_engine) == ["10.000000", "10.000000"]
 
 
-@pytest.mark.parametrize("change", [{"type": "sell"}, {"symbol_id": str(OTHER_SYMBOL.value)}])
-async def test_changing_type_or_symbol_is_a_422_that_says_delete_and_add(
-    client: AsyncClient, change: dict[str, Any]
-):
-    buy_id = await _create(client, BUY)
-
-    r = await client.put(f"{URL}/{buy_id}", json=BUY | change)
-
-    assert r.status_code == 422
-    assert r.headers["content-type"].startswith(PROBLEM)
-    assert "delete" in r.json()["detail"]
-
-
 async def test_an_unknown_id_is_a_404_problem_for_edit_and_delete(client: AsyncClient):
     unknown = UUID(int=12345)
 
@@ -257,3 +244,29 @@ async def _quantities(engine: AsyncEngine) -> list[str]:
             text("SELECT quantity FROM portfolio.transaction ORDER BY recorded_seq")
         )
         return [str(r.quantity) for r in rows]
+
+
+@pytest.mark.parametrize("change", [{"type": "sell"}, {"symbol_id": str(OTHER_SYMBOL.value)}])
+async def test_changing_type_or_symbol_is_a_validation_problem_on_the_body(
+    client: AsyncClient, change: dict[str, Any]
+):
+    buy_id = await _create(client, BUY)
+
+    r = await client.put(f"{URL}/{buy_id}", json=BUY | change)
+
+    assert r.status_code == 422
+    errors = r.json()["errors"]
+    assert [e["loc"] for e in errors] == [["body"]]
+    assert errors[0]["type"] == "invalid_transaction"
+    assert "delete" in errors[0]["msg"]
+
+
+async def test_an_edit_value_that_rounds_to_zero_is_a_validation_problem_on_its_field(
+    client: AsyncClient,
+):
+    buy_id = await _create(client, BUY)
+
+    r = await client.put(f"{URL}/{buy_id}", json=BUY | {"quantity": "0.0000001"})
+
+    assert r.status_code == 422
+    assert [e["loc"] for e in r.json()["errors"]] == [["body", "quantity"]]

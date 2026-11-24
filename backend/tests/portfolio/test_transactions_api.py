@@ -239,3 +239,41 @@ _COUNTS = {
 async def _count(engine: AsyncEngine, table: str) -> int:
     async with engine.connect() as conn:
         return int(await conn.scalar(_COUNTS[table]) or 0)
+
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"quantity": "0.0000001"}, "quantity"),
+        ({"price": "0.00001"}, "price"),
+    ],
+)
+async def test_a_trade_value_that_rounds_to_zero_is_a_validation_problem_on_its_field(
+    client: AsyncClient, change: dict[str, Any], field: str
+):
+    r = await client.post(URL, json=BUY | change)
+
+    assert r.status_code == 422
+    assert r.headers["content-type"].startswith(PROBLEM)
+    body = r.json()
+    assert body["status"] == 422
+    assert [e["loc"] for e in body["errors"]] == [["body", field]]
+    assert body["errors"][0]["type"] == "invalid_transaction"
+    assert body["errors"][0]["msg"]
+
+
+async def test_an_amount_that_rounds_to_zero_is_a_validation_problem_on_amount(
+    client: AsyncClient,
+):
+    r = await client.post(
+        URL,
+        json={
+            "type": "dividend",
+            "trade_date": "2026-11-20",
+            "symbol_id": SYMBOL_ID,
+            "amount": "0.001",
+        },
+    )
+
+    assert r.status_code == 422
+    assert [e["loc"] for e in r.json()["errors"]] == [["body", "amount"]]
