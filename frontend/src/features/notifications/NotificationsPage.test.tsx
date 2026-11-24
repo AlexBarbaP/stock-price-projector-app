@@ -193,6 +193,23 @@ describe("Notifications screen", () => {
     expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
   });
 
+  it("enables mark all as read when only an unloaded page holds unread items", async () => {
+    const read_at = "2026-11-24T11:30:00Z";
+    stubApi({
+      pageSize: 2,
+      items: [item({ id: "1", read_at }), item({ id: "2", read_at }), item({ id: "3" })],
+    });
+    renderPage();
+    await screen.findByText("Title 1");
+    const button = screen.getByRole("button", { name: "Mark all as read" });
+    await waitFor(() => expect(button).toBeEnabled());
+
+    fireEvent.click(button);
+
+    expect(await screen.findByRole("tab", { name: "Unread (0)" })).toBeVisible();
+    expect(button).toBeDisabled();
+  });
+
   it("shows 'No notifications' when there are none", async () => {
     stubApi({ items: [] });
     renderPage();

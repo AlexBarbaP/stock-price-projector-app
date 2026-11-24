@@ -143,7 +143,6 @@ export function NotificationsPage() {
   const markAll = useMutation({ ...markAllNotificationsReadMutation(), onSuccess: refresh });
 
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const anyUnread = items.some((n) => n.read_at === null);
 
   return (
     <>
@@ -153,7 +152,7 @@ export function NotificationsPage() {
         actions={
           <Button
             variant="outline"
-            disabled={markAll.isPending || !anyUnread}
+            disabled={markAll.isPending || !unreadCount.data?.count}
             onClick={() => markAll.mutate({})}
           >
             Mark all as read
