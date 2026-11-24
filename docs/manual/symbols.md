@@ -67,7 +67,9 @@ Both show the symbol's **latest price** (see "Latest price and quotes" below).
 
 ## Removing a symbol
 
-`DELETE /api/v1/symbols/{id}` removes it (204). An unknown ID gives 404. Removing a symbol also deletes its stored prices and its stored quote. Holdings arrive in later tickets.
+`DELETE /api/v1/symbols/{id}` removes it (204). An unknown ID gives 404. Removing a symbol also deletes its stored prices and its stored quote.
+
+A symbol that has transactions cannot be removed: the app refuses with 409 "This symbol has transactions and can't be removed". Delete its transactions first, then remove the symbol.
 
 ## Price history and backfill
 
