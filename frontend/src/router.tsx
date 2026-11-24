@@ -16,6 +16,7 @@ import type { PlaceholderPath } from "@/features/shell/paths";
 import { AppShell } from "@/features/shell/AppShell";
 import { PlaceholderPage } from "@/features/shell/PlaceholderPage";
 import { NotificationsPage } from "@/features/notifications/NotificationsPage";
+import { SymbolPage } from "@/features/marketdata/SymbolPage";
 import { SymbolsPage } from "@/features/marketdata/SymbolsPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { WalletPage } from "@/features/wallet/WalletPage";
@@ -74,11 +75,10 @@ const symbolsRoute = createRoute({
   component: SymbolsPage,
 });
 
-// The Symbol screen (ticket 11) replaces this placeholder.
 const symbolRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: "/symbols/$symbolId",
-  component: () => <PlaceholderPage title="Symbol" />,
+  component: SymbolPage,
 });
 
 const settingsRoute = createRoute({
