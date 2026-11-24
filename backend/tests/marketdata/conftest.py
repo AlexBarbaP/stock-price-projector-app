@@ -27,7 +27,8 @@ async def marketdata_engine(
     async with eng.begin() as conn:
         await conn.execute(
             text(
-                "TRUNCATE marketdata.symbol, marketdata.price_daily, marketdata.outbox,"
+                "TRUNCATE marketdata.symbol, marketdata.price_daily, marketdata.quote,"
+                " marketdata.market_data_settings, marketdata.outbox,"
                 " marketdata.outbox_delivery"
             )
         )

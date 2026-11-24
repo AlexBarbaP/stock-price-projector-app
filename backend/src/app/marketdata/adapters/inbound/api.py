@@ -5,9 +5,12 @@ from collections.abc import Mapping, Sequence
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.marketdata.adapters.outbound.prices import SqlPriceStore
+from app.marketdata.adapters.outbound.quotes import SqlPriceReader
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
-from app.marketdata.application.api import PricePoint, PriceSeries, SymbolSummary
+from app.marketdata.application.api import LatestPrice, PricePoint, PriceSeries, SymbolSummary
+from app.marketdata.application.queries.latest_prices import GetLatestPrices
 from app.marketdata.domain.symbol import EUR
+from app.shared_kernel.clock import Clock
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.isin import ISIN
@@ -17,8 +20,9 @@ from app.shared_kernel.symbol_id import SymbolId
 class SqlMarketdataApi:
     """`MarketdataApi`: each call runs in a fresh transaction of its own."""
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession], clock: Clock) -> None:
         self._session_factory = session_factory
+        self._clock = clock
 
     async def symbol_summaries(
         self, symbol_ids: Sequence[SymbolId]
@@ -59,3 +63,7 @@ class SqlMarketdataApi:
             )
             for symbol_id in symbol_ids
         }
+
+    async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:
+        async with self._session_factory() as session, session.begin():
+            return await GetLatestPrices(SqlPriceReader(session), self._clock)(symbol_ids)

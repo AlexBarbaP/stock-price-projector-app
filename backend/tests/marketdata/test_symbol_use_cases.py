@@ -35,6 +35,7 @@ from tests.marketdata.fakes import (
     USD_FAKE_ISIN,
     FakeMarketDataProvider,
     InMemoryPrices,
+    InMemoryQuotes,
     InMemorySymbols,
     RecordingPublisher,
     listing,
@@ -152,9 +153,9 @@ async def test_removing_a_symbol_deletes_it_and_publishes_symbol_removed():
     prices = InMemoryPrices()
     await prices.upsert(symbol.symbol_id, [PriceBar(date(2026, 11, 20), Decimal("10.0000"))])
 
-    await RemoveSymbol(symbols, prices, publisher, FixedClock(AT), SequentialIdGenerator())(
-        symbol.symbol_id
-    )
+    await RemoveSymbol(
+        symbols, prices, InMemoryQuotes(), publisher, FixedClock(AT), SequentialIdGenerator()
+    )(symbol.symbol_id)
 
     assert symbols.stored == {}
     assert prices.rows == {}
@@ -168,7 +169,12 @@ async def test_removing_an_unknown_symbol_is_refused_and_publishes_nothing():
 
     with pytest.raises(SymbolNotFoundError):
         await RemoveSymbol(
-            symbols, InMemoryPrices(), publisher, FixedClock(AT), SequentialIdGenerator()
+            symbols,
+            InMemoryPrices(),
+            InMemoryQuotes(),
+            publisher,
+            FixedClock(AT),
+            SequentialIdGenerator(),
         )(SymbolId(UUID(int=9)))
 
     assert publisher.events == []

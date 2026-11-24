@@ -156,6 +156,40 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "LatestPriceView": {
+        "description": "The newer of the stored quote and the last adjusted close, with its age.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "data_age_seconds": {
+            "title": "Data Age Seconds",
+            "type": "integer"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "quote",
+              "close"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price",
+          "as_of",
+          "source",
+          "data_age_seconds"
+        ],
+        "title": "LatestPriceView",
+        "type": "object"
+      },
       "LinkScreen": {
         "description": "Screens a notification can point to; the frontend maps each to a route.",
         "enum": [
@@ -261,6 +295,27 @@
           "marked"
         ],
         "title": "MarkedResponse",
+        "type": "object"
+      },
+      "MarketDataSettingsBody": {
+        "properties": {
+          "job_time": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Job Time",
+            "type": "string"
+          },
+          "min_quote_interval_minutes": {
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Min Quote Interval Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_quote_interval_minutes",
+          "job_time"
+        ],
+        "title": "MarketDataSettingsBody",
         "type": "object"
       },
       "NotificationKind": {
@@ -422,6 +477,37 @@
         "title": "ProblemDetails",
         "type": "object"
       },
+      "QuoteRefreshView": {
+        "description": "The outcome of a quote refresh: the latest price and whether it is a stored fallback.",
+        "properties": {
+          "latest_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestPriceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "latest_price",
+          "stale"
+        ],
+        "title": "QuoteRefreshView",
+        "type": "object"
+      },
       "RegisterAccountRequest": {
         "properties": {
           "identifier": {
@@ -520,6 +606,16 @@
           "isin": {
             "title": "Isin",
             "type": "string"
+          },
+          "latest_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestPriceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "title": "Name",
@@ -1093,6 +1189,86 @@
         ]
       }
     },
+    "/api/v1/settings/market-data": {
+      "get": {
+        "operationId": "getMarketDataSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketDataSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Get Market Data Settings",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "updateMarketDataSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketDataSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketDataSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid interval or job time"
+          }
+        },
+        "summary": "Update Market Data Settings",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/v1/symbols": {
       "get": {
         "description": "The added Symbols in the order they were added.",
@@ -1240,6 +1416,42 @@
           }
         },
         "summary": "Add Symbol",
+        "tags": [
+          "symbols"
+        ]
+      }
+    },
+    "/api/v1/symbols/quotes/refresh": {
+      "post": {
+        "description": "Refresh every added Symbol's quote that is older than the minimum interval.\n\nA provider failure is not an error: the Symbol's stored price comes back with `stale: true`.",
+        "operationId": "refreshAllQuotes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuoteRefreshView"
+                  },
+                  "title": "Response Refreshallquotes",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Refresh All Quotes",
         "tags": [
           "symbols"
         ]
@@ -1523,6 +1735,70 @@
           }
         },
         "summary": "Get Symbol Prices",
+        "tags": [
+          "symbols"
+        ]
+      }
+    },
+    "/api/v1/symbols/{symbol_id}/quote/refresh": {
+      "post": {
+        "description": "Refresh the quote unless the stored one is younger than the minimum interval.\n\nA provider failure is not an error: the stored price comes back with `stale: true`.",
+        "operationId": "refreshQuote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Symbol Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteRefreshView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such Symbol"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Quote",
         "tags": [
           "symbols"
         ]

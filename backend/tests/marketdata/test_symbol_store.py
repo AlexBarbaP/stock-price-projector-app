@@ -136,7 +136,7 @@ async def test_added_symbol_ids_and_summaries_are_one_query_each(
         repo = SqlSymbolRepository(session)
         await repo.add(_symbol(1))
         await repo.add(_symbol(2, OTHER_FAKE_ISIN, "OTHER.DE"))
-    api = SqlMarketdataApi(factory)
+    api = SqlMarketdataApi(factory, FixedClock(AT))
     one, unknown = SymbolId(UUID(int=1)), SymbolId(UUID(int=99))
 
     with _counting_statements(marketdata_engine) as ids_statements:
@@ -155,7 +155,7 @@ async def test_added_symbol_ids_and_summaries_are_one_query_each(
 
 
 async def test_summaries_of_no_ids_is_empty(factory: async_sessionmaker[AsyncSession]):
-    assert dict(await SqlMarketdataApi(factory).symbol_summaries([])) == {}
+    assert dict(await SqlMarketdataApi(factory, FixedClock(AT)).symbol_summaries([])) == {}
 
 
 async def test_a_backfill_on_postgres_stores_prices_and_publishes_prices_updated_with_the_write(

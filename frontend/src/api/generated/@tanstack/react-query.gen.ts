@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addSymbol, changePassword, getRegistrationStatus, getSession, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, listNotifications, listSymbols, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, registerAccount, removeSymbol, searchSymbols } from '../sdk.gen';
-import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse } from '../types.gen';
+import { addSymbol, changePassword, getMarketDataSettings, getRegistrationStatus, getSession, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, listNotifications, listSymbols, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, updateMarketDataSettings } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse } from '../types.gen';
 
 /**
  * Log In
@@ -286,6 +286,41 @@ export const markNotificationReadMutation = (options?: Partial<Options<MarkNotif
     return mutationOptions;
 };
 
+export const getMarketDataSettingsQueryKey = (options?: Options<GetMarketDataSettingsData>) => createQueryKey('getMarketDataSettings', options);
+
+/**
+ * Get Market Data Settings
+ */
+export const getMarketDataSettingsOptions = (options?: Options<GetMarketDataSettingsData>) => queryOptions<GetMarketDataSettingsResponse, GetMarketDataSettingsError, GetMarketDataSettingsResponse, ReturnType<typeof getMarketDataSettingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getMarketDataSettings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getMarketDataSettingsQueryKey(options)
+});
+
+/**
+ * Update Market Data Settings
+ */
+export const updateMarketDataSettingsMutation = (options?: Partial<Options<UpdateMarketDataSettingsData>>): UseMutationOptions<UpdateMarketDataSettingsResponse, UpdateMarketDataSettingsError, Options<UpdateMarketDataSettingsData>> => {
+    const mutationOptions: UseMutationOptions<UpdateMarketDataSettingsResponse, UpdateMarketDataSettingsError, Options<UpdateMarketDataSettingsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateMarketDataSettings({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const listSymbolsQueryKey = (options?: Options<ListSymbolsData>) => createQueryKey('listSymbols', options);
 
 /**
@@ -347,6 +382,27 @@ export const addSymbolMutation = (options?: Partial<Options<AddSymbolData>>): Us
     const mutationOptions: UseMutationOptions<AddSymbolResponse, AddSymbolError, Options<AddSymbolData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await addSymbol({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Refresh All Quotes
+ *
+ * Refresh every added Symbol's quote that is older than the minimum interval.
+ *
+ * A provider failure is not an error: the Symbol's stored price comes back with `stale: true`.
+ */
+export const refreshAllQuotesMutation = (options?: Partial<Options<RefreshAllQuotesData>>): UseMutationOptions<RefreshAllQuotesResponse, RefreshAllQuotesError, Options<RefreshAllQuotesData>> => {
+    const mutationOptions: UseMutationOptions<RefreshAllQuotesResponse, RefreshAllQuotesError, Options<RefreshAllQuotesData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await refreshAllQuotes({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -433,6 +489,27 @@ export const getSymbolPricesOptions = (options: Options<GetSymbolPricesData>) =>
     },
     queryKey: getSymbolPricesQueryKey(options)
 });
+
+/**
+ * Refresh Quote
+ *
+ * Refresh the quote unless the stored one is younger than the minimum interval.
+ *
+ * A provider failure is not an error: the stored price comes back with `stale: true`.
+ */
+export const refreshQuoteMutation = (options?: Partial<Options<RefreshQuoteData>>): UseMutationOptions<RefreshQuoteResponse, RefreshQuoteError, Options<RefreshQuoteData>> => {
+    const mutationOptions: UseMutationOptions<RefreshQuoteResponse, RefreshQuoteError, Options<RefreshQuoteData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await refreshQuote({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const getSystemStatusQueryKey = (options?: Options<GetSystemStatusData>) => createQueryKey('getSystemStatus', options);
 

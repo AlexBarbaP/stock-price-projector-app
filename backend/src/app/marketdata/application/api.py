@@ -5,16 +5,18 @@ Other modules may import only this file.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import ClassVar, Protocol
 from uuid import UUID
 
+from app.marketdata.domain.latest_price import PriceSource
 from app.marketdata.domain.symbol import BackfillState
 from app.ports.events import DomainEvent
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.isin import ISIN
+from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
 
 
@@ -27,6 +29,17 @@ class SymbolSummary:
     name: str
     currency: Currency
     backfill_state: BackfillState
+
+
+@dataclass(frozen=True, slots=True)
+class LatestPrice:
+    symbol_id: SymbolId
+    price: Money
+    as_of: datetime
+    source: PriceSource
+    """`quote` or `close`: whichever is newer."""
+    data_age: timedelta
+    """The Clock's now minus `as_of`, never negative."""
 
 
 class SymbolAdded(DomainEvent):
@@ -100,4 +113,8 @@ class MarketdataApi(Protocol):
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, PriceSeries]:
         """One query for every Symbol; a Symbol with no rows maps to an empty series."""
+        ...
+
+    async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:
+        """One query for the batch; a Symbol with no price is absent."""
         ...

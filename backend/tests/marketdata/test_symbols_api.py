@@ -38,6 +38,7 @@ async def test_adding_an_eur_listing_answers_201_with_the_symbol(symbols_client:
         "first_trading_date": None,
         "backfill_state": "pending",
         "backfill_finished_at": None,
+        "latest_price": None,
     }
 
 

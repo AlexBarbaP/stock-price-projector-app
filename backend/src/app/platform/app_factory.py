@@ -12,6 +12,7 @@ from app.identity.adapters.inbound.http import session_router as identity_sessio
 from app.identity.adapters.inbound.lifespan import purge_expired_sessions
 from app.identity.adapters.outbound.password_hasher import Argon2idPasswordHasher
 from app.marketdata.adapters.inbound.http import router as marketdata_router
+from app.marketdata.adapters.inbound.settings_http import router as marketdata_settings_router
 from app.notifications.adapters.inbound.api import SqlNotificationsApi
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
 from app.notifications.adapters.inbound.http import router as notifications_router
@@ -126,7 +127,11 @@ def create_app(
     app.include_router(_public_v1())
     app.include_router(
         api_v1_router(
-            system_router, identity_session_router, notifications_router, marketdata_router
+            system_router,
+            identity_session_router,
+            notifications_router,
+            marketdata_router,
+            marketdata_settings_router,
         )
     )
     app.add_middleware(CorrelationIdMiddleware)

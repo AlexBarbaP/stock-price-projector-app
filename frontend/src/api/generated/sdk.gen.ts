@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses } from './types.gen';
+import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -102,6 +102,23 @@ export const getUnreadNotificationCount = <ThrowOnError extends boolean = false>
 export const markNotificationRead = <ThrowOnError extends boolean = false>(options: Options<MarkNotificationReadData, ThrowOnError>): RequestResult<MarkNotificationReadResponses, MarkNotificationReadErrors, ThrowOnError> => (options.client ?? client).post<MarkNotificationReadResponses, MarkNotificationReadErrors, ThrowOnError>({ url: '/api/v1/notifications/{notification_id}/read', ...options });
 
 /**
+ * Get Market Data Settings
+ */
+export const getMarketDataSettings = <ThrowOnError extends boolean = false>(options?: Options<GetMarketDataSettingsData, ThrowOnError>): RequestResult<GetMarketDataSettingsResponses, GetMarketDataSettingsErrors, ThrowOnError> => (options?.client ?? client).get<GetMarketDataSettingsResponses, GetMarketDataSettingsErrors, ThrowOnError>({ url: '/api/v1/settings/market-data', ...options });
+
+/**
+ * Update Market Data Settings
+ */
+export const updateMarketDataSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateMarketDataSettingsData, ThrowOnError>): RequestResult<UpdateMarketDataSettingsResponses, UpdateMarketDataSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateMarketDataSettingsResponses, UpdateMarketDataSettingsErrors, ThrowOnError>({
+    url: '/api/v1/settings/market-data',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List Symbols
  *
  * The added Symbols in the order they were added.
@@ -121,6 +138,15 @@ export const addSymbol = <ThrowOnError extends boolean = false>(options: Options
         ...options.headers
     }
 });
+
+/**
+ * Refresh All Quotes
+ *
+ * Refresh every added Symbol's quote that is older than the minimum interval.
+ *
+ * A provider failure is not an error: the Symbol's stored price comes back with `stale: true`.
+ */
+export const refreshAllQuotes = <ThrowOnError extends boolean = false>(options?: Options<RefreshAllQuotesData, ThrowOnError>): RequestResult<RefreshAllQuotesResponses, RefreshAllQuotesErrors, ThrowOnError> => (options?.client ?? client).post<RefreshAllQuotesResponses, RefreshAllQuotesErrors, ThrowOnError>({ url: '/api/v1/symbols/quotes/refresh', ...options });
 
 /**
  * Search Symbols
@@ -147,6 +173,15 @@ export const getSymbol = <ThrowOnError extends boolean = false>(options: Options
  * The range is clamped to the Symbol's first trading date and today.
  */
 export const getSymbolPrices = <ThrowOnError extends boolean = false>(options: Options<GetSymbolPricesData, ThrowOnError>): RequestResult<GetSymbolPricesResponses, GetSymbolPricesErrors, ThrowOnError> => (options.client ?? client).get<GetSymbolPricesResponses, GetSymbolPricesErrors, ThrowOnError>({ url: '/api/v1/symbols/{symbol_id}/prices', ...options });
+
+/**
+ * Refresh Quote
+ *
+ * Refresh the quote unless the stored one is younger than the minimum interval.
+ *
+ * A provider failure is not an error: the stored price comes back with `stale: true`.
+ */
+export const refreshQuote = <ThrowOnError extends boolean = false>(options: Options<RefreshQuoteData, ThrowOnError>): RequestResult<RefreshQuoteResponses, RefreshQuoteErrors, ThrowOnError> => (options.client ?? client).post<RefreshQuoteResponses, RefreshQuoteErrors, ThrowOnError>({ url: '/api/v1/symbols/{symbol_id}/quote/refresh', ...options });
 
 /**
  * Get System Status

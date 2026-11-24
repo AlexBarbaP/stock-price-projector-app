@@ -11,9 +11,12 @@ from decimal import Decimal
 
 from app.marketdata.application.errors import ProviderError
 from app.marketdata.application.ports.outbound.backfill_units import BackfillScope
+from app.marketdata.application.ports.outbound.price_reader import PriceReading
+from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.listing import Listing
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
+from app.marketdata.domain.settings import DEFAULT_SETTINGS, MarketDataSettings
 from app.marketdata.domain.symbol import Symbol
 from app.ports.events import DomainEvent
 from app.shared_kernel.currency import Currency
@@ -47,6 +50,8 @@ class FakeMarketDataProvider:
         history: Sequence[PriceBar] = (),
         history_error: Exception | None = None,
         during_history: Callable[[], Awaitable[None]] | None = None,
+        quotes: Mapping[str, Quote] | None = None,
+        quote_error: ProviderError | None = None,
     ) -> None:
         self._listings = {(item.isin, item.exchange, item.ticker): item for item in listings}
         self.resolved: list[tuple[ISIN, str, str]] = []
@@ -55,6 +60,9 @@ class FakeMarketDataProvider:
         self._history_error = history_error
         self._during_history = during_history
         self.history_requests: list[tuple[str, date]] = []
+        self.quotes = dict(quotes or {})
+        self.quote_error = quote_error
+        self.quote_requests: list[str] = []
 
     async def search(self, query: str) -> list[Listing]:
         """Case-insensitive substring match on name, ticker or ISIN, like a real search box."""
@@ -85,7 +93,13 @@ class FakeMarketDataProvider:
         return [bar for bar in self._history if bar.day >= from_day]
 
     async def quote(self, ticker: str) -> Quote:
-        raise NotImplementedError
+        self.quote_requests.append(ticker)
+        if self.quote_error is not None:
+            raise self.quote_error
+        try:
+            return self.quotes[ticker]
+        except KeyError:
+            raise ProviderError("no quote") from None
 
 
 class InMemorySymbols:
@@ -157,3 +171,94 @@ class InMemoryUnits:
     @asynccontextmanager
     async def begin(self) -> AsyncGenerator[BackfillScope]:
         yield self._scope
+
+
+class InMemoryQuotes:
+    """Fake `QuoteStore`: one quote per Symbol; counts its calls."""
+
+    def __init__(self) -> None:
+        self.rows: dict[SymbolId, Quote] = {}
+        self.reads = 0
+        self.writes = 0
+
+    async def get_many(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, Quote]:
+        self.reads += 1
+        return {i: self.rows[i] for i in symbol_ids if i in self.rows}
+
+    async def save_many(self, quotes: Mapping[SymbolId, Quote]) -> None:
+        self.writes += 1
+        self.rows.update(quotes)
+
+    async def delete(self, symbol_id: SymbolId) -> None:
+        self.rows.pop(symbol_id, None)
+
+
+class InMemoryPriceReader:
+    """Fake `PriceReader` over the fake quote and price stores; counts its calls."""
+
+    def __init__(self, quotes: InMemoryQuotes, prices: InMemoryPrices) -> None:
+        self._quotes = quotes
+        self._prices = prices
+        self.reads = 0
+
+    async def readings(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, PriceReading]:
+        self.reads += 1
+        found: dict[SymbolId, PriceReading] = {}
+        for symbol_id in symbol_ids:
+            days = [day for (sid, day) in self._prices.rows if sid == symbol_id]
+            close = None
+            if days:
+                last = max(days)
+                close = PriceBar(last, self._prices.rows[(symbol_id, last)])
+            quote = self._quotes.rows.get(symbol_id)
+            if quote is not None or close is not None:
+                found[symbol_id] = PriceReading(quote, close)
+        return found
+
+
+class InMemorySymbolReader:
+    """Fake `SymbolReader` over `InMemorySymbols`; counts the batch reads."""
+
+    def __init__(self, symbols: InMemorySymbols) -> None:
+        self._symbols = symbols
+        self.view_reads = 0
+
+    @staticmethod
+    def _view(symbol: Symbol) -> SymbolView:
+        return SymbolView(
+            id=symbol.symbol_id.value,
+            isin=symbol.isin.value,
+            exchange=symbol.exchange,
+            ticker=symbol.ticker,
+            name=symbol.name,
+            currency=symbol.currency.code,
+            first_trading_date=symbol.first_trading_date,
+            backfill_state=symbol.backfill_state,
+            backfill_finished_at=symbol.backfill_finished_at,
+        )
+
+    async def get(self, symbol_id: SymbolId) -> SymbolView | None:
+        found = self._symbols.stored.get(symbol_id)
+        return None if found is None else self._view(found)
+
+    async def views(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, SymbolView]:
+        self.view_reads += 1
+        return {
+            i: self._view(self._symbols.stored[i]) for i in symbol_ids if i in self._symbols.stored
+        }
+
+    async def all_ids(self) -> Sequence[SymbolId]:
+        return sorted(self._symbols.stored, key=lambda i: i.value)
+
+
+class InMemorySettings:
+    """Fake `MarketDataSettingsRepository` and `MarketDataSettingsReader`."""
+
+    def __init__(self, settings: MarketDataSettings = DEFAULT_SETTINGS) -> None:
+        self.current = settings
+
+    async def get(self) -> MarketDataSettings:
+        return self.current
+
+    async def save(self, settings: MarketDataSettings) -> None:
+        self.current = settings

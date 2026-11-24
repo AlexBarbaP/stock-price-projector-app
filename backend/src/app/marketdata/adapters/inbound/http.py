@@ -1,4 +1,4 @@
-"""HTTP adapter of the marketdata module: add, list, get and remove Symbols."""
+"""HTTP adapter of the marketdata module: Symbols, their prices and quotes."""
 
 from datetime import date
 from typing import Annotated
@@ -8,9 +8,16 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.marketdata.adapters.outbound.prices import SqlPriceStore
+from app.marketdata.adapters.outbound.quotes import SqlPriceReader, SqlQuoteStore
+from app.marketdata.adapters.outbound.settings import SqlMarketDataSettingsRepository
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.commands.add_symbol import AddSymbol
+from app.marketdata.application.commands.refresh_quote import (
+    QuoteRefresh,
+    RefreshAllQuotes,
+    RefreshQuote,
+)
 from app.marketdata.application.commands.remove_symbol import RemoveSymbol
 from app.marketdata.application.errors import (
     InvalidCursorError,
@@ -23,9 +30,16 @@ from app.marketdata.application.errors import (
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.marketdata.application.queries.get_price_series import GetPriceSeries
 from app.marketdata.application.queries.get_symbol import GetSymbol
+from app.marketdata.application.queries.latest_prices import GetLatestPrices
 from app.marketdata.application.queries.list_symbols import ListSymbols
 from app.marketdata.application.queries.search_symbols import SearchSymbols
-from app.marketdata.application.queries.views import ListingView, PriceSeriesView, SymbolView
+from app.marketdata.application.queries.views import (
+    ListingView,
+    PriceSeriesView,
+    QuoteRefreshView,
+    SymbolView,
+    latest_price_view,
+)
 from app.marketdata.domain.errors import NonEurListingError
 from app.platform.database import DbSession
 from app.platform.events.outbox import OutboxEventPublisher
@@ -69,22 +83,67 @@ def _add(
     )
 
 
+def _latest(request: Request, session: DbSession) -> GetLatestPrices:
+    return GetLatestPrices(SqlPriceReader(session), request.app.state.clock)
+
+
 def _remove(request: Request, session: DbSession) -> RemoveSymbol:
     return RemoveSymbol(
         SqlSymbolRepository(session),
         SqlPriceStore(session),
+        SqlQuoteStore(session),
         OutboxEventPublisher(session, "marketdata", request.app.state.dispatcher.wake),
         request.app.state.clock,
         request.app.state.ids,
     )
 
 
-def _list(session: DbSession) -> ListSymbols:
-    return ListSymbols(SqlSymbolReader(session))
+def _list(session: DbSession, latest: Annotated[GetLatestPrices, Depends(_latest)]) -> ListSymbols:
+    return ListSymbols(SqlSymbolReader(session), latest)
 
 
-def _get(session: DbSession) -> GetSymbol:
-    return GetSymbol(SqlSymbolReader(session))
+def _get(session: DbSession, latest: Annotated[GetLatestPrices, Depends(_latest)]) -> GetSymbol:
+    return GetSymbol(SqlSymbolReader(session), latest)
+
+
+def _refresh_quote(
+    request: Request,
+    session: DbSession,
+    provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
+    latest: Annotated[GetLatestPrices, Depends(_latest)],
+) -> RefreshQuote:
+    return RefreshQuote(
+        provider,
+        SqlSymbolReader(session),
+        SqlQuoteStore(session),
+        SqlMarketDataSettingsRepository(session),
+        latest,
+        request.app.state.clock,
+    )
+
+
+def _refresh_all_quotes(
+    request: Request,
+    session: DbSession,
+    provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
+    latest: Annotated[GetLatestPrices, Depends(_latest)],
+) -> RefreshAllQuotes:
+    return RefreshAllQuotes(
+        provider,
+        SqlSymbolReader(session),
+        SqlQuoteStore(session),
+        SqlMarketDataSettingsRepository(session),
+        latest,
+        request.app.state.clock,
+    )
+
+
+def _refresh_view(refresh: QuoteRefresh) -> QuoteRefreshView:
+    return QuoteRefreshView(
+        symbol_id=refresh.symbol_id.value,
+        latest_price=latest_price_view(refresh.latest),
+        stale=refresh.stale,
+    )
 
 
 def _search(
@@ -179,6 +238,34 @@ async def search_symbols(
         return await query(q)
     except ProviderError as e:  # includes ProviderUnavailableError; no stored fallback
         raise ProblemError(503, "Symbol search is unavailable right now.") from e
+
+
+@router.post("/quotes/refresh")
+async def refresh_all_quotes(
+    command: Annotated[RefreshAllQuotes, Depends(_refresh_all_quotes)],
+) -> list[QuoteRefreshView]:
+    """Refresh every added Symbol's quote that is older than the minimum interval.
+
+    A provider failure is not an error: the Symbol's stored price comes back with `stale: true`.
+    """
+    return [_refresh_view(refresh) for refresh in await command()]
+
+
+@router.post(
+    "/{symbol_id}/quote/refresh",
+    responses={404: {"model": ProblemDetails, "description": "No such Symbol"}},
+)
+async def refresh_quote(
+    symbol_id: UUID, command: Annotated[RefreshQuote, Depends(_refresh_quote)]
+) -> QuoteRefreshView:
+    """Refresh the quote unless the stored one is younger than the minimum interval.
+
+    A provider failure is not an error: the stored price comes back with `stale: true`.
+    """
+    try:
+        return _refresh_view(await command(SymbolId(symbol_id)))
+    except SymbolNotFoundError as e:
+        raise _not_found() from e
 
 
 @router.get(

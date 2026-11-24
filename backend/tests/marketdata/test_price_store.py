@@ -1,7 +1,7 @@
 """The price store and the published series on real Postgres, plus the upsert property."""
 
 from collections.abc import AsyncIterator
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.marketdata.adapters.inbound.api import SqlMarketdataApi
 from app.marketdata.adapters.outbound.prices import SqlPriceStore
 from app.marketdata.domain.price import PriceBar
+from app.platform.clock import FixedClock
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.symbol_id import SymbolId
 from tests.marketdata.test_symbol_store import _counting_statements  # pyright: ignore[reportPrivateUsage]
@@ -21,6 +22,7 @@ from tests.support.n_plus_one import query_budget
 
 ONE, TWO = SymbolId(UUID(int=1)), SymbolId(UUID(int=2))
 DAY = date(2026, 11, 2)
+DAY_NOON = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
 EVER = DateRange(date(1970, 1, 1), date(2100, 1, 1))
 
 
@@ -112,7 +114,7 @@ async def test_the_series_of_one_symbol_is_one_query_and_the_batch_is_one_query_
         PriceBar(DAY + timedelta(1), Decimal("2.5000")),
     )
     await _store(factory, TWO, PriceBar(DAY, Decimal("9.0000")))
-    api = SqlMarketdataApi(factory)
+    api = SqlMarketdataApi(factory, FixedClock(DAY_NOON))
     unknown = SymbolId(UUID(int=99))
 
     with _counting_statements(marketdata_engine) as single_statements:

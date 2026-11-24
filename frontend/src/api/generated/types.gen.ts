@@ -100,6 +100,30 @@ export type HttpValidationError = {
 };
 
 /**
+ * LatestPriceView
+ *
+ * The newer of the stored quote and the last adjusted close, with its age.
+ */
+export type LatestPriceView = {
+    /**
+     * As Of
+     */
+    as_of: string;
+    /**
+     * Data Age Seconds
+     */
+    data_age_seconds: number;
+    /**
+     * Price
+     */
+    price: string;
+    /**
+     * Source
+     */
+    source: 'quote' | 'close';
+};
+
+/**
  * LinkScreen
  *
  * Screens a notification can point to; the frontend maps each to a route.
@@ -168,6 +192,20 @@ export type MarkedResponse = {
      * Marked
      */
     marked: number;
+};
+
+/**
+ * MarketDataSettingsBody
+ */
+export type MarketDataSettingsBody = {
+    /**
+     * Job Time
+     */
+    job_time: string;
+    /**
+     * Min Quote Interval Minutes
+     */
+    min_quote_interval_minutes: number;
 };
 
 /**
@@ -266,6 +304,23 @@ export type ProblemDetails = {
 };
 
 /**
+ * QuoteRefreshView
+ *
+ * The outcome of a quote refresh: the latest price and whether it is a stored fallback.
+ */
+export type QuoteRefreshView = {
+    latest_price: LatestPriceView | null;
+    /**
+     * Stale
+     */
+    stale: boolean;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+};
+
+/**
  * RegisterAccountRequest
  */
 export type RegisterAccountRequest = {
@@ -333,6 +388,7 @@ export type SymbolView = {
      * Isin
      */
     isin: string;
+    latest_price?: LatestPriceView | null;
     /**
      * Name
      */
@@ -712,6 +768,60 @@ export type MarkNotificationReadResponses = {
 
 export type MarkNotificationReadResponse = MarkNotificationReadResponses[keyof MarkNotificationReadResponses];
 
+export type GetMarketDataSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/market-data';
+};
+
+export type GetMarketDataSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetMarketDataSettingsError = GetMarketDataSettingsErrors[keyof GetMarketDataSettingsErrors];
+
+export type GetMarketDataSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarketDataSettingsBody;
+};
+
+export type GetMarketDataSettingsResponse = GetMarketDataSettingsResponses[keyof GetMarketDataSettingsResponses];
+
+export type UpdateMarketDataSettingsData = {
+    body: MarketDataSettingsBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/market-data';
+};
+
+export type UpdateMarketDataSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid interval or job time
+     */
+    422: ValidationProblem;
+};
+
+export type UpdateMarketDataSettingsError = UpdateMarketDataSettingsErrors[keyof UpdateMarketDataSettingsErrors];
+
+export type UpdateMarketDataSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarketDataSettingsBody;
+};
+
+export type UpdateMarketDataSettingsResponse = UpdateMarketDataSettingsResponses[keyof UpdateMarketDataSettingsResponses];
+
 export type ListSymbolsData = {
     body?: never;
     path?: never;
@@ -790,6 +900,33 @@ export type AddSymbolResponses = {
 };
 
 export type AddSymbolResponse = AddSymbolResponses[keyof AddSymbolResponses];
+
+export type RefreshAllQuotesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/symbols/quotes/refresh';
+};
+
+export type RefreshAllQuotesErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type RefreshAllQuotesError = RefreshAllQuotesErrors[keyof RefreshAllQuotesErrors];
+
+export type RefreshAllQuotesResponses = {
+    /**
+     * Response Refreshallquotes
+     *
+     * Successful Response
+     */
+    200: Array<QuoteRefreshView>;
+};
+
+export type RefreshAllQuotesResponse = RefreshAllQuotesResponses[keyof RefreshAllQuotesResponses];
 
 export type SearchSymbolsData = {
     body?: never;
@@ -953,6 +1090,44 @@ export type GetSymbolPricesResponses = {
 };
 
 export type GetSymbolPricesResponse = GetSymbolPricesResponses[keyof GetSymbolPricesResponses];
+
+export type RefreshQuoteData = {
+    body?: never;
+    path: {
+        /**
+         * Symbol Id
+         */
+        symbol_id: string;
+    };
+    query?: never;
+    url: '/api/v1/symbols/{symbol_id}/quote/refresh';
+};
+
+export type RefreshQuoteErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such Symbol
+     */
+    404: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RefreshQuoteError = RefreshQuoteErrors[keyof RefreshQuoteErrors];
+
+export type RefreshQuoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: QuoteRefreshView;
+};
+
+export type RefreshQuoteResponse = RefreshQuoteResponses[keyof RefreshQuoteResponses];
 
 export type GetSystemStatusData = {
     body?: never;

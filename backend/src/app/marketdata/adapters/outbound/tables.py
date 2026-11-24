@@ -1,10 +1,19 @@
 """SQLAlchemy tables of the marketdata module (schema `marketdata`)."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Numeric, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    Integer,
+    Numeric,
+    Text,
+    Time,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.marketdata.adapters.outbound.database import Base
@@ -39,3 +48,31 @@ class PriceDailyRow(Base):
     symbol_id: Mapped[UUID] = mapped_column(primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     adjusted_close: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+
+
+class QuoteRow(Base):
+    """A Symbol's latest delayed quote. No foreign key: the Symbol is referenced by ID."""
+
+    __tablename__ = "quote"
+
+    symbol_id: Mapped[UUID] = mapped_column(primary_key=True)
+    price: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class MarketDataSettingsRow(Base):
+    """The single settings row (`id` is always true)."""
+
+    __tablename__ = "market_data_settings"
+    __table_args__ = (
+        CheckConstraint("id", name="market_data_settings_single_row"),
+        CheckConstraint(
+            "min_quote_interval_minutes BETWEEN 1 AND 1440",
+            name="market_data_settings_interval_range",
+        ),
+    )
+
+    id: Mapped[bool] = mapped_column(primary_key=True, default=True)
+    min_quote_interval_minutes: Mapped[int] = mapped_column(Integer)
+    job_time: Mapped[time] = mapped_column(Time)

@@ -123,3 +123,22 @@ async def test_marketdata_migration_adds_symbol_and_outbox_and_downgrades_to_the
     cfg = alembic_config("marketdata", fresh_url)
     await asyncio.to_thread(command.downgrade, cfg, "0001")
     assert await _query(fresh_url, sql) == []
+
+
+async def test_marketdata_migration_adds_quote_and_default_settings_and_downgrades(
+    fresh_url: str,
+):
+    sql = (
+        "select table_name from information_schema.tables where table_schema='marketdata' "
+        "and table_name in ('quote','market_data_settings') order by table_name"
+    )
+    await asyncio.to_thread(run_migrations, fresh_url)
+    assert await _query(fresh_url, sql) == [("market_data_settings",), ("quote",)]
+    assert await _query(
+        fresh_url,
+        "select min_quote_interval_minutes, to_char(job_time, 'HH24:MI') "
+        "from marketdata.market_data_settings",
+    ) == [(15, "18:30")]
+
+    await asyncio.to_thread(command.downgrade, alembic_config("marketdata", fresh_url), "0003")
+    assert await _query(fresh_url, sql) == []
