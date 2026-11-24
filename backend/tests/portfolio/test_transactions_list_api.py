@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.platform.pagination import MAX_PAGE_SIZE
+from app.shared_kernel import SymbolId
 from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL
 from tests.portfolio.conftest import add_tracked_symbol
 
@@ -210,16 +211,26 @@ async def test_an_unknown_type_is_422(client: AsyncClient):
     assert (await client.get(URL, params={"type": "gift"})).status_code == 422
 
 
-async def test_a_page_runs_a_constant_number_of_queries(client: AsyncClient):
-    """The detector fails the request if a shape repeats; 30 rows over two Symbols must not."""
+async def test_a_page_runs_a_constant_number_of_queries(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    """The detector fails the request if a shape repeats; 30 rows over four Symbols must not.
+
+    Four Symbols, so a Symbol-name lookup per distinct Symbol would repeat past the limit.
+    """
+    ids = [SYMBOL_ID, OTHER_ID]
+    for n in (3, 4):
+        extra = SymbolId(UUID(f"00000000-0000-7000-8000-00000000000{n}"))
+        await add_tracked_symbol(portfolio_engine, extra)
+        ids.append(str(extra.value))
     for i in range(30):
-        await _post(client, _buy("2026-01-05", SYMBOL_ID if i % 2 else OTHER_ID))
+        await _post(client, _buy("2026-01-05", ids[i % 4]))
 
     r = await client.get(URL, params={"limit": MAX_PAGE_SIZE})
 
     assert r.status_code == 200
     assert len(r.json()["items"]) == 30
-    UUID(r.json()["items"][0]["id"])
+    assert {item["symbol_id"] for item in r.json()["items"]} == set(ids)
 
 
 async def test_listing_needs_a_session(migrated_app: FastAPI):
