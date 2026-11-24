@@ -121,4 +121,7 @@ class GetHolding(_Valuer):
         rows = await self._reader.ledger_rows(symbol_id)
         if not rows:
             raise HoldingNotFoundError
-        return (await self._view(rows)).rows[0]
+        view = await self._view(rows)
+        if not view.rows:
+            raise HoldingNotFoundError
+        return view.rows[0]

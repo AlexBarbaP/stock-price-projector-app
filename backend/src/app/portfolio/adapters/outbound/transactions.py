@@ -48,7 +48,7 @@ class SqlTransactionReadModel:
         t = TransactionTable
         query = select(*_COLUMNS).order_by(t.recorded_seq)
         if symbol_id is not None:
-            query = query.where(t.ledger_key == symbol_id.value)
+            query = query.where(t.symbol_id == symbol_id.value)
         return [_row(r) for r in await self._session.execute(query)]
 
 

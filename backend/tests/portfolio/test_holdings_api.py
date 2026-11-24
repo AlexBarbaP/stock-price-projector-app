@@ -233,6 +233,15 @@ async def test_a_symbol_without_transactions_is_404(client: AsyncClient):
     assert r.headers["content-type"] == "application/problem+json"
 
 
+async def test_the_nil_id_with_an_account_fee_is_404(client: AsyncClient):
+    await _post(client, {"type": "fee", "trade_date": "2026-01-06", "amount": "3"})
+
+    r = await client.get(f"{URL}/00000000-0000-0000-0000-000000000000")
+
+    assert r.status_code == 404
+    assert r.headers["content-type"] == "application/problem+json"
+
+
 async def test_a_malformed_symbol_id_is_422(client: AsyncClient):
     assert (await client.get(f"{URL}/not-a-uuid")).status_code == 422
 
