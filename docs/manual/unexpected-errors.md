@@ -9,7 +9,7 @@ Sometimes the app hits a bug it did not expect, in a screen action or in a backg
 
 ## Using the reference
 
-The reference is the ID of that request in the app's logs. To investigate, search the logs for it (`docker compose logs api`, or the terminal under `make dev`). The log entry has the full technical detail. Logs never hold amounts, prices or quantities.
+The reference is the ID of that request (or, for a background job, of that job run) in the app's logs. To investigate, search the logs for it (`docker compose logs api`, or the terminal under `make dev`). The log entry has the full technical detail. Logs never hold amounts, prices or quantities.
 
 ## Repeats
 
@@ -18,5 +18,5 @@ If the same fault happens again within an hour of its notification, no new notif
 ## Good to know
 
 - If the app cannot even record the notification (for example the database is down), you still get the error on screen and the details go to the log.
-- On rare occasions two notifications can appear for the first report of one fault, when two failures hit at the same moment.
+- If two failures of the same fault hit at the same moment, you still get one notification, and both count as occurrences.
 - A failure in a background job is reported the same way, with the job name as the place.

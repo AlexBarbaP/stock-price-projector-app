@@ -34,7 +34,7 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Notification kind | The closed set of reasons a Notification exists (`NotificationKind`): `event_dead_lettered` and `unexpected_error`. A spec that raises a new kind adds it to the set. |
 | Fingerprint | A short hash of an unexpected error's exception class and the module and function where it was raised inside the app, never its message. Repeats of the same fault share one, so they count as occurrences on one Notification instead of raising many. |
 | Occurrence | One more time the same fault happened. A Notification's occurrence count grows when an unexpected error with the same Fingerprint is reported within an hour of the Notification being raised. |
-| Reference ID | The request's correlation ID, shown in the 500 problem body (`reference_id`) and in the `unexpected_error` Notification, so the owner can match them to a log line. |
+| Reference ID | The request's correlation ID (for a failing background job, its job run ID), shown in the 500 problem body (`reference_id`) and in the `unexpected_error` Notification, so the owner can match them to a log line. |
 | Severity | How serious a Notification is (`Severity`): `info`, `warning` or `error`. A Dead letter raises an `error`. |
 | Link screen | The screen a Notification points to (`LinkScreen`: `symbol`, `withdrawal_plan`, `wallet`, `import`, `settings`), with an optional ID of the thing to show. The frontend maps each screen to a route. A Notification with no link has none; the Dead letter one has none. |
 | Gate | An automated check that blocks a commit, task or milestone when it fails. |
