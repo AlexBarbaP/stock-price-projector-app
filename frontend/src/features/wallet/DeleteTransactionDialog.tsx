@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import type { TransactionListItem } from "@/api/generated";
+import type { DeleteTransactionError, TransactionListItem } from "@/api/generated";
 import { deleteTransactionMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatShares } from "@/lib/format";
 import { TYPE_LABELS } from "./transactions";
 
 const REFRESHED = ["listTransactions", "listHoldings", "getHolding"];
@@ -23,13 +23,15 @@ function refreshLedgerViews(queryClient: ReturnType<typeof useQueryClient>) {
   });
 }
 
-/** A refusal in words: the API's own sentence, with an ISO trade date shown as a Dutch date. */
-function refusalMessage(error: unknown): string {
-  const problem = error as { detail?: string; trade_date?: string } | null;
-  const detail = problem?.detail || "Could not delete the transaction. Try again.";
-  return problem?.trade_date
-    ? detail.replace(problem.trade_date, formatDate(problem.trade_date))
-    : detail;
+const FALLBACK = "Could not delete the transaction. Try again.";
+
+/** A refusal in words: D05's sentence built from the structured negative-holding fields. */
+function refusalMessage(error: DeleteTransactionError): string {
+  if (error.type === "negative-holding" && "held" in error) {
+    const { held, requested, trade_date } = error;
+    return `You hold ${formatShares(held)} shares on ${formatDate(trade_date)}; you can't sell ${formatShares(requested)}.`;
+  }
+  return error.detail || FALLBACK;
 }
 
 /** Confirms a delete. A refusal (negative holding, a race) stays in the dialog as an alert. */

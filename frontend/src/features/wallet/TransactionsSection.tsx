@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { TransactionListItem } from "@/api/generated";
 import { listTransactionsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,15 @@ export function TransactionsSection({
     onSearchChange({ ...filters, cursor: previous[previous.length - 1] });
     setPrevious((stack) => stack.slice(0, -1));
   };
+
+  // Deleting the last row of a later page leaves it empty: step back instead of a dead end.
+  const emptyLaterPage =
+    list.isSuccess && !list.isPlaceholderData && list.data.items.length === 0 && !!cursor;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacts to server data arriving
+    if (emptyLaterPage) goPrevious();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emptyLaterPage]);
 
   return (
     <section aria-labelledby="transactions-heading" className="mt-8">

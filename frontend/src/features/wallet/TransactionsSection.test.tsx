@@ -176,6 +176,33 @@ describe("Transactions table", () => {
     });
   });
 
+  it("steps back when deleting the only row of a later page empties it", async () => {
+    let deleted = false;
+    const { listUrls } = stubApi({
+      pages: (url) => {
+        if (url.searchParams.get("cursor") !== "c2")
+          return { items: [tx({ id: "tx-0", symbol_name: "First page ETF" })], next_cursor: "c2" };
+        return deleted ? { items: [], next_cursor: null } : { items: [tx({})], next_cursor: null };
+      },
+      onDelete: () => {
+        deleted = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderWallet();
+
+    await inTable();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(screen.queryByText("First page ETF")).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: /^Delete/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("First page ETF")).toBeVisible();
+    expect(screen.queryByText("No transactions yet.")).toBeNull();
+    expect(listUrls[listUrls.length - 1].searchParams.get("cursor")).toBeNull();
+  });
+
   it("pages with next_cursor and goes back to the previous page", async () => {
     const { listUrls } = stubApi({
       pages: (url) =>
@@ -281,10 +308,11 @@ describe("Deleting a Transaction", () => {
             type: "negative-holding",
             title: "Unprocessable",
             status: 422,
-            detail: "You hold 0 shares on 2026-03-10; a sale of 15 needs them.",
+            detail:
+              "Selling 15.000000 shares on 2026-03-10 would leave a negative holding: only 2.500000 held then.",
             instance: "/api/v1/transactions/tx-1",
-            held: "0",
-            requested: "15",
+            held: "2.500000",
+            requested: "15.000000",
             trade_date: "2026-03-10",
           },
           422,
@@ -297,7 +325,7 @@ describe("Deleting a Transaction", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      "You hold 0 shares on 10 mrt 2026; a sale of 15 needs them.",
+      "You hold 2,5 shares on 10 mrt 2026; you can't sell 15.",
     );
     expect(screen.getByRole("alertdialog")).toBeVisible();
   });
