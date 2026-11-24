@@ -128,6 +128,21 @@ def check_pure_domain_imports(root: Path) -> list[str]:
     return found
 
 
+def check_yfinance_only_in_marketdata_adapters(root: Path) -> list[str]:
+    """`yfinance` is the Yahoo adapter's library: only `marketdata/adapters` may import it."""
+    allowed = root / "marketdata" / "adapters"
+    found: list[str] = []
+    for path in _py(root):
+        if allowed in path.parents:
+            continue
+        for name, node in imported_names(_parse(path)):
+            if _is_under(name, "yfinance"):
+                found.append(
+                    f"{_where(root, path, node)} imports {name} (only marketdata adapters)"
+                )
+    return found
+
+
 def _call_violation(node: ast.Call) -> str | None:
     name = _dotted(node.func)
     if any(name == c or name.endswith("." + c) for c in CLOCK_RANDOM_CALLS):

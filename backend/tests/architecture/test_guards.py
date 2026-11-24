@@ -116,6 +116,20 @@ def test_pure_domain_imports_bites_on_yfinance_and_kernel_module_import(tmp_path
     assert any("shared_kernel/money.py" in f and "beta" in f for f in found)
 
 
+def test_yfinance_import_outside_marketdata_adapters_is_flagged(tmp_path: Path) -> None:
+    root = make_tree(
+        tmp_path,
+        {
+            "marketdata/adapters/outbound/yahoo.py": "import yfinance\n",
+            "marketdata/application/bad.py": "import yfinance as yf\n",
+            "alpha/adapters/bad.py": "from yfinance import Ticker\n",
+        },
+    )
+    found = rules.check_yfinance_only_in_marketdata_adapters(root)
+    assert len(found) == 2
+    assert not any("outbound/yahoo.py" in f for f in found)
+
+
 @pytest.mark.parametrize(
     "source",
     [

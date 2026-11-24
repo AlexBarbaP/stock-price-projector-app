@@ -1,0 +1,311 @@
+interactions:
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://fc.yahoo.com/
+  response:
+    body:
+      string: "<!DOCTYPE html>\n<html lang=\"en-us\">\n  <head>\n    <meta http-equiv=\"content-type\"
+        content=\"text/html; charset=UTF-8\">\n    <meta charset=\"utf-8\">\n    <title>Yahoo</title>\n
+        \   <meta name=\"viewport\" content=\"width=device-width,initial-scale=1,minimal-ui\">\n
+        \   <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge,chrome=1\">\n    <style>\n
+        \     html {\n          height: 100%;\n      }\n      body {\n          background:
+        #fafafc url(https://s.yimg.com/nn/img/sad-panda-201402200631.png) 50% 50%;\n
+        \         background-size: cover;\n          height: 100%;\n          text-align:
+        center;\n          font: 300 18px \"helvetica neue\", helvetica, verdana,
+        tahoma, arial, sans-serif;\n          margin: 0;\n      }\n      table {\n
+        \         height: 100%;\n          width: 100%;\n          table-layout: fixed;\n
+        \         border-collapse: collapse;\n          border-spacing: 0;\n          border:
+        none;\n      }\n      h1 {\n          font-size: 42px;\n          font-weight:
+        400;\n          color: #400090;\n      }\n      p {\n          color: #1A1A1A;\n
+        \     }\n      #message-1 {\n          font-weight: bold;\n          margin:
+        0;\n      }\n      #message-2 {\n          display: inline-block;\n          *display:
+        inline;\n          zoom: 1;\n          max-width: 17em;\n          _width:
+        17em;\n      }\n      </style>\n      <script>\n      !function(){if(window==window.top){var
+        o=window.location.host;o.endsWith(\".yahoo.com\")&&window.location.replace(\"https://www.yahoo.com/\"),o.endsWith(\".aol.com\")&&window.location.replace(\"https://www.aol.com/\")}}();\n
+        \     </script>\n  </head>\n  <body>\n  <!-- status code : 404 -->\n  <!--
+        Not Found on Accelerator -->\n  <!-- host machine: e15.ycpi.amb.yahoo.com
+        -->\n  <!-- timestamp: 1795541371.046 -->\n  <!-- url: https://fc.yahoo.com/-->\n
+        \ <script type=\"text/javascript\">\n    function buildUrl(url, parameters){\n
+        \     var qs = [];\n      for(var key in parameters) {\n        var value
+        = parameters[key];\n        qs.push(encodeURIComponent(key) + \"=\" + encodeURIComponent(value));\n
+        \     }\n      url = url + \"?\" + qs.join('&');\n      return url;\n    }\n\n
+        \   function generateBRBMarkup(site) {\n      params.source = 'brb';\n      generateBeaconMarkup(params);\n
+        \     var englishHeader = 'Will be right back...';\n      var englishMessage1
+        = 'Thank you for your patience.';\n      var englishMessage2 = 'Our engineers
+        are working quickly to resolve the issue.';\n      var defaultLogoStyle =
+        '';\n      var siteDataMap = {\n        'default': {\n          logo: 'https://s.yimg.com/rz/p/yahoo_frontpage_en-US_s_f_p_205x58_frontpage.png',\n
+        \         logoAlt: 'Yahoo Logo',\n          logoStyle: defaultLogoStyle,\n
+        \         header: englishHeader,\n          message1: englishMessage1,\n          message2:
+        englishMessage2\n        }\n      };\n\n      var siteDetails = siteDataMap['default'];\n\n
+        \     document.write('<table><tbody><tr><td>');\n      document.write('<div
+        id=\"content\">');\n      document.write('<img src=\"' + siteDetails['logo']
+        + '\" alt=\"' + siteDetails['logoAlt'] + '\" style=\"' + siteDetails['logoStyle']
+        + '\">');\n      document.write('<h1 style=\"margin-top:20px;\">' + siteDetails['header']
+        + '</h1>');\n      document.write('<p id=\"message-1\">' + siteDetails['message1']
+        + '</p>');\n      document.write('<p id=\"message-2\">' + siteDetails['message2']
+        + '</p>');\n      document.write('</div>');\n      document.write('</td></tr></tbody></table>');\n
+        \   }\n\n    function generateBeaconMarkup(params) {\n        document.write('<img
+        src=\"' + buildUrl('//geo.yahoo.com/b', params) + '\" style=\"display:none;\"
+        width=\"0px\" height=\"0px\"/>');\n        var beacon = new Image();\n        beacon.src
+        = buildUrl('//bcn.fp.yahoo.com/p', params);\n    }\n\n    var hostname = window.location.hostname;\n
+        \   var device = 'desktop';\n    var ynet = ('-' === '1');\n    var time =
+        new Date().getTime();\n    var params = {\n        s: '1197757129',\n        t:
+        time,\n        err_url: document.URL,\n        err: '404',\n        test:
+        '-',\n        ats_host: 'e15.ycpi.amb.yahoo.com',\n        rid: '-',\n        message:
+        'Not Found on Accelerator'\n    };\n\n    if(ynet) {\n        document.write('<div
+        style=\"height: 5px; background-color: red;\"></div>');\n    }\n    generateBRBMarkup(hostname,
+        params);\n\n  </script>\n  <noscript>\n  <table>\n    <tbody>\n      <tr>\n
+        \       <td>\n          <div id=\"englishContent\">\n            <h1 style=\"margin-top:20px;\">Will
+        be right back...</h1>\n            <p id=\"message-1\">Thank you for your
+        patience.</p>\n            <p id=\"message-2\">Our engineers are working quickly
+        to resolve the issue.</p>\n          </div>\n        </td>\n      </tr>\n
+        \   </tbody>\n  </table>\n  </noscript>\n  </body>\n</html>\n"
+    headers:
+      Cache-Control:
+      - no-store
+      Connection:
+      - keep-alive
+      Content-Language:
+      - en
+      Content-Length:
+      - '4580'
+      Content-Type:
+      - text/html
+      Date:
+      - Tue, 24 Nov 2026 17:29:31 GMT
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Server:
+      - ATS
+      X-Content-Type-Options:
+      - nosniff
+    status:
+      code: 404
+      message: Not Found on Accelerator
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query1.finance.yahoo.com/v1/test/getcrumb
+  response:
+    body:
+      string: REDACTEDCRUMB
+    headers:
+      Age:
+      - '1'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - private, max-age=60, stale-while-revalidate=30
+      content-length:
+      - '11'
+      content-type:
+      - text/plain;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:29:30 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-external-services-api--mtls-production-use1.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '0'
+      y-rid:
+      - 65dqmphlgbibr
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/EUNL.DE?interval=1d&range=1d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"EUNL.DE","exchangeName":"GER","fullExchangeName":"XETRA","instrumentType":"ETF","firstTradeDate":1253862000,"regularMarketTime":1795538155,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Berlin","regularMarketPrice":124.565,"regularMarketChangePercent":-1.642,"fulldayPrice":124.565,"fulldayChange":-2.08,"fulldayChangePercent":-1.642,"fiftyTwoWeekHigh":132.41,"fiftyTwoWeekLow":107.205,"regularMarketDayHigh":126.655,"regularMarketDayLow":124.24,"regularMarketVolume":288858,"longName":"iShares
+        Core MSCI World UCITS ETF USD (Acc)","shortName":"iShsIII-Core MSCI World
+        U.ETF R","chartPreviousClose":126.645,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795507200,"start":1795500000,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795537800,"start":1795507200,"gmtoffset":3600},"post":{"timezone":"CET","end":1795548600,"start":1795537800,"gmtoffset":3600}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795538155],"indicators":{"quote":[{"close":[124.56500244140625],"high":[126.65499877929688],"low":[124.23999786376953],"volume":[288858],"open":[126.63500213623047]}],"adjclose":[{"adjclose":[124.56500244140625]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '1'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1347'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:29:30 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '3'
+      y-rid:
+      - 44vfh0hlgbibr
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/EUNL.DE?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"EUNL.DE","exchangeName":"GER","fullExchangeName":"XETRA","instrumentType":"ETF","firstTradeDate":1253862000,"regularMarketTime":1795538155,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Berlin","regularMarketPrice":124.565,"regularMarketChangePercent":-1.642,"fulldayPrice":124.565,"fulldayChange":-2.08,"fulldayChangePercent":-1.642,"fiftyTwoWeekHigh":132.41,"fiftyTwoWeekLow":107.205,"regularMarketDayHigh":126.655,"regularMarketDayLow":124.24,"regularMarketVolume":288858,"longName":"iShares
+        Core MSCI World UCITS ETF USD (Acc)","shortName":"iShsIII-Core MSCI World
+        U.ETF R","chartPreviousClose":127.08,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795507200,"start":1795500000,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795537800,"start":1795507200,"gmtoffset":3600},"post":{"timezone":"CET","end":1795548600,"start":1795537800,"gmtoffset":3600}},"dataGranularity":"1d","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1794988800,1795075200,1795161600,1795420800,1795507200],"indicators":{"quote":[{"close":[127.1050033569336,126.79000091552734,122.71499633789062,126.6449966430664,124.56500244140625],"volume":[303091,766164,457179,791336,288858],"open":[128.22500610351562,128.22999572753906,124.38999938964844,123.02999877929688,126.63500213623047],"low":[126.84500122070312,126.2300033569336,122.71499633789062,123.01000213623047,124.23999786376953],"high":[128.5399932861328,128.38999938964844,124.9000015258789,127.19999694824219,126.65499877929688]}],"adjclose":[{"adjclose":[127.1050033569336,126.79000091552734,122.71499633789062,126.6449966430664,124.56500244140625]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1791'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:29:31 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '3'
+      y-rid:
+      - 7ndpc1plgbibr
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/EUNL.DE?includePrePost=True&interval=1h&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"EUNL.DE","exchangeName":"GER","fullExchangeName":"XETRA","instrumentType":"ETF","firstTradeDate":1253862000,"regularMarketTime":1795538155,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Berlin","regularMarketPrice":124.565,"regularMarketChangePercent":-1.642,"fulldayPrice":124.565,"fulldayChange":-2.08,"fulldayChangePercent":-1.642,"fiftyTwoWeekHigh":132.41,"fiftyTwoWeekLow":107.205,"regularMarketDayHigh":126.655,"regularMarketDayLow":124.24,"regularMarketVolume":288858,"longName":"iShares
+        Core MSCI World UCITS ETF USD (Acc)","shortName":"iShsIII-Core MSCI World
+        U.ETF R","chartPreviousClose":127.08,"previousClose":126.645,"scale":3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795507200,"start":1795500000,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795537800,"start":1795507200,"gmtoffset":3600},"post":{"timezone":"CET","end":1795548600,"start":1795537800,"gmtoffset":3600}},"tradingPeriods":[[{"timezone":"CET","end":1795019400,"start":1794988800,"gmtoffset":3600}],[{"timezone":"CET","end":1795105800,"start":1795075200,"gmtoffset":3600}],[{"timezone":"CET","end":1795192200,"start":1795161600,"gmtoffset":3600}],[{"timezone":"CET","end":1795451400,"start":1795420800,"gmtoffset":3600}],[{"timezone":"CET","end":1795537800,"start":1795507200,"gmtoffset":3600}]],"dataGranularity":"1h","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1794988800,1794992400,1794996000,1794999600,1795003200,1795006800,1795010400,1795014000,1795017600,1795075200,1795078800,1795082400,1795086000,1795089600,1795093200,1795096800,1795100400,1795104000,1795161600,1795165200,1795168800,1795172400,1795176000,1795179600,1795183200,1795186800,1795190400,1795420800,1795424400,1795428000,1795431600,1795435200,1795438800,1795442400,1795446000,1795449600,1795507200,1795510800,1795514400,1795518000,1795521600,1795525200,1795528800,1795532400,1795536000,1795537800],"indicators":{"quote":[{"close":[128.36500549316406,128.4499969482422,128.4600067138672,128.22000122070312,127.95999908447266,128.0749969482422,127.72000122070312,127.33999633789062,127.06500244140625,128.3000030517578,128.07000732421875,128.11500549316406,128.27000427246094,128.13999938964844,128.02000427246094,127.7300033569336,126.70999908447266,126.77999877929688,124.38500213623047,123.82499694824219,124.46499633789062,124.16999816894531,123.6050033569336,123.55500030517578,124.7300033569336,123.2249984741211,122.96499633789062,123.61499786376953,123.59500122070312,123.96499633789062,123.87999725341797,123.69499969482422,125.31500244140625,126.06999969482422,126.83000183105469,126.875,126.06999969482422,125.68000030517578,125.19000244140625,125.2300033569336,124.98999786376953,124.46499633789062,125.41000366210938,124.6500015258789,124.66000366210938,124.56500244140625],"high":[128.5,128.5399932861328,128.47000122070312,128.4499969482422,128.22999572753906,128.11000061035156,128.1199951171875,127.97000122070312,127.4000015258789,128.3699951171875,128.2949981689453,128.2050018310547,128.38999938964844,128.2899932861328,128.25999450683594,128.1999969482422,127.88999938964844,126.875,124.55500030517578,124.45500183105469,124.63500213623047,124.4800033569336,124.16000366210938,123.58999633789062,124.7699966430664,124.9000015258789,123.44999694824219,123.61499786376953,123.9800033569336,124.0,124.08499908447266,123.92500305175781,125.37000274658203,126.49500274658203,127.19999694824219,127.07499694824219,126.65499877929688,126.0999984741211,125.80500030517578,125.33999633789062,125.22000122070312,124.9749984741211,125.44999694824219,125.55999755859375,124.83499908447266,124.56500244140625],"low":[128.1649932861328,128.3249969482422,128.27999877929688,128.17999267578125,127.86000061035156,127.77999877929688,126.97000122070312,127.0250015258789,126.84500122070312,128.1649932861328,127.9000015258789,127.86000061035156,128.10499572753906,128.10000610351562,127.875,127.5999984741211,126.2300033569336,126.58999633789062,124.27999877929688,123.78500366210938,123.80999755859375,124.05999755859375,123.48999786376953,123.08000183105469,123.5999984741211,122.94999694824219,122.79499816894531,123.01000213623047,123.48999786376953,123.58000183105469,123.86000061035156,123.42500305175781,123.53500366210938,124.83999633789062,126.01499938964844,126.5250015258789,126.06999969482422,125.68000030517578,124.9749984741211,124.87999725341797,124.75,124.25,124.36000061035156,124.4000015258789,124.23999786376953,124.56500244140625],"volume":[0,15590,10235,56720,26612,19348,38163,22478,41689,0,24476,466533,25687,22651,7983,72002,91875,14623,0,44228,25518,26514,33551,20725,72177,74387,29011,0,79732,62715,31740,34766,98269,169262,52711,30725,0,27137,16006,9985,11987,31428,40184,62643,16308,0],"open":[128.22500610351562,128.38499450683594,128.40499877929688,128.4499969482422,128.22999572753906,127.94999694824219,128.1199951171875,127.77999877929688,127.375,128.22999572753906,128.2949981689453,128.0800018310547,128.14500427246094,128.28500366210938,128.16000366210938,127.95999908447266,127.73999786376953,126.68000030517578,124.38999938964844,124.38999938964844,123.80999755859375,124.46499633789062,124.15499877929688,123.58000183105469,123.61000061035156,124.87000274658203,123.26000213623047,123.02999877929688,123.61000061035156,123.62000274658203,123.98500061035156,123.91999816894531,123.69000244140625,125.30000305175781,126.18000030517578,126.81999969482422,126.63500213623047,126.06500244140625,125.76499938964844,125.19000244140625,125.22000122070312,124.9749984741211,124.44000244140625,125.41000366210938,124.625,124.56500244140625]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '1'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-encoding:
+      - gzip
+      content-length:
+      - '1855'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:29:30 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '7'
+      y-rid:
+      - 5pegrktlgbibr
+    status:
+      code: 200
+      message: OK
+version: 1

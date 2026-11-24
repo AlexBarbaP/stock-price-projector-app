@@ -1,0 +1,170 @@
+"""Yahoo Finance as the `MarketDataProvider` (the anti-corruption layer around `yfinance`).
+
+Only this module imports `yfinance`: Yahoo's names, exchange codes and number types stop here and
+the rest of the module sees `Listing`, `PriceBar` and `Quote`. `yfinance` is blocking, so each call
+runs in a worker thread under a 10 second timeout. Retries, circuit breaker and budget wrap this
+adapter in ticket 08.
+
+Yahoo gives no ISIN for a listing, so `search` answers an ISIN query (the ISIN is the query) and
+nothing else; `resolve` trusts the caller's ISIN and checks exchange and currency only.
+"""
+
+import asyncio
+import os
+from collections.abc import Callable
+from datetime import UTC, date, datetime
+from typing import Any
+
+# yfinance prefers `curl_cffi` for its HTTP. The plain `requests` backend (a documented switch,
+# read when yfinance is imported) is what the recorded-response tests can intercept.
+os.environ.setdefault("YF_DISABLE_CURL_CFFI", "1")
+
+import requests
+import yfinance  # pyright: ignore[reportMissingTypeStubs]
+
+from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
+from app.marketdata.domain.listing import Listing
+from app.marketdata.domain.price import PriceBar
+from app.marketdata.domain.quote import Quote
+from app.shared_kernel.clock import Clock
+from app.shared_kernel.currency import Currency
+from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.isin import ISIN
+from app.shared_kernel.money import Money
+from app.shared_kernel.rounding import from_model_float, round_price
+
+yf: Any = yfinance  # untyped library: one `Any` boundary, mapped to domain types below
+yf.config.debug.hide_exceptions = False  # failures raise, and map to `ProviderError`
+
+CALL_TIMEOUT_SECONDS = 10
+MAX_SEARCH_RESULTS = 20
+_LISTED_TYPES = frozenset({"ETF", "EQUITY"})
+
+# Yahoo's exchange codes to ISO 10383 market identifier codes (unknown codes pass through).
+_EXCHANGE_MICS = {
+    "AMS": "XAMS",
+    "BRU": "XBRU",
+    "CPH": "XCSE",
+    "EBS": "XSWX",
+    "FRA": "XFRA",
+    "GER": "XETR",
+    "HEL": "XHEL",
+    "ISE": "XDUB",
+    "LIS": "XLIS",
+    "LSE": "XLON",
+    "MCE": "XMAD",
+    "MIL": "XMIL",
+    "OSL": "XOSL",
+    "PAR": "XPAR",
+    "STO": "XSTO",
+    "STU": "XSTU",
+    "VIE": "XWBO",
+}
+
+_UNAVAILABLE: tuple[type[BaseException], ...] = (
+    requests.ConnectionError,
+    requests.Timeout,
+    yf.exceptions.YFRateLimitError,
+)
+
+
+def _exchange(code: object) -> str:
+    text = str(code or "").upper()
+    return _EXCHANGE_MICS.get(text, text)
+
+
+async def _call[T](fn: Callable[[], T]) -> T:
+    """Run a blocking `yfinance` call off the event loop; every failure becomes a port error."""
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(fn), CALL_TIMEOUT_SECONDS)
+    except ProviderError:
+        raise
+    except (TimeoutError, *_UNAVAILABLE) as e:
+        raise ProviderUnavailableError("The market data provider did not answer in time.") from e
+    except Exception as e:
+        raise ProviderError("The market data provider could not answer.") from e
+
+
+def _chart(ticker: str, **kwargs: Any) -> tuple[Any, dict[str, Any]]:
+    """One chart call: the daily frame and the listing metadata that comes with it."""
+    tk = yf.Ticker(ticker)
+    frame = tk.history(auto_adjust=True, timeout=CALL_TIMEOUT_SECONDS, **kwargs)
+    return frame, dict(tk.get_history_metadata())
+
+
+def _metadata(ticker: str) -> dict[str, Any]:
+    return _chart(ticker, period="5d")[1]
+
+
+def _listing(isin: ISIN, ticker: str, meta: dict[str, Any]) -> Listing:
+    try:
+        currency = Currency(str(meta.get("currency")))
+    except InvalidValueError as e:
+        raise ProviderError("The listing has no usable currency.") from e
+    name = str(meta.get("longName") or meta.get("shortName") or ticker)
+    return Listing(isin, _exchange(meta.get("exchangeName")), ticker, name, currency)
+
+
+class YahooMarketDataProvider:
+    def __init__(self, clock: Clock) -> None:
+        self._clock = clock
+
+    async def search(self, query: str) -> list[Listing]:
+        try:
+            isin = ISIN(query.strip().upper())
+        except InvalidValueError:
+            return []
+        quotes = await _call(lambda: self._search_quotes(isin.value))
+        listings: list[Listing] = []
+        for quote in quotes:
+            ticker = str(quote["symbol"])
+            try:
+                listings.append(_listing(isin, ticker, await _call(lambda t=ticker: _metadata(t))))
+            except ProviderUnavailableError:
+                raise
+            except ProviderError:
+                continue  # a listing Yahoo cannot price is not offered
+        return listings
+
+    @staticmethod
+    def _search_quotes(query: str) -> list[dict[str, Any]]:
+        found = yf.Search(
+            query,
+            max_results=MAX_SEARCH_RESULTS,
+            news_count=0,
+            timeout=CALL_TIMEOUT_SECONDS,
+        ).quotes
+        return [q for q in found if q.get("quoteType") in _LISTED_TYPES and q.get("symbol")]
+
+    async def resolve(self, isin: ISIN, exchange: str, ticker: str) -> Listing:
+        listing = _listing(isin, ticker, await _call(lambda: _metadata(ticker)))
+        if listing.exchange != exchange:
+            raise ProviderError("The provider lists this ticker on another exchange.")
+        return listing
+
+    async def daily_history(self, ticker: str, from_day: date) -> list[PriceBar]:
+        frame, _ = await _call(lambda: _chart(ticker, start=from_day.isoformat()))
+        bars: list[PriceBar] = []
+        for stamp, close in frame["Close"].dropna().items():
+            bars.append(PriceBar(stamp.date(), round_price(from_model_float(float(close)))))
+        return bars
+
+    async def quote(self, ticker: str) -> Quote:
+        meta = await _call(lambda: _metadata(ticker))
+        try:
+            currency = Currency(str(meta["currency"]))
+            price = round_price(from_model_float(float(meta["regularMarketPrice"])))
+            as_of = _as_of(meta["regularMarketTime"])
+        except (KeyError, TypeError, ValueError, InvalidValueError) as e:
+            raise ProviderError("The provider returned no usable quote.") from e
+        return Quote(Money(price, currency), as_of, self._clock.now())
+
+
+def _as_of(value: object) -> datetime:
+    if isinstance(value, datetime):
+        return datetime.fromtimestamp(
+            value.timestamp(), UTC
+        )  # yfinance hands over a pandas Timestamp
+    if isinstance(value, int):
+        return datetime.fromtimestamp(value, UTC)
+    raise TypeError("unusable quote time")

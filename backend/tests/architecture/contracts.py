@@ -30,8 +30,8 @@ MODULES = (
     "notifications",
 )
 
-# Installed third-party packages the domain and shared kernel must never import. `yfinance` is
-# not installed yet, so import-linter cannot see it; the AST import rule (rules.py) covers it.
+# Installed third-party packages the domain and shared kernel must never import. The AST import
+# rule (rules.py) covers the same list.
 EXTERNALS = (
     "fastapi",
     "starlette",
@@ -40,6 +40,7 @@ EXTERNALS = (
     "pydantic_settings",
     "httpx",
     "requests",
+    "yfinance",
     "alembic",
     "structlog",
 )

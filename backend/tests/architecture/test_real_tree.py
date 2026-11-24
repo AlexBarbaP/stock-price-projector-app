@@ -48,6 +48,10 @@ def test_domain_and_kernel_import_no_frameworks() -> None:
     assert rules.check_pure_domain_imports(ROOT) == []
 
 
+def test_yfinance_only_in_marketdata_adapters() -> None:
+    assert rules.check_yfinance_only_in_marketdata_adapters(ROOT) == []
+
+
 def test_no_clock_or_randomness_in_domain_and_kernel() -> None:
     assert rules.check_no_clock_or_randomness(ROOT) == []
 

@@ -14,6 +14,7 @@ dependencies = [
     "alembic>=1.20.1",
     "pwdlib[argon2]>=0.4.2",
     "apscheduler>=3.11,<4",
+    "yfinance>=1.8.0",
     "tzdata>=2026.6",
 ]
 
@@ -30,6 +31,8 @@ dev = [
     "import-linter>=2.17",
     "pytest-cov>=7.1.0",
     "pyyaml>=6.0.4",
+    "pytest-recording>=0.15.0",
+    "vcrpy>=9.4.2",
 ]
 
 [build-system]
@@ -44,6 +47,8 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
+# Cassettes replay only; recording is an explicit `--record-mode=once` (spec 03, ticket 03).
+addopts = ["--record-mode=none"]
 pythonpath = ["src", "."]
 
 [tool.ruff]
@@ -76,7 +81,7 @@ executionEnvironments = [
 ]
 
 [tool.importlinter]
-root_packages = ["app", "fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "alembic", "structlog"]
+root_packages = ["app", "fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "yfinance", "alembic", "structlog"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -89,7 +94,7 @@ containers = ["app.identity", "app.marketdata", "app.portfolio", "app.taxation",
 name = "domain-purity"
 type = "forbidden"
 source_modules = ["app.identity.domain", "app.marketdata.domain", "app.portfolio.domain", "app.taxation.domain", "app.valuation.domain", "app.withdrawal.domain", "app.notifications.domain"]
-forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "alembic", "structlog", "app.platform"]
+forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "yfinance", "alembic", "structlog", "app.platform"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -103,7 +108,7 @@ allow_indirect_imports = true
 name = "shared-kernel-purity"
 type = "forbidden"
 source_modules = ["app.shared_kernel"]
-forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "alembic", "structlog", "app.platform", "app.identity", "app.marketdata", "app.portfolio", "app.taxation", "app.valuation", "app.withdrawal", "app.notifications"]
+forbidden_modules = ["fastapi", "starlette", "sqlalchemy", "pydantic", "pydantic_settings", "httpx", "requests", "yfinance", "alembic", "structlog", "app.platform", "app.identity", "app.marketdata", "app.portfolio", "app.taxation", "app.valuation", "app.withdrawal", "app.notifications"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -168,4 +173,3 @@ forbidden_modules = ["app.identity", "app.marketdata", "app.portfolio", "app.tax
 ignore_imports = ["app.notifications.** -> app.*.application.api"]
 unmatched_ignore_imports_alerting = "none"
 allow_indirect_imports = true
-

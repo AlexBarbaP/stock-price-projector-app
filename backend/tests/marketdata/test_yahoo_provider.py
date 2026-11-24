@@ -1,0 +1,217 @@
+"""Seam 2: the Yahoo adapter against recorded responses (never the live API).
+
+Cassettes live in `tests/marketdata/cassettes/`. They hold public listings only. To re-record one,
+run it with `--record-mode=once` (or `rewrite`) from a host that reaches `query1`/`query2`
+`finance.yahoo.com`; the `vcr_config` below strips crumbs, cookies and the volatile time window.
+The error cassette is the quote cassette with the chart response replaced by a 500 (Yahoo cannot
+be asked to fail, and an unknown ticker sends yfinance through Yahoo's consent pages).
+"""
+
+import time
+from collections.abc import Iterator
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi import FastAPI, Request
+
+from app.marketdata.adapters.inbound.http import get_market_data_provider
+from app.marketdata.adapters.outbound import yahoo as yahoo_module
+from app.marketdata.adapters.outbound.yahoo import YahooMarketDataProvider
+from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
+from app.marketdata.domain.price import PriceBar
+from app.marketdata.domain.quote import Quote
+from app.platform.clock import FixedClock
+from app.shared_kernel.currency import Currency
+from app.shared_kernel.isin import ISIN
+from app.shared_kernel.money import Money
+
+CASSETTES = str(Path(__file__).parent / "cassettes")
+EUR = Currency("EUR")
+
+# Public funds: the iShares Core S&P 500 (Milan, EUR) and the iShares Core MSCI World (London,
+# USD; Xetra, EUR). `ZZTEST000012` is a fake ISIN no provider knows.
+SP500_ISIN = ISIN("IE00B5BMR087")
+WORLD_ISIN = ISIN("IE00B4L5Y983")
+UNKNOWN_ISIN = ISIN("ZZTEST000012")
+
+NOW = datetime(2026, 11, 24, 17, 0, tzinfo=UTC)
+
+# Read off the recorded JSON by hand (its closes are binary floats, e.g. 129.97500610351562).
+EXPECTED_BARS = [
+    PriceBar(date(2026, 11, 16), Decimal("129.9750")),
+    PriceBar(date(2026, 11, 17), Decimal("127.0800")),
+    PriceBar(date(2026, 11, 18), Decimal("127.1050")),
+    PriceBar(date(2026, 11, 19), Decimal("126.7900")),
+    PriceBar(date(2026, 11, 20), Decimal("122.7150")),
+    PriceBar(date(2026, 11, 23), Decimal("126.6450")),
+    PriceBar(date(2026, 11, 24), Decimal("124.5650")),
+]
+EXPECTED_QUOTE = Quote(
+    Money(Decimal("124.5650"), EUR),
+    datetime(2026, 11, 24, 16, 35, 55, tzinfo=UTC),
+    NOW,
+)
+
+
+def _scrub_response(response: dict[str, Any]) -> dict[str, Any]:
+    """Drop cookies; the crumb endpoint's short plain-text body is a session token."""
+    headers = response.get("headers", {})
+    for name in [h for h in headers if h.lower() in ("set-cookie", "set-cookie2")]:
+        del headers[name]
+    body = response["body"]["string"]
+    text = body.decode() if isinstance(body, bytes) else body
+    if text and len(text) < 40 and not text.lstrip().startswith(("{", "<")):
+        response["body"]["string"] = b"REDACTEDCRUMB"
+    return response
+
+
+@pytest.fixture(scope="module")
+def vcr_cassette_dir() -> str:
+    return CASSETTES
+
+
+@pytest.fixture(scope="module")
+def vcr_config() -> dict[str, Any]:
+    return {
+        "filter_query_parameters": ["crumb", "period1", "period2"],
+        "filter_headers": ["cookie", "authorization", "user-agent"],
+        "before_record_response": _scrub_response,
+        # yfinance asks for its cookie again when the scrubbed jar is empty.
+        "allow_playback_repeats": True,
+        "match_on": ["method", "scheme", "host", "path", "query"],
+    }
+
+
+class _NoCookieCache:
+    """A cookie cache that remembers nothing, so no test inherits another's (or the laptop's)."""
+
+    def lookup(self, _name: str) -> None:
+        return None
+
+    def store(self, _name: str, _value: object) -> None:
+        return None
+
+
+@pytest.fixture(autouse=True)
+def _yfinance_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """yfinance keeps a timezone and cookie cache on disk; keep it in the test's temp dir."""
+    # Not `import yfinance` here: only the adapter module may, and it must import it first.
+    yahoo_module.yf.set_tz_cache_location(str(tmp_path))
+    monkeypatch.setattr(yahoo_module.yf.cache, "get_cookie_cache", lambda: _NoCookieCache())
+    # yfinance shares one session (cookie and crumb) process-wide; a cassette must not depend on
+    # which test ran first, so every test starts with a cold session.
+    singletons: dict[Any, Any] = yahoo_module.yf.data.SingletonMeta._instances  # pyright: ignore[reportPrivateUsage]
+    singletons.clear()
+    yield
+    singletons.clear()
+
+
+@pytest.fixture
+def yahoo() -> YahooMarketDataProvider:
+    return YahooMarketDataProvider(FixedClock(NOW))
+
+
+@pytest.mark.vcr
+async def test_search_by_isin_maps_every_field_of_a_eur_listing(
+    yahoo: YahooMarketDataProvider,
+) -> None:
+    found = await yahoo.search(SP500_ISIN.value)
+
+    assert [(x.isin, x.exchange, x.ticker, x.currency) for x in found] == [
+        (SP500_ISIN, "XMIL", "CSSPX.MI", EUR)
+    ]
+    assert found[0].name == "iShares Core S&P 500 UCITS ETF USD (Acc)"
+
+
+@pytest.mark.vcr
+async def test_search_by_isin_returns_the_non_eur_listing_with_its_currency(
+    yahoo: YahooMarketDataProvider,
+) -> None:
+    found = await yahoo.search(WORLD_ISIN.value)
+
+    assert [(x.isin, x.exchange, x.ticker, x.currency) for x in found] == [
+        (WORLD_ISIN, "XLON", "IWDA.L", Currency("USD"))
+    ]
+
+
+@pytest.mark.vcr
+async def test_search_for_an_unknown_isin_is_empty(yahoo: YahooMarketDataProvider) -> None:
+    assert await yahoo.search(UNKNOWN_ISIN.value) == []
+
+
+async def test_search_by_name_or_ticker_is_empty_because_yahoo_gives_no_isin(
+    yahoo: YahooMarketDataProvider,
+) -> None:
+    assert await yahoo.search("iShares Core MSCI World") == []
+    assert await yahoo.search("IWDA") == []
+
+
+@pytest.mark.vcr
+async def test_resolve_maps_the_xetra_listing_with_its_currency(
+    yahoo: YahooMarketDataProvider,
+) -> None:
+    found = await yahoo.resolve(WORLD_ISIN, "XETR", "EUNL.DE")
+
+    assert (found.isin, found.exchange, found.ticker, found.currency) == (
+        WORLD_ISIN,
+        "XETR",
+        "EUNL.DE",
+        EUR,
+    )
+    assert found.name == "iShares Core MSCI World UCITS ETF USD (Acc)"
+
+
+@pytest.mark.vcr("test_resolve_maps_the_xetra_listing_with_its_currency.yaml")
+async def test_resolve_refuses_a_ticker_listed_on_another_exchange(
+    yahoo: YahooMarketDataProvider,
+) -> None:
+    with pytest.raises(ProviderError):
+        await yahoo.resolve(WORLD_ISIN, "XPAR", "EUNL.DE")
+
+
+@pytest.mark.vcr
+async def test_daily_history_maps_dates_and_adjusted_closes_to_four_places(
+    yahoo: YahooMarketDataProvider,
+) -> None:
+    bars = await yahoo.daily_history("EUNL.DE", date(2026, 11, 16))
+
+    assert bars == EXPECTED_BARS
+    assert all(b.adjusted_close == b.adjusted_close.quantize(Decimal("0.0001")) for b in bars)
+
+
+@pytest.mark.vcr
+async def test_quote_maps_price_and_as_of(yahoo: YahooMarketDataProvider) -> None:
+    found = await yahoo.quote("EUNL.DE")
+
+    assert found == EXPECTED_QUOTE
+
+
+@pytest.mark.vcr
+async def test_an_http_error_from_yahoo_is_a_provider_error(yahoo: YahooMarketDataProvider) -> None:
+    with pytest.raises(ProviderError):
+        await yahoo.quote("EUNL.DE")
+
+
+async def test_a_rate_limited_call_is_a_provider_unavailable_error() -> None:
+    def rate_limited() -> None:
+        raise yahoo_module.yf.exceptions.YFRateLimitError
+
+    with pytest.raises(ProviderUnavailableError):
+        await yahoo_module._call(rate_limited)  # pyright: ignore[reportPrivateUsage]
+
+
+async def test_a_call_over_the_timeout_is_a_provider_unavailable_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(yahoo_module, "CALL_TIMEOUT_SECONDS", 0.05)
+
+    with pytest.raises(ProviderUnavailableError):
+        await yahoo_module._call(lambda: time.sleep(0.5))  # pyright: ignore[reportPrivateUsage]
+
+
+async def test_the_app_wires_yahoo_as_the_default_provider(migrated_app: FastAPI) -> None:
+    request = Request({"type": "http", "app": migrated_app, "headers": []})
+    assert isinstance(get_market_data_provider(request), YahooMarketDataProvider)
