@@ -1,6 +1,6 @@
 # Wallet: transactions
 
-A **Transaction** is one entry in your history: a buy, a sell, a dividend or a fee. For now you record one through the API only; the Wallet screen comes in later tickets. Every call needs a logged-in session.
+A **Transaction** is one entry in your history: a buy, a sell, a dividend or a fee. You add and edit them on the [Wallet](wallet.md) screen or through the API. Every call needs a logged-in session.
 
 ## Record a transaction
 
@@ -23,9 +23,16 @@ A **Transaction** is one entry in your history: a buy, a sell, a dividend or a f
 
 - **Selling more than you hold** answers `422` with type `negative-holding` and the fields `held` and `requested` (share quantities) and `trade_date`. Nothing is saved. On one day, buys count before sells, so a buy and a sell on the same date never fail for order alone.
 - **Invalid values** (a non-euro currency, a zero quantity, a missing field) answer `422` with the reason.
+- **Domain refusals** (such as a non-positive quantity or a negative holding) also come back as a `ValidationProblem`: each entry in `errors[]` has a `loc` pointing at the field, for example `["body","buy","quantity"]`, or `["body"]` for a refusal about the form as a whole. The Wallet form shows these next to the field.
 - **Two changes at once** answer `409` ("The ledger changed meanwhile; try again."). Nothing is saved; repeat the call.
 
 Recording a Transaction also publishes a `portfolio.TransactionRecorded` event for the other parts of the app. The Wallet screen comes in a later ticket; your holdings are in [Holdings](holdings.md).
+
+## Preview the amount
+
+`POST /api/v1/transactions/preview` takes the same body as `POST /api/v1/transactions` and answers `200` with `{ "amount": ... }`, the transaction's amount rounded to the cent. The Wallet form uses it for the read-only amount of a buy or sell. It checks the body like recording does, including the negative-holding `422` for a sell larger than your holding, but it stores nothing and publishes no event.
+
+To preview an edit, add `?transaction_id=<id>`: the preview replaces that transaction instead of adding a new one, so an edited sell is not counted twice. An unknown `transaction_id` answers `404`.
 
 ## Listing transactions
 

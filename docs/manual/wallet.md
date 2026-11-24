@@ -68,8 +68,26 @@ With no transactions at all you see "No transactions yet." When filters hide eve
 
 The server can refuse. If removing a buy would leave you holding fewer shares than a later sell needs, the dialog stays open and says, for example, "You hold 5 shares on 3 feb 2025; you can't sell 8." (see [Wallet: transactions](wallet-transactions.md)). If someone else changed the same ledger at the same moment, the dialog shows the server's message about the conflict; close it and try again. Any other failure reads "Could not delete the transaction. Try again."
 
-### Editing
+### Adding and editing transactions
 
-**Edit** is disabled for now ("Editing arrives with the add/edit form"). The form to add and edit transactions is not on this screen yet.
+**Add transaction** (top of the Transactions section) opens a form in a side panel. **Edit** on a row opens the same form filled with that transaction. **Save** stores it; the list and the holdings above then reload and the panel closes. **Esc** closes the panel without saving.
 
-Not on this screen yet: the performance chart, the Box 3 link, and the add/edit form for transactions (the API exists: see [Wallet: transactions](wallet-transactions.md)).
+The fields depend on the **Type**:
+
+- **Buy** and **Sell**: **Date**, **Symbol**, **Quantity**, **Price** and **Fees**.
+- **Dividend**: **Date**, **Symbol** and **Amount**.
+- **Fee**: **Date**, **Amount** and **Symbol (optional)**; a fee with no Symbol stays in your account ledger.
+
+You can type decimals with a comma ("12,5") or a point. For a buy or sell the panel shows a read-only **Amount**, the total the server works out from your quantity, price and fees, rounded to the cent. It updates as you type and is never calculated on the screen.
+
+When you edit, **Type** and **Symbol** are locked. To change either, delete the transaction and add a new one.
+
+The server can refuse a save:
+
+- A bad value (a zero quantity, a missing date, an unknown Symbol) is shown next to its field.
+- A sell larger than your holding, or an edit that makes a later sell too big, says "You hold 40 shares; you can't sell 55." The panel stays open.
+- If someone else changed the same ledger at the same moment, the panel says so; close it or save again.
+
+See [Wallet: transactions](wallet-transactions.md) for the API behind the form.
+
+Not on this screen yet: the performance chart and the Box 3 link.
