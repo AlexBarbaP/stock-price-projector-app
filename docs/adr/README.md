@@ -36,3 +36,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0030](0030-in-process-market-data-scheduler.md) | In-process scheduler (APScheduler 3.x) for market data jobs | accepted |
 | [0031](0031-yahoo-finance-adapter-and-recorded-responses.md) | Yahoo Finance adapter and recorded responses | accepted |
 | [0032](0032-symbol-lock-port-and-advisory-lock.md) | A `SymbolLock` port backed by a Postgres advisory lock | accepted |
+| [0033](0033-selectable-fake-market-data-provider.md) | Selectable fake market data provider for e2e | accepted |

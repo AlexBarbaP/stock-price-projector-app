@@ -30,3 +30,24 @@ The wrong password is on purpose: if the session were somehow still live, the se
 ## Shared helper
 
 `frontend/e2e/support/auth.ts` exports `ensureLoggedIn(page)` and the fake credentials. Every journey file calls it first, so they run in any order: whichever runs first registers the account, the others log in.
+
+## Journey: Wallet (`journey-wallet.spec.ts`)
+
+It walks spec 04 end to end with fake data:
+
+1. Track the fake listing "Fake World Fund" (XETR, FAKE.DE) from Symbols. If a rerun finds it already tracked, it carries on.
+2. On Wallet, record a buy of 10 at 100 and a sell of 4 at 110. The holdings table shows 6 shares and a cost basis of 600,00.
+3. Edit the buy to 12 shares. Holdings show 8 shares and 800,00.
+4. Try to sell 50. The form stays open and says "You hold 8 shares on ...; you can't sell 50." Cancel.
+5. Delete the sell. Holdings show 12 shares, value 1.200,00.
+6. Open the Dashboard. The value tile shows the same total.
+
+### Running it
+
+The journey needs the offline market data provider (one fake EUR listing, flat price 100; [ADR 0033](../adr/0033-selectable-fake-market-data-provider.md)). Run:
+
+```
+MARKET_DATA_PROVIDER=fake make gate
+```
+
+`scripts/gate.sh` does not set the variable yet. Under a plain `make gate` this journey is skipped, not failed, until the owner adds it to the script.
