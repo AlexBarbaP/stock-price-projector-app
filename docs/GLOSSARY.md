@@ -27,10 +27,17 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Request budget | The daily cap on provider calls (default 500, counted per Europe/Amsterdam day). Each attempt of a provider operation, a retry included, spends one call. When it is spent, calls are refused until the next day: `UnavailableReason.BUDGET_EXHAUSTED` (`FailureReason.BUDGET_EXHAUSTED` on a failed price update). |
 | Outage | A stretch in which the provider refuses calls, because the Circuit breaker is open or the Request budget is spent. One `ProviderUnavailable` event is published when it starts, not again while it lasts. |
 | Analysis period | The stretch of past prices the models learn from: a preset (6M, 1Y, 3Y, 5Y, 10Y, Max) or custom dates. A shorter period follows recent moves more closely. |
-| Sell window | How soon the owner wants to sell, in weeks, months or years, counted from today. Targets are projected to the end of the window. |
+| Sell window | How soon the owner wants to sell, in weeks, months or years, counted from the last price date (not the calendar day). From 1 week to 5 years; the presets are 1M, 3M, 6M, 1Y, 2Y and 5Y. Targets are projected to the end of the window. |
 | Target prices | Low / fair / high price at the end of the sell window. **High** is the suggested limit sell price. |
 | Valuation score | -100 (very cheap) to +100 (very expensive) for the selected period. It maps to the three labels (overpriced, on price, underpriced) through editable thresholds. |
 | Target source | Where the suggested targets and score come from: a **consensus** (weighted average of the models) or one **default model**. Chosen in settings. |
+| Horizon | The sell window laid over the calendar: from the last price date to the window's end date, with its length in years (days / 365.25), its number of steps (weekdays after the last price date up to and including the end date) and whether it is short (3 months or less). The models project over the horizon. |
+| Model result | What one valuation model gives for a Symbol: target prices (or, instead, a reason it has no value), an optional score from -100 to 100, any warnings (for example too few data points) and, for Monte Carlo only, the chance of touching the high target. Targets and a no-value reason are never both present. |
+| Consensus | The weighted average of the model results that have a value: models without a value are left out and the remaining weights are re-weighted. Monte Carlo has weight 0 in the score and contributes to targets only. |
+| Default model | The single model the owner picks as Target source in settings, instead of the Consensus. |
+| Label thresholds | The editable score cut-offs that map a Valuation score to a label: a lower one below 0 and an upper one above 0, both inside -100 to 100 (default -33 and +33). Above the upper threshold is overpriced, below the lower is underpriced, anything between is on price. |
+| Period suggestion rule | The ordered rule that suggests an Analysis period for a Sell window. Default: up to 1 month gives 1Y, up to 6 months 3Y, up to 2 years 5Y, longer gives Max. |
+| Label board | The stored current label and score for each Symbol, for the 1-month window with its suggested period. The Dashboard labels tile and other modules read it. Refreshing it publishes no event; spec 12 announces label changes. |
 | Yearly target | The amount the owner wants to withdraw in a calendar year. It is soft: missing it is allowed. |
 
 ## Architecture terms

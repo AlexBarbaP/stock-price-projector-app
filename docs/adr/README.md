@@ -47,3 +47,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0041](0041-opt-in-catch-up-for-new-subscriptions.md) | Opt-in catch-up for new subscriptions | accepted |
 | [0042](0042-isin-search-follows-up-with-a-name-search.md) | An ISIN search follows up with a name search for the fund's other listings | accepted |
 | [0043](0043-missing-product-gets-a-listing-suggestion.md) | A missing product gets a one-click listing suggestion, not an automatic add | accepted |
+| [0043](0043-valuation-model-conventions.md) | Valuation model conventions | accepted |
