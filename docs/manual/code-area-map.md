@@ -36,7 +36,8 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `frontend/e2e/` (Playwright journeys, `support/auth.ts` `ensureLoggedIn`) | [e2e-journeys](e2e-journeys.md): journey 1 and how expiry is simulated. Each journey file calls `ensureLoggedIn` first |
 | `backend/tools/anonymise_export.py` (export anonymiser, owner tool) | [preparing-broker-samples](preparing-broker-samples.md) |
 | `portfolio` performance series: domain `performance.py` (`performance_series`, `PerformancePoint`, `DailyClose`), wiring `performance_wiring.py`, query `application/queries/performance.py` (`PortfolioPerformance`; `PerformanceRow` and `PerformanceView` in `views.py`), port `ClosePrices` with adapter `MarketdataClosePrices`, `GET /api/v1/performance` in `adapters/inbound/performance_http.py` | [performance](performance.md). Frontend: `features/wallet/PerformanceSection.tsx` (toggle, table, badge, states) and `PerformanceChart.tsx` (lazy-loaded echarts chunk) |
-| `taxation` module, Box 3 estimate | TBD by spec 07 |
+| `taxation` Box 3 rates (`app/taxation`): domain `box3_rates.py` (`Box3Rates`), `SaveBox3Rates`, `ListBox3Rates`, port `Box3RatesRepository`, HTTP `GET /box3/rates`, `PUT /box3/rates/{year}`, migration `0003_create_box3_rates` | [box3](box3.md) |
+| `taxation` Box 3 estimate, Taxation section of Settings | TBD by spec 07 (tickets 03 and 04) |
 | `valuation` module, models, valuation settings (spec 08 extends the Symbol screen) | TBD by spec 08 |
 | `platform/errors.py` (`ErrorReporter`, held on `app.state.error_reporter`; jobs get it passed to `reporting_unhandled_errors`), 500 problems with `reference_id`, "Unexpected error" notifications | [unexpected-errors](unexpected-errors.md) |
 | `platform/problems.py` `invalid_cursor_problem` (the one 422 invalid-cursor problem, used by the marketdata, notifications and portfolio list endpoints) | [symbols](symbols.md) |
