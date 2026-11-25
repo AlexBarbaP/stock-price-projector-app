@@ -9,6 +9,8 @@ Notifications are listed newest first. Each one shows:
 - **An icon** for its kind. Kinds that need your attention (the two below) are drawn in red, and an unread one has a red outline.
   - **Background task failed**: a background step gave up after retrying. It has no link; the title and message say what failed.
   - **Unexpected error**: the app hit a fault it did not expect. The message holds a reference ID you can quote when reporting it.
+  - **Price update failed** (amber): a price update could not finish, so the app keeps using the stored prices. The message gives the reason (provider unreachable, or provider error), names the affected Symbols (up to five, then "and N more") and, when known, the date of the stored data. **Open** goes to that Symbol's screen when one Symbol failed, or to the Symbols list when several did.
+  - **Provider unavailable** (amber): market data calls are paused, either because the provider keeps failing or because the daily request budget is used up. The message says which, and until when (UTC) the app will wait before retrying. It has no link. See [Market data settings](market-data-settings.md).
   - Any other kind shows a plain bell icon.
 - **A blue dot** and a bold title while the notification is unread. A read one has no dot and a normal-weight title.
 - **A count such as "3 times"** when the same fault happened again within an hour. Repeats of one fault add to this count instead of adding new rows.

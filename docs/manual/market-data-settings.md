@@ -44,6 +44,6 @@ What you see meanwhile:
 - Quote refreshes keep working from stored data. The price on the Symbols page is the stored quote or last close, and its data-age badge turns amber and starts with "Stale" (see [Symbols](symbols.md#the-symbols-page)).
 - The daily price job records the Symbols it could not update as failed for that day.
 - Symbol search and adding a Symbol need the provider and answer "unavailable" (503) until it is back.
-- The app records one `ProviderUnavailable` event when the pause starts (once per pause, and once per budget day). No screen shows it yet. After a restart the event may be recorded once more, and if the database write for it fails, it is skipped.
+- The app records one `ProviderUnavailable` event when the pause starts (once per pause, and once per budget day). A **Market data unavailable** notification is raised for it, see [Notifications](notifications.md). After a restart the event may be recorded once more, and if the database write for it fails, it is skipped.
 
 **Daily request budget.** The environment setting `MARKETDATA_DAILY_REQUEST_BUDGET` (default 500, must be above 0) sets the number of provider requests per day. It is read at start-up, so restart the app after changing it. It is not on the settings screen or the API. The count is stored in the database, so a restart does not reset it.
