@@ -19,6 +19,7 @@ from app.shared_kernel.symbol_id import SymbolId
 from app.taxation.application.ports.outbound.box3_rates import Box3RatesReader
 from app.taxation.application.ports.outbound.close_prices import ClosePrices
 from app.taxation.application.ports.outbound.holding_movements import SharesHeldReader
+from app.taxation.application.ports.outbound.symbol_names import SymbolLabel, SymbolNames
 from app.taxation.domain.box3_estimate import (
     Box3Estimate,
     DatedClose,
@@ -42,10 +43,13 @@ class NoTaxReason(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Box3EstimateLine:
-    """One Symbol's line: shares held, the price used and its day, and the value. Price, day and
-    value are `None` when the price is missing."""
+    """One Symbol's line: its name and ticker (`None` when Market Data does not know the Symbol),
+    shares held, the price used and its day, and the value. Price, day and value are `None` when
+    the price is missing."""
 
     symbol_id: SymbolId
+    name: str | None
+    ticker: str | None
     shares: Decimal
     price: Decimal | None
     price_date: date | None
@@ -58,6 +62,7 @@ class Box3EstimateView:
     are `None` and `no_tax_reason` says why; the value and its lines are always there."""
 
     year: int
+    first_year: int | None
     value_date: date
     value_on_1_january: Money
     lines: tuple[Box3EstimateLine, ...]
@@ -73,10 +78,12 @@ def _rounded(money: Money) -> Money:
     return Money(round_money(money.amount), money.currency)
 
 
-def _line(line: SymbolValue) -> Box3EstimateLine:
+def _line(line: SymbolValue, label: SymbolLabel | None) -> Box3EstimateLine:
     price, value = line.price, line.value
     return Box3EstimateLine(
         symbol_id=line.symbol_id,
+        name=None if label is None else label.name,
+        ticker=None if label is None else label.ticker,
         shares=round_quantity(line.shares),
         price=None if price is None else round_price(price.close),
         price_date=None if price is None else price.day,
@@ -105,11 +112,13 @@ class EstimateBox3:
         shares: SharesHeldReader,
         rates: Box3RatesReader,
         prices: ClosePrices,
+        names: SymbolNames,
         clock: Clock,
     ) -> None:
         self._shares = shares
         self._rates = rates
         self._prices = prices
+        self._names = names
         self._clock = clock
 
     async def __call__(self, year: int) -> Box3EstimateView:
@@ -122,15 +131,19 @@ class EstimateBox3:
         closes: Mapping[SymbolId, Sequence[DatedClose]] = (
             await self._prices.series(list(shares), period) if shares else {}
         )
+        labels: Mapping[SymbolId, SymbolLabel] = (
+            await self._names.labels(list(shares)) if shares else {}
+        )
         value = value_on_1_january(year, shares, closes)
         rates = await self._rates.get(year)
         reason = _reason(rates, value)
         estimate = box3_estimate(value.value, rates) if rates and reason is None else None
         return Box3EstimateView(
             year=year,
+            first_year=await self._shares.first_year(),
             value_date=jan_1,
             value_on_1_january=_rounded(value.value),
-            lines=tuple(_line(line) for line in value.lines),
+            lines=tuple(_line(line, labels.get(line.symbol_id)) for line in value.lines),
             rates=rates,
             no_tax_reason=reason,
             **_tax_figures(estimate),

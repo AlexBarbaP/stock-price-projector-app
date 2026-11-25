@@ -11,6 +11,7 @@ import pytest
 
 from app.platform.clock import FixedClock
 from app.shared_kernel import DateRange, Money, SymbolId
+from app.taxation.application.ports.outbound.symbol_names import SymbolLabel
 from app.taxation.application.queries.box3_estimate import EstimateBox3, NoTaxReason
 from app.taxation.domain.box3_estimate import DatedClose
 from app.taxation.domain.box3_rates import EUR, Box3Rates, InvalidBox3RatesError
@@ -43,9 +44,13 @@ def rates(
 
 
 class FakeSharesHeld:
-    def __init__(self, shares: Mapping[SymbolId, Decimal]) -> None:
+    def __init__(self, shares: Mapping[SymbolId, Decimal], first: int | None = 2025) -> None:
         self._shares = shares
+        self._first = first
         self.asked: list[date] = []
+
+    async def first_year(self) -> int | None:
+        return self._first
 
     async def shares_before(self, day: date) -> Mapping[SymbolId, Decimal]:
         self.asked.append(day)
@@ -79,6 +84,22 @@ class FakeClosePrices:
         }
 
 
+class FakeSymbolNames:
+    def __init__(self, known: Mapping[SymbolId, SymbolLabel]) -> None:
+        self._known = known
+        self.calls: list[list[SymbolId]] = []
+
+    async def labels(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, SymbolLabel]:
+        self.calls.append(list(symbol_ids))
+        return {s: self._known[s] for s in symbol_ids if s in self._known}
+
+
+LABELS = {
+    VWCE: SymbolLabel(name="Vanguard FTSE All-World", ticker="VWCE"),
+    AGGH: SymbolLabel(name="iShares Global Agg Bond", ticker="AGGH"),
+}
+
+
 def close(day: date, price: str) -> DatedClose:
     return DatedClose(day, Decimal(price))
 
@@ -87,9 +108,12 @@ def estimate_box3(
     shares: Mapping[SymbolId, Decimal],
     closes: Mapping[SymbolId, Sequence[DatedClose]],
     *known: Box3Rates,
+    first: int | None = 2025,
+    names: FakeSymbolNames | None = None,
 ) -> tuple[EstimateBox3, FakeSharesHeld, FakeClosePrices]:
-    held, prices = FakeSharesHeld(shares), FakeClosePrices(closes)
-    return EstimateBox3(held, FakeRates(*known), prices, FixedClock(NOW)), held, prices
+    held, prices = FakeSharesHeld(shares, first), FakeClosePrices(closes)
+    symbols = names or FakeSymbolNames(LABELS)
+    return EstimateBox3(held, FakeRates(*known), prices, symbols, FixedClock(NOW)), held, prices
 
 
 # Value on 1 January 2026 of €182,400: 1,000 VWCE at 120.00 plus 500 AGGH at 124.80.
@@ -233,3 +257,41 @@ async def test_next_year_is_answered():
     query, _, _ = estimate_box3({}, {})
 
     assert (await query(2027)).year == 2027
+
+
+async def test_each_line_carries_its_symbols_name_and_ticker_from_one_batched_read():
+    names = FakeSymbolNames(LABELS)
+    query, _, _ = estimate_box3(SHARES, CLOSES, rates(), names=names)
+
+    result = await query(2026)
+
+    by_symbol = {line.symbol_id: (line.name, line.ticker) for line in result.lines}
+    assert by_symbol == {
+        VWCE: ("Vanguard FTSE All-World", "VWCE"),
+        AGGH: ("iShares Global Agg Bond", "AGGH"),
+    }
+    assert names.calls == [[VWCE, AGGH]]
+
+
+async def test_a_symbol_unknown_to_market_data_has_no_name_or_ticker():
+    query, _, _ = estimate_box3({VWCE: Decimal("1")}, {}, rates(), names=FakeSymbolNames({}))
+
+    [line] = (await query(2026)).lines
+
+    assert (line.name, line.ticker) == (None, None)
+
+
+async def test_no_holdings_means_no_name_read():
+    names = FakeSymbolNames(LABELS)
+    query, _, _ = estimate_box3({}, {}, rates(), names=names)
+
+    await query(2026)
+
+    assert names.calls == []
+
+
+@pytest.mark.parametrize("first", [2019, None])
+async def test_the_first_year_is_the_earliest_holding_movement_year_or_none(first: int | None):
+    query, _, _ = estimate_box3(SHARES, CLOSES, rates(), first=first)
+
+    assert (await query(2026)).first_year == first

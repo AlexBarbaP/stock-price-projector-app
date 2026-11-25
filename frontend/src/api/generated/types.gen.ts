@@ -35,6 +35,10 @@ export type BackfillState = 'pending' | 'backfilling' | 'complete' | 'failed';
  */
 export type Box3EstimateLineResponse = {
     /**
+     * Name
+     */
+    name: string | null;
+    /**
      * Price
      */
     price: string | null;
@@ -50,6 +54,10 @@ export type Box3EstimateLineResponse = {
      * Symbol Id
      */
     symbol_id: string;
+    /**
+     * Ticker
+     */
+    ticker: string | null;
     /**
      * Value
      */
@@ -70,6 +78,10 @@ export type Box3EstimateResponse = {
      */
     base: string | null;
     /**
+     * First Year
+     */
+    first_year: number | null;
+    /**
      * Household Allowance
      */
     household_allowance: string | null;
@@ -80,7 +92,7 @@ export type Box3EstimateResponse = {
     /**
      * Is Estimate
      */
-    is_estimate?: true;
+    is_estimate: true;
     /**
      * Lines
      */

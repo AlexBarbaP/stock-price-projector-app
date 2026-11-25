@@ -36,3 +36,8 @@ class SharesHeldReader(Protocol):
         """Shares held per Symbol from trades dated strictly before `day`; Symbols with no
         shares left are absent. One query."""
         ...
+
+    async def first_year(self) -> int | None:
+        """The year of the earliest movement (tombstones excluded), or `None` when there is
+        none. One `min()` query."""
+        ...

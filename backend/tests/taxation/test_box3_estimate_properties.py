@@ -34,7 +34,7 @@ from app.taxation.domain.box3_estimate import DatedClose
 from app.taxation.domain.box3_rates import EUR, Box3Rates
 from app.taxation.domain.holding_movement import HoldingMovement
 from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL, buy, sell
-from tests.taxation.test_box3_estimate import FakeClosePrices, FakeRates
+from tests.taxation.test_box3_estimate import FakeClosePrices, FakeRates, FakeSymbolNames
 
 YEAR = 2026
 JAN_1 = date(YEAR, 1, 1)
@@ -73,6 +73,10 @@ class InMemoryMovements:
         if kept is not None and self._writable(transaction_id, event_id):
             zeroed = replace(kept[0], shares_change=Decimal(0), last_event_id=event_id)
             self._rows[transaction_id] = (zeroed, False)
+
+    async def first_year(self) -> int | None:
+        years = [m.trade_date.year for m, tomb in self._rows.values() if not tomb]
+        return min(years, default=None)
 
     async def shares_before(self, day: date) -> Mapping[SymbolId, Decimal]:
         held: dict[SymbolId, Decimal] = {}
@@ -227,7 +231,11 @@ def _estimate(
     async def run():
         await _project(history.events, movements)
         query = EstimateBox3(
-            movements, FakeRates(rates), FakeClosePrices(close_prices), FixedClock(AT)
+            movements,
+            FakeRates(rates),
+            FakeClosePrices(close_prices),
+            FakeSymbolNames({}),
+            FixedClock(AT),
         )
         return await query(YEAR)
 

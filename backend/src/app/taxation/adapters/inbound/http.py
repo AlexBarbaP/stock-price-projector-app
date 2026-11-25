@@ -16,6 +16,7 @@ from app.shared_kernel import Money
 from app.taxation.adapters.outbound.box3_rates import SqlBox3RatesReader, SqlBox3RatesRepository
 from app.taxation.adapters.outbound.close_prices import MarketdataClosePrices
 from app.taxation.adapters.outbound.holding_movements import SqlSharesHeldReader
+from app.taxation.adapters.outbound.symbol_names import MarketdataSymbolNames
 from app.taxation.application.commands.save_box3_rates import SaveBox3Rates
 from app.taxation.application.queries.box3_estimate import (
     Box3EstimateLine,
@@ -123,6 +124,9 @@ class Box3EstimateLineResponse(BaseModel):
     price is missing. Shares 6 dp, price 4 dp (euro per share), value 2 dp."""
 
     symbol_id: UUID
+    name: str | None
+    """The Symbol's name; null when Market Data does not know it."""
+    ticker: str | None
     shares: Decimal
     price: Decimal | None
     """The last adjusted close on or before 1 January."""
@@ -133,6 +137,8 @@ class Box3EstimateLineResponse(BaseModel):
     def of(cls, line: Box3EstimateLine) -> Box3EstimateLineResponse:
         return cls(
             symbol_id=line.symbol_id.value,
+            name=line.name,
+            ticker=line.ticker,
             shares=line.shares,
             price=line.price,
             price_date=line.price_date,
@@ -148,7 +154,9 @@ class Box3EstimateResponse(BaseModel):
     """
 
     year: int
-    is_estimate: Literal[True] = True
+    first_year: int | None
+    """Year of the earliest holding movement; null when there is none."""
+    is_estimate: Literal[True]
     value_date: date
     """1 January of `year`: holdings from trades dated before it, last close on or before it."""
     value_on_1_january: Decimal
@@ -167,6 +175,8 @@ class Box3EstimateResponse(BaseModel):
 
         return cls(
             year=view.year,
+            is_estimate=True,
+            first_year=view.first_year,
             value_date=view.value_date,
             value_on_1_january=view.value_on_1_january.amount,
             lines=[Box3EstimateLineResponse.of(line) for line in view.lines],
@@ -184,6 +194,7 @@ def _estimate(session: DbSession, request: Request) -> EstimateBox3:
         SqlSharesHeldReader(session),
         SqlBox3RatesReader(session),
         MarketdataClosePrices(request.app.state.marketdata_api),
+        MarketdataSymbolNames(request.app.state.marketdata_api),
         request.app.state.clock,
     )
 

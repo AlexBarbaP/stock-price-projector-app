@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.marketdata.adapters.inbound.api import SqlMarketdataApi
-from app.marketdata.application.api import PriceSeries
+from app.marketdata.application.api import PriceSeries, SymbolSummary
 from app.platform.clock import FixedClock
 from app.portfolio.application.api import (
     ImportedTransaction,
@@ -52,6 +52,13 @@ class CountingMarketdata:
     def __init__(self, inner: SqlMarketdataApi) -> None:
         self._inner = inner
         self.series_calls = 0
+        self.summary_calls = 0
+
+    async def symbol_summaries(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, SymbolSummary]:
+        self.summary_calls += 1
+        return await self._inner.symbol_summaries(symbol_ids)
 
     async def adjusted_close_series_batch(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
@@ -72,7 +79,10 @@ async def engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
 async def _clear(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         await conn.execute(
-            text("TRUNCATE taxation.holding_movement, taxation.box3_rates, marketdata.price_daily")
+            text(
+                "TRUNCATE taxation.holding_movement, taxation.box3_rates, marketdata.price_daily,"
+                " marketdata.symbol"
+            )
         )
 
 
@@ -108,6 +118,18 @@ async def _closes(engine: AsyncEngine, symbol_id: UUID, closes: Mapping[date, st
         )
 
 
+async def _symbol(engine: AsyncEngine, symbol_id: UUID, isin: str, ticker: str, name: str) -> None:
+    """A Symbol straight into marketdata's table (test side: no code under test)."""
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO marketdata.symbol (id, isin, exchange, ticker, name, currency,"
+                " backfill_state) VALUES (:id, :isin, 'XETR', :ticker, :name, 'EUR', 'complete')"
+            ),
+            {"id": symbol_id, "isin": isin, "ticker": ticker, "name": name},
+        )
+
+
 async def _estimate(client: AsyncClient, year: int = 2026) -> dict[str, object]:
     response = await client.get(f"{URL}/{year}")
     assert response.status_code == 200, response.text
@@ -123,6 +145,8 @@ async def test_a_filled_estimate(
         recorded(2, _snapshot(2, symbol=AGGH, quantity="500", day=date(2025, 6, 2))),
         recorded(3, _snapshot(3, symbol=AGGH, quantity="9", day=date(2026, 1, 1))),
     )
+    await _symbol(engine, VWCE, "ZZTEST001002", "VWCE", "Vanguard FTSE All-World")
+    await _symbol(engine, AGGH, "ZZTEST002000", "AGGH", "iShares Global Agg Bond")
     await _closes(engine, VWCE, {date(2025, 12, 30): "119.5", date(2025, 12, 31): "120"})
     await _closes(engine, AGGH, {date(2025, 12, 31): "124.8", date(2026, 1, 2): "130"})
     assert (await client.put("/api/v1/box3/rates/2026", json=RATES)).status_code == 200
@@ -131,12 +155,15 @@ async def test_a_filled_estimate(
 
     assert body == {
         "year": 2026,
+        "first_year": 2025,
         "is_estimate": True,
         "value_date": "2026-01-01",
         "value_on_1_january": "182400.00",
         "lines": [
             {
                 "symbol_id": str(VWCE),
+                "name": "Vanguard FTSE All-World",
+                "ticker": "VWCE",
                 "shares": "1000.000000",
                 "price": "120.0000",
                 "price_date": "2025-12-31",
@@ -144,6 +171,8 @@ async def test_a_filled_estimate(
             },
             {
                 "symbol_id": str(AGGH),
+                "name": "iShares Global Agg Bond",
+                "ticker": "AGGH",
                 "shares": "500.000000",
                 "price": "124.8000",
                 "price_date": "2025-12-31",
@@ -165,6 +194,11 @@ async def test_a_filled_estimate(
         "no_tax_reason": None,
     }
     assert marketdata.series_calls == 1
+    assert marketdata.summary_calls == 1
+
+
+async def test_without_movements_there_is_no_first_year(client: AsyncClient):
+    assert (await _estimate(client))["first_year"] is None
 
 
 async def test_a_year_without_rates_says_so(client: AsyncClient, engine: AsyncEngine):
@@ -192,6 +226,8 @@ async def test_a_held_symbol_without_a_close_says_price_missing(
     assert body["lines"] == [
         {
             "symbol_id": str(VWCE),
+            "name": None,
+            "ticker": None,
             "shares": "10.000000",
             "price": None,
             "price_date": None,
@@ -264,6 +300,7 @@ async def test_many_symbols_stay_within_the_query_budget(
 
     assert body["value_on_1_january"] == "60.00"
     assert marketdata.series_calls == 1
+    assert marketdata.summary_calls == 1
 
 
 async def test_the_estimate_needs_a_session(migrated_app: FastAPI):

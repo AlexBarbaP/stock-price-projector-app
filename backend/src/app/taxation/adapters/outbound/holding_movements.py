@@ -85,3 +85,7 @@ class SqlSharesHeldReader:
             .having(shares != literal(0))
         )
         return {SymbolId(symbol_id): total for symbol_id, total in rows}
+
+    async def first_year(self) -> int | None:
+        first = await self._session.scalar(select(func.min(Row.trade_date)).where(~Row.tombstone))
+        return None if first is None else first.year

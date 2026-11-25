@@ -40,6 +40,17 @@
       "Box3EstimateLineResponse": {
         "description": "One Symbol held at the start of 1 January. Price, its date and value are null when the\nprice is missing. Shares 6 dp, price 4 dp (euro per share), value 2 dp.",
         "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "price": {
             "anyOf": [
               {
@@ -72,6 +83,17 @@
             "title": "Symbol Id",
             "type": "string"
           },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          },
           "value": {
             "anyOf": [
               {
@@ -86,6 +108,8 @@
         },
         "required": [
           "symbol_id",
+          "name",
+          "ticker",
           "shares",
           "price",
           "price_date",
@@ -107,6 +131,17 @@
               }
             ],
             "title": "Base"
+          },
+          "first_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Year"
           },
           "household_allowance": {
             "anyOf": [
@@ -132,7 +167,6 @@
           },
           "is_estimate": {
             "const": true,
-            "default": true,
             "title": "Is Estimate",
             "type": "boolean"
           },
@@ -190,6 +224,8 @@
         },
         "required": [
           "year",
+          "first_year",
+          "is_estimate",
           "value_date",
           "value_on_1_january",
           "lines",
