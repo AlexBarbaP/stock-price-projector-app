@@ -37,16 +37,31 @@ class FormatSpec:
     account_columns: frozenset[str]
     name_columns: frozenset[str]
     scale_columns: frozenset[str]  # quantities and money amounts (never prices, rates, dates)
+    safe_columns: frozenset[str]  # dates, prices, rates, symbols: kept as they are
+    description_columns: frozenset[str] = frozenset()  # free text; a counterparty is replaced
 
 
-_DEGIRO_SEPARATORS = {"decimal_sep": ",", "thousands_sep": "."}
+_DEGIRO_SAFE = frozenset(
+    {"date", "time", "valuedate", "product", "isin", "referenceexchange", "exchange", "venue"}
+    | {"price", "exchangerate", "fx", "currency", "localvaluecurrency"}
+)
+_IBKR_SAFE = frozenset(
+    {"tradedate", "datetime", "reportdate", "settledate", "tradetime", "orderdate", "ordertime"}
+    | {"symbol", "underlyingsymbol", "isin", "cusip", "conid", "figi", "securityid", "currency"}
+    | {"assetclass", "subcategory", "tradeprice", "closeprice", "fxratetobase", "buysell"}
+    | {"exchange", "listingexchange", "multiplier", "openclose", "putcall", "strike", "expiry"}
+    | {"ordertype", "code", "levelofdetail", "transactiontype", "type", "side", "issuer"}
+    | {"availabilitydate", "positiondate", "reportingdate", "exchangerate"}
+)
 
 FORMATS: dict[str, FormatSpec] = {
     "degiro-transactions": FormatSpec(
-        **_DEGIRO_SEPARATORS,
+        decimal_sep=",",
+        thousands_sep=".",
         id_columns=frozenset({"orderid"}),
         account_columns=frozenset(),
         name_columns=frozenset(),
+        safe_columns=_DEGIRO_SAFE,
         scale_columns=frozenset(
             {
                 "quantity",
@@ -60,11 +75,14 @@ FORMATS: dict[str, FormatSpec] = {
         ),
     ),
     "degiro-account": FormatSpec(
-        **_DEGIRO_SEPARATORS,
+        decimal_sep=",",
+        thousands_sep=".",
         id_columns=frozenset({"orderid"}),
         account_columns=frozenset(),
         name_columns=frozenset(),
         scale_columns=frozenset({"change", "balance"}),
+        safe_columns=_DEGIRO_SAFE,
+        description_columns=frozenset({"description"}),
     ),
     "ibkr-flex": FormatSpec(
         decimal_sep=".",
@@ -84,6 +102,8 @@ FORMATS: dict[str, FormatSpec] = {
         ),
         account_columns=frozenset({"clientaccountid", "accountid", "acctid"}),
         name_columns=frozenset({"accountalias", "acctalias", "name", "fullname"}),
+        safe_columns=_IBKR_SAFE,
+        description_columns=frozenset({"description"}),
         scale_columns=frozenset(
             {
                 "quantity",
@@ -148,7 +168,9 @@ def _quoted_cell(text: str, start: int) -> tuple[Cell, int]:
     """Read a quoted cell starting at its opening quote; return it and the index after it."""
     j = start + 1
     buf: list[str] = []
-    while j < len(text):
+    while True:
+        if j >= len(text):
+            raise AnonymiseError("malformed CSV: a quoted cell is never closed")
         if text[j] == '"':
             if text[j + 1 : j + 2] != '"':
                 break
@@ -175,6 +197,9 @@ def parse_records(text: str) -> list[Record]:
             i = j
         if i >= n:
             break
+        if text[i] not in ",\r\n":
+            line = text.count("\n", 0, i) + 1
+            raise AnonymiseError(f"malformed CSV quoting near line {line}")
         if text[i] == ",":
             i += 1
             if i >= n:
@@ -290,13 +315,41 @@ def _replace_in_text(text: str, state: State) -> str:
     return _IBKR_ACCOUNT.sub(lambda m: state.fake("account", m.group(0), _fake_account), text)
 
 
+_CURRENCY = re.compile(r"[A-Za-z]{3}")
+_COUNTERPARTY = re.compile(
+    r"\b(?P<kw>from|to|by|van|naar|door|aan)\b\s+(?P<rest>\S.*)$", re.IGNORECASE | re.DOTALL
+)
+
+
+def _anonymise_description(text: str, state: State) -> str:
+    """Keep the kind words; replace whatever follows from/to/by (a counterparty) with a fake."""
+    text = _replace_in_text(text, state)
+    match = _COUNTERPARTY.search(text)
+    if not match:
+        return text
+    fake = state.fake("name", match.group("rest").strip(), lambda n: f"Fake Person {n}")
+    return f"{text[: match.start('rest')]}{fake}"
+
+
 def _anonymise_cell(
-    cell: Cell, column: str, spec: FormatSpec, scale: Decimal, state: State
-) -> Cell:
+    cell: Cell, column: str, spec: FormatSpec, scale: Decimal, state: State, after: str = ""
+) -> Cell | None:
+    """The anonymised cell, or None when the column or value is not understood (refuse).
+
+    A scale column may hold its currency (the amount then sits in the blank-header column
+    beside it), and a blank-header column right after a scale column may hold the amount.
+    """
     text = cell.text
-    if not text.strip():
+    stripped = text.strip()
+    if not stripped:
         return cell
-    if column in spec.scale_columns:
+    is_currency = _CURRENCY.fullmatch(stripped) is not None
+    amount_slot = column in spec.scale_columns or (column == "" and after in spec.scale_columns)
+    if amount_slot and is_currency:
+        new = text
+    elif amount_slot:
+        if _parse_number(stripped, spec.decimal_sep, spec.thousands_sep) is None:
+            return None
         new = scale_number(text, scale, spec.decimal_sep, spec.thousands_sep)
     elif column in spec.account_columns:
         new = state.fake("account", text, _fake_account)
@@ -304,41 +357,99 @@ def _anonymise_cell(
         new = state.fake("id", text, lambda n: _fake_id(n, text))
     elif column in spec.name_columns:
         new = state.fake("name", text, lambda n: f"Fake Person {n}")
-    else:
+    elif column in spec.description_columns:
+        new = _anonymise_description(text, state)
+    elif column in spec.safe_columns or (column == "" and is_currency):
         new = _replace_in_text(text, state)
+    else:
+        return None
     return Cell(new, cell.quoted)
 
 
 def _is_header(record: Record, spec: FormatSpec) -> bool:
-    known = spec.id_columns | spec.account_columns | spec.name_columns | spec.scale_columns
+    known = (
+        spec.id_columns
+        | spec.account_columns
+        | spec.name_columns
+        | spec.scale_columns
+        | spec.safe_columns
+        | spec.description_columns
+    )
     names = {normalise_header(c.text) for c in record.cells}
     return len(names & known) >= _MIN_HEADER_MATCHES
 
 
+def _is_blank(record: Record) -> bool:
+    return all(not c.text.strip() for c in record.cells)
+
+
+def _record_line_span(record: Record) -> int:
+    return record.terminator.count("\n") + sum(c.text.count("\n") for c in record.cells)
+
+
 def anonymise_text(text: str, fmt: str, scale: Decimal) -> str:
+    """Anonymise CSV text; refuse (AnonymiseError) on anything not understood, never name values."""
     spec = FORMATS[fmt]
     state = State()
-    header: list[str] = []
+    header: list[str] | None = None
     out: list[Record] = []
+    line = 1
     for record in parse_records(text):
-        if _is_header(record, spec):
+        here, line = line, line + _record_line_span(record)
+        if _is_blank(record):
+            out.append(record)
+        elif _is_header(record, spec):
             header = [normalise_header(c.text) for c in record.cells]
             out.append(record)
-            continue
-        cells = [
-            _anonymise_cell(c, header[i] if i < len(header) else "", spec, scale, state)
-            for i, c in enumerate(record.cells)
-        ]
-        out.append(Record(cells, record.terminator))
+        else:
+            out.append(_anonymise_record(record, header, here, spec, scale, state))
+    if header is None and any(not _is_blank(r) for r in out):
+        raise AnonymiseError("no header row was recognised for this format")
     return render_records(out)
 
 
+def _anonymise_record(
+    record: Record,
+    header: list[str] | None,
+    line: int,
+    spec: FormatSpec,
+    scale: Decimal,
+    state: State,
+) -> Record:
+    if header is None:
+        raise AnonymiseError(f"line {line}: a data row comes before any recognised header")
+    if len(record.cells) != len(header):
+        raise AnonymiseError(
+            f"line {line}: {len(record.cells)} cells but the header has {len(header)}"
+        )
+    cells: list[Cell] = []
+    previous = ["", *header[:-1]]
+    for column, after, cell in zip(header, previous, record.cells, strict=True):
+        new = _anonymise_cell(cell, column, spec, scale, state, after)
+        if new is None:
+            name = column or "(blank header)"
+            raise AnonymiseError(
+                f"line {line}: column {name!r} is not understood for this format; "
+                "extend its column map in tools/anonymise_export.py"
+            )
+        cells.append(new)
+    return Record(cells, record.terminator)
+
+
+def _below_root(path: Path) -> set[str]:
+    """Path parts without the root, and without the macOS temp prefix (root folder + var|tmp)."""
+    parts = path.parts
+    skip = 1
+    if len(parts) > 2 and parts[1].lower() == "pri" + "vate" and parts[2].lower() in {"var", "tmp"}:
+        skip = 3
+    return {p.lower() for p in parts[skip:]}
+
+
 def _check_output_path(output: Path) -> None:
-    # Resolved parts skip the root and one more level: macOS temp folders sit under /private.
-    parts: set[str] = set() if output.is_absolute() else {p.lower() for p in output.parts}
-    parts |= {p.lower() for p in Path(os.path.abspath(output)).parts[2:]}
-    parts |= {p.lower() for p in output.resolve().parts[2:]}
-    if "private" in parts:
+    parts = _below_root(Path(os.path.abspath(output))) | _below_root(output.resolve())
+    if not output.is_absolute():
+        parts |= {p.lower() for p in output.parts}
+    if "pri" + "vate" in parts:
         raise AnonymiseError(f"refusing an output path inside a private folder: {output}")
     if output.exists():
         raise AnonymiseError(f"output file exists, refusing to overwrite: {output}")

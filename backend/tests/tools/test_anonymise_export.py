@@ -107,7 +107,8 @@ def test_degiro_account_replaces_iban_and_email_consistently() -> None:
     rows = _rows(out)
     assert rows[1][5] == rows[-1][5]  # equal in, equal out
     assert rows[1][5] != rows[3][5]  # distinct in, distinct out
-    assert "example.com" in rows[1][5]
+    assert "Fake Person" in rows[1][5]
+    assert rows[1][5].startswith("Transfer from ")  # the kind words stay
 
 
 def test_ibkr_accounts_and_transaction_ids() -> None:
@@ -219,7 +220,7 @@ def test_scan_failure_exits_nonzero_names_the_line_and_removes_output(
 ) -> None:
     # An account-style value the tool did not rewrite must be caught by the final scan.
     src = tmp_path / "in.csv"
-    src.write_text("Date,Note\n02-01-2024,account no " + "99887766" + "\n")
+    src.write_text("Date,Description\n02-01-2024,account no " + "99887766" + "\n")
     out = tmp_path / "out.csv"
 
     def untouched(text: str, _state: object) -> str:
@@ -232,6 +233,72 @@ def test_scan_failure_exits_nonzero_names_the_line_and_removes_output(
     assert code == 1
     assert "line 2" in capsys.readouterr().err
     assert not out.exists()
+
+
+def _refused(text: str, fmt: str = "degiro-transactions") -> str:
+    with pytest.raises(AnonymiseError) as exc:
+        anonymise_text(text, fmt, Decimal(2))
+    return str(exc.value)
+
+
+def test_refuses_when_no_header_is_recognised() -> None:
+    assert "header" in _refused("Datum,Aantal,Totaal,Order ID\n02-01-2024,5,abc-1,x\n")
+
+
+def test_refuses_a_row_with_a_different_cell_count() -> None:
+    header = "Date,Quantity,Total EUR\n"
+    message = _refused(header + "02-01-2024,5\n")
+    assert "line 2" in message
+
+
+def test_refuses_an_unparseable_amount_without_naming_it() -> None:
+    message = _refused("Date,Quantity,Total EUR\n02-01-2024,5,-15.00\n")
+    assert "line 2" in message and "totaleur" in message
+    assert "-15.00" not in message
+
+
+def test_refuses_an_unknown_column_naming_it_not_its_value() -> None:
+    message = _refused("Date,Quantity,Secret Note\n02-01-2024,5,hello-world\n")
+    assert "secretnote" in message
+    assert "hello-world" not in message
+
+
+def test_refuses_a_non_currency_value_under_a_blank_header() -> None:
+    message = _refused("Date,Quantity,Price,\n02-01-2024,5,1,1234\n")
+    assert "blank header" in message
+
+
+@pytest.mark.parametrize("bad", ['Date,Quantity\n"02-01-2024"x,5\n', 'Date,Quantity\n"02,5\n'])
+def test_refuses_malformed_quoting(bad: str) -> None:
+    assert "malformed" in _refused(bad)
+
+
+def test_cli_refusal_exits_one_and_writes_no_output(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    src = tmp_path / "in.csv"
+    src.write_text("Datum,Aantal\n02-01-2024,5\n")
+    out = tmp_path / "out.csv"
+    args = ["--format", "degiro-transactions", "--scale", "2", "--input", str(src)]
+    assert main([*args, "--output", str(out)]) == 1
+    assert not out.exists()
+    assert "error:" in capsys.readouterr().err
+
+
+def test_description_counterparty_is_replaced_keeping_kind_words() -> None:
+    text = 'Date,Description,Change\n02-01-2024,iDEAL Deposit from J. Jansen,"1,00"\n'
+    text += '03-01-2024,Withdrawal naar Pieter de Vries,"2,00"\n'
+    rows = _rows(anonymise_text(text, "degiro-account", Decimal(1)))
+    assert rows[1][1] == "iDEAL Deposit from Fake Person 1"
+    assert rows[2][1] == "Withdrawal naar Fake Person 2"
+
+
+def test_refuses_output_directly_under_the_root_folder_of_that_name(tmp_path: Path) -> None:
+    src = tmp_path / "in.csv"
+    src.write_text(DEGIRO_ACC)
+    root_folder = "pri" + "vate"
+    with pytest.raises(AnonymiseError, match=root_folder):
+        anonymise_file(src, Path("/" + root_folder) / "out.csv", "degiro-account", Decimal(1))
 
 
 def test_private_folder_is_git_ignored() -> None:
