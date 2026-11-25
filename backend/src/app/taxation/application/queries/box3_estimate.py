@@ -1,0 +1,137 @@
+"""Query: the Box 3 estimate for a year (spec 07).
+
+Shares held come from Taxation's holding movements, prices from one Market Data batch read
+over the 31 days up to and including 1 January, and the rates from the year's Box 3 rates.
+Figures are rounded once, here (ADR 0004): money 2 dp, prices 4 dp, shares 6 dp.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+from enum import StrEnum
+
+from app.shared_kernel.clock import Clock
+from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.money import Money
+from app.shared_kernel.rounding import round_money, round_price, round_quantity
+from app.shared_kernel.symbol_id import SymbolId
+from app.taxation.application.ports.outbound.box3_rates import Box3RatesReader
+from app.taxation.application.ports.outbound.close_prices import ClosePrices
+from app.taxation.application.ports.outbound.holding_movements import SharesHeldReader
+from app.taxation.domain.box3_estimate import (
+    Box3Estimate,
+    DatedClose,
+    SymbolValue,
+    ValueOn1January,
+    box3_estimate,
+    value_on_1_january,
+)
+from app.taxation.domain.box3_rates import Box3Rates, require_year
+
+PRICE_WINDOW_DAYS = 31
+"""Closes are read over the 31 days up to and including 1 January (Grill Decision 8)."""
+
+
+class NoTaxReason(StrEnum):
+    """Why the estimate shows no tax. No rates wins when both apply."""
+
+    NO_RATES = "no_rates"
+    PRICE_MISSING = "price_missing"
+
+
+@dataclass(frozen=True, slots=True)
+class Box3EstimateLine:
+    """One Symbol's line: shares held, the price used and its day, and the value. Price, day and
+    value are `None` when the price is missing."""
+
+    symbol_id: SymbolId
+    shares: Decimal
+    price: Decimal | None
+    price_date: date | None
+    value: Money | None
+
+
+@dataclass(frozen=True, slots=True)
+class Box3EstimateView:
+    """The estimate for `year`, rounded. Without rates or with a price missing, the tax figures
+    are `None` and `no_tax_reason` says why; the value and its lines are always there."""
+
+    year: int
+    value_date: date
+    value_on_1_january: Money
+    lines: tuple[Box3EstimateLine, ...]
+    rates: Box3Rates | None
+    household_allowance: Money | None
+    base: Money | None
+    household_tax: Money | None
+    owners_share: Money | None
+    no_tax_reason: NoTaxReason | None
+
+
+def _rounded(money: Money) -> Money:
+    return Money(round_money(money.amount), money.currency)
+
+
+def _line(line: SymbolValue) -> Box3EstimateLine:
+    price, value = line.price, line.value
+    return Box3EstimateLine(
+        symbol_id=line.symbol_id,
+        shares=round_quantity(line.shares),
+        price=None if price is None else round_price(price.close),
+        price_date=None if price is None else price.day,
+        value=None if value is None else _rounded(value),
+    )
+
+
+def _tax_figures(estimate: Box3Estimate | None) -> dict[str, Money | None]:
+    names = ("household_allowance", "base", "household_tax", "owners_share")
+    if estimate is None:
+        return dict.fromkeys(names)
+    return {name: _rounded(getattr(estimate, name)) for name in names}
+
+
+def _reason(rates: Box3Rates | None, value: ValueOn1January) -> NoTaxReason | None:
+    if rates is None:
+        return NoTaxReason.NO_RATES
+    if value.price_missing:
+        return NoTaxReason.PRICE_MISSING
+    return None
+
+
+class EstimateBox3:
+    def __init__(
+        self,
+        shares: SharesHeldReader,
+        rates: Box3RatesReader,
+        prices: ClosePrices,
+        clock: Clock,
+    ) -> None:
+        self._shares = shares
+        self._rates = rates
+        self._prices = prices
+        self._clock = clock
+
+    async def __call__(self, year: int) -> Box3EstimateView:
+        """Raises `InvalidBox3RatesError` (field `year`) for a year before 2000 or after next
+        year."""
+        require_year(year, self._clock.today().year + 1)
+        jan_1 = date(year, 1, 1)
+        shares = await self._shares.shares_before(jan_1)
+        period = DateRange(jan_1 - timedelta(days=PRICE_WINDOW_DAYS - 1), jan_1)
+        closes: Mapping[SymbolId, Sequence[DatedClose]] = (
+            await self._prices.series(list(shares), period) if shares else {}
+        )
+        value = value_on_1_january(year, shares, closes)
+        rates = await self._rates.get(year)
+        reason = _reason(rates, value)
+        estimate = box3_estimate(value.value, rates) if rates and reason is None else None
+        return Box3EstimateView(
+            year=year,
+            value_date=jan_1,
+            value_on_1_january=_rounded(value.value),
+            lines=tuple(_line(line) for line in value.lines),
+            rates=rates,
+            no_tax_reason=reason,
+            **_tax_figures(estimate),
+        )

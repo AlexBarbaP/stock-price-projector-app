@@ -28,6 +28,84 @@ export type AddSymbolRequest = {
 export type BackfillState = 'pending' | 'backfilling' | 'complete' | 'failed';
 
 /**
+ * Box3EstimateLineResponse
+ *
+ * One Symbol held at the start of 1 January. Price, its date and value are null when the
+ * price is missing. Shares 6 dp, price 4 dp (euro per share), value 2 dp.
+ */
+export type Box3EstimateLineResponse = {
+    /**
+     * Price
+     */
+    price: string | null;
+    /**
+     * Price Date
+     */
+    price_date: string | null;
+    /**
+     * Shares
+     */
+    shares: string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Value
+     */
+    value: string | null;
+};
+
+/**
+ * Box3EstimateResponse
+ *
+ * The Box 3 estimate for a year, in EUR (2 dp). Always an estimate, never an assessment.
+ *
+ * Without rates for the year (`no_tax_reason` `no_rates`) or with a held Symbol's price
+ * missing (`price_missing`), the value and its lines are given but the tax figures are null.
+ */
+export type Box3EstimateResponse = {
+    /**
+     * Base
+     */
+    base: string | null;
+    /**
+     * Household Allowance
+     */
+    household_allowance: string | null;
+    /**
+     * Household Tax
+     */
+    household_tax: string | null;
+    /**
+     * Is Estimate
+     */
+    is_estimate?: true;
+    /**
+     * Lines
+     */
+    lines: Array<Box3EstimateLineResponse>;
+    no_tax_reason: NoTaxReason | null;
+    /**
+     * Owners Share
+     */
+    owners_share: string | null;
+    rates: Box3RatesResponse | null;
+    /**
+     * Value Date
+     */
+    value_date: string;
+    /**
+     * Value On 1 January
+     */
+    value_on_1_january: string;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
  * Box3RatesBody
  *
  * The year's rates as the owner enters them. Fractions are 0 to 1 (0.36 is 36 %).
@@ -727,6 +805,13 @@ export type NegativeHoldingProblem = {
      */
     type: string;
 };
+
+/**
+ * NoTaxReason
+ *
+ * Why the estimate shows no tax. No rates wins when both apply.
+ */
+export type NoTaxReason = 'no_rates' | 'price_missing';
 
 /**
  * NotificationKind
@@ -1501,6 +1586,40 @@ export type GetSessionResponses = {
 };
 
 export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type GetBox3EstimateData = {
+    body?: never;
+    path: {
+        /**
+         * Year
+         */
+        year: number;
+    };
+    query?: never;
+    url: '/api/v1/box3/estimates/{year}';
+};
+
+export type GetBox3EstimateErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Year out of range
+     */
+    422: ValidationProblem;
+};
+
+export type GetBox3EstimateError = GetBox3EstimateErrors[keyof GetBox3EstimateErrors];
+
+export type GetBox3EstimateResponses = {
+    /**
+     * Successful Response
+     */
+    200: Box3EstimateResponse;
+};
+
+export type GetBox3EstimateResponse = GetBox3EstimateResponses[keyof GetBox3EstimateResponses];
 
 export type ListBox3RatesData = {
     body?: never;

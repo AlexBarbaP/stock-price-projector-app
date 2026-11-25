@@ -1,0 +1,273 @@
+"""GET /api/v1/box3/estimates/{year} on real Postgres (spec 07, seam e).
+
+Holdings reach Taxation's projection through its event handlers, closes sit in Market Data's
+table and are read through its published interface. The N+1 detector is on per request.
+"""
+
+from collections.abc import AsyncIterator, Mapping, Sequence
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from uuid import UUID
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from app.marketdata.adapters.inbound.api import SqlMarketdataApi
+from app.marketdata.application.api import PriceSeries
+from app.platform.clock import FixedClock
+from app.portfolio.application.api import (
+    ImportedTransaction,
+    TransactionsImported,
+    TransactionType,
+)
+from app.portfolio.domain.transaction import TransactionSource
+from app.shared_kernel import DateRange, SymbolId
+from tests.taxation.test_holdings_projection import (
+    _event_id,  # pyright: ignore[reportPrivateUsage]  # shared test helper
+    _snapshot,  # pyright: ignore[reportPrivateUsage]  # shared test helper
+    deleted,
+    edited,
+    feed,
+    recorded,
+)
+
+URL = "/api/v1/box3/estimates"
+NOW = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
+VWCE = UUID(int=1001)
+AGGH = UUID(int=1002)
+RATES = {
+    "deemed_return": "0.0604",
+    "allowance_per_person": "57000",
+    "rate": "0.36",
+    "fiscal_partner": False,
+}
+
+
+class CountingMarketdata:
+    """The real marketdata interface, counting the batch close-series reads."""
+
+    def __init__(self, inner: SqlMarketdataApi) -> None:
+        self._inner = inner
+        self.series_calls = 0
+
+    async def adjusted_close_series_batch(
+        self, symbol_ids: Sequence[SymbolId], period: DateRange
+    ) -> Mapping[SymbolId, PriceSeries]:
+        self.series_calls += 1
+        return await self._inner.adjusted_close_series_batch(symbol_ids, period)
+
+
+@pytest.fixture
+async def engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
+    eng = create_async_engine(migrated_url)
+    await _clear(eng)
+    yield eng
+    await _clear(eng)  # other suites assume no stored prices
+    await eng.dispose()
+
+
+async def _clear(engine: AsyncEngine) -> None:
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("TRUNCATE taxation.holding_movement, taxation.box3_rates, marketdata.price_daily")
+        )
+
+
+@pytest.fixture
+def marketdata(migrated_app: FastAPI) -> CountingMarketdata:
+    counting = CountingMarketdata(
+        SqlMarketdataApi(migrated_app.state.session_factory, FixedClock(NOW))
+    )
+    migrated_app.state.marketdata_api = counting
+    return counting
+
+
+@pytest.fixture
+async def client(
+    engine: AsyncEngine,
+    logged_in_client: AsyncClient,
+    marketdata: CountingMarketdata,
+    migrated_app: FastAPI,
+) -> AsyncClient:
+    migrated_app.state.clock = FixedClock(NOW)
+    return logged_in_client
+
+
+async def _closes(engine: AsyncEngine, symbol_id: UUID, closes: Mapping[date, str]) -> None:
+    """Stored adjusted closes straight into marketdata's table (test side: no code under test)."""
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close)"
+                " VALUES (:s, :d, :c)"
+            ),
+            [{"s": symbol_id, "d": d, "c": c} for d, c in closes.items()],
+        )
+
+
+async def _estimate(client: AsyncClient, year: int = 2026) -> dict[str, object]:
+    response = await client.get(f"{URL}/{year}")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_a_filled_estimate(
+    client: AsyncClient, engine: AsyncEngine, marketdata: CountingMarketdata
+):
+    await feed(
+        engine,
+        recorded(1, _snapshot(1, symbol=VWCE, quantity="1000", day=date(2025, 3, 3))),
+        recorded(2, _snapshot(2, symbol=AGGH, quantity="500", day=date(2025, 6, 2))),
+        recorded(3, _snapshot(3, symbol=AGGH, quantity="9", day=date(2026, 1, 1))),
+    )
+    await _closes(engine, VWCE, {date(2025, 12, 30): "119.5", date(2025, 12, 31): "120"})
+    await _closes(engine, AGGH, {date(2025, 12, 31): "124.8", date(2026, 1, 2): "130"})
+    assert (await client.put("/api/v1/box3/rates/2026", json=RATES)).status_code == 200
+
+    body = await _estimate(client)
+
+    assert body == {
+        "year": 2026,
+        "is_estimate": True,
+        "value_date": "2026-01-01",
+        "value_on_1_january": "182400.00",
+        "lines": [
+            {
+                "symbol_id": str(VWCE),
+                "shares": "1000.000000",
+                "price": "120.0000",
+                "price_date": "2025-12-31",
+                "value": "120000.00",
+            },
+            {
+                "symbol_id": str(AGGH),
+                "shares": "500.000000",
+                "price": "124.8000",
+                "price_date": "2025-12-31",
+                "value": "62400.00",
+            },
+        ],
+        "rates": {
+            "year": 2026,
+            "deemed_return": "0.060400",
+            "allowance_per_person": "57000.00",
+            "rate": "0.360000",
+            "fiscal_partner": False,
+            "owners_allocation": "1.000000",
+        },
+        "household_allowance": "57000.00",
+        "base": "125400.00",
+        "household_tax": "2726.70",
+        "owners_share": "2726.70",
+        "no_tax_reason": None,
+    }
+    assert marketdata.series_calls == 1
+
+
+async def test_a_year_without_rates_says_so(client: AsyncClient, engine: AsyncEngine):
+    await feed(engine, recorded(1, _snapshot(1, symbol=VWCE, quantity="10")))
+    await _closes(engine, VWCE, {date(2025, 12, 31): "100"})
+
+    body = await _estimate(client)
+
+    assert body["value_on_1_january"] == "1000.00"
+    assert body["rates"] is None
+    assert body["no_tax_reason"] == "no_rates"
+    assert body["household_tax"] is None
+    assert body["owners_share"] is None
+
+
+async def test_a_held_symbol_without_a_close_says_price_missing(
+    client: AsyncClient, engine: AsyncEngine
+):
+    await feed(engine, recorded(1, _snapshot(1, symbol=VWCE, quantity="10")))
+    assert (await client.put("/api/v1/box3/rates/2026", json=RATES)).status_code == 200
+
+    body = await _estimate(client)
+
+    assert body["no_tax_reason"] == "price_missing"
+    assert body["lines"] == [
+        {
+            "symbol_id": str(VWCE),
+            "shares": "10.000000",
+            "price": None,
+            "price_date": None,
+            "value": None,
+        }
+    ]
+    assert body["household_tax"] is None
+
+
+@pytest.mark.parametrize("year", [1999, 2028])
+async def test_a_year_out_of_range_is_refused(client: AsyncClient, year: int):
+    response = await client.get(f"{URL}/{year}")
+
+    assert response.status_code == 422, response.text
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert ["path", "year"] in [e["loc"] for e in response.json()["errors"]]
+
+
+async def test_the_estimate_follows_recorded_edited_deleted_and_imported_transactions(
+    client: AsyncClient, engine: AsyncEngine
+):
+    await _closes(engine, VWCE, {date(2025, 12, 31): "100"})
+
+    async def value() -> str:
+        return str((await _estimate(client))["value_on_1_january"])
+
+    first = _snapshot(1, symbol=VWCE, quantity="10", day=date(2025, 5, 1))
+    await feed(engine, recorded(1, first))
+    assert await value() == "1000.00"
+
+    changed = _snapshot(1, symbol=VWCE, quantity="4", day=date(2025, 5, 1))
+    await feed(engine, edited(2, first, changed))
+    assert await value() == "400.00"
+
+    await feed(engine, deleted(3, changed))
+    assert await value() == "0.00"
+
+    imported = TransactionsImported(
+        event_id=_event_id(4),
+        occurred_at=NOW,
+        import_id=UUID(int=9),
+        source=TransactionSource.DEGIRO_IMPORT,
+        transactions=(
+            ImportedTransaction(
+                transaction_id=UUID(int=2),
+                type=TransactionType.BUY,
+                symbol_id=VWCE,
+                trade_date=date(2025, 8, 1),
+                quantity=Decimal("3"),
+            ),
+        ),
+    )
+    await feed(engine, imported)
+    assert await value() == "300.00"
+
+
+async def test_many_symbols_stay_within_the_query_budget(
+    client: AsyncClient, engine: AsyncEngine, marketdata: CountingMarketdata
+):
+    symbols = [UUID(int=2000 + i) for i in range(6)]
+    await feed(
+        engine,
+        *(recorded(i + 1, _snapshot(i + 1, symbol=s, quantity="1")) for i, s in enumerate(symbols)),
+    )
+    for s in symbols:
+        await _closes(engine, s, {date(2025, 12, 31): "10"})
+    assert (await client.put("/api/v1/box3/rates/2026", json=RATES)).status_code == 200
+
+    body = await _estimate(client)
+
+    assert body["value_on_1_january"] == "60.00"
+    assert marketdata.series_calls == 1
+
+
+async def test_the_estimate_needs_a_session(migrated_app: FastAPI):
+    async with AsyncClient(
+        transport=ASGITransport(app=migrated_app), base_url="https://test"
+    ) as anonymous:
+        assert (await anonymous.get(f"{URL}/2026")).status_code == 401

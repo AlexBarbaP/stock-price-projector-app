@@ -37,6 +37,172 @@
         "title": "BackfillState",
         "type": "string"
       },
+      "Box3EstimateLineResponse": {
+        "description": "One Symbol held at the start of 1 January. Price, its date and value are null when the\nprice is missing. Shares 6 dp, price 4 dp (euro per share), value 2 dp.",
+        "properties": {
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "shares": {
+            "title": "Shares",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "shares",
+          "price",
+          "price_date",
+          "value"
+        ],
+        "title": "Box3EstimateLineResponse",
+        "type": "object"
+      },
+      "Box3EstimateResponse": {
+        "description": "The Box 3 estimate for a year, in EUR (2 dp). Always an estimate, never an assessment.\n\nWithout rates for the year (`no_tax_reason` `no_rates`) or with a held Symbol's price\nmissing (`price_missing`), the value and its lines are given but the tax figures are null.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "household_allowance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Allowance"
+          },
+          "household_tax": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Tax"
+          },
+          "is_estimate": {
+            "const": true,
+            "default": true,
+            "title": "Is Estimate",
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Box3EstimateLineResponse"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "no_tax_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoTaxReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owners_share": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owners Share"
+          },
+          "rates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Box3RatesResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value_date": {
+            "format": "date",
+            "title": "Value Date",
+            "type": "string"
+          },
+          "value_on_1_january": {
+            "title": "Value On 1 January",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "value_date",
+          "value_on_1_january",
+          "lines",
+          "rates",
+          "household_allowance",
+          "base",
+          "household_tax",
+          "owners_share",
+          "no_tax_reason"
+        ],
+        "title": "Box3EstimateResponse",
+        "type": "object"
+      },
       "Box3RatesBody": {
         "description": "The year's rates as the owner enters them. Fractions are 0 to 1 (0.36 is 36 %).",
         "properties": {
@@ -1198,6 +1364,15 @@
         ],
         "title": "NegativeHoldingProblem",
         "type": "object"
+      },
+      "NoTaxReason": {
+        "description": "Why the estimate shows no tax. No rates wins when both apply.",
+        "enum": [
+          "no_rates",
+          "price_missing"
+        ],
+        "title": "NoTaxReason",
+        "type": "string"
       },
       "NotificationKind": {
         "description": "Closed set; a spec that raises a new kind adds it here.",
@@ -2514,6 +2689,59 @@
         "summary": "Get Session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/box3/estimates/{year}": {
+      "get": {
+        "description": "The Box 3 estimate for `year` (2000 to next year): the value on 1 January, its lines,\nthe rates used, the household tax and the owner's share.",
+        "operationId": "getBox3Estimate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Box3EstimateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Year out of range"
+          }
+        },
+        "summary": "Get Box3 Estimate",
+        "tags": [
+          "box3"
         ]
       }
     },

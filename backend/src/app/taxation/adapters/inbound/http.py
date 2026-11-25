@@ -1,9 +1,11 @@
-"""HTTP adapter of the taxation module: Box 3 rates per year."""
+"""HTTP adapter of the taxation module: Box 3 rates per year and the Box 3 estimate."""
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -12,12 +14,20 @@ from app.platform.database import DbSession
 from app.platform.problems import ProblemError, ValidationProblem
 from app.shared_kernel import Money
 from app.taxation.adapters.outbound.box3_rates import SqlBox3RatesReader, SqlBox3RatesRepository
+from app.taxation.adapters.outbound.close_prices import MarketdataClosePrices
+from app.taxation.adapters.outbound.holding_movements import SqlSharesHeldReader
 from app.taxation.application.commands.save_box3_rates import SaveBox3Rates
+from app.taxation.application.queries.box3_estimate import (
+    Box3EstimateLine,
+    Box3EstimateView,
+    EstimateBox3,
+    NoTaxReason,
+)
 from app.taxation.application.queries.list_box3_rates import ListBox3Rates
 from app.taxation.domain.box3_rates import EUR, Box3Rates, InvalidBox3RatesError
 
 # Needs a session: mounted on `api_v1`, which carries `require_session`.
-router = APIRouter(prefix="/box3/rates", tags=["box3"])
+router = APIRouter(prefix="/box3", tags=["box3"])
 
 _Fraction = Annotated[Decimal, Field(ge=0, le=1, decimal_places=6)]
 
@@ -68,7 +78,7 @@ def _list(session: DbSession) -> ListBox3Rates:
     return ListBox3Rates(SqlBox3RatesReader(session))
 
 
-@router.get("")
+@router.get("/rates")
 async def list_box3_rates(
     query: Annotated[ListBox3Rates, Depends(_list)],
 ) -> Box3RatesListResponse:
@@ -76,7 +86,7 @@ async def list_box3_rates(
 
 
 @router.put(
-    "/{year}",
+    "/rates/{year}",
     responses={422: {"model": ValidationProblem, "description": "Invalid year or rates"}},
 )
 async def put_box3_rates(
@@ -95,10 +105,101 @@ async def put_box3_rates(
             owners_allocation=body.owners_allocation,
         )
     except InvalidBox3RatesError as exc:
-        where = "path" if exc.field == "year" else "body"
-        raise ProblemError(
-            422,
-            "Request validation failed.",
-            errors=[{"loc": [where, exc.field], "msg": str(exc), "type": "value_error"}],
-        ) from exc
+        raise _refused(exc) from exc
     return Box3RatesResponse.of(rates)
+
+
+def _refused(exc: InvalidBox3RatesError) -> ProblemError:
+    where = "path" if exc.field == "year" else "body"
+    return ProblemError(
+        422,
+        "Request validation failed.",
+        errors=[{"loc": [where, exc.field], "msg": str(exc), "type": "value_error"}],
+    )
+
+
+class Box3EstimateLineResponse(BaseModel):
+    """One Symbol held at the start of 1 January. Price, its date and value are null when the
+    price is missing. Shares 6 dp, price 4 dp (euro per share), value 2 dp."""
+
+    symbol_id: UUID
+    shares: Decimal
+    price: Decimal | None
+    """The last adjusted close on or before 1 January."""
+    price_date: date | None
+    value: Decimal | None
+
+    @classmethod
+    def of(cls, line: Box3EstimateLine) -> Box3EstimateLineResponse:
+        return cls(
+            symbol_id=line.symbol_id.value,
+            shares=line.shares,
+            price=line.price,
+            price_date=line.price_date,
+            value=None if line.value is None else line.value.amount,
+        )
+
+
+class Box3EstimateResponse(BaseModel):
+    """The Box 3 estimate for a year, in EUR (2 dp). Always an estimate, never an assessment.
+
+    Without rates for the year (`no_tax_reason` `no_rates`) or with a held Symbol's price
+    missing (`price_missing`), the value and its lines are given but the tax figures are null.
+    """
+
+    year: int
+    is_estimate: Literal[True] = True
+    value_date: date
+    """1 January of `year`: holdings from trades dated before it, last close on or before it."""
+    value_on_1_january: Decimal
+    lines: list[Box3EstimateLineResponse]
+    rates: Box3RatesResponse | None
+    household_allowance: Decimal | None
+    base: Decimal | None
+    household_tax: Decimal | None
+    owners_share: Decimal | None
+    no_tax_reason: NoTaxReason | None
+
+    @classmethod
+    def of(cls, view: Box3EstimateView) -> Box3EstimateResponse:
+        def amount(money: Money | None) -> Decimal | None:
+            return None if money is None else money.amount
+
+        return cls(
+            year=view.year,
+            value_date=view.value_date,
+            value_on_1_january=view.value_on_1_january.amount,
+            lines=[Box3EstimateLineResponse.of(line) for line in view.lines],
+            rates=None if view.rates is None else Box3RatesResponse.of(view.rates),
+            household_allowance=amount(view.household_allowance),
+            base=amount(view.base),
+            household_tax=amount(view.household_tax),
+            owners_share=amount(view.owners_share),
+            no_tax_reason=view.no_tax_reason,
+        )
+
+
+def _estimate(session: DbSession, request: Request) -> EstimateBox3:
+    return EstimateBox3(
+        SqlSharesHeldReader(session),
+        SqlBox3RatesReader(session),
+        MarketdataClosePrices(request.app.state.marketdata_api),
+        request.app.state.clock,
+    )
+
+
+@router.get(
+    "/estimates/{year}",
+    responses={422: {"model": ValidationProblem, "description": "Year out of range"}},
+)
+async def get_box3_estimate(
+    year: int,
+    query: Annotated[EstimateBox3, Depends(_estimate)],
+) -> Box3EstimateResponse:
+    """The Box 3 estimate for `year` (2000 to next year): the value on 1 January, its lines,
+    the rates used, the household tax and the owner's share."""
+    try:
+        view = await query(year)
+    except InvalidBox3RatesError as exc:
+        raise _refused(exc) from exc
+    return Box3EstimateResponse.of(view)

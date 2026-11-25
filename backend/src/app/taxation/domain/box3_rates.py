@@ -18,6 +18,14 @@ class InvalidBox3RatesError(InvalidValueError):
         self.field = field
 
 
+def require_year(year: int, latest_year: int) -> None:
+    """A Box 3 year runs from 2000 to `latest_year` (next year by the Clock)."""
+    if year < FIRST_YEAR:
+        raise InvalidBox3RatesError("year", f"year must be {FIRST_YEAR} or later.")
+    if year > latest_year:
+        raise InvalidBox3RatesError("year", f"year can be at most {latest_year}.")
+
+
 def _fraction(field: str, value: Decimal) -> None:
     if not Decimal(0) <= value <= Decimal(1):
         raise InvalidBox3RatesError(field, f"{field} must be between 0 and 1.")
@@ -65,8 +73,7 @@ class Box3Rates:
     ) -> Box3Rates:
         """The rates of `year` (at most `latest_year`, next year by the Clock). A missing
         allocation is 1 without a partner and 0.5 with one."""
-        if year > latest_year:
-            raise InvalidBox3RatesError("year", f"year can be at most {latest_year}.")
+        require_year(year, latest_year)
         if owners_allocation is None:
             owners_allocation = DEFAULT_PARTNER_ALLOCATION if fiscal_partner else Decimal(1)
         return cls(
