@@ -64,7 +64,7 @@ async def test_the_projection_has_four_model_entries(
     assert body["period"] == {"start": "2025-01-01", "end": "2025-12-31"}
     assert len(body["history"]) == 365
     assert body["target_source"]["label"] in {"overpriced", "on_price", "underpriced"}
-    assert [b["model"] for b in body["bands"]] == ["trend_channel", None]
+    assert [b["model"] for b in body["bands"]] == ["trend_channel", "technical", None]
 
 
 async def test_a_custom_period_and_a_weeks_window(

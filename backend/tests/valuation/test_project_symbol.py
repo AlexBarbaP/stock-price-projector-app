@@ -103,9 +103,13 @@ async def test_every_model_is_listed_and_the_stubs_show_no_value_with_their_reas
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
     assert [m.model for m in projection.models] == list(ModelId)
-    stubs = [m for m in projection.models if m.model is not ModelId.TREND_CHANNEL]
+    built = (ModelId.TREND_CHANNEL, ModelId.TECHNICAL)
+    stubs = [m for m in projection.models if m.model not in built]
     assert all(m.targets is None and m.score is None for m in stubs)
     assert all(m.no_value_reason == "not built yet" for m in stubs)
+    technical = next(m for m in projection.models if m.model is ModelId.TECHNICAL)
+    assert technical.targets is None and technical.score is None
+    assert technical.no_value_reason is not None and "Bollinger" in technical.no_value_reason
 
 
 async def test_the_consensus_equals_the_trend_channel_alone() -> None:
