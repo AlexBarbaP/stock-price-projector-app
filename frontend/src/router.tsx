@@ -11,6 +11,7 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { registrationOpen } from "@/features/auth/registration";
 import { createQueryClient, requireSession } from "@/features/auth/session";
+import { ImportPage } from "@/features/import/ImportPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import type { PlaceholderPath } from "@/features/shell/paths";
 import { AppShell } from "@/features/shell/AppShell";
@@ -61,6 +62,12 @@ const walletRoute = createRoute({
       <WalletPage search={search} onSearchChange={(update) => void navigate({ search: update })} />
     );
   },
+});
+
+const importRoute = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: "/import",
+  component: ImportPage,
 });
 
 const notificationsRoute = createRoute({
@@ -125,7 +132,7 @@ const routeTree = rootRoute.addChildren([
     indexRoute,
     walletRoute,
     placeholderRoute("/withdrawal-plan", "Withdrawal plan"),
-    placeholderRoute("/import", "Import"),
+    importRoute,
     notificationsRoute,
     symbolsRoute,
     symbolRoute,
