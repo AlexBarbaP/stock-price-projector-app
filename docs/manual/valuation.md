@@ -8,7 +8,7 @@ Two read-only endpoints project a Symbol's price to the end of a sell window. Ev
 
 It runs the four models on the Symbol's stored closes and returns, for the chosen analysis period and sell window:
 
-- One entry per model (trend channel, Monte Carlo, record high, technical) with its Target prices (low, fair, high), its Valuation score and any warning. The trend channel and the technical model are built; the others may still answer "not built yet" and have no value.
+- One entry per model (trend channel, Monte Carlo, record high, technical) with its Target prices (low, fair, high), its Valuation score and any warning. The trend channel, Monte Carlo and the technical model are built; record high answers "not built yet" and has no value.
 - The Consensus: the weighted average of the models that have a value, and which models it used.
 - The Target source: what the suggested targets and score come from, by default the Consensus. If the Default model has no value, the answer falls back and carries notices saying so.
 - `history`: the closes in the analysis period.
@@ -39,7 +39,7 @@ A model with too few closes for the period gives no value and a warning such as 
 
 ## On the Symbol page
 
-Open a Symbol from the Symbols list. The valuation sits under the price chart. Every figure comes from the projection endpoint above; the screen computes nothing itself. Models not built yet show "not built yet" and have no value.
+Open a Symbol from the Symbols list. The valuation sits under the price chart. Every figure comes from the projection endpoint above; the screen computes nothing itself. The trend channel, Monte Carlo and the technical model have values today. Record high shows "not built yet" until a later ticket of spec 08 adds it, so the Consensus uses the trend channel, Monte Carlo and technical for now.
 
 ### Sell within and analysis period
 
@@ -61,7 +61,7 @@ One row per model with Low, Fair, High and Score, and a final highlighted row fo
 
 - A model with no value shows "No value" and the reason, for example "not built yet" or "have 4, need 250".
 - "adds targets only" under a model name means it gives targets to the Consensus but no score.
-- Monte Carlo also shows "Chance to touch high", the chance the price reaches the High target within the window.
+- Monte Carlo shows targets and "Chance to touch high", never a score. Low, fair and high are the 10th, 50th and 90th percentiles of many simulated prices at the window end. The chance is the share of simulated paths that reach the High target at some step after today (today's price does not count). The same inputs always give the same numbers.
 
 ### Technical model
 

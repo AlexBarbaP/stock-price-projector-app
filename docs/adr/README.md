@@ -48,3 +48,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0042](0042-isin-search-follows-up-with-a-name-search.md) | An ISIN search follows up with a name search for the fund's other listings | accepted |
 | [0043](0043-missing-product-gets-a-listing-suggestion.md) | A missing product gets a one-click listing suggestion, not an automatic add | accepted |
 | [0044](0044-valuation-model-conventions.md) | Valuation model conventions | accepted |
+| [0045](0045-monte-carlo-generator-and-seeding.md) | Monte Carlo generator and seeding | accepted |

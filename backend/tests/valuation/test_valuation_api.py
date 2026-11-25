@@ -55,7 +55,9 @@ async def test_the_projection_has_four_model_entries(
         "technical",
     ]
     assert body["models"][0]["targets"] is not None
-    assert body["models"][1]["no_value_reason"] == "not built yet"
+    assert body["models"][1]["targets"] is not None
+    assert body["models"][1]["score"] is None
+    assert body["models"][1]["touch_probability"] is not None
     assert body["last_price_date"] == "2025-12-31"
     assert body["window_end"] == "2026-01-31"
     assert body["window"] == {"amount": 1, "unit": "months"}
@@ -64,7 +66,12 @@ async def test_the_projection_has_four_model_entries(
     assert body["period"] == {"start": "2025-01-01", "end": "2025-12-31"}
     assert len(body["history"]) == 365
     assert body["target_source"]["label"] in {"overpriced", "on_price", "underpriced"}
-    assert [b["model"] for b in body["bands"]] == ["trend_channel", "technical", None]
+    assert [b["model"] for b in body["bands"]] == [
+        "trend_channel",
+        "monte_carlo",
+        "technical",
+        None,
+    ]
 
 
 async def test_a_custom_period_and_a_weeks_window(

@@ -19,6 +19,7 @@ from app.valuation.application.errors import (
 from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
 from app.valuation.application.results import Projection
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
+from app.valuation.domain.consensus import ModelWeights
 from app.valuation.domain.model_result import ModelId, WarningKind
 from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.sell_window import SellWindow
@@ -103,7 +104,7 @@ async def test_every_model_is_listed_and_the_stubs_show_no_value_with_their_reas
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
     assert [m.model for m in projection.models] == list(ModelId)
-    built = (ModelId.TREND_CHANNEL, ModelId.TECHNICAL)
+    built = (ModelId.TREND_CHANNEL, ModelId.TECHNICAL, ModelId.MONTE_CARLO)
     stubs = [m for m in projection.models if m.model not in built]
     assert all(m.targets is None and m.score is None for m in stubs)
     assert all(m.no_value_reason == "not built yet" for m in stubs)
@@ -113,7 +114,9 @@ async def test_every_model_is_listed_and_the_stubs_show_no_value_with_their_reas
 
 
 async def test_the_consensus_equals_the_trend_channel_alone() -> None:
-    use_case, _ = _project()
+    # Monte Carlo weighs 0 here, so only the trend channel counts.
+    settings = ValuationSettings(weights=ModelWeights({ModelId.MONTE_CARLO: 0.0}))
+    use_case, _ = _project(settings=settings)
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
@@ -124,18 +127,22 @@ async def test_the_consensus_equals_the_trend_channel_alone() -> None:
     assert projection.target_source.score == 50
 
 
-async def test_a_default_monte_carlo_falls_back_to_the_consensus_with_both_notices() -> None:
+async def test_a_default_monte_carlo_gives_its_targets_and_the_consensus_score() -> None:
     settings = ValuationSettings(target_source=DefaultModel(ModelId.MONTE_CARLO))
     use_case, _ = _project(settings=settings)
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
+    monte_carlo = projection.models[1]
     source = projection.target_source
     assert source.default_model is ModelId.MONTE_CARLO
-    assert source.targets == projection.consensus.targets
+    assert monte_carlo.targets is not None
+    assert monte_carlo.score is None
+    assert monte_carlo.touch_probability is not None
+    assert source.targets == monte_carlo.targets
     assert source.score == 50
-    assert [n.kind for n in source.notices] == ["targets_from_consensus", "score_from_consensus"]
-    assert all("Monte Carlo (GBM)" in n.text for n in source.notices)
+    assert [n.kind for n in source.notices] == ["score_from_consensus"]
+    assert "Monte Carlo (GBM)" in source.notices[0].text
 
 
 async def test_the_label_comes_from_the_rounded_score_and_the_thresholds() -> None:
@@ -163,7 +170,7 @@ async def test_bands_cover_each_model_with_targets_and_the_target_source() -> No
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
-    assert [b.model for b in projection.bands] == [ModelId.TREND_CHANNEL, None]
+    assert [b.model for b in projection.bands] == [ModelId.TREND_CHANNEL, ModelId.MONTE_CARLO, None]
     band = projection.bands[0]
     assert (band.start_date, band.end_date) == (date(2026, 1, 8), date(2026, 1, 15))
     assert projection.window_end == date(2026, 1, 15)
@@ -173,7 +180,7 @@ async def test_bands_cover_each_model_with_targets_and_the_target_source() -> No
         Decimal("100.0000"),
         Decimal("110.5171"),
     )
-    assert projection.bands[1].model is None
+    assert projection.bands[2].model is None
 
 
 async def test_history_covers_exactly_the_resolved_period() -> None:
