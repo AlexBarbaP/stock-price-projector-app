@@ -50,6 +50,7 @@ from app.portfolio.adapters.outbound.ibkr_flex_parser import IbkrFlexParser
 from app.ports.events import Subscription
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
+from app.taxation.adapters.inbound.events import subscriptions as taxation_subscriptions
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -83,14 +84,18 @@ def api_v1_router(*routers: APIRouter) -> APIRouter:
 def collected_event_publishers() -> list[str]:
     """Modules whose schema has event tables (`create_event_tables`); the dispatcher reads their
     outboxes. A module adds itself here with the migration that creates its tables."""
-    return ["marketdata", "notifications", "portfolio"]
+    return ["marketdata", "notifications", "portfolio", "taxation"]
 
 
 def collected_event_subscriptions(
     queue_backfill: Callable[[UUID], None], marketdata: MarketdataApi
 ) -> list[Subscription[Any]]:
     """Every module's `subscriptions()` from its `adapters/inbound/events.py`."""
-    return [*marketdata_subscriptions(queue_backfill), *notifications_subscriptions(marketdata)]
+    return [
+        *marketdata_subscriptions(queue_backfill),
+        *notifications_subscriptions(marketdata),
+        *taxation_subscriptions(),
+    ]
 
 
 def create_app(
