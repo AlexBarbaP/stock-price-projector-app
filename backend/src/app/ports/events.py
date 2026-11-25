@@ -86,6 +86,11 @@ class Subscription[E: DomainEvent]:
     it can load what it needs with one IN-list query. All or nothing: if it raises, its writes
     roll back and the dispatcher retries each event alone through `handle`, so per-event
     outcomes stay as for a per-event handler."""
+    catch_up: bool = False
+    """Opt in to catch-up: on each dispatcher's first pass, every outbox event of `event_type`
+    without a delivery for this handler gets one, so the handler also sees events dispatched
+    before it existed or while it was missing. For handlers that rebuild state (projections) and
+    are safe in any order; alerts leave it off so old events are never replayed."""
 
 
 def subscribe[E: DomainEvent](
@@ -93,10 +98,12 @@ def subscribe[E: DomainEvent](
     handler_name: str,
     module: str,
     handle: Callable[[E, HandlerContext], Awaitable[None]],
+    *,
+    catch_up: bool = False,
 ) -> Subscription[Any]:
     """Build a `Subscription`, checking `handle` against `event_type` (a handler taking a
     wider event type, such as `DomainEvent`, is accepted)."""
-    return Subscription(event_type, handler_name, module, handle)
+    return Subscription(event_type, handler_name, module, handle, catch_up=catch_up)
 
 
 def subscribe_many[E: DomainEvent](
@@ -104,6 +111,8 @@ def subscribe_many[E: DomainEvent](
     handler_name: str,
     module: str,
     handle_many: Callable[[Sequence[E], HandlerContext], Awaitable[None]],
+    *,
+    catch_up: bool = False,
 ) -> Subscription[Any]:
     """Build a batch `Subscription`, checking `handle_many` against `event_type`. Its per-event
     `handle` (the fallback after a failed batch call) calls `handle_many` with one event."""
@@ -111,7 +120,7 @@ def subscribe_many[E: DomainEvent](
     async def handle(event: E, ctx: HandlerContext) -> None:
         await handle_many([event], ctx)
 
-    return Subscription(event_type, handler_name, module, handle, handle_many)
+    return Subscription(event_type, handler_name, module, handle, handle_many, catch_up)
 
 
 class EventDeadLettered(DomainEvent):

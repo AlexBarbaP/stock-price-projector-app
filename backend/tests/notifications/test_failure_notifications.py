@@ -291,3 +291,22 @@ async def test_a_spent_budget_in_resilience_reaches_a_notification(engine: Async
     assert kind == "provider_unavailable"
     assert "daily request budget" in message
     assert "2026-11-25 00:00 (Amsterdam time)" in message
+
+
+async def test_an_alert_published_before_the_handlers_existed_is_not_replayed(
+    engine: AsyncEngine,
+):
+    await _publish(
+        engine,
+        ProviderUnavailable(
+            event_id=UUID(int=22), occurred_at=AT, reason=UnavailableReason.CIRCUIT_OPEN, until=None
+        ),
+    )
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    await Dispatcher(
+        factory, FixedClock(AT), SETTINGS, ["marketdata", "notifications"], []
+    ).run_once()
+
+    await _deliver(_dispatcher(engine))
+
+    assert await _notifications(engine) == []

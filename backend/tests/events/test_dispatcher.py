@@ -109,11 +109,11 @@ async def _record_effect(event: DomainEvent, ctx: HandlerContext, name: str) -> 
     await ctx.session.execute(insert(effect).values(event_id=event.event_id, handler_name=name))
 
 
-def _recording(name: str) -> Subscription[Any]:
+def _recording(name: str, *, catch_up: bool = False) -> Subscription[Any]:
     async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
         await _record_effect(event, ctx, name)
 
-    return subscribe(ThingRecorded, name, SUBSCRIBER, handle)
+    return subscribe(ThingRecorded, name, SUBSCRIBER, handle, catch_up=catch_up)
 
 
 class FlakyError(RuntimeError):
@@ -845,17 +845,19 @@ async def test_a_batch_whose_payloads_all_fail_to_load_never_calls_the_handler(
     assert calls == []
 
 
-# -- catch-up of a new subscription (task 07-06) -----------------------------------------------
+# -- catch-up of an opted-in subscription (task 07-06) -----------------------------------------
 
 
-async def test_a_new_subscription_catches_up_on_events_dispatched_before_it_existed(
+async def test_a_catch_up_subscription_gets_events_dispatched_before_it_existed(
     engine: AsyncEngine, clock: FixedClock
 ):
     await _publish(engine, _event(1), _event(2))
     await _dispatcher(engine, clock, _recording("sub.a")).run_once()
     await _publish(engine, _event(3))
 
-    report = await _dispatcher(engine, clock, _recording("sub.a"), _recording("sub.b")).run_once()
+    report = await _dispatcher(
+        engine, clock, _recording("sub.a"), _recording("sub.b", catch_up=True)
+    ).run_once()
 
     assert report.delivered == 4  # sub.a: event 3; sub.b: events 1, 2 and 3
     assert await _effects(engine) == [
@@ -868,13 +870,44 @@ async def test_a_new_subscription_catches_up_on_events_dispatched_before_it_exis
     ]
 
 
-async def test_a_subscription_with_delivery_history_gets_no_redelivery_after_restart(
+async def test_a_subscription_without_catch_up_never_gets_events_dispatched_before_it_existed(
     engine: AsyncEngine, clock: FixedClock
 ):
     await _publish(engine, _event(1), _event(2))
-    await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+    await _dispatcher(engine, clock).run_once()
+    await _publish(engine, _event(3))
 
-    report = await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+    report = await _dispatcher(engine, clock, _recording("sub.late")).run_once()
+
+    assert report.delivered == 1
+    assert await _effects(engine) == [(UUID(int=3), "sub.late")]
+
+
+async def test_a_catch_up_subscription_with_partial_history_gets_only_the_missing_events(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1), _event(2))
+    await _dispatcher(engine, clock).run_once()
+    await _publish(engine, _event(3))
+    await _dispatcher(engine, clock, _recording("sub.late")).run_once()  # before it opted in
+
+    report = await _dispatcher(engine, clock, _recording("sub.late", catch_up=True)).run_once()
+
+    assert report.delivered == 2
+    assert await _effects(engine) == [
+        (UUID(int=1), "sub.late"),
+        (UUID(int=2), "sub.late"),
+        (UUID(int=3), "sub.late"),
+    ]
+
+
+async def test_a_caught_up_subscription_gets_no_redelivery_after_restart(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1), _event(2))
+    await _dispatcher(engine, clock, _recording("sub.a", catch_up=True)).run_once()
+
+    report = await _dispatcher(engine, clock, _recording("sub.a", catch_up=True)).run_once()
 
     assert report == DispatchReport()
     assert await _effects(engine) == [(UUID(int=1), "sub.a"), (UUID(int=2), "sub.a")]
@@ -893,9 +926,8 @@ async def test_catch_up_on_thousands_of_events_runs_in_outbox_order_within_the_q
         await OutboxEventPublisher(session, PUBLISHER).publish_all(old)
     while (await _dispatcher(engine, clock).run_once()).work_done:
         pass
-    dispatcher = _dispatcher(
-        engine, clock, subscribe(ThingRecorded, "sub.late", SUBSCRIBER, handle)
-    )
+    late = subscribe(ThingRecorded, "sub.late", SUBSCRIBER, handle, catch_up=True)
+    dispatcher = _dispatcher(engine, clock, late)
 
     while True:
         with query_budget():

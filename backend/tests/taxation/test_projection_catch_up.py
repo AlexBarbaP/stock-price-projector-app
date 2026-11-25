@@ -7,6 +7,7 @@ Portfolio's holdings and the Box 3 estimate must show them.
 """
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -24,6 +25,8 @@ from app.platform.database import create_session_factory
 from app.platform.events.dispatcher import Dispatcher
 from app.platform.settings import Settings
 from app.portfolio.domain.imports import RowKind
+from app.ports.events import Subscription
+from app.taxation.adapters.inbound.events import subscriptions as taxation_subscriptions
 from app.taxation.adapters.outbound.holding_movements import SqlSharesHeldReader
 from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import SwappableParser
@@ -89,11 +92,16 @@ async def _record(client: AsyncClient, body: dict[str, Any]) -> str:
     return r.json()["id"]
 
 
-async def _write_portfolio_history(client: AsyncClient, parser: SwappableParser) -> None:
-    """Record, sell, edit, delete and import: VWCE 10 - 3 + 4 = 11, AGGH 7 + 1 = 8."""
+async def _record_and_sell(client: AsyncClient) -> str:
+    """VWCE 10 - 3, AGGH 5; returns the AGGH buy's ID."""
     await _record(client, _buy(VWCE.value, "2025-03-03", "10"))
     aggh = await _record(client, _buy(AGGH.value, "2025-04-01", "5"))
     await _record(client, _buy(VWCE.value, "2025-06-02", "3", type="sell"))
+    return aggh
+
+
+async def _edit_delete_and_import(client: AsyncClient, parser: SwappableParser, aggh: str) -> None:
+    """AGGH 5 edited to 7, a VWCE buy recorded and deleted, VWCE 4 and AGGH 1 imported."""
     r = await client.put(f"/api/v1/transactions/{aggh}", json=_buy(AGGH.value, "2025-04-01", "7"))
     assert r.status_code == 200, r.text
     gone = await _record(client, _buy(VWCE.value, "2025-07-01", "2"))
@@ -105,6 +113,16 @@ async def _write_portfolio_history(client: AsyncClient, parser: SwappableParser)
     preview = await upload(client, parser, rows)
     r = await client.post(f"/api/v1/imports/{preview['id']}/confirm")
     assert r.status_code == 200, r.text
+
+
+def _dispatcher(app: FastAPI, subscriptions: list[Subscription[Any]]) -> Dispatcher:
+    return Dispatcher(
+        app.state.session_factory,
+        FixedClock(NOW),
+        Settings(db_password="test"),
+        collected_event_publishers(),
+        subscriptions,
+    )
 
 
 async def _drain(dispatcher: Dispatcher) -> None:
@@ -129,22 +147,8 @@ async def _closes(engine: AsyncEngine, closes: dict[UUID, str]) -> None:
         )
 
 
-async def test_taxation_catches_up_on_portfolio_history_written_before_it_subscribed(
-    client: AsyncClient, parser: SwappableParser, engine: AsyncEngine, migrated_app: FastAPI
-):
-    await _write_portfolio_history(client, parser)
-    before_taxation = Dispatcher(
-        migrated_app.state.session_factory,
-        FixedClock(NOW),
-        Settings(db_password="test"),
-        collected_event_publishers(),
-        [],
-    )
-    await _drain(before_taxation)
-    assert await _projected(engine) == {}
-
-    await _drain(migrated_app.state.dispatcher)  # the app's dispatcher, Taxation subscribed
-
+async def _assert_projection_matches_holdings(client: AsyncClient, engine: AsyncEngine) -> None:
+    """VWCE 10 - 3 + 4 = 11, AGGH 7 + 1 = 8, in Portfolio, Taxation and the Box 3 estimate."""
     holdings = (await client.get("/api/v1/holdings")).json()["rows"]
     shares = {UUID(row["symbol_id"]): Decimal(row["shares"]) for row in holdings}
     assert shares == {VWCE.value: Decimal("11"), AGGH.value: Decimal("8")}
@@ -158,3 +162,31 @@ async def test_taxation_catches_up_on_portfolio_history_written_before_it_subscr
         (str(VWCE.value), "11.000000"),
         (str(AGGH.value), "8.000000"),
     }
+
+
+async def test_taxation_catches_up_on_portfolio_history_written_before_it_subscribed(
+    client: AsyncClient, parser: SwappableParser, engine: AsyncEngine, migrated_app: FastAPI
+):
+    aggh = await _record_and_sell(client)
+    await _edit_delete_and_import(client, parser, aggh)
+    await _drain(_dispatcher(migrated_app, []))
+    assert await _projected(engine) == {}
+
+    await _drain(migrated_app.state.dispatcher)  # the app's dispatcher, Taxation subscribed
+
+    await _assert_projection_matches_holdings(client, engine)
+
+
+async def test_taxation_fills_in_the_events_it_missed_after_partial_delivery(
+    client: AsyncClient, parser: SwappableParser, engine: AsyncEngine, migrated_app: FastAPI
+):
+    aggh = await _record_and_sell(client)
+    await _drain(_dispatcher(migrated_app, []))  # before Taxation existed
+    await _edit_delete_and_import(client, parser, aggh)
+    without_catch_up = [replace(sub, catch_up=False) for sub in taxation_subscriptions()]
+    await _drain(_dispatcher(migrated_app, without_catch_up))  # Taxation before the fix
+    assert await _projected(engine) != {VWCE.value: Decimal("11"), AGGH.value: Decimal("8")}
+
+    await _drain(migrated_app.state.dispatcher)
+
+    await _assert_projection_matches_holdings(client, engine)

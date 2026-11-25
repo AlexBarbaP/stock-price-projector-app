@@ -3,11 +3,13 @@ handler at least once, and in effect exactly once.
 
 One `run_once()`:
 
-0. **Catch up** (first pass of each dispatcher only). A subscription with no delivery history in
-   a publisher's schema gets a pending delivery for every outbox row of its event type already
-   there, in one `INSERT ... SELECT` per publisher, so a module subscribing late sees the events
-   dispatched before it existed. Existing subscriptions are untouched. This relies on outbox rows
-   never being purged (a test keeps every outbox `DELETE`/`TRUNCATE` out of the source): a purge
+0. **Catch up** (first pass of each dispatcher only). Each subscription built with
+   `catch_up=True` gets a pending delivery for every outbox row of its event type that has none
+   for it yet, in one `INSERT ... SELECT` per publisher in outbox order. It fills gaps per event,
+   so a projection that subscribed late, or missed part of the history, is completed; the inbox
+   and the handler's own idempotency guard against duplicates. Other subscriptions never get
+   events dispatched before they existed. This relies on `outbox` and `outbox_delivery` rows
+   never being purged (a test keeps every such `DELETE`/`TRUNCATE` out of the source): a purge
    would have to record what it removed and make catch-up refuse or report the gap.
 1. **Expand.** New outbox rows of each publisher get one `outbox_delivery` row per current
    subscription and are marked dispatched.
@@ -48,6 +50,7 @@ from sqlalchemy import (
     Uuid,
     column,
     delete,
+    exists,
     func,
     literal,
     select,
@@ -216,45 +219,39 @@ class Dispatcher:
         return self._subscriptions[due.handler_name].module
 
     async def _catch_up(self, publisher: str, now: datetime) -> None:
-        """Give each subscription without delivery history in `publisher` a delivery for every
-        outbox row of its event type already there: two statements, whatever the backlog.
-
-        "No history" is the marker of a subscription that did not exist while this publisher's
-        events were expanded, because expansion gives every current subscription a delivery.
-        Once caught up it has history, so a later start does nothing. Rows not yet dispatched
-        get their deliveries here too; `_expand` then skips them (`ON CONFLICT DO NOTHING`).
-        """
-        if not self._subscriptions:
+        """Give each `catch_up` subscription a delivery for every outbox row of its event type in
+        `publisher` that has none for it: one statement, whatever the backlog. Rows not yet
+        dispatched are included; `_expand` then skips them (`ON CONFLICT DO NOTHING`)."""
+        opted_in = [sub for sub in self._subscriptions.values() if sub.catch_up]
+        if not opted_in:
             return
         tables = tables_for(publisher)
         outbox, delivery = tables.outbox, tables.outbox_delivery
-        async with self._session_factory() as session, session.begin():
-            known = set(
-                (
-                    await session.scalars(
-                        select(delivery.c.handler_name)
-                        .where(delivery.c.handler_name.in_(list(self._subscriptions)))
-                        .distinct()
-                    )
-                ).all()
+        subs = values(
+            column("handler_name", Text()), column("event_type", Text()), name="catch_up_sub"
+        ).data([(sub.handler_name, sub.event_type.event_type) for sub in opted_in])
+        missing = (
+            select(
+                outbox.c.event_id,
+                subs.c.handler_name,
+                literal("pending"),
+                literal(0),
+                literal(now, DateTime(timezone=True)),
             )
-            new = [sub for name, sub in self._subscriptions.items() if name not in known]
-            if not new:
-                return
-            subs = values(
-                column("handler_name", Text()), column("event_type", Text()), name="new_sub"
-            ).data([(sub.handler_name, sub.event_type.event_type) for sub in new])
+            .join(subs, subs.c.event_type == outbox.c.event_type)
+            .where(
+                ~exists().where(
+                    delivery.c.event_id == outbox.c.event_id,
+                    delivery.c.handler_name == subs.c.handler_name,
+                )
+            )
+            .order_by(outbox.c.occurred_at, outbox.c.event_id, subs.c.handler_name)
+        )
+        async with self._session_factory() as session, session.begin():
             inserted = await session.execute(
                 pg_insert(delivery)
                 .from_select(
-                    ["event_id", "handler_name", "status", "attempts", "next_attempt_at"],
-                    select(
-                        outbox.c.event_id,
-                        subs.c.handler_name,
-                        literal("pending"),
-                        literal(0),
-                        literal(now, DateTime(timezone=True)),
-                    ).join(subs, subs.c.event_type == outbox.c.event_type),
+                    ["event_id", "handler_name", "status", "attempts", "next_attempt_at"], missing
                 )
                 .on_conflict_do_nothing()
                 .returning(delivery.c.handler_name)
