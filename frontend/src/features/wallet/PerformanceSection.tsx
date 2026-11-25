@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
+import type { HoldingsResponse, QuoteRefreshView } from "@/api/generated";
 import { getPerformanceOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useAllSymbols } from "./useAllSymbols";
+import { anyHeldStale } from "./useRefreshQuotesOnOpen";
 
 const PerformanceChart = lazy(() => import("./PerformanceChart"));
 const TABLE_PAGE = 30;
@@ -56,7 +58,15 @@ function PerformanceTable({
 }
 
 /** D07: how the portfolio did over time, at the top of the Wallet. */
-export function PerformanceSection({ onAdd }: { onAdd: () => void }) {
+export function PerformanceSection({
+  onAdd,
+  holdings,
+  refreshed,
+}: {
+  onAdd: () => void;
+  holdings: HoldingsResponse | undefined;
+  refreshed: QuoteRefreshView[] | undefined;
+}) {
   const performance = useQuery(getPerformanceOptions());
   const symbols = useAllSymbols();
   const [table, setTable] = useState(false);
@@ -77,10 +87,10 @@ export function PerformanceSection({ onAdd }: { onAdd: () => void }) {
               <DataAgeBadge
                 asOf={data.prices_as_of}
                 dataAge={data.data_age_seconds}
-                stale={(data.data_age_seconds ?? 0) >= 86_400}
+                stale={holdings !== undefined && anyHeldStale(refreshed, holdings)}
               />
               <Button variant="secondary" aria-pressed={table} onClick={() => setTable((v) => !v)}>
-                {table ? "Show as chart" : "Show as table"}
+                Table view
               </Button>
             </>
           )}

@@ -1,8 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import type { HoldingsResponse, QuoteRefreshView, TransactionListItem } from "@/api/generated";
-import { listHoldingsOptions } from "@/api/generated/@tanstack/react-query.gen";
+import {
+  getPerformanceQueryKey,
+  listHoldingsOptions,
+} from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -82,7 +85,12 @@ export function WalletPage({
   const [form, setForm] = useState<FormTarget | null>(null);
   const holdings = useQuery(listHoldingsOptions());
   const { refetch } = holdings;
-  const reload = useCallback(() => void refetch(), [refetch]);
+  const queryClient = useQueryClient();
+  // Today's performance point uses the Latest price, so a quote refresh reloads it too.
+  const reload = useCallback(() => {
+    void refetch();
+    void queryClient.refetchQueries({ queryKey: getPerformanceQueryKey() });
+  }, [refetch, queryClient]);
   const refreshed = useRefreshQuotesOnOpen(reload);
 
   return (
@@ -99,7 +107,11 @@ export function WalletPage({
           </div>
         }
       />
-      <PerformanceSection onAdd={() => setForm({ mode: "add" })} />
+      <PerformanceSection
+        onAdd={() => setForm({ mode: "add" })}
+        holdings={holdings.data}
+        refreshed={refreshed}
+      />
       {/* Empty slot for the Box 3 link (ticket 07). */}
       <div data-slot="wallet-extras" />
       {holdings.isPending && <p className="text-sm text-muted-foreground">Loading holdings…</p>}

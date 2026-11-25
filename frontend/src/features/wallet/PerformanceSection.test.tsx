@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -32,8 +32,26 @@ const performance = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const heldRow = {
+  symbol_id: "sym-9",
+  name: "Example Bond ETF",
+  isin: "IE00FAKE0009",
+  shares: "10.000000",
+  average_cost: "100.0000",
+  cost_basis: "1000.00",
+  current_value: "1000.00",
+  unrealized_gain: "0.00",
+  unrealized_gain_pct: "0.00",
+  realized_gain: "0.00",
+  dividends: "0.00",
+  fees_paid: "0.00",
+  price: "100.0000",
+  price_as_of: "2026-02-14T10:00:00Z",
+  data_age_seconds: 200_000,
+};
+
 const holdings = {
-  rows: [],
+  rows: [heldRow],
   totals: {
     cost_basis: "0.00",
     current_value: "0.00",
@@ -48,17 +66,19 @@ const holdings = {
   incomplete: false,
 };
 
-function stubApi(perf: unknown | Response) {
+function stubApi(perf: unknown | Response, refreshed: unknown[] = []) {
+  const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(String(input), init);
       const key = `${request.method} ${new URL(request.url).pathname}`;
+      calls.push(key);
       if (key === "GET /api/v1/auth/registration") return json({ open: false });
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
-      if (key === "POST /api/v1/symbols/quotes/refresh") return json([]);
+      if (key === "POST /api/v1/symbols/quotes/refresh") return json(refreshed);
       if (key === "GET /api/v1/symbols")
         return json({
           items: [{ id: "sym-9", name: "Example Bond ETF", isin: "IE00FAKE0009" }],
@@ -70,6 +90,7 @@ function stubApi(perf: unknown | Response) {
       throw new Error(`unexpected request ${key}`);
     }),
   );
+  return calls;
 }
 
 function renderWallet() {
@@ -86,7 +107,7 @@ describe("Wallet performance section", () => {
     const chartDates = (chart.getAttribute("data-dates") ?? "").split(",");
     expect(chartDates).toEqual(points.map((p) => p.date));
 
-    fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
+    fireEvent.click(screen.getByRole("button", { name: "Table view" }));
     const table = screen.getByRole("table", { name: /performance/i });
     const bodyRows = () => within(table).getAllByRole("row").slice(1);
     expect(bodyRows()).toHaveLength(30);
@@ -108,10 +129,27 @@ describe("Wallet performance section", () => {
     expect(await screen.findByText(/No price for Example Bond ETF/)).toBeVisible();
   });
 
-  it("flags prices older than a day as stale", async () => {
+  it("does not flag a day-old price as stale when the refresh reported no failure", async () => {
     stubApi(performance({ data_age_seconds: 200_000 }));
     renderWallet();
+    await screen.findByTestId("chart");
+    await waitFor(() => expect(screen.getByText(/Prices as of/)).toBeVisible());
+    expect(screen.queryByText("Stale")).toBeNull();
+  });
+
+  it("flags the prices as stale when the refresh failed for a held Symbol", async () => {
+    stubApi(performance(), [{ symbol_id: "sym-9", stale: true }]);
+    renderWallet();
     expect(await screen.findByText("Stale")).toBeVisible();
+  });
+
+  it("refetches the performance after the quote refresh on open", async () => {
+    const calls = stubApi(performance());
+    renderWallet();
+    await screen.findByTestId("chart");
+    await waitFor(() =>
+      expect(calls.filter((c) => c === "GET /api/v1/performance").length).toBeGreaterThanOrEqual(2),
+    );
   });
 
   it("shows the empty state with links to add a transaction and to Import", async () => {
