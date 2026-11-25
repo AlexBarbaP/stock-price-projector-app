@@ -43,6 +43,7 @@ from app.portfolio.adapters.inbound.api import SqlPortfolioApi
 from app.portfolio.adapters.inbound.holdings_http import router as holdings_router
 from app.portfolio.adapters.inbound.http import router as portfolio_router
 from app.portfolio.adapters.inbound.imports_http import router as imports_router
+from app.portfolio.adapters.outbound.degiro_account import DegiroAccountParser
 from app.portfolio.adapters.outbound.degiro_transactions import DegiroTransactionsParser
 from app.portfolio.adapters.outbound.ibkr_flex_parser import IbkrFlexParser
 from app.ports.events import Subscription
@@ -180,7 +181,11 @@ def create_app(
     )
 
     # The broker parsers (spec 05 tickets 06 to 08) register here; tests set their own.
-    app.state.statement_parsers = [DegiroTransactionsParser(), IbkrFlexParser()]
+    app.state.statement_parsers = [
+        DegiroTransactionsParser(),
+        DegiroAccountParser(),
+        IbkrFlexParser(),
+    ]
     app.state.error_reporter = ErrorReporter(
         SqlNotificationsApi(app.state.session_factory, app.state.clock, app.state.ids)
     )

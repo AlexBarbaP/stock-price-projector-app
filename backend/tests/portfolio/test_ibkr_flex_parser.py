@@ -298,7 +298,7 @@ def test_trade_id_repeated_after_a_row_error_is_a_row_error() -> None:
     assert "repeats" in result.errors[1].reason
 
 
-def test_real_app_registers_both_broker_parsers() -> None:
+def test_real_app_registers_all_three_broker_parsers() -> None:
     from app.platform.app_factory import create_app
     from app.platform.settings import Settings
 
@@ -306,4 +306,8 @@ def test_real_app_registers_both_broker_parsers() -> None:
         Settings(db_password="test", database_url="postgresql+asyncpg://x:y@127.0.0.1:1/z")
     )
     formats = {p.format for p in app.state.statement_parsers}
-    assert {ImportFormat.DEGIRO_TRANSACTIONS, ImportFormat.IBKR_FLEX} <= formats
+    assert {
+        ImportFormat.DEGIRO_TRANSACTIONS,
+        ImportFormat.DEGIRO_ACCOUNT,
+        ImportFormat.IBKR_FLEX,
+    } <= formats
