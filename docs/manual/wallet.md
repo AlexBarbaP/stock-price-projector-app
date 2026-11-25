@@ -29,7 +29,7 @@ A "–" means the figure is not available, usually because the Symbol has no pri
 
 Above the table a badge reads "Prices as of …" and shows the age of the oldest price used, so you can tell how fresh the values are. The server works out that age and sends it with the holdings; the screen only displays it.
 
-If the refresh on opening could not update the price of a Symbol you hold, the badge turns into a **Stale** warning. A Symbol you do not hold never triggers it. The flag comes from the server. If the refresh request itself fails (for example you are offline), the badge does not turn stale: the holdings and their age are still the last ones the server has, and the badge keeps showing that age and date.
+If the refresh on opening could not update the price of a Symbol you hold, the badge turns into a **Stale** warning. A Symbol you do not hold today never triggers it, so a failed refresh for a Symbol you already sold does not count. The flag comes from the server. If the refresh request itself fails (for example you are offline), the badge does not turn stale: the holdings and their age are still the last ones the server has, and the badge keeps showing that age and date.
 
 ## When some prices are missing
 
