@@ -8,7 +8,7 @@ a dot (`1.035,40`), in Dutch or English headers.
 import csv
 import io
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -19,6 +19,7 @@ would overflow the decimal context when rounded."""
 
 _NUMBER = re.compile(r"-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?")
 _DATE = re.compile(r"\d{2}-\d{2}-\d{4}")
+_LINE_PREFIX = re.compile(r"Line \d+: ")
 
 
 class BadValueError(ValueError):
@@ -66,6 +67,41 @@ def read_records(content: str) -> list[tuple[int, list[str]]]:
             records.append((start, fields))
         start = reader.line_num + 1
     return records
+
+
+def strip_line_prefix(message: str) -> str:
+    """A reason without a leading `Line N: `; the Row error's `line` field carries the line."""
+    return _LINE_PREFIX.sub("", message)
+
+
+def join_continuations(
+    records: list[tuple[int, list[str]]], text_columns: Sequence[int], width: int
+) -> list[tuple[int, list[str]]]:
+    """Fold DEGIRO's wrapped-text records into the record before them.
+
+    DEGIRO splits a long Product (or Description) onto a second CSV record whose other cells are
+    all empty. Such a record (`width` fields, something in `text_columns`, nothing elsewhere)
+    is appended, with one space, to the same columns of the previous record, which keeps its
+    line. The header (first record) is never extended, and a continuation with no data record
+    before it stays as it is, so the parser reports it."""
+    joined: list[tuple[int, list[str]]] = []
+    for position, (line, fields) in enumerate(records):
+        if position > 1 and _is_continuation(fields, text_columns, width):
+            previous = joined[-1][1]
+            for column in text_columns:
+                text = fields[column].strip()
+                if text:
+                    previous[column] = f"{previous[column].strip()} {text}".strip()
+        else:
+            joined.append((line, list(fields)))
+    return joined
+
+
+def _is_continuation(fields: list[str], text_columns: Sequence[int], width: int) -> bool:
+    if len(fields) != width:
+        return False
+    filled = {i for i, cell in enumerate(fields) if cell.strip()}
+    return bool(filled) and filled <= set(text_columns)
 
 
 def header_columns(

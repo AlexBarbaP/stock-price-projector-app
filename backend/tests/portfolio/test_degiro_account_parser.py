@@ -292,3 +292,34 @@ def test_currency_conversion_fees_are_imported_as_fees(header: str, description:
     assert result.errors == ()
     assert [(r.kind, r.amount) for r in result.rows] == [(RowKind.FEE, Money(Decimal("0.50"), EUR))]
     assert result.ignored == ()
+
+
+def test_error_reasons_do_not_start_with_the_line() -> None:
+    result = parser.parse(
+        row('15-01-2023,07:00,15-01-2023,,,Mystery Adjustment,,EUR,"-2,50",EUR,"1,00",')
+    )
+
+    assert not result.errors[0].reason.startswith("Line")
+
+
+def test_a_continued_description_is_classified_on_its_joined_text() -> None:
+    first = (
+        '15-01-2023,07:00,15-01-2023,SAMPLE US ETF,ZZTEST000012,Dividend,,USD,"2,50",USD,"1,00",'
+    )
+    wrapped = ",,,,,Tax,,,,,,"
+    result = parser.parse(f"{HEADER}\n{first}\n{wrapped}\n")
+
+    assert result.rows == ()
+    assert result.errors == ()
+    assert [(i.line, i.reason) for i in result.ignored] == [(2, "Withholding tax isn't modelled.")]
+
+
+def test_a_continued_product_and_a_stray_first_continuation() -> None:
+    fee = '15-01-2023,07:00,15-01-2023,SAMPLE US,ZZTEST000012,Dividend,,USD,"2,50",USD,"1,00",'
+    result = parser.parse(f"{HEADER}\n{fee}\n,,,ETF,,,,,,,,\n")
+
+    assert result.errors == ()
+    assert result.rows[0].product is not None
+    assert result.rows[0].product.name == "SAMPLE US ETF"
+    first = parser.parse(f"{HEADER}\n,,,ETF,,,,,,,,\n")
+    assert [e.line for e in first.errors] == [2]

@@ -311,3 +311,11 @@ def test_real_app_registers_all_three_broker_parsers() -> None:
         ImportFormat.DEGIRO_ACCOUNT,
         ImportFormat.IBKR_FLEX,
     } <= formats
+
+
+def test_ibkr_error_reasons_do_not_start_with_the_line() -> None:
+    result = parse(TRADES, trade("5"), trade("5", qty="2"))
+    bad = parse(TRADES, trade(qty="0"))
+
+    assert not result.errors[0].reason.startswith("Line")
+    assert not bad.errors[0].reason.startswith("Line")

@@ -290,7 +290,7 @@ def test_a_bad_row_is_a_row_error_with_its_line_and_no_row(fields: str) -> None:
     assert result.rows == ()
     assert len(result.errors) == 1
     assert result.errors[0].line == 2
-    assert result.errors[0].reason.startswith("Line 2:")
+    assert not result.errors[0].reason.startswith("Line")
 
 
 def test_a_bad_row_does_not_stop_the_good_rows_around_it() -> None:
@@ -401,3 +401,36 @@ def test_a_zero_autofx_with_a_non_euro_fee_parses_as_before() -> None:
     result = parser.parse(f"{header}\n{row_text}\n")
     assert result.errors == ()
     assert [r.fees for r in result.rows] == [Money(Decimal("0.50"), Currency("USD"))]
+
+
+def cont(text: str) -> str:
+    """A wrapped-text record: every cell empty except Product (the third of sixteen)."""
+    return f",,{text}" + "," * 13
+
+
+def test_a_continuation_record_extends_the_previous_product_name() -> None:
+    result = parser.parse(f"{HEADER}\n{GOOD}\n{cont('ACCUMULATING')}\n{cont('(USD)')}\n")
+
+    assert result.errors == ()
+    assert result.ignored == ()
+    assert len(result.rows) == 1
+    assert result.rows[0].line == 2
+    assert result.rows[0].product is not None
+    assert result.rows[0].product.name == "SAMPLE WORLD ETF ACCUMULATING (USD)"
+    plain = parser.parse(row(GOOD)).rows[0]
+    assert result.rows[0].fingerprint == plain.fingerprint
+
+
+def test_a_continuation_straight_after_the_header_is_a_row_error() -> None:
+    result = parser.parse(f"{HEADER}\n{cont('ACCUMULATING')}\n{GOOD}\n")
+
+    assert [r.line for r in result.rows] == [3]
+    assert [e.line for e in result.errors] == [2]
+
+
+def test_a_record_with_another_cell_filled_is_not_a_continuation() -> None:
+    other = ",," + "TEXT" + ",IE00BK5BQT80" + "," * 12
+    result = parser.parse(f"{HEADER}\n{GOOD}\n{other}\n")
+
+    assert len(result.rows) == 1
+    assert [e.line for e in result.errors] == [3]

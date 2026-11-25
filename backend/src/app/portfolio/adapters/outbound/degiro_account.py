@@ -24,9 +24,11 @@ from decimal import Decimal
 from app.portfolio.adapters.outbound.degiro_format import (
     BadValueError,
     header_columns,
+    join_continuations,
     parse_date,
     parse_number,
     read_records,
+    strip_line_prefix,
 )
 from app.portfolio.domain.imports import (
     IgnoredRow,
@@ -115,13 +117,15 @@ class DegiroAccountParser:
         ignored: list[IgnoredRow] = []
         errors: list[RowError] = []
         seen: dict[str, int] = {}
-        for line, fields in records[1:]:
+        width = len(header.unknown) + len(header.index) + len(header.currency)
+        text = tuple(header.index[k] for k in ("product", "description") if k in header.index)
+        for line, fields in join_continuations(records, text, width)[1:]:
             try:
                 outcome = self._read(header, line, fields, seen)
             except (BadValueError, InvalidValueError) as e:
-                outcome = RowError(line, f"Line {line}: {e}")
+                outcome = RowError(line, strip_line_prefix(str(e)))
             if isinstance(outcome, RowError):
-                errors.append(outcome)
+                errors.append(RowError(outcome.line, strip_line_prefix(outcome.reason)))
             elif isinstance(outcome, IgnoredRow):
                 ignored.append(outcome)
             else:
