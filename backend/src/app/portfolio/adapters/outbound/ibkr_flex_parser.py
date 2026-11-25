@@ -1,0 +1,358 @@
+"""`ibkr-flex`: the IBKR Flex Query CSV parser (spec 05, ticket 08), behind `BrokerStatementParser`.
+
+Layout it reads (IBKR's documented Flex Query CSV with section headers):
+
+- Optional `BOF`, `EOS` and `EOF` lines (first cell) are skipped, and so are blank lines.
+- A section starts with a header row (it has a `TransactionID` column) and runs to the next header
+  row. A header with `Buy/Sell` is a Trades section; one with `Type` is a Cash Transactions
+  section. Headers can repeat.
+- Trades: BUY or SELL rows. `IBCommission` is the fee (IBKR writes it negative); a SELL's
+  `Quantity` is negative. TransactionID is the fingerprint.
+- Cash Transactions: `Dividends` and `Other Fees` are rows; deposits, withdrawals, interest and
+  withholding tax are ignored rows with a reason; any other type is a row error.
+- Strict (S7): a missing required column, an unknown column, a bad number, date, ISIN or currency,
+  an unknown kind, a short or long row and a repeated TransactionID are row errors.
+
+Amounts go from text to `Decimal`; there is no float. Only plain decimals are accepted, so NaN,
+Infinity and exponents that overflow are row errors here, before `read_row` sees them.
+"""
+
+import csv
+import io
+import re
+from collections.abc import Iterator
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Final
+
+from app.portfolio.domain.imports import (
+    IgnoredRow,
+    ImportFormat,
+    ParsedProduct,
+    ParsedRow,
+    ParseResult,
+    RowError,
+    RowKind,
+    read_row,
+)
+from app.portfolio.domain.transaction import TransactionSource
+from app.shared_kernel.currency import Currency
+from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.isin import ISIN
+from app.shared_kernel.money import Money
+
+_BOUNDARY_LINES: Final = frozenset({"BOF", "EOS", "EOF"})
+_NUMBER: Final = re.compile(r"[+-]?\d{1,15}(\.\d{1,10})?")
+
+_TRADE_REQUIRED: Final = (
+    "CurrencyPrimary",
+    "Description",
+    "ISIN",
+    "ListingExchange",
+    "TransactionID",
+    "TradeDate",
+    "Buy/Sell",
+    "Quantity",
+    "TradePrice",
+    "IBCommission",
+)
+_TRADE_OPTIONAL: Final = (
+    "ClientAccountID",
+    "AssetClass",
+    "Symbol",
+    "Conid",
+    "Proceeds",
+    "NetCash",
+    "IBCommissionCurrency",
+)
+_CASH_REQUIRED: Final = (
+    "CurrencyPrimary",
+    "Description",
+    "TransactionID",
+    "Date/Time",
+    "Amount",
+    "Type",
+)
+_CASH_OPTIONAL: Final = (
+    "ClientAccountID",
+    "AssetClass",
+    "Symbol",
+    "Conid",
+    "ISIN",
+    "ListingExchange",
+)
+
+_IGNORED_TYPES: Final = {
+    "Deposits/Withdrawals": "not a wallet transaction",
+    "Broker Interest Received": "interest is not a wallet transaction",
+    "Broker Interest Paid": "interest is not a wallet transaction",
+    "Withholding Tax": "tax is not a wallet transaction",
+}
+
+# IBKR listing exchange codes to ISO 10383 MICs (what Market Data stores). Unlisted codes (the US
+# ones among them) are unknown here.
+_EXCHANGES: Final = {
+    "AEB": "XAMS",
+    "SBF": "XPAR",
+    "IBIS": "XETR",
+    "IBIS2": "XETR",
+    "FWB": "XFRA",
+    "FWB2": "XFRA",
+    "SWB": "XSTU",
+    "EBS": "XSWX",
+    "SWX": "XSWX",
+    "LSE": "XLON",
+    "LSEETF": "XLON",
+    "BVME": "XMIL",
+    "BVME.ETF": "XMIL",
+    "BM": "XMAD",
+    "BVL": "XLIS",
+    "ENEXT.BE": "XBRU",
+    "ISED": "XDUB",
+    "HEX": "XHEL",
+    "CPH": "XCSE",
+    "SFB": "XSTO",
+    "OSE": "XOSL",
+    "VSE": "XWBO",
+}
+
+_SOURCE: Final = TransactionSource.IBKR_IMPORT
+
+
+class _BadRowError(Exception):
+    """A row that cannot be read; the message is the Row error's reason."""
+
+
+def _decimal(cells: dict[str, str], column: str) -> Decimal:
+    text = cells[column].strip()
+    if not _NUMBER.fullmatch(text):
+        raise _BadRowError(f"{column} is not a plain decimal number.")
+    return Decimal(text)
+
+
+def _date(cells: dict[str, str], column: str) -> date:
+    text = re.split(r"[;, T]", cells[column].strip(), maxsplit=1)[0]
+    for pattern in ("%Y%m%d", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(text, pattern).date()
+        except ValueError:
+            continue
+    raise _BadRowError(f"{column} is not a date (yyyyMMdd or yyyy-MM-dd).")
+
+
+def _currency(cells: dict[str, str]) -> Currency:
+    try:
+        return Currency(cells["CurrencyPrimary"].strip())
+    except InvalidValueError as e:
+        raise _BadRowError("CurrencyPrimary is not a currency code.") from e
+
+
+def _product(
+    cells: dict[str, str], currency: Currency, *, by_symbol: bool = False
+) -> ParsedProduct:
+    """A cash row's Description is event text, so a dividend's product is named by its Symbol."""
+    isin = cells.get("ISIN", "").strip()
+    exchange = cells.get("ListingExchange", "").strip()
+    name = (cells.get("Symbol", "").strip() if by_symbol else "") or cells["Description"].strip()
+    if not isin or not exchange or not name:
+        raise _BadRowError("A product needs Description, ISIN and ListingExchange.")
+    try:
+        ISIN(isin)
+    except InvalidValueError as e:
+        raise _BadRowError("ISIN is not valid.") from e
+    return ParsedProduct(name, isin, exchange, currency)
+
+
+class _Section:
+    """One header row: its kind and where each column is."""
+
+    def __init__(self, header: list[str]) -> None:
+        self.trades = "Buy/Sell" in header
+        self.cash = not self.trades and "Type" in header
+        self.header = header
+
+    @property
+    def recognised(self) -> bool:
+        return self.trades or self.cash
+
+    def problems(self) -> list[str]:
+        required, optional = (
+            (_TRADE_REQUIRED, _TRADE_OPTIONAL) if self.trades else (_CASH_REQUIRED, _CASH_OPTIONAL)
+        )
+        missing = [c for c in required if c not in self.header]
+        unknown = [c for c in self.header if c not in required and c not in optional]
+        return [f"Missing column: {c}." for c in missing] + [
+            f"Unknown column: {c}." for c in unknown
+        ]
+
+    def complete(self) -> bool:
+        required = _TRADE_REQUIRED if self.trades else _CASH_REQUIRED
+        return all(c in self.header for c in required)
+
+
+class IbkrFlexParser:
+    @property
+    def format(self) -> ImportFormat:
+        return ImportFormat.IBKR_FLEX
+
+    def detect(self, content: str) -> bool:
+        try:
+            for _, row in _rows(content):
+                if _is_header(row):
+                    return _Section(row).recognised
+                if not _is_boundary(row):
+                    return False
+        except csv.Error, ValueError:
+            return False
+        return False
+
+    def parse(self, content: str) -> ParseResult:
+        state = _Parse()
+        try:
+            for line, row in _rows(content):
+                state.take(line, row)
+        except (csv.Error, ValueError) as e:
+            state.errors.append(RowError(max(state.last_line, 1), f"The file cannot be read: {e}"))
+        if not state.seen_any and not state.errors:
+            state.errors.append(RowError(1, "The file is empty."))
+        return ParseResult(tuple(state.rows), tuple(state.ignored), tuple(state.errors))
+
+    def market_exchange(self, broker_code: str) -> str | None:
+        return _EXCHANGES.get(broker_code.strip().upper())
+
+
+def _rows(content: str) -> Iterator[tuple[int, list[str]]]:
+    """(file line from 1, cells) of every non-blank line; a leading BOM is dropped."""
+    reader = csv.reader(io.StringIO(content.removeprefix("﻿")))
+    previous = 0
+    for row in reader:
+        line = previous + 1
+        previous = reader.line_num
+        if row:
+            yield line, [cell.strip() for cell in row]
+
+
+def _is_header(row: list[str]) -> bool:
+    return "TransactionID" in row
+
+
+def _is_boundary(row: list[str]) -> bool:
+    return row[0] in _BOUNDARY_LINES
+
+
+class _Parse:
+    def __init__(self) -> None:
+        self.rows: list[ParsedRow] = []
+        self.ignored: list[IgnoredRow] = []
+        self.errors: list[RowError] = []
+        self.section: _Section | None = None
+        self.ids: set[str] = set()
+        self.seen_any = False
+        self.last_line = 0
+
+    def take(self, line: int, row: list[str]) -> None:
+        self.seen_any = True
+        self.last_line = line
+        if _is_boundary(row):
+            return
+        if _is_header(row):
+            self._start_section(line, row)
+        elif self.section is None:
+            self.errors.append(RowError(line, "Not a Flex Query section header."))
+        elif self.section.complete():
+            self._take_data(line, row, self.section)
+
+    def _start_section(self, line: int, row: list[str]) -> None:
+        section = _Section(row)
+        self.section = section
+        if not section.recognised:
+            self.errors.append(RowError(line, "Not a Trades or Cash Transactions header."))
+            return
+        self.errors.extend(RowError(line, problem) for problem in section.problems())
+
+    def _take_data(self, line: int, row: list[str], section: _Section) -> None:
+        if len(row) != len(section.header):
+            self.errors.append(
+                RowError(line, f"Expected {len(section.header)} cells, got {len(row)}.")
+            )
+            return
+        cells = dict(zip(section.header, row, strict=True))
+        tid = cells.get("TransactionID", "").strip()
+        if tid:
+            if tid in self.ids:
+                self.errors.append(RowError(line, f"Line {line}: TransactionID {tid} repeats."))
+                return
+            self.ids.add(tid)
+        try:
+            outcome = _trade(line, cells) if section.trades else _cash(line, cells)
+        except _BadRowError as e:
+            self.errors.append(RowError(line, f"Line {line}: {e}"))
+            return
+        if isinstance(outcome, IgnoredRow):
+            self.ignored.append(outcome)
+        elif isinstance(outcome, RowError):
+            self.errors.append(outcome)
+        else:
+            self.rows.append(outcome)
+
+
+def _transaction_id(cells: dict[str, str]) -> str:
+    tid = cells["TransactionID"].strip()
+    if not tid:
+        raise _BadRowError("TransactionID is empty.")
+    return tid
+
+
+def _trade(line: int, cells: dict[str, str]) -> ParsedRow | RowError:
+    if cells.get("AssetClass", "STK") not in ("STK", ""):
+        raise _BadRowError(
+            f"Asset class {cells['AssetClass']} is not supported (stocks and ETFs only)."
+        )
+    side = cells["Buy/Sell"].strip().upper()
+    if side not in ("BUY", "SELL"):
+        raise _BadRowError(f"Unknown Buy/Sell value: {cells['Buy/Sell']}.")
+    currency = _currency(cells)
+    commission_currency = cells.get("IBCommissionCurrency", "").strip()
+    if commission_currency and commission_currency != currency.code:
+        raise _BadRowError("IBCommission is not in the trade currency.")
+    quantity, price, commission = (
+        _decimal(cells, c) for c in ("Quantity", "TradePrice", "IBCommission")
+    )
+    if (side == "BUY") != (quantity > 0):
+        raise _BadRowError("Quantity has the wrong sign for Buy/Sell (a sell is negative).")
+    quantity = abs(quantity)
+    return read_row(
+        line=line,
+        kind=RowKind.BUY if side == "BUY" else RowKind.SELL,
+        trade_date=_date(cells, "TradeDate"),
+        product=_product(cells, currency),
+        quantity=quantity,
+        price=Money(price, currency),
+        amount=Money(quantity * price, currency),
+        fees=Money(-commission, currency),
+        fingerprint=_transaction_id(cells),
+        source=_SOURCE,
+    )
+
+
+def _cash(line: int, cells: dict[str, str]) -> ParsedRow | IgnoredRow | RowError:
+    kind = cells["Type"].strip()
+    if kind in _IGNORED_TYPES:
+        return IgnoredRow(line, f"{kind}: {_IGNORED_TYPES[kind]}")
+    if kind not in ("Dividends", "Other Fees"):
+        raise _BadRowError(f"Unknown transaction type: {kind}.")
+    currency = _currency(cells)
+    amount = _decimal(cells, "Amount")
+    dividend = kind == "Dividends"
+    return read_row(
+        line=line,
+        kind=RowKind.DIVIDEND if dividend else RowKind.FEE,
+        trade_date=_date(cells, "Date/Time"),
+        product=_product(cells, currency, by_symbol=True) if dividend else None,
+        quantity=None,
+        price=None,
+        amount=Money(amount if dividend else -amount, currency),
+        fees=Money(Decimal(0), currency),
+        fingerprint=_transaction_id(cells),
+        source=_SOURCE,
+    )
