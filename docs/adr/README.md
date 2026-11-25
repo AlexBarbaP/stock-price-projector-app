@@ -43,3 +43,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0037](0037-yahoo-coverage-of-example-isins.md) | Yahoo coverage of example ISINs | accepted |
 | [0038](0038-import-confirm-spans-several-ledger-aggregates.md) | Import confirm spans several ledger aggregates | accepted |
 | [0039](0039-holding-movements-ordered-by-event-id-with-tombstones.md) | Holding movements are ordered by event ID, deleted ones leave a tombstone | accepted |
+| [0040](0040-box3-estimate-rule-and-fiscal-partner-split.md) | Box 3 estimate rule and the fiscal partner split | accepted |

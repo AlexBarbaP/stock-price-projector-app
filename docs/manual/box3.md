@@ -23,3 +23,36 @@ The figures the Box 3 estimate uses, one set per year. The API only for now: the
 - Without a fiscal partner the allocation must be 1.
 - The year is 2000 or later and at most next year.
 - A bad value gets a 422 problem naming the field. Nothing is saved.
+
+# Box 3 estimate
+
+What your Box 3 tax would be for a year. Always an estimate, never an assessment: the response carries `is_estimate: true`. The API only for now; the screen comes in ticket 07-05.
+
+`GET /api/v1/box3/estimates/{year}` needs a logged-in session. The year is 2000 or later and at most next year, else 422.
+
+## How it is worked out
+
+- Holdings are the shares from trades dated before 1 January of the year (a trade on 1 January is not counted).
+- Each Symbol is priced at its last adjusted close on or before 1 January, looked up in the 31 days up to that date. The sum is the value on 1 January.
+- Allowance: the tax-free allowance per person times 2 with a fiscal partner, else times 1. The base is the value minus the allowance, never below 0.
+- `household_tax` is base x deemed return x rate. `owners_share` also multiplies the base by your allocation.
+- Amounts are rounded once at the end (money 2 decimals, prices 4, shares 6).
+
+## Fields
+
+| Field | Meaning |
+| --- | --- |
+| `year`, `is_estimate`, `value_date` | The year, always `true`, and 1 January of that year. |
+| `value_on_1_january` | The value in EUR. |
+| `lines` | One per Symbol held: `symbol_id`, `shares`, `price`, `price_date`, `value`. Price, date and value are null when no price was found. |
+| `rates` | The rates used, or null. |
+| `household_allowance`, `base`, `household_tax`, `owners_share` | The tax figures; all null when `no_tax_reason` is set. |
+| `no_tax_reason` | Why there is no tax: `no_rates` (no rates entered for the year) or `price_missing` (a held Symbol has no price). Null when tax is given. If both apply, `no_rates` is given. |
+
+## When a price is missing
+
+The value and lines are still returned, but the total is partial: it adds only the Symbols that have a price, so it is lower than the true value. No tax is given. Do not copy the value into a tax return in that case. A price can be missing when the latest close is more than 31 days before 1 January (an illiquid or delisted ETF) or the price history has a gap.
+
+The lines may differ from `value_on_1_january` by 0.01 because each is rounded on its own.
+
+A year before your first transaction gives a value of 0 and no lines. For distributing ETFs the adjusted close is adjusted for later distributions, so a past year's value can shift a little after the year ends.
