@@ -68,12 +68,12 @@ const walletRoute = createRoute({
 const box3Route = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: "/box3",
-  validateSearch: (search: Record<string, unknown>): { year: number } => {
+  validateSearch: (search: Record<string, unknown>): { year?: number } => {
     const year = Number(search.year);
-    return { year: Number.isInteger(year) && year >= 2000 ? year : new Date().getFullYear() };
+    return Number.isInteger(year) && year >= 2000 ? { year } : {};
   },
   component: function Box3Route() {
-    const { year } = box3Route.useSearch();
+    const { year = new Date().getFullYear() } = box3Route.useSearch();
     const navigate = box3Route.useNavigate();
     return (
       <Box3Page year={year} onYearChange={(next) => void navigate({ search: { year: next } })} />
