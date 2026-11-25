@@ -31,6 +31,10 @@ class DatedTransaction:
     gross_amount: Decimal
     fees: Decimal
 
+    def __post_init__(self) -> None:
+        if self.type in (TransactionType.BUY, TransactionType.SELL) and self.quantity is None:
+            raise ValueError("a buy or sell needs a quantity")
+
     @property
     def shares_change(self) -> Decimal:
         """Shares a buy adds and a sell removes; nothing for a dividend or fee."""
@@ -147,7 +151,12 @@ def performance_series(
 
     A past day prices each held Symbol at its last close on or before that day (carry-forward);
     `today` prices it at its Latest price, falling back to the carried close. Empty when there
-    are no Transactions or the first one is after `today`."""
+    are no Transactions. When the first one is dated after `today` the series is that one day,
+    priced at the Latest price, so it agrees with the holdings total.
+
+    Day one has no carry-forward: before the first Transaction nothing is held, so a Symbol
+    with no close on or before that day is priced by its Latest price or listed as missing
+    (by design, no behaviour to change)."""
     if not transactions:
         return PerformanceSeries((), (), ())
     wallet = _Wallet(transactions)
@@ -155,16 +164,17 @@ def performance_series(
     missing: set[SymbolId] = set()
     points: list[PerformancePoint] = []
     day = min(t.trade_date for t in transactions)
-    while day <= today:
+    last = max(today, day)
+    while day <= last:
         wallet.apply_until(day)
         prices = {s: c.on(day) for s, c in cursors.items()}
-        if day == today:
+        if day == last:
             prices.update(latest)
         value = _ZERO
         for symbol_id, shares in wallet.shares.items():
-            price = prices.get(symbol_id)
             if shares == 0:
                 continue
+            price = prices.get(symbol_id)
             if price is None:
                 missing.add(symbol_id)
             else:

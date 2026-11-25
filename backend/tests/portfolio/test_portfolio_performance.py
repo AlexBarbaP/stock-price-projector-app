@@ -346,3 +346,29 @@ class LatePrices:
 
     async def latest(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, MarketPrice]:
         return {s: self._prices[s] for s in symbol_ids if s in self._prices}
+
+
+async def test_a_first_buy_dated_after_today_still_gives_a_one_point_series_at_the_latest_price():
+    """Decision: the series runs to the first Transaction's date, so holdings and the chart
+    agree. Today is Tue 24 Nov; the only buy is dated Wed 25 Nov; Latest 101."""
+    wed = date(2026, 11, 25)
+    query, *_ = _query([buy(wed, "10", "100")], {SYMBOL: {}}, {SYMBOL: "101"}, now=NOW)
+
+    view = await query()
+
+    assert _points(view) == [(wed, "1010.00", "1000.00", "10.00", "1.00")]
+
+
+async def test_the_shown_difference_is_the_rounded_value_minus_the_rounded_net_invested():
+    """Value 0.5 x 100.01 = 50.005 shows 50.00 (half-even); net invested 0.5 x 99.98 = 49.99.
+    The unrounded difference 0.015 would show 0.02; the shown figures give 0.01."""
+    query, *_ = _query([buy(TUE, "0.5", "99.98")], {SYMBOL: {TUE: "100.01"}}, {SYMBOL: "100.01"})
+
+    view = await query()
+
+    point = view.points[-1]
+    assert (str(point.value), str(point.net_invested), str(point.difference)) == (
+        "50.00",
+        "49.99",
+        "0.01",
+    )

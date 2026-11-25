@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -123,3 +124,9 @@ def test_value_is_zero_on_days_with_no_shares_held(
             held[s] += change[s][point.day]
         if all(h == 0 for h in held.values()):
             assert point.value.amount == 0
+
+
+def test_a_buy_or_sell_without_a_quantity_is_refused():
+    for kind in (TransactionType.BUY, TransactionType.SELL):
+        with pytest.raises(ValueError, match="quantity"):
+            DatedTransaction(START, kind, SYMBOL, None, Decimal(100), Decimal(0))

@@ -28,12 +28,19 @@ from app.shared_kernel.rounding import round_money, round_percent
 from app.shared_kernel.symbol_id import SymbolId
 
 _TRADES = (TransactionType.BUY, TransactionType.SELL)
-_EMPTY = PerformanceView(
-    points=[], latest_price_date=None, prices_as_of=None, data_age=None, missing_prices=[]
-)
+# Portfolio's own alias of the zone marketdata defines (`trading_calendar.AMSTERDAM`): the
+# application layer may not import marketdata internals or `app.platform`, and the shared kernel
+# takes no new member without an ADR, so the zone name stays here, deliberately.
 OWNER_ZONE = ZoneInfo("Europe/Amsterdam")
 """The owner's time zone: "today" and the price date are Amsterdam days, as the owner enters
 trade dates and the brokers export them (the Clock's `today()` is the UTC date)."""
+
+
+def _empty() -> PerformanceView:
+    """A fresh view per call: the lists are mutable, so none is shared."""
+    return PerformanceView(
+        points=[], latest_price_date=None, prices_as_of=None, data_age=None, missing_prices=[]
+    )
 
 
 def _dated(row: TransactionRow) -> DatedTransaction:
@@ -49,11 +56,13 @@ def _dated(row: TransactionRow) -> DatedTransaction:
 
 def _row(point: PerformancePoint) -> PerformanceRow:
     pct = point.difference_pct
+    value = round_money(point.value.amount)
+    net_invested = round_money(point.net_invested.amount)
     return PerformanceRow(
         day=point.day,
-        value=round_money(point.value.amount),
-        net_invested=round_money(point.net_invested.amount),
-        difference=round_money(point.difference.amount),
+        value=value,
+        net_invested=net_invested,
+        difference=value - net_invested,
         difference_pct=None if pct is None else round_percent(pct),
     )
 
@@ -96,20 +105,19 @@ class PortfolioPerformance:
         today = self._clock.now().astimezone(OWNER_ZONE).date()
         transactions = [_dated(r) for r in await self._reader.cash_flows(None)]
         if not transactions:
-            return _EMPTY
+            return _empty()
         first = min(t.trade_date for t in transactions)
-        if first > today:
-            return _EMPTY
-        symbol_ids = _traded(transactions)
-        closes: Mapping[SymbolId, Sequence[DailyClose]] = {}
-        prices: Mapping[SymbolId, MarketPrice] = {}
-        if symbol_ids:
-            closes = await self._closes.series(symbol_ids, DateRange(first, today))
-            prices = await self._prices.latest(symbol_ids)
-        series = performance_series(
-            transactions, closes, {s: p.price.amount for s, p in prices.items()}, today
-        )
-        return _view(series, prices)
+        end = max(today, first)  # a first Transaction after today still shows its own day
+        closes, prices = await self._market_data(_traded(transactions), DateRange(first, end))
+        latest = {s: p.price.amount for s, p in prices.items()}
+        return _view(performance_series(transactions, closes, latest, today), prices)
+
+    async def _market_data(
+        self, symbol_ids: list[SymbolId], period: DateRange
+    ) -> tuple[Mapping[SymbolId, Sequence[DailyClose]], Mapping[SymbolId, MarketPrice]]:
+        if not symbol_ids:
+            return {}, {}
+        return await self._closes.series(symbol_ids, period), await self._prices.latest(symbol_ids)
 
 
 def _traded(transactions: Sequence[DatedTransaction]) -> list[SymbolId]:
