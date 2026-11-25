@@ -34,7 +34,7 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `identity` `ChangePassword`, `Account.change_password`, `SessionRepository.delete_all_except`, `PUT /auth/password`, `AccountSection` (`src/features/settings`), `src/lib/problem.ts` | [change-password](change-password.md); [app-shell](app-shell.md): "Settings" |
 | `frontend/e2e/` (Playwright journeys, `support/auth.ts` `ensureLoggedIn`) | [e2e-journeys](e2e-journeys.md): journey 1 and how expiry is simulated. Each journey file calls `ensureLoggedIn` first |
 | `backend/tools/anonymise_export.py` (export anonymiser, owner tool) | [preparing-broker-samples](preparing-broker-samples.md) |
-| `portfolio` module, performance chart | TBD by spec 06 |
+| `portfolio` performance series: domain `performance.py` (`performance_series`, `PerformancePoint`, `DailyClose`), query `application/queries/performance.py` (`PortfolioPerformance`; `PerformanceRow` and `PerformanceView` in `views.py`), port `ClosePrices` with adapter `MarketdataClosePrices`, `GET /api/v1/performance` in `adapters/inbound/performance_http.py` | [performance](performance.md). The chart (ticket 06-02) is still TBD by spec 06 |
 | `taxation` module, Box 3 estimate | TBD by spec 07 |
 | `valuation` module, models, valuation settings (spec 08 extends the Symbol screen) | TBD by spec 08 |
 | `platform/errors.py` (`ErrorReporter`, held on `app.state.error_reporter`; jobs get it passed to `reporting_unhandled_errors`), 500 problems with `reference_id`, "Unexpected error" notifications | [unexpected-errors](unexpected-errors.md) |
