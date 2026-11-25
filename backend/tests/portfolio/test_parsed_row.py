@@ -145,3 +145,47 @@ def test_a_conforming_row_is_returned_as_a_row():
         source=TransactionSource.DEGIRO_IMPORT,
     )
     assert isinstance(row, ParsedRow)
+
+
+@pytest.mark.parametrize(
+    ("kind", "quantity", "price", "amount", "fees"),
+    [
+        (RowKind.FEE, None, None, "0.004", "0"),
+        (RowKind.BUY, "0.0000004", "10", "20", "0"),
+        (RowKind.BUY, "2", "0.00004", "20", "0"),
+    ],
+)
+def test_a_value_that_rounds_to_zero_is_a_row_error(
+    kind: RowKind, quantity: str | None, price: str | None, amount: str, fees: str
+):
+    row = read_row(
+        line=5,
+        kind=kind,
+        trade_date=date(2026, 11, 20),
+        product=PRODUCT if quantity else None,
+        quantity=Decimal(quantity) if quantity else None,
+        price=eur(price) if price else None,
+        amount=eur(amount),
+        fees=eur(fees),
+        fingerprint="fp",
+        source=TransactionSource.DEGIRO_IMPORT,
+    )
+    assert isinstance(row, RowError)
+    assert "Line 5" in row.reason
+
+
+def test_a_mistyped_field_is_a_row_error_not_an_exception():
+    row = read_row(
+        line=6,
+        kind=RowKind.BUY,
+        trade_date=date(2026, 11, 20),
+        product=PRODUCT,
+        quantity=1.5,  # pyright: ignore[reportArgumentType]
+        price=eur("10"),
+        amount=eur("15"),
+        fees=eur("0"),
+        fingerprint="fp",
+        source=TransactionSource.DEGIRO_IMPORT,
+    )
+    assert isinstance(row, RowError)
+    assert "Line 6" in row.reason

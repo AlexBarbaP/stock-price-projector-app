@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from app.portfolio.domain.errors import ImportExpiredError
@@ -18,6 +18,7 @@ from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.money import Money
+from app.shared_kernel.rounding import round_money, round_price, round_quantity
 
 EUR = Currency("EUR")
 
@@ -100,6 +101,8 @@ class ParsedRow:
     def __post_init__(self) -> None:
         if self.line < 1:
             raise InvalidValueError("A line counts from 1.")
+        if self.quantity is not None and not isinstance(self.quantity, Decimal):  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise self._refuse("The quantity must be a Decimal.")
         if self.kind in (RowKind.BUY, RowKind.SELL):
             self._check_trade()
         else:
@@ -111,11 +114,11 @@ class ParsedRow:
     def _check_trade(self) -> None:
         if self.product is None:
             raise self._refuse(f"A {self.kind} needs a product.")
-        if self.quantity is None or self.quantity <= 0:
+        if self.quantity is None or round_quantity(self.quantity) <= 0:
             raise self._refuse(f"A {self.kind} needs a quantity above zero.")
-        if self.price is None or self.price.amount <= 0:
+        if self.price is None or round_price(self.price.amount) <= 0:
             raise self._refuse(f"A {self.kind} needs a price above zero.")
-        if self.fees.amount < 0:
+        if round_money(self.fees.amount) < 0:
             raise self._refuse("The fees cannot be negative.")
 
     def _check_cash(self) -> None:
@@ -123,9 +126,9 @@ class ParsedRow:
             raise self._refuse("A dividend needs a product.")
         if self.quantity is not None or self.price is not None:
             raise self._refuse(f"A {self.kind} has no quantity or price.")
-        if self.amount.amount <= 0:
+        if round_money(self.amount.amount) <= 0:
             raise self._refuse(f"A {self.kind} needs an amount above zero.")
-        if self.fees.amount != 0:
+        if round_money(self.fees.amount) != 0:
             raise self._refuse(f"A {self.kind} has no separate fees.")
 
 
@@ -162,11 +165,35 @@ class RowError:
     reason: str
 
 
-def read_row(*, line: int, **fields: Any) -> ParsedRow | RowError:
+def read_row(
+    *,
+    line: int,
+    kind: RowKind,
+    trade_date: date,
+    product: ParsedProduct | None,
+    quantity: Decimal | None,
+    price: Money | None,
+    amount: Money,
+    fees: Money,
+    fingerprint: str,
+    source: TransactionSource,
+) -> ParsedRow | RowError:
     """What a parser calls to build a row: a Parsed row, or the Row error naming `line` when the
-    row breaks `ParsedRow`'s convention (so the preview cannot confirm)."""
+    row breaks `ParsedRow`'s convention (so the preview cannot confirm). Values are checked after
+    the rounding the confirm applies (ADR 0004)."""
     try:
-        return ParsedRow(line=line, **fields)
+        return ParsedRow(
+            kind=kind,
+            trade_date=trade_date,
+            product=product,
+            quantity=quantity,
+            price=price,
+            amount=amount,
+            fees=fees,
+            fingerprint=fingerprint,
+            source=source,
+            line=line,
+        )
     except InvalidValueError as e:
         return RowError(line, str(e))
 

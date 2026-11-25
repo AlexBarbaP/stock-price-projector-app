@@ -369,6 +369,7 @@ async def test_a_row_breaking_a_transaction_rule_refuses_the_confirm_and_names_i
         await r.confirm(preview.import_id)
 
     assert refused.value.rows == (2,)
+    assert "Line 3" in refused.value.reasons[0]
     assert r.ledgers.all_transactions() == []
 
 
