@@ -6,7 +6,7 @@ The **Wallet** screen shows what you hold, what it cost and what it is worth. Op
 
 Opening the screen asks for fresh prices for every Symbol, then reloads the table. The server skips a price source it asked a moment ago (see [Market data settings](market-data-settings.md)), so opening the Wallet often does not slow you down. While the table loads you see "Loading holdings…"; if it fails, "Could not load holdings."
 
-At the top right, **Manage symbols** takes you to the [Symbols](symbols.md) page, where you add or look at the listings you track.
+At the top right, **Box 3 estimate** opens the [Box 3 view](box3.md) for the current year. **Manage symbols** takes you to the [Symbols](symbols.md) page, where you add or look at the listings you track.
 
 ## The holdings table
 

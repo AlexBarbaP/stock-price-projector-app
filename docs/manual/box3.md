@@ -23,6 +23,27 @@ How to use it:
 - With no years yet, the section says "No rates yet" and offers Add year.
 - Enter the Belastingdienst's published figures yourself. Nothing is filled in for you.
 
+## The Box 3 view
+
+The screen shows the estimate for one year.
+
+- Reach it from the **Box 3 estimate** link at the top of the [Wallet](wallet.md), or go to `/box3?year=2025` (any year). With no `year` it opens the current year.
+- The year picker runs from the first year (your earliest holding movement) to the current year. The year you opened is always in the list. With no holdings yet, only the current year is offered.
+- The holdings on 1 January: one row per Symbol with its shares, the last close on or before 1 January, that price's date and the value. A Symbol with no price shows "No price" and "—".
+- The calculation card, with no fiscal partner: Value on 1 January, Allowance, Box 3 base, Deemed return, Rate and one **Estimated tax** row.
+- With a fiscal partner: **Allowance × 2 (fiscal partner)**, **Estimated household tax** and **Your estimated share (x%)**, where x is your allocation.
+- Percentages show exactly as you entered them (6,04 % stays 6,04 %, not rounded).
+- It is an estimate, never an assessment.
+
+### When something is missing
+
+- A price is missing: an alert names the Symbols, the total in the holdings table is marked "(incomplete)" because it adds only the priced Symbols, and no tax is shown.
+- No rates for the year: the card links to the Taxation section in Settings, where you enter them (see "Taxation section in Settings" above). If a price is also missing, the alert shows as well.
+
+### Refreshing
+
+The view reloads after you add, edit or delete a transaction, after an import is confirmed, and after you save rates in Settings.
+
 ## Endpoints
 
 - `GET /api/v1/box3/rates` returns `items`, one per year that has rates, ordered by year.
@@ -47,7 +68,7 @@ How to use it:
 
 # Box 3 estimate
 
-What your Box 3 tax would be for a year. Always an estimate, never an assessment: the response carries `is_estimate: true`. The API only for now; the screen comes in ticket 07-05.
+What your Box 3 tax would be for a year. Always an estimate, never an assessment: the response carries `is_estimate: true`. The screen is described under "The Box 3 view" below; the API is described here.
 
 `GET /api/v1/box3/estimates/{year}` needs a logged-in session. The year is 2000 or later and at most next year, else 422.
 
