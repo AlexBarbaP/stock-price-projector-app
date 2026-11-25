@@ -21,3 +21,13 @@ Taxation needs the shares held on a date to estimate Box 3 tax, without reading 
 - A second API process, or a clock step across a restart, would need a different order key (a per-Transaction version in the payload).
 - Known gap: a non-trade edit or delete with no existing row leaves no ordering marker; unreachable while Portfolio forbids type changes.
 - A dead-lettered delivery leaves the projection behind until replayed; that is ADR 0022 behaviour, surfaced through `EventDeadLettered`.
+
+## Update 2026-11-25: marker rows for every non-trade event
+
+Task 07-08 closes the known gap above and replaces the "edit that is no longer a trade" rule.
+
+- Every Transaction event of any type now writes a row. A buy or sell writes its signed movement; anything else (fee, dividend, a type no longer a trade) writes a zero-share marker row carrying the event ID. A delete writes a tombstone as before. A late, older trade event for the same Transaction is then a no-op, because the marker's `last_event_id` is greater.
+- A marker whose Transaction has no Symbol uses the nil UUID (`UUID(int=0)`, `NO_SYMBOL`) as its Symbol. It matches no real Symbol, so the grouped read side never counts it.
+- A buy or sell with no Symbol or no quantity raises `InvalidTransactionEventError`, so the delivery dead-letters (ADR 0022) instead of being dropped silently.
+- The repository's `clear` operation is gone; an edit that is no longer a trade is an ordinary upsert of a marker.
+- Cost: one extra zero row per non-trade Transaction. The ordering assumption and the single-process limit above are unchanged.

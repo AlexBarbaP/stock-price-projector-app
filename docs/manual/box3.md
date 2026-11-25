@@ -62,6 +62,7 @@ The view reloads after you add, edit or delete a transaction, after an import is
 ## Rules
 
 - Fractions are never percentages: send 0.36, not 36.
+- Fractions (`deemed_return`, `rate`, `owners_allocation`) take at most 6 decimal places and the allowance at most 2. More is refused with a 422 naming the field; nothing is rounded for you. Responses return fractions with 6 decimal places and the allowance with 2.
 - Without a fiscal partner the allocation must be 1.
 - The year is 2000 or later and at most next year.
 - A bad value gets a 422 problem naming the field. Nothing is saved.
