@@ -37,7 +37,7 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
   await expect(add.or(added)).toBeVisible();
   if (await add.isVisible()) {
     await add.click();
-    await expect(page.getByRole("status", { name: "Symbol added" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: `Added ${FUND}` })).toBeVisible();
   }
 
   await page.goto("/wallet");
