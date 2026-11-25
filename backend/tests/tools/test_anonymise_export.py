@@ -308,3 +308,12 @@ def test_private_folder_is_git_ignored() -> None:
         check=False,
     )
     assert result.returncode == 0
+
+
+def test_autofx_fee_column_is_scaled_not_refused() -> None:
+    text = (
+        "Date,Quantity,AutoFX Fee,Order ID\n"
+        '02-01-2024,10,"-0,83",00000000-0000-4000-8000-000000000011\n'
+    )
+    rows = _rows(anonymise_text(text, "degiro-transactions", Decimal(2)))
+    assert rows[1][2] == "-1,66"

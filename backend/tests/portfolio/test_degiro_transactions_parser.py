@@ -339,3 +339,31 @@ def test_parse_never_raises_on_binary_garbage() -> None:
 
     assert result.rows == ()
     assert result.errors
+
+
+def test_autofx_fee_header_is_detected_and_adds_to_the_fees() -> None:
+    content = read("english_autofx.csv")
+    result = parser.parse(content)
+    assert parser.detect(content)
+    assert result.errors == ()
+    assert [r.fees for r in result.rows] == [eur("1.00"), eur("1.83")]
+
+
+def test_a_positive_autofx_fee_is_a_row_error() -> None:
+    lines = read("english_autofx.csv").splitlines()
+    bad = lines[0] + "\n" + lines[1].replace('"0,00"', '"0,50"') + "\n"
+    result = parser.parse(bad)
+    assert result.rows == ()
+    assert "refund" in result.errors[0].reason
+
+
+def test_an_empty_autofx_fee_is_zero() -> None:
+    lines = read("english_autofx.csv").splitlines()
+    result = parser.parse(lines[0] + "\n" + lines[1].replace('"0,00"', "") + "\n")
+    assert [r.fees for r in result.rows] == [eur("1.00")]
+
+
+def test_the_dutch_autofx_name_is_accepted() -> None:
+    lines = read("english_autofx.csv").splitlines()
+    result = parser.parse(lines[0].replace("AutoFX Fee", "AutoFX-kosten") + "\n" + lines[2] + "\n")
+    assert [r.fees for r in result.rows] == [eur("1.83")]

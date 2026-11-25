@@ -57,6 +57,7 @@ _NAMES = {
         ),
         "fees",
     ),
+    **dict.fromkeys(("autofx fee", "autofx-kosten", "autofx costs"), "autofx"),
     **dict.fromkeys(("total eur", "totaal eur", "total", "totaal"), "total"),
     **dict.fromkeys(("order id", "order-id"), "order_id"),
 }
@@ -176,6 +177,10 @@ class DegiroTransactionsParser:
         local = parse_number(required("local_value", "The local value"), "The local value")
         trade_currency = currency_of("price", None)
         fee = self._fee(cell("fees"), currency_of("fees", _EUR))
+        autofx = self._fee(cell("autofx"), _EUR, "The AutoFX fee")
+        if autofx.currency != fee.currency:
+            raise BadValueError("The AutoFX fee and the fee are in different currencies.")
+        fee = Money(fee.amount + autofx.amount, fee.currency)
 
         product = ParsedProduct(name, isin, exchange, trade_currency)
         kind = RowKind.SELL if quantity < 0 else RowKind.BUY
@@ -195,12 +200,12 @@ class DegiroTransactionsParser:
         )
 
     @staticmethod
-    def _fee(text: str, currency: Currency) -> Money:
+    def _fee(text: str, currency: Currency, what: str = "The fee") -> Money:
         if not text:
             return Money.zero(currency)
-        value = parse_number(text, "The fee")
+        value = parse_number(text, what)
         if value > 0:
-            raise BadValueError("The fee is positive (a refund); refunds are not supported.")
+            raise BadValueError(f"{what} is positive (a refund); refunds are not supported.")
         return Money(-value, currency)
 
     def _fingerprint(

@@ -70,6 +70,8 @@ FORMATS: dict[str, FormatSpec] = {
                 "transactionandorthirdpartyfeeseur",
                 "transactioncosts",
                 "autofxcosts",
+                "autofxfee",
+                "autofxkosten",
                 "totaleur",
             }
         ),
