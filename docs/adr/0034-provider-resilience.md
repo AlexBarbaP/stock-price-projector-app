@@ -30,7 +30,7 @@ Yahoo Finance has no official API and rate limits without warning ([ADR 0031](00
 - The app stays usable offline from stored data and stays inside the provider's limits, at the cost of a budget that may run out on a retry-heavy day.
 - Several app instances would each have their own breaker (a single owner's laptop runs one); the budget counter is shared through the database.
 - A composition root that builds `YahooMarketDataProvider` without `Resilience` notices and budget gets neither announcements nor a daily limit; `create_production_app` wires both. This is not enforced by a test (review round 2, R2-N1 and R2-N2).
-- Nothing subscribes to `ProviderUnavailable` yet; the Notifications module may later turn it into a Notification.
+- The `notifications` module subscribes to `ProviderUnavailable` (and to `PriceUpdateFailed`) and raises a warning Notification for each (task 03-18 tidied the handlers).
 - Changing the retry count, backoff, threshold or cool-down means changing `ResilienceConfig`; they are not settings.
 
 ## Update (2026-11-25)
