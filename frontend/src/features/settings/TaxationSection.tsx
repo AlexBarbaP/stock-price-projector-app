@@ -8,28 +8,10 @@ import {
 import type { Box3RatesResponse } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { shift, toPercent } from "@/lib/format";
 import { problemMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
 
-/** Presentation only: moves the decimal point two places, on the text, so no float rounding. */
-function shift(value: string, places: number): string {
-  const trimmed = value.trim();
-  if (!/^\d*\.?\d*$/.test(trimmed) || trimmed === "" || trimmed === ".") return trimmed;
-  const [whole = "", fraction = ""] = trimmed.split(".");
-  let digits: string;
-  let point: number;
-  if (places > 0) {
-    digits = whole + fraction.padEnd(places, "0");
-    point = whole.length + places;
-  } else {
-    digits = whole.padStart(-places + 1, "0") + fraction;
-    point = Math.max(whole.length, -places + 1) + places;
-  }
-  const intPart = digits.slice(0, point).replace(/^0+(?=\d)/, "") || "0";
-  const fracPart = digits.slice(point).replace(/0+$/, "");
-  return fracPart ? `${intPart}.${fracPart}` : intPart;
-}
-const toPercent = (fraction: string) => shift(fraction, 2);
 const PERCENT_MESSAGE = "Enter a percentage such as 6.04";
 /** Plain decimal only (decimal comma or point). Null means refuse; empty passes to the API. */
 function toFraction(percent: string): string | null {

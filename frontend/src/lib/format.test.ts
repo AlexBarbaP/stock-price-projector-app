@@ -1,5 +1,6 @@
 import {
   formatDate,
+  formatFraction,
   formatInstantDate,
   formatMoney,
   formatPercent,
@@ -76,5 +77,18 @@ describe("formatPercent", () => {
 describe("formatInstantDate", () => {
   it("shows the Amsterdam date of an instant, not the UTC date", () => {
     expect(formatInstantDate("2026-11-24T23:30:00Z")).toBe("25 nov 2026");
+  });
+});
+
+describe("formatFraction", () => {
+  it.each([
+    ["0.0604", "6,04%"],
+    ["0.36", "36%"],
+    ["1", "100%"],
+    ["0.5", "50%"],
+    ["0.060450", "6,045%"],
+    ["0.123456", "12,3456%"],
+  ])("shows %s exactly as %s", (value, shown) => {
+    expect(formatFraction(value)).toBe(shown);
   });
 });

@@ -118,11 +118,27 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, {
 /** An ISO 8601 instant as Amsterdam date and time ("21 nov 2026, 18:35"). */
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 
-const fraction = new Intl.NumberFormat(LOCALE, {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-  roundingMode: "halfEven",
-});
+/** Presentation only: moves the decimal point on the text, so no float rounding. */
+export function shift(value: string, places: number): string {
+  const trimmed = value.trim();
+  if (!/^\d*\.?\d*$/.test(trimmed) || trimmed === "" || trimmed === ".") return trimmed;
+  const [whole = "", fraction = ""] = trimmed.split(".");
+  let digits: string;
+  let point: number;
+  if (places > 0) {
+    digits = whole + fraction.padEnd(places, "0");
+    point = whole.length + places;
+  } else {
+    digits = whole.padStart(-places + 1, "0") + fraction;
+    point = Math.max(whole.length, -places + 1) + places;
+  }
+  const intPart = digits.slice(0, point).replace(/^0+(?=\d)/, "") || "0";
+  const fracPart = digits.slice(point).replace(/0+$/, "");
+  return fracPart ? `${intPart}.${fracPart}` : intPart;
+}
 
-/** Display only: a fraction the API sent ("0.0604") shown as a percentage ("6,04%"). */
-export const formatFraction = (value: string) => `${fraction.format(Number(value) * 100)}%`;
+/** A fraction as plain percentage text ("0.0604" is "6.04"), exact. */
+export const toPercent = (fraction: string) => shift(fraction, 2);
+
+/** Display only: a fraction the API sent ("0.060450") shown exactly as a percentage ("6,045%"). */
+export const formatFraction = (value: string) => `${toPercent(value).replace(".", ",")}%`;

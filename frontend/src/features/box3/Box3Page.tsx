@@ -27,7 +27,13 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 
 function Calculation({ data }: { data: Box3EstimateResponse }) {
   const { rates } = data;
-  if (!rates || data.base === null || data.household_tax === null || data.owners_share === null)
+  if (
+    !rates ||
+    data.base === null ||
+    data.household_allowance === null ||
+    data.household_tax === null ||
+    data.owners_share === null
+  )
     return null;
   const partner = rates.fiscal_partner;
   return (
@@ -44,19 +50,19 @@ function Calculation({ data }: { data: Box3EstimateResponse }) {
             <Row label="Value on 1 January" value={formatMoney(data.value_on_1_january)} />
             <Row
               label={partner ? "Allowance × 2 (fiscal partner)" : "Allowance"}
-              value={formatMoney(data.household_allowance ?? "0")}
+              value={formatMoney(data.household_allowance)}
             />
             <Row label="Box 3 base" value={formatMoney(data.base)} strong />
             <Row label="Deemed return" value={formatFraction(rates.deemed_return)} />
             <Row label="Rate" value={formatFraction(rates.rate)} />
             <Row
-              label={partner ? "Household tax" : "Estimated tax"}
+              label={partner ? "Estimated household tax" : "Estimated tax"}
               value={formatMoney(data.household_tax)}
               strong
             />
             {partner && (
               <Row
-                label={`Your share (${formatFraction(rates.owners_allocation)})`}
+                label={`Your estimated share (${formatFraction(rates.owners_allocation)})`}
                 value={formatMoney(data.owners_share)}
                 strong
               />
@@ -74,6 +80,7 @@ function Calculation({ data }: { data: Box3EstimateResponse }) {
 }
 
 function Holdings({ data }: { data: Box3EstimateResponse }) {
+  const incomplete = data.lines.some((l) => l.price === null);
   return (
     <table className="w-full text-sm" aria-label={`Holdings on 1 January ${data.year}`}>
       <thead>
@@ -113,7 +120,10 @@ function Holdings({ data }: { data: Box3EstimateResponse }) {
           <td className="py-1" colSpan={3}>
             Total on 1 January
           </td>
-          <td className="py-1 text-right tabular-nums">{formatMoney(data.value_on_1_january)}</td>
+          <td className="py-1 text-right tabular-nums">
+            {formatMoney(data.value_on_1_january)}
+            {incomplete && <span className="text-amber-900"> (incomplete)</span>}
+          </td>
         </tr>
       </tfoot>
     </table>
@@ -189,10 +199,11 @@ export function Box3Page({
               . No tax is shown.
             </p>
           )}
-          {data.no_tax_reason === "price_missing" && (
+          {unpriced.length > 0 && (
             <p role="alert" className="mb-3 text-sm text-amber-900">
               No price for {unpriced.map((l) => l.ticker ?? l.name ?? l.symbol_id).join(", ")} on or
-              before 1 January, so the total on 1 January is incomplete and no tax is shown.
+              before 1 January, so the total on 1 January is incomplete
+              {data.no_tax_reason === "price_missing" && " and no tax is shown"}.
             </p>
           )}
           <Holdings data={data} />

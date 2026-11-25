@@ -104,7 +104,7 @@ describe("Box 3 estimate page", () => {
     expect(within(card).getByText("€ 10,50")).toBeVisible();
     // No partner: no household or share lines.
     expect(within(card).queryByText(/Household tax/)).toBeNull();
-    expect(within(card).queryByText(/Your share/)).toBeNull();
+    expect(within(card).queryByText(/Your (estimated )?share/)).toBeNull();
     expect(screen.getByRole("link", { name: "Edit rates for 2025 in Settings" })).toHaveAttribute(
       "href",
       "/settings?section=taxation",
@@ -126,9 +126,9 @@ describe("Box 3 estimate page", () => {
     const card = await screen.findByRole("region", { name: /calculation/i });
     expect(within(card).getByText(/Allowance × 2/)).toBeVisible();
     expect(within(card).getByText("€ 2.000,00")).toBeVisible();
-    expect(within(card).getByText("Household tax")).toBeVisible();
+    expect(within(card).getByText("Estimated household tax")).toBeVisible();
     expect(within(card).getByText("€ 20,00")).toBeVisible();
-    expect(within(card).getByText("Your share (60%)")).toBeVisible();
+    expect(within(card).getByText("Your estimated share (60%)")).toBeVisible();
     expect(within(card).getByText("€ 12,00")).toBeVisible();
   });
 
@@ -186,6 +186,52 @@ describe("Box 3 estimate page", () => {
     expect(within(table).getByText("No price")).toBeVisible();
     expect(screen.queryByText("€ 10,50")).toBeNull();
     expect(screen.queryByRole("region", { name: /calculation/i })).toBeNull();
+  });
+
+  it("says the total is incomplete when the year has no rates and a price is missing", async () => {
+    stubApi({
+      2025: estimate({
+        lines: [
+          line({
+            symbol_id: "sym-2",
+            name: "Example Bond ETF",
+            ticker: "EXBD",
+            price: null,
+            price_date: null,
+            value: null,
+          }),
+        ],
+        value_on_1_january: "0.00",
+        rates: null,
+        no_tax_reason: "no_rates",
+        household_allowance: null,
+        base: null,
+        household_tax: null,
+        owners_share: null,
+      }),
+    });
+    renderBox3();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/total on 1 January is incomplete/i);
+    expect(alert).toHaveTextContent("EXBD");
+    expect(screen.getByText(/No Box 3 rates for 2025 yet/)).toBeVisible();
+    expect(screen.getByText(/Total on 1 January/).closest("tr")).toHaveTextContent(/incomplete/i);
+  });
+
+  it("marks the partner tax rows as estimated", async () => {
+    stubApi({
+      2025: estimate({
+        household_tax: "20.00",
+        owners_share: "12.00",
+        rates: rates({ fiscal_partner: true, owners_allocation: "0.6" }),
+      }),
+    });
+    renderBox3();
+
+    const card = await screen.findByRole("region", { name: /calculation/i });
+    expect(within(card).getByText("Estimated household tax")).toBeVisible();
+    expect(within(card).getByText("Your estimated share (60%)")).toBeVisible();
   });
 
   it("offers years from the first transaction's year to now and loads the one picked", async () => {
