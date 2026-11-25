@@ -367,3 +367,37 @@ def test_the_dutch_autofx_name_is_accepted() -> None:
     lines = read("english_autofx.csv").splitlines()
     result = parser.parse(lines[0].replace("AutoFX Fee", "AutoFX-kosten") + "\n" + lines[2] + "\n")
     assert [r.fees for r in result.rows] == [eur("1.83")]
+
+
+def test_the_costs_spelling_of_the_autofx_name_is_accepted() -> None:
+    lines = read("english_autofx.csv").splitlines()
+    result = parser.parse(lines[0].replace("AutoFX Fee", "AutoFX costs") + "\n" + lines[2] + "\n")
+    assert [r.fees for r in result.rows] == [eur("1.83")]
+
+
+def test_a_non_euro_fee_without_an_autofx_column_parses_as_before() -> None:
+    header = (
+        "Date,Time,Product,ISIN,Reference exchange,Venue,Quantity,Price,,Local value,,Value,"
+        "Exchange rate,Transaction and/or third party fees,,Total,Order ID"
+    )
+    row_text = (
+        '13-02-2023,09:30,SAMPLE US ETF,US0378331005,NSY,XNYS,2,"150,0000",USD,"-300,00",USD,'
+        '"-276,00","1,0870","-0,50",USD,"-300,50",ID1'
+    )
+    result = parser.parse(f"{header}\n{row_text}\n")
+    assert result.errors == ()
+    assert [r.fees for r in result.rows] == [Money(Decimal("0.50"), Currency("USD"))]
+
+
+def test_a_zero_autofx_with_a_non_euro_fee_parses_as_before() -> None:
+    header = (
+        "Date,Time,Product,ISIN,Reference exchange,Venue,Quantity,Price,,Local value,,Value,"
+        "Exchange rate,AutoFX Fee,Transaction and/or third party fees,,Total,Order ID"
+    )
+    row_text = (
+        '13-02-2023,09:30,SAMPLE US ETF,US0378331005,NSY,XNYS,2,"150,0000",USD,"-300,00",USD,'
+        '"-276,00","1,0870","0,00","-0,50",USD,"-300,50",ID1'
+    )
+    result = parser.parse(f"{header}\n{row_text}\n")
+    assert result.errors == ()
+    assert [r.fees for r in result.rows] == [Money(Decimal("0.50"), Currency("USD"))]

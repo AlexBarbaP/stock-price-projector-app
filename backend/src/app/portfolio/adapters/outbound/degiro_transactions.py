@@ -178,9 +178,10 @@ class DegiroTransactionsParser:
         trade_currency = currency_of("price", None)
         fee = self._fee(cell("fees"), currency_of("fees", _EUR))
         autofx = self._fee(cell("autofx"), _EUR, "The AutoFX fee")
-        if autofx.currency != fee.currency:
-            raise BadValueError("The AutoFX fee and the fee are in different currencies.")
-        fee = Money(fee.amount + autofx.amount, fee.currency)
+        if autofx.amount:
+            if autofx.currency != fee.currency:
+                raise BadValueError("The AutoFX fee (EUR) and the fee are in different currencies.")
+            fee = Money(fee.amount + autofx.amount, fee.currency)
 
         product = ParsedProduct(name, isin, exchange, trade_currency)
         kind = RowKind.SELL if quantity < 0 else RowKind.BUY

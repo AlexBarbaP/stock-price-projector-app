@@ -312,8 +312,11 @@ def test_private_folder_is_git_ignored() -> None:
 
 def test_autofx_fee_column_is_scaled_not_refused() -> None:
     text = (
-        "Date,Quantity,AutoFX Fee,Order ID\n"
-        '02-01-2024,10,"-0,83",00000000-0000-4000-8000-000000000011\n'
+        "Date,Time,Product,ISIN,Reference exchange,Venue,Quantity,Price,,Local value,,Value EUR,"
+        "Exchange rate,AutoFX Fee,Transaction and/or third party fees EUR,Total EUR,Order ID\n"
+        "13-02-2023,09:30,SAMPLE US ETF,US0378331005,NSY,XNYS,2,"
+        '"150,0000",USD,"-300,00",USD,"-276,00","1,0870","-0,83","-1,00","-277,83",'
+        "00000000-0000-4000-8000-000000000012\n"
     )
     rows = _rows(anonymise_text(text, "degiro-transactions", Decimal(2)))
-    assert rows[1][2] == "-1,66"
+    assert rows[1][13] == "-1,66"
