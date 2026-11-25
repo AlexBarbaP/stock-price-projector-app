@@ -600,3 +600,108 @@ async def test_an_app_built_without_a_provider_answers_503(migrated_app: FastAPI
     with pytest.raises(ProblemError) as raised:
         get_market_data_provider(request)
     assert raised.value.status == 503
+
+
+FUND_NAME = "Invesco S&P 500 High Dividend Low Volatility UCITS ETF Dist"
+
+
+def _fund_provider(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    by_name: list[str] | Exception,
+    names: dict[str, str],
+    searches: list[str],
+) -> YahooMarketDataProvider:
+    """Yahoo as seen for the ISIN of a fund listed in London (USD), found by ISIN as HDLV.L."""
+    currencies = {"HDLV.L": "USD", "HDLV.DE": "EUR", "HDLV.AS": "EUR", "OTHER.DE": "EUR"}
+    exchanges = {"HDLV.L": "LSE", "HDLV.DE": "GER", "HDLV.AS": "AMS", "OTHER.DE": "GER"}
+
+    def search(query: str) -> list[dict[str, Any]]:
+        searches.append(query)
+        if query == "IE00BWTN6Y99":
+            return [{"symbol": "HDLV.L"}]
+        if isinstance(by_name, Exception):
+            raise by_name
+        return [{"symbol": s} for s in by_name]
+
+    def metadata(ticker: str) -> dict[str, Any]:
+        return {
+            "currency": currencies[ticker],
+            "exchangeName": exchanges[ticker],
+            "longName": names[ticker],
+        }
+
+    monkeypatch.setattr(yahoo_module, "_search_quotes", search)
+    monkeypatch.setattr(yahoo_module, "_metadata", metadata)
+    return _provider()
+
+
+async def test_an_isin_search_also_returns_the_listings_found_by_the_funds_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    searches: list[str] = []
+    names = {
+        "HDLV.L": FUND_NAME,
+        "HDLV.DE": f"  {FUND_NAME.upper()} ",  # case and whitespace do not matter
+        "HDLV.AS": FUND_NAME,
+    }
+    provider = _fund_provider(
+        monkeypatch, by_name=["HDLV.L", "HDLV.DE", "HDLV.AS"], names=names, searches=searches
+    )
+
+    found = await provider.search("IE00BWTN6Y99")
+
+    assert [(x.ticker, x.exchange, x.currency.code, x.isin.value) for x in found] == [
+        ("HDLV.L", "XLON", "USD", "IE00BWTN6Y99"),
+        ("HDLV.DE", "XETR", "EUR", "IE00BWTN6Y99"),
+        ("HDLV.AS", "XAMS", "EUR", "IE00BWTN6Y99"),
+    ]
+    assert searches == ["IE00BWTN6Y99", FUND_NAME]  # one extra search, no duplicates
+
+
+async def test_a_listing_of_another_share_class_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    names = {
+        "HDLV.L": FUND_NAME,
+        "HDLV.DE": FUND_NAME,
+        "OTHER.DE": FUND_NAME.replace("Dist", "Acc"),
+    }
+    provider = _fund_provider(
+        monkeypatch, by_name=["HDLV.DE", "OTHER.DE"], names=names, searches=[]
+    )
+
+    found = await provider.search("IE00BWTN6Y99")
+
+    assert [x.ticker for x in found] == ["HDLV.L", "HDLV.DE"]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [ProviderError("no"), ProviderUnavailableError("down")],
+)
+async def test_a_failing_name_search_still_returns_the_isin_hit(
+    monkeypatch: pytest.MonkeyPatch, failure: Exception
+) -> None:
+    provider = _fund_provider(
+        monkeypatch, by_name=failure, names={"HDLV.L": FUND_NAME}, searches=[]
+    )
+
+    found = await provider.search("IE00BWTN6Y99")
+
+    assert [x.ticker for x in found] == ["HDLV.L"]
+
+
+async def test_an_isin_search_without_a_hit_does_not_search_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    searches: list[str] = []
+
+    def search(query: str) -> list[dict[str, Any]]:
+        searches.append(query)
+        return []
+
+    monkeypatch.setattr(yahoo_module, "_search_quotes", search)
+
+    assert await _provider().search("IE00BWTN6Y99") == []
+    assert searches == ["IE00BWTN6Y99"]

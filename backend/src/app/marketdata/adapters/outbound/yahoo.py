@@ -195,6 +195,10 @@ def _price(value: Any, divisor: Decimal) -> Decimal:
     return round_price(from_model_float(float(value)) / divisor)
 
 
+def _normalised(name: str) -> str:
+    return " ".join(name.lower().split())
+
+
 def _listing(isin: ISIN, ticker: str, meta: dict[str, Any]) -> Listing:
     currency, _ = _currency(meta)
     name = str(meta.get("longName") or meta.get("shortName") or ticker)
@@ -249,7 +253,37 @@ class YahooMarketDataProvider:
         unexpected = [o for o in outcomes if isinstance(o, BaseException) and o not in failures]
         if unexpected:
             raise unexpected[0]
-        return listings
+        if known and listings:
+            listings += await self._other_listings(known, listings)
+        return listings[:MAX_SEARCH_RESULTS]
+
+    async def _other_listings(self, isin: ISIN, found: list[Listing]) -> list[Listing]:
+        """The fund's other listings: a name search, keeping those with the same provider name.
+
+        Yahoo's ISIN search returns one listing per fund (often London, USD), not the EUR ones.
+        One extra search by the fund's name; a failure leaves the ISIN hits as they are. A
+        different share class has a different name and is not kept.
+        """
+        name = _normalised(found[0].name)
+        have = {x.ticker for x in found}
+        try:
+            quotes = await self._call(lambda: _search_quotes(found[0].name))
+        except ProviderError:
+            return []
+        gate = asyncio.Semaphore(SEARCH_CONCURRENCY)
+
+        async def same_fund(ticker: str) -> Listing | None:
+            async with gate:
+                try:
+                    listing = _listing(isin, ticker, await self._call(lambda: _metadata(ticker)))
+                except ProviderError:
+                    return None
+            return listing if _normalised(listing.name) == name else None
+
+        tickers = list(dict.fromkeys(str(q["symbol"]) for q in quotes))
+        candidates = [t for t in tickers if t not in have][:MAX_ENRICHED_RESULTS]
+        extra = await asyncio.gather(*(same_fund(t) for t in candidates))
+        return [x for x in extra if x is not None]
 
     async def resolve(self, isin: ISIN, exchange: str, ticker: str) -> Listing:
         listing = _listing(isin, ticker, await self._call(lambda: _metadata(ticker)))
