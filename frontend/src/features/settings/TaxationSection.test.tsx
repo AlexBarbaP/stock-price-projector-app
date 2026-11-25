@@ -1,0 +1,152 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { vi } from "vitest";
+import { App } from "@/App";
+import { createAppRouter } from "@/router";
+
+const json = (body: unknown, status = 200, type = "application/json") =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": type } });
+
+type Handler = (request: Request) => Response | Promise<Response>;
+
+const RATES_2025 = {
+  year: 2025,
+  deemed_return: "0.0604",
+  allowance_per_person: "57684.00",
+  rate: "0.36",
+  fiscal_partner: false,
+  owners_allocation: "1",
+};
+const RATES_2024 = { ...RATES_2025, year: 2024, fiscal_partner: true, owners_allocation: "0.5" };
+
+function renderSection(items: unknown[], put: Handler = () => json(RATES_2025)) {
+  const routes: Record<string, Handler> = {
+    "GET /api/v1/auth/session": () => json({ identifier: "owner@example.com" }),
+    "GET /api/v1/system/status": () => json({ status: "ok" }),
+    "GET /api/v1/box3/rates": () => json({ items }),
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const path = new URL(request.url).pathname;
+      if (request.method === "PUT" && path.startsWith("/api/v1/box3/rates/")) return put(request);
+      const handler = routes[`${request.method} ${path}`];
+      if (!handler) throw new Error(`unexpected request ${request.method} ${path}`);
+      return handler(request);
+    }),
+  );
+  const router = createAppRouter(
+    createMemoryHistory({ initialEntries: ["/settings?section=taxation"] }),
+  );
+  render(<App router={router} />);
+}
+
+describe("Taxation section", () => {
+  it("lists each year's rates as percentages", async () => {
+    renderSection([RATES_2025, RATES_2024]);
+
+    const row = await screen.findByRole("row", { name: /2025/ });
+    expect(within(row).getByLabelText("Deemed return % 2025")).toHaveValue("6.04");
+    expect(within(row).getByLabelText("Allowance per person € 2025")).toHaveValue("57684.00");
+    expect(within(row).getByLabelText("Rate % 2025")).toHaveValue("36");
+    expect(within(row).getByLabelText("Fiscal partner 2025")).not.toBeChecked();
+    expect(within(row).queryByLabelText("Your allocation % 2025")).toBeNull();
+    const partnerRow = screen.getByRole("row", { name: /2024/ });
+    expect(within(partnerRow).getByLabelText("Your allocation % 2024")).toHaveValue("50");
+  });
+
+  it("explains the empty state", async () => {
+    renderSection([]);
+
+    expect(await screen.findByText(/Belastingdienst/)).toBeVisible();
+  });
+
+  it("edits a year and sends fractions", async () => {
+    let sent: unknown;
+    let url = "";
+    renderSection([RATES_2025], async (request) => {
+      sent = await request.json();
+      url = new URL(request.url).pathname;
+      return json(RATES_2025);
+    });
+
+    fireEvent.change(await screen.findByLabelText("Rate % 2025"), { target: { value: "36.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save 2025" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+    expect(url).toBe("/api/v1/box3/rates/2025");
+    expect(sent).toEqual({
+      deemed_return: "0.0604",
+      allowance_per_person: "57684.00",
+      rate: "0.365",
+      fiscal_partner: false,
+    });
+  });
+
+  it("adds a year", async () => {
+    let sent: unknown;
+    let url = "";
+    renderSection([], async (request) => {
+      sent = await request.json();
+      url = new URL(request.url).pathname;
+      return json(RATES_2025);
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add year" }));
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2026" } });
+    fireEvent.change(screen.getByLabelText("Deemed return % 2026"), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("Allowance per person € 2026"), {
+      target: { value: "59357" },
+    });
+    fireEvent.change(screen.getByLabelText("Rate % 2026"), { target: { value: "36" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save 2026" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+    expect(url).toBe("/api/v1/box3/rates/2026");
+    expect(sent).toEqual({
+      deemed_return: "0.06",
+      allowance_per_person: "59357",
+      rate: "0.36",
+      fiscal_partner: false,
+    });
+  });
+
+  it("shows the allocation field only with a partner and sends it as a fraction", async () => {
+    let sent: unknown;
+    renderSection([RATES_2025], async (request) => {
+      sent = await request.json();
+      return json(RATES_2025);
+    });
+
+    fireEvent.click(await screen.findByLabelText("Fiscal partner 2025"));
+    fireEvent.change(screen.getByLabelText("Your allocation % 2025"), { target: { value: "60" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save 2025" }));
+    await screen.findByRole("status");
+    expect(sent).toMatchObject({ fiscal_partner: true, owners_allocation: "0.6" });
+
+    fireEvent.click(screen.getByLabelText("Fiscal partner 2025"));
+    expect(screen.queryByLabelText("Your allocation % 2025")).toBeNull();
+  });
+
+  it("shows the API's message on the field it names", async () => {
+    renderSection([RATES_2025], () =>
+      json(
+        {
+          type: "about:blank",
+          title: "Unprocessable Content",
+          status: 422,
+          detail: "Request validation failed.",
+          errors: [{ loc: ["body", "rate"], msg: "Rate must be between 0 and 1." }],
+        },
+        422,
+        "application/problem+json",
+      ),
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save 2025" }));
+
+    expect(await screen.findByText("Rate must be between 0 and 1.")).toBeVisible();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
