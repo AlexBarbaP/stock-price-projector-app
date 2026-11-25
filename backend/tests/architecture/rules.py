@@ -61,8 +61,11 @@ CLOCK_RANDOM_CALLS = (
     "time.time",
     "uuid.uuid4",
     "uuid.uuid7",
+    # numpy's global or self-seeded generators; a `numpy.random.Generator` is passed in instead.
+    "random.default_rng",
+    "random.seed",
 )
-CLOCK_RANDOM_NAMES = frozenset({"uuid4", "uuid7", "utcnow"})
+CLOCK_RANDOM_NAMES = frozenset({"uuid4", "uuid7", "utcnow", "default_rng"})
 RANDOM_MODULES = frozenset({"random", "secrets"})
 
 

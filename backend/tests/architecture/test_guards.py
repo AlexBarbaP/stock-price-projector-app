@@ -141,6 +141,9 @@ def test_yfinance_import_outside_marketdata_adapters_is_flagged(tmp_path: Path) 
         "import secrets\n",
         "import uuid\nx = uuid.uuid4()\n",
         "from uuid import uuid7\nx = uuid7()\n",
+        "import numpy as np\nrng = np.random.default_rng(1)\n",
+        "import numpy\nnumpy.random.seed(1)\n",
+        "from numpy.random import default_rng\nrng = default_rng()\n",
     ],
 )
 def test_clock_and_randomness_rule_bites(tmp_path: Path, source: str) -> None:
@@ -150,6 +153,16 @@ def test_clock_and_randomness_rule_bites(tmp_path: Path, source: str) -> None:
 
 def test_clock_rule_ignores_clock_port_use(tmp_path: Path) -> None:
     src = "def f(clock) -> object:\n    return clock.now()\n"
+    root = make_tree(tmp_path, {"alpha/domain/ok.py": src})
+    assert rules.check_no_clock_or_randomness(root) == []
+
+
+def test_clock_rule_allows_a_passed_in_numpy_generator(tmp_path: Path) -> None:
+    src = (
+        "import numpy as np\n"
+        "def f(rng: np.random.Generator) -> float:\n"
+        "    return float(rng.standard_normal())\n"
+    )
     root = make_tree(tmp_path, {"alpha/domain/ok.py": src})
     assert rules.check_no_clock_or_randomness(root) == []
 
