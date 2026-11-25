@@ -12,8 +12,8 @@ type Handler = (request: Request) => Response | Promise<Response>;
 const RATES_2025 = {
   year: 2025,
   deemed_return: "0.0604",
-  allowance_per_person: "57684.00",
-  rate: "0.36",
+  allowance_per_person: "1000.00",
+  rate: "0.1",
   fiscal_partner: false,
   owners_allocation: "1",
 };
@@ -48,8 +48,8 @@ describe("Taxation section", () => {
 
     const row = await screen.findByRole("row", { name: /2025/ });
     expect(within(row).getByLabelText("Deemed return % 2025")).toHaveValue("6.04");
-    expect(within(row).getByLabelText("Allowance per person € 2025")).toHaveValue("57684.00");
-    expect(within(row).getByLabelText("Rate % 2025")).toHaveValue("36");
+    expect(within(row).getByLabelText("Allowance per person € 2025")).toHaveValue("1000.00");
+    expect(within(row).getByLabelText("Rate % 2025")).toHaveValue("10");
     expect(within(row).getByLabelText("Fiscal partner 2025")).not.toBeChecked();
     expect(within(row).queryByLabelText("Your allocation % 2025")).toBeNull();
     const partnerRow = screen.getByRole("row", { name: /2024/ });
@@ -71,15 +71,15 @@ describe("Taxation section", () => {
       return json(RATES_2025);
     });
 
-    fireEvent.change(await screen.findByLabelText("Rate % 2025"), { target: { value: "36.5" } });
+    fireEvent.change(await screen.findByLabelText("Rate % 2025"), { target: { value: "10.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save 2025" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
     expect(url).toBe("/api/v1/box3/rates/2025");
     expect(sent).toEqual({
       deemed_return: "0.0604",
-      allowance_per_person: "57684.00",
-      rate: "0.365",
+      allowance_per_person: "1000.00",
+      rate: "0.105",
       fiscal_partner: false,
     });
   });
@@ -97,17 +97,17 @@ describe("Taxation section", () => {
     fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2026" } });
     fireEvent.change(screen.getByLabelText("Deemed return % 2026"), { target: { value: "6" } });
     fireEvent.change(screen.getByLabelText("Allowance per person € 2026"), {
-      target: { value: "59357" },
+      target: { value: "1100" },
     });
-    fireEvent.change(screen.getByLabelText("Rate % 2026"), { target: { value: "36" } });
+    fireEvent.change(screen.getByLabelText("Rate % 2026"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Save 2026" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
     expect(url).toBe("/api/v1/box3/rates/2026");
     expect(sent).toEqual({
       deemed_return: "0.06",
-      allowance_per_person: "59357",
-      rate: "0.36",
+      allowance_per_person: "1100",
+      rate: "0.1",
       fiscal_partner: false,
     });
   });
@@ -148,5 +148,82 @@ describe("Taxation section", () => {
 
     expect(await screen.findByText("Rate must be between 0 and 1.")).toBeVisible();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it.each([
+    ["36", "0.36"],
+    ["6.04", "0.0604"],
+    ["6,04", "0.0604"],
+    [".5", "0.005"],
+  ])("converts %s to the fraction %s", async (typed, fraction) => {
+    let sent: { deemed_return?: string } = {};
+    renderSection([RATES_2025], async (request) => {
+      sent = await request.json();
+      return json(RATES_2025);
+    });
+
+    fireEvent.change(await screen.findByLabelText("Deemed return % 2025"), {
+      target: { value: typed },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save 2025" }));
+
+    await screen.findByRole("status");
+    expect(sent.deemed_return).toBe(fraction);
+  });
+
+  it.each(["5e-1", "1e2", "+5", "abc"])("refuses %s without sending", async (typed) => {
+    const put = vi.fn(() => json(RATES_2025));
+    renderSection([RATES_2025], put);
+
+    const input = await screen.findByLabelText("Rate % 2025");
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.click(screen.getByRole("button", { name: "Save 2025" }));
+
+    const message = await screen.findByText(/Enter a percentage such as 6\.04/);
+    expect(input).toHaveAccessibleDescription(message.textContent ?? "");
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("links the API's field message to its input", async () => {
+    renderSection([RATES_2025], () =>
+      json(
+        {
+          type: "about:blank",
+          title: "Unprocessable Content",
+          status: 422,
+          detail: "Request validation failed.",
+          errors: [{ loc: ["body", "rate"], msg: "Rate must be between 0 and 1." }],
+        },
+        422,
+        "application/problem+json",
+      ),
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save 2025" }));
+
+    await screen.findByText("Rate must be between 0 and 1.");
+    expect(screen.getByLabelText("Rate % 2025")).toHaveAccessibleDescription(
+      "Rate must be between 0 and 1.",
+    );
+  });
+
+  it("shows an error on a field the table does not render as a row message", async () => {
+    renderSection([RATES_2025], () =>
+      json(
+        {
+          type: "about:blank",
+          title: "Unprocessable Content",
+          status: 422,
+          detail: "Request validation failed.",
+          errors: [{ loc: ["body", "owners_allocation"], msg: "Allocation needs a partner." }],
+        },
+        422,
+        "application/problem+json",
+      ),
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save 2025" }));
+
+    expect(await screen.findByText(/Allocation needs a partner\./)).toBeVisible();
   });
 });

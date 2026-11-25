@@ -30,7 +30,14 @@ function shift(value: string, places: number): string {
   return fracPart ? `${intPart}.${fracPart}` : intPart;
 }
 const toPercent = (fraction: string) => shift(fraction, 2);
-const toFraction = (percent: string) => shift(percent, -2);
+const PERCENT_MESSAGE = "Enter a percentage such as 6.04";
+/** Plain decimal only (decimal comma or point). Null means refuse; empty passes to the API. */
+function toFraction(percent: string): string | null {
+  const text = percent.trim().replace(",", ".");
+  if (text === "") return "";
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) return null;
+  return shift(text, -2);
+}
 
 type Values = {
   year: string;
@@ -79,41 +86,62 @@ function RatesRow({
       onSaved();
     },
   });
+  const [local, setLocal] = useState<Record<string, string>>({});
   const api = problemMessages(save.error);
   const label = values.year;
   const set = (patch: Partial<Values>) => setValues({ ...values, ...patch });
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    const deemed = toFraction(values.deemedReturn);
+    const rate = toFraction(values.rate);
+    const allocation = values.partner ? toFraction(values.allocation) : "";
+    const refused: Record<string, string> = {};
+    if (deemed === null) refused.deemed_return = PERCENT_MESSAGE;
+    if (rate === null) refused.rate = PERCENT_MESSAGE;
+    if (allocation === null) refused.owners_allocation = PERCENT_MESSAGE;
+    setLocal(refused);
+    if (deemed === null || rate === null || allocation === null) return;
     save.mutate({
       path: { year: Number(values.year) },
       body: {
-        deemed_return: toFraction(values.deemedReturn),
+        deemed_return: deemed,
         allowance_per_person: values.allowance.trim(),
-        rate: toFraction(values.rate),
+        rate,
         fiscal_partner: values.partner,
-        ...(values.partner && values.allocation.trim() !== ""
-          ? { owners_allocation: toFraction(values.allocation) }
-          : {}),
+        ...(allocation !== "" ? { owners_allocation: allocation } : {}),
       },
     });
   }
 
   function cell(name: string, field: string, value: string, change: (v: string) => void) {
-    const error = api.fields[field];
+    const error = local[field] ?? api.fields[field];
+    const errorId = `${field}-error-${label}`;
     return (
       <td className="p-2 align-top">
         <Input
           aria-label={`${name} ${label}`}
           aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           inputMode="decimal"
           value={value}
           onChange={(e) => change(e.target.value)}
         />
-        {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+        {error && (
+          <p id={errorId} className="mt-1 text-xs text-destructive">
+            {error}
+          </p>
+        )}
       </td>
     );
   }
+
+  const rendered = new Set(["year", "deemed_return", "allowance_per_person", "rate"]);
+  if (values.partner) rendered.add("owners_allocation");
+  const hidden = Object.entries(api.fields)
+    .filter(([field]) => !rendered.has(field))
+    .map(([field, message]) => `${field}: ${message}`);
+  const rowMessage = [api.form, ...hidden].filter(Boolean).join(" ");
 
   return (
     <tr aria-label={`Rates ${label}`} className="border-t">
@@ -122,6 +150,7 @@ function RatesRow({
           <Input
             aria-label="Year"
             aria-invalid={api.fields.year ? true : undefined}
+            aria-describedby={api.fields.year ? `year-error-${label}` : undefined}
             inputMode="numeric"
             value={values.year}
             onChange={(e) => set({ year: e.target.value })}
@@ -129,7 +158,11 @@ function RatesRow({
         ) : (
           <span className="inline-block py-2 font-medium">{values.year}</span>
         )}
-        {api.fields.year && <p className="mt-1 text-xs text-destructive">{api.fields.year}</p>}
+        {api.fields.year && (
+          <p id={`year-error-${label}`} className="mt-1 text-xs text-destructive">
+            {api.fields.year}
+          </p>
+        )}
       </td>
       {cell("Deemed return %", "deemed_return", values.deemedReturn, (v) =>
         set({ deemedReturn: v }),
@@ -160,9 +193,9 @@ function RatesRow({
             {save.isPending ? "Saving…" : "Save"}
           </Button>
         </form>
-        {api.form && (
+        {rowMessage && (
           <p role="alert" className="mt-1 text-xs text-destructive">
-            {api.form}
+            {rowMessage}
           </p>
         )}
       </td>
