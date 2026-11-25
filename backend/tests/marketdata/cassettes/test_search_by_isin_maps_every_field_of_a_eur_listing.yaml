@@ -33,8 +33,8 @@ interactions:
         17em;\n      }\n      </style>\n      <script>\n      !function(){if(window==window.top){var
         o=window.location.host;o.endsWith(\".yahoo.com\")&&window.location.replace(\"https://www.yahoo.com/\"),o.endsWith(\".aol.com\")&&window.location.replace(\"https://www.aol.com/\")}}();\n
         \     </script>\n  </head>\n  <body>\n  <!-- status code : 404 -->\n  <!--
-        Not Found on Accelerator -->\n  <!-- host machine: e15.ycpi.amb.yahoo.com
-        -->\n  <!-- timestamp: 1795541369.554 -->\n  <!-- url: https://fc.yahoo.com/-->\n
+        Not Found on Accelerator -->\n  <!-- host machine: e14.ycpi.amb.yahoo.com
+        -->\n  <!-- timestamp: 1795634160.329 -->\n  <!-- url: https://fc.yahoo.com/-->\n
         \ <script type=\"text/javascript\">\n    function buildUrl(url, parameters){\n
         \     var qs = [];\n      for(var key in parameters) {\n        var value
         = parameters[key];\n        qs.push(encodeURIComponent(key) + \"=\" + encodeURIComponent(value));\n
@@ -61,7 +61,7 @@ interactions:
         \   var device = 'desktop';\n    var ynet = ('-' === '1');\n    var time =
         new Date().getTime();\n    var params = {\n        s: '1197757129',\n        t:
         time,\n        err_url: document.URL,\n        err: '404',\n        test:
-        '-',\n        ats_host: 'e15.ycpi.amb.yahoo.com',\n        rid: '-',\n        message:
+        '-',\n        ats_host: 'e14.ycpi.amb.yahoo.com',\n        rid: '-',\n        message:
         'Not Found on Accelerator'\n    };\n\n    if(ynet) {\n        document.write('<div
         style=\"height: 5px; background-color: red;\"></div>');\n    }\n    generateBRBMarkup(hostname,
         params);\n\n  </script>\n  <noscript>\n  <table>\n    <tbody>\n      <tr>\n
@@ -82,7 +82,7 @@ interactions:
       Content-Type:
       - text/html
       Date:
-      - Tue, 24 Nov 2026 17:29:29 GMT
+      - Wed, 25 Nov 2026 19:16:00 GMT
       Referrer-Policy:
       - no-referrer-when-downgrade
       Server:
@@ -130,7 +130,7 @@ interactions:
       content-type:
       - text/plain;charset=utf-8
       date:
-      - Tue, 24 Nov 2026 17:29:29 GMT
+      - Wed, 25 Nov 2026 19:16:00 GMT
       server:
       - ATS
       vary:
@@ -138,9 +138,9 @@ interactions:
       x-envoy-decorator-operation:
       - finance-external-services-api--mtls-production-use1.finance-k8s:4080/*
       x-envoy-upstream-service-time:
-      - '0'
+      - '1'
       y-rid:
-      - 62rdir1lgbibp
+      - 74nipm1lgecvg
     status:
       code: 200
       message: OK
@@ -160,8 +160,8 @@ interactions:
   response:
     body:
       string: '{"explains":[],"count":1,"quotes":[{"exchange":"MIL","shortname":"ISHARES
-        CORE S&P 500 UCITS ETF ","quoteType":"ETF","symbol":"CSSPX.MI","index":"quotes","score":20338.0,"typeDisp":"ETF","longname":"iShares
-        Core S&P 500 UCITS ETF USD (Acc)","exchDisp":"Milan","isYahooFinance":true}],"news":[],"nav":[],"lists":[],"researchReports":[],"screenerFieldResults":[],"totalTime":18,"timeTakenForQuotes":412,"timeTakenForNews":0,"timeTakenForAlgowatchlist":400,"timeTakenForPredefinedScreener":400,"timeTakenForCrunchbase":400,"timeTakenForNav":0,"timeTakenForResearchReports":0,"timeTakenForQuestions":0,"timeTakenForScreenerField":0,"timeTakenForCulturalAssets":0,"timeTakenForSearchLists":0}'
+        CORE S&P 500 UCITS ETF ","quoteType":"ETF","symbol":"CSSPX.MI","index":"quotes","score":20318.0,"typeDisp":"ETF","longname":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","exchDisp":"Milan","isYahooFinance":true}],"news":[],"nav":[],"lists":[],"researchReports":[],"screenerFieldResults":[],"totalTime":17,"timeTakenForQuotes":410,"timeTakenForNews":0,"timeTakenForAlgowatchlist":400,"timeTakenForPredefinedScreener":400,"timeTakenForCrunchbase":400,"timeTakenForNav":0,"timeTakenForResearchReports":0,"timeTakenForQuestions":0,"timeTakenForScreenerField":0,"timeTakenForCulturalAssets":0,"timeTakenForSearchLists":0}'
     headers:
       Age:
       - '0'
@@ -184,7 +184,7 @@ interactions:
       content-type:
       - application/json;charset=utf-8
       date:
-      - Tue, 24 Nov 2026 17:29:29 GMT
+      - Wed, 25 Nov 2026 19:16:00 GMT
       server:
       - ATS
       vary:
@@ -192,9 +192,9 @@ interactions:
       x-envoy-decorator-operation:
       - finance-search--mtls-production-use1.finance-k8s:4080/*
       x-envoy-upstream-service-time:
-      - '20'
+      - '19'
       y-rid:
-      - 7taugm5lgbibp
+      - 5mn3cu9lgecvg
     status:
       code: 200
       message: OK
@@ -213,9 +213,9 @@ interactions:
     uri: https://query2.finance.yahoo.com/v8/finance/chart/CSSPX.MI?interval=1d&range=1d
   response:
     body:
-      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"CSSPX.MI","exchangeName":"MIL","fullExchangeName":"Milan","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795538119,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Rome","regularMarketPrice":705.25,"regularMarketChangePercent":-1.876,"fulldayPrice":705.25,"fulldayChange":-13.48,"fulldayChangePercent":-1.876,"fiftyTwoWeekHigh":755.39,"fiftyTwoWeekLow":595.79,"regularMarketDayHigh":718.4,"regularMarketDayLow":702.75,"regularMarketVolume":13242,"longName":"iShares
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"CSSPX.MI","exchangeName":"MIL","fullExchangeName":"Milan","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624506,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Rome","regularMarketPrice":690.35,"regularMarketChangePercent":-2.113,"fulldayPrice":690.35,"fulldayChange":-14.9,"fulldayChangePercent":-2.113,"fiftyTwoWeekHigh":755.39,"fiftyTwoWeekLow":595.79,"regularMarketDayHigh":706.35,"regularMarketDayLow":688.2,"regularMarketVolume":15996,"longName":"iShares
         Core S&P 500 UCITS ETF USD (Acc)","shortName":"ISHARES CORE S&P 500 UCITS
-        ETF ","chartPreviousClose":718.73,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795507200,"start":1795503600,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795537800,"start":1795507200,"gmtoffset":3600},"post":{"timezone":"CET","end":1795537800,"start":1795537800,"gmtoffset":3600}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795538119],"indicators":{"quote":[{"open":[718.1300048828125],"low":[702.75],"volume":[13242],"high":[718.4000244140625],"close":[705.25]}],"adjclose":[{"adjclose":[705.25]}]}}],"error":null}}'
+        ETF ","chartPreviousClose":705.25,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795593600,"start":1795590000,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600},"post":{"timezone":"CET","end":1795624200,"start":1795624200,"gmtoffset":3600}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795624506],"indicators":{"quote":[{"high":[706.3499755859375],"low":[688.2000122070312],"close":[690.3499755859375],"volume":[15996],"open":[704.4199829101562]}],"adjclose":[{"adjclose":[690.3499755859375]}]}}],"error":null}}'
     headers:
       Age:
       - '0'
@@ -234,11 +234,11 @@ interactions:
       cache-control:
       - public, max-age=10, stale-while-revalidate=20
       content-length:
-      - '1298'
+      - '1330'
       content-type:
       - application/json;charset=utf-8
       date:
-      - Tue, 24 Nov 2026 17:29:29 GMT
+      - Wed, 25 Nov 2026 19:16:00 GMT
       server:
       - ATS
       vary:
@@ -246,9 +246,9 @@ interactions:
       x-envoy-decorator-operation:
       - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
       x-envoy-upstream-service-time:
-      - '3'
+      - '2'
       y-rid:
-      - 5ptioudlgbibp
+      - 4tpr1stlgecvg
     status:
       code: 200
       message: OK
@@ -267,9 +267,9 @@ interactions:
     uri: https://query2.finance.yahoo.com/v8/finance/chart/CSSPX.MI?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
   response:
     body:
-      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"CSSPX.MI","exchangeName":"MIL","fullExchangeName":"Milan","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795538119,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Rome","regularMarketPrice":705.25,"regularMarketChangePercent":-1.876,"fulldayPrice":705.25,"fulldayChange":-13.48,"fulldayChangePercent":-1.876,"fiftyTwoWeekHigh":755.39,"fiftyTwoWeekLow":595.79,"regularMarketDayHigh":718.4,"regularMarketDayLow":702.75,"regularMarketVolume":13242,"longName":"iShares
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"CSSPX.MI","exchangeName":"MIL","fullExchangeName":"Milan","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624506,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Rome","regularMarketPrice":690.35,"regularMarketChangePercent":-2.113,"fulldayPrice":690.35,"fulldayChange":-14.9,"fulldayChangePercent":-2.113,"fiftyTwoWeekHigh":755.39,"fiftyTwoWeekLow":595.79,"regularMarketDayHigh":706.35,"regularMarketDayLow":688.2,"regularMarketVolume":15996,"longName":"iShares
         Core S&P 500 UCITS ETF USD (Acc)","shortName":"ISHARES CORE S&P 500 UCITS
-        ETF ","chartPreviousClose":718.22,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795507200,"start":1795503600,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795537800,"start":1795507200,"gmtoffset":3600},"post":{"timezone":"CET","end":1795537800,"start":1795537800,"gmtoffset":3600}},"dataGranularity":"1d","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1794988800,1795075200,1795161600,1795420800,1795507200],"indicators":{"quote":[{"low":[718.2000122070312,716.25,694.25,695.1199951171875,702.75],"high":[727.6099853515625,729.1099853515625,708.9000244140625,722.2000122070312,718.4000244140625],"close":[719.9299926757812,718.9199829101562,694.25,718.72998046875,705.25],"open":[725.6900024414062,728.1300048828125,704.030029296875,695.280029296875,718.1300048828125],"volume":[10353,8985,15600,24840,13242]}],"adjclose":[{"adjclose":[719.9299926757812,718.9199829101562,694.25,718.72998046875,705.25]}]}}],"error":null}}'
+        ETF ","chartPreviousClose":719.93,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795593600,"start":1795590000,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600},"post":{"timezone":"CET","end":1795624200,"start":1795624200,"gmtoffset":3600}},"dataGranularity":"1d","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795161600,1795420800,1795507200,1795593600],"indicators":{"quote":[{"open":[728.1300048828125,704.030029296875,695.280029296875,718.1300048828125,704.4199829101562],"low":[716.25,694.25,695.1199951171875,702.75,688.2000122070312],"volume":[8985,15600,24840,13242,15996],"high":[729.1099853515625,708.9000244140625,722.2000122070312,718.4000244140625,706.3499755859375],"close":[718.9199829101562,694.25,718.72998046875,705.25,690.3499755859375]}],"adjclose":[{"adjclose":[718.9199829101562,694.25,718.72998046875,705.25,690.3499755859375]}]}}],"error":null}}'
     headers:
       Age:
       - '0'
@@ -288,11 +288,11 @@ interactions:
       cache-control:
       - public, max-age=10, stale-while-revalidate=20
       content-length:
-      - '1675'
+      - '1674'
       content-type:
       - application/json;charset=utf-8
       date:
-      - Tue, 24 Nov 2026 17:29:29 GMT
+      - Wed, 25 Nov 2026 19:16:00 GMT
       server:
       - ATS
       vary:
@@ -302,7 +302,7 @@ interactions:
       x-envoy-upstream-service-time:
       - '4'
       y-rid:
-      - 52ohu6tlgbibp
+      - 48s6905lgecvg
     status:
       code: 200
       message: OK
@@ -321,9 +321,241 @@ interactions:
     uri: https://query2.finance.yahoo.com/v8/finance/chart/CSSPX.MI?includePrePost=True&interval=1h&range=5d
   response:
     body:
-      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"CSSPX.MI","exchangeName":"MIL","fullExchangeName":"Milan","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795538119,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Rome","regularMarketPrice":705.25,"regularMarketChangePercent":-1.876,"fulldayPrice":705.25,"fulldayChange":-13.48,"fulldayChangePercent":-1.876,"fiftyTwoWeekHigh":755.39,"fiftyTwoWeekLow":595.79,"regularMarketDayHigh":718.4,"regularMarketDayLow":702.75,"regularMarketVolume":13242,"longName":"iShares
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"CSSPX.MI","exchangeName":"MIL","fullExchangeName":"Milan","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624506,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Rome","regularMarketPrice":690.35,"regularMarketChangePercent":-2.113,"fulldayPrice":690.35,"fulldayChange":-14.9,"fulldayChangePercent":-2.113,"fiftyTwoWeekHigh":755.39,"fiftyTwoWeekLow":595.79,"regularMarketDayHigh":706.35,"regularMarketDayLow":688.2,"regularMarketVolume":15996,"longName":"iShares
         Core S&P 500 UCITS ETF USD (Acc)","shortName":"ISHARES CORE S&P 500 UCITS
-        ETF ","chartPreviousClose":718.22,"previousClose":718.73,"scale":3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","start":1795503600,"end":1795507200,"gmtoffset":3600},"regular":{"timezone":"CET","start":1795507200,"end":1795537800,"gmtoffset":3600},"post":{"timezone":"CET","start":1795537800,"end":1795537800,"gmtoffset":3600}},"tradingPeriods":[[{"timezone":"CET","start":1794988800,"end":1795019400,"gmtoffset":3600}],[{"timezone":"CET","start":1795075200,"end":1795105800,"gmtoffset":3600}],[{"timezone":"CET","start":1795161600,"end":1795192200,"gmtoffset":3600}],[{"timezone":"CET","start":1795420800,"end":1795451400,"gmtoffset":3600}],[{"timezone":"CET","start":1795507200,"end":1795537800,"gmtoffset":3600}]],"dataGranularity":"1h","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1794988800,1794992400,1794996000,1794999600,1795003200,1795006800,1795010400,1795014000,1795017600,1795075200,1795078800,1795082400,1795086000,1795089600,1795093200,1795096800,1795100400,1795104000,1795161600,1795165200,1795168800,1795172400,1795176000,1795179600,1795183200,1795186800,1795190400,1795420800,1795424400,1795428000,1795431600,1795435200,1795438800,1795442400,1795446000,1795449600,1795507200,1795510800,1795514400,1795518000,1795521600,1795525200,1795528800,1795532400,1795536000,1795537800],"indicators":{"quote":[{"high":[727.3900146484375,727.6099853515625,727.22998046875,727.0,725.9299926757812,725.52001953125,725.4400024414062,723.8499755859375,720.8599853515625,728.2899780273438,727.7999877929688,727.6099853515625,729.1099853515625,728.5999755859375,727.989990234375,728.719970703125,726.3099975585938,719.5399780273438,705.260009765625,704.8400268554688,705.8499755859375,704.9600219726562,704.1400146484375,699.9099731445312,707.260009765625,708.9000244140625,698.8200073242188,698.4199829101562,701.0499877929688,701.3800048828125,702.1400146484375,700.969970703125,716.9500122070312,716.5,722.2000122070312,720.510009765625,718.4000244140625,714.5599975585938,712.7999877929688,709.239990234375,709.22998046875,707.0800170898438,710.4600219726562,710.97998046875,706.5900268554688,705.25],"low":[725.5800170898438,726.8300170898438,726.1300048828125,725.6300048828125,723.75,723.8200073242188,719.3200073242188,719.3400268554688,718.2000122070312,727.4099731445312,725.72998046875,726.9500122070312,727.5900268554688,727.5700073242188,726.219970703125,725.0,716.25,718.2000122070312,703.6400146484375,701.2999877929688,701.77001953125,702.6099853515625,699.0800170898438,696.6400146484375,700.0,696.0,695.0,695.1199951171875,698.1300048828125,698.8800048828125,700.6799926757812,697.8300170898438,698.72998046875,707.7999877929688,714.6199951171875,718.6099853515625,715.02001953125,712.0,708.1099853515625,707.0700073242188,705.739990234375,702.75,702.75,704.3099975585938,703.6400146484375,705.25],"volume":[0,108,585,2282,834,1229,308,1107,2014,0,386,1957,417,2046,187,963,2023,537,0,608,877,241,2469,984,2793,3390,731,0,1697,927,931,1850,1627,11544,1700,902,0,331,762,1069,1332,3787,1193,1727,663,0],"close":[726.8400268554688,726.9199829101562,727.0499877929688,726.0,724.5800170898438,725.52001953125,721.6199951171875,721.3800048828125,719.22998046875,728.27001953125,727.1400146484375,727.52001953125,729.1099853515625,727.9000244140625,726.4600219726562,725.5599975585938,718.2899780273438,719.5399780273438,704.4600219726562,701.5800170898438,704.9400024414062,703.4500122070312,700.3599853515625,699.9099731445312,707.260009765625,697.3699951171875,695.5399780273438,698.4199829101562,698.5800170898438,701.3300170898438,700.7999877929688,699.3900146484375,710.97998046875,715.010009765625,719.02001953125,719.7100219726562,715.02001953125,712.0499877929688,709.1500244140625,709.22998046875,707.0499877929688,703.760009765625,710.4099731445312,705.530029296875,705.3300170898438,705.25],"open":[725.6900024414062,727.1900024414062,726.7000122070312,727.0,725.7100219726562,723.8200073242188,725.4400024414062,723.0,720.8599853515625,728.1300048828125,727.7999877929688,726.989990234375,727.5900268554688,728.5999755859375,727.989990234375,726.3400268554688,725.6900024414062,719.0,704.030029296875,704.27001953125,701.77001953125,704.9600219726562,704.1400146484375,699.6199951171875,700.0,708.9000244140625,697.5,695.280029296875,698.219970703125,699.010009765625,701.3300170898438,700.969970703125,699.5999755859375,709.5399780273438,715.2999877929688,719.0,718.1300048828125,713.47998046875,712.2100219726562,709.0900268554688,708.9600219726562,706.8599853515625,703.77001953125,710.97998046875,704.1500244140625,705.25]}]}}],"error":null}}'
+        ETF ","chartPreviousClose":719.93,"previousClose":705.25,"scale":3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795593600,"start":1795590000,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600},"post":{"timezone":"CET","end":1795624200,"start":1795624200,"gmtoffset":3600}},"tradingPeriods":[[{"timezone":"CET","end":1795105800,"start":1795075200,"gmtoffset":3600}],[{"timezone":"CET","end":1795192200,"start":1795161600,"gmtoffset":3600}],[{"timezone":"CET","end":1795451400,"start":1795420800,"gmtoffset":3600}],[{"timezone":"CET","end":1795537800,"start":1795507200,"gmtoffset":3600}],[{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600}]],"dataGranularity":"1h","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795078800,1795082400,1795086000,1795089600,1795093200,1795096800,1795100400,1795104000,1795161600,1795165200,1795168800,1795172400,1795176000,1795179600,1795183200,1795186800,1795190400,1795420800,1795424400,1795428000,1795431600,1795435200,1795438800,1795442400,1795446000,1795449600,1795507200,1795510800,1795514400,1795518000,1795521600,1795525200,1795528800,1795532400,1795536000,1795593600,1795597200,1795600800,1795604400,1795608000,1795611600,1795615200,1795618800,1795622400,1795624200],"indicators":{"quote":[{"close":[728.27001953125,727.1400146484375,727.52001953125,729.1099853515625,727.9000244140625,726.4600219726562,725.5599975585938,718.2899780273438,719.5399780273438,704.4600219726562,701.5800170898438,704.9400024414062,703.4500122070312,700.3599853515625,699.9099731445312,707.260009765625,697.3699951171875,695.5399780273438,698.4199829101562,698.5800170898438,701.3300170898438,700.7999877929688,699.3900146484375,710.97998046875,715.010009765625,719.02001953125,719.7100219726562,715.02001953125,712.0499877929688,709.1500244140625,709.22998046875,707.0499877929688,703.760009765625,710.4099731445312,705.530029296875,705.3300170898438,704.5,701.8900146484375,700.5700073242188,698.9299926757812,697.8499755859375,696.5800170898438,695.469970703125,691.7899780273438,691.2000122070312,690.3499755859375],"volume":[0,386,1957,417,2046,187,963,2023,537,0,608,877,241,2469,984,2793,3390,731,0,1697,927,931,1850,1627,11544,1700,902,0,331,762,1069,1332,3787,1193,1727,663,0,1198,237,1391,1259,183,4336,3586,2068,0],"low":[727.4099731445312,725.72998046875,726.9500122070312,727.5900268554688,727.5700073242188,726.219970703125,725.0,716.25,718.2000122070312,703.6400146484375,701.2999877929688,701.77001953125,702.6099853515625,699.0800170898438,696.6400146484375,700.0,696.0,695.0,695.1199951171875,698.1300048828125,698.8800048828125,700.6799926757812,697.8300170898438,698.72998046875,707.7999877929688,714.6199951171875,718.6099853515625,715.02001953125,712.0,708.1099853515625,707.0700073242188,705.739990234375,702.75,702.75,704.3099975585938,703.6400146484375,704.0,700.0,700.0,697.9600219726562,696.0,695.8699951171875,688.2000122070312,690.510009765625,689.8900146484375,690.3499755859375],"high":[728.2899780273438,727.7999877929688,727.6099853515625,729.1099853515625,728.5999755859375,727.989990234375,728.719970703125,726.3099975585938,719.5399780273438,705.260009765625,704.8400268554688,705.8499755859375,704.9600219726562,704.1400146484375,699.9099731445312,707.260009765625,708.9000244140625,698.8200073242188,698.4199829101562,701.0499877929688,701.3800048828125,702.1400146484375,700.969970703125,716.9500122070312,716.5,722.2000122070312,720.510009765625,718.4000244140625,714.5599975585938,712.7999877929688,709.239990234375,709.22998046875,707.0800170898438,710.4600219726562,710.97998046875,706.5900268554688,706.3499755859375,704.8099975585938,701.6500244140625,701.1199951171875,697.9400024414062,698.1199951171875,696.8300170898438,696.989990234375,693.6400146484375,690.3499755859375],"open":[728.1300048828125,727.7999877929688,726.989990234375,727.5900268554688,728.5999755859375,727.989990234375,726.3400268554688,725.6900024414062,719.0,704.030029296875,704.27001953125,701.77001953125,704.9600219726562,704.1400146484375,699.6199951171875,700.0,708.9000244140625,697.5,695.280029296875,698.219970703125,699.010009765625,701.3300170898438,700.969970703125,699.5999755859375,709.5399780273438,715.2999877929688,719.0,718.1300048828125,713.47998046875,712.2100219726562,709.0900268554688,708.9600219726562,706.8599853515625,703.77001953125,710.97998046875,704.1500244140625,704.4199829101562,704.8099975585938,701.6500244140625,701.010009765625,697.9400024414062,697.9199829101562,696.1599731445312,695.0,691.3099975585938,690.3499755859375]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-encoding:
+      - gzip
+      content-length:
+      - '1757'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:00 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '10'
+      y-rid:
+      - 4s9772dlgecvg
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v1/finance/search?enableCb=True&enableCulturalAssets=False&enableFuzzyQuery=False&enableNavLinks=False&enableResearchReports=False&listsCount=8&newsCount=0&newsQueryId=news_cie_vespa&q=iShares+Core+S%26P+500+UCITS+ETF+USD+%28Acc%29&quotesCount=20&quotesQueryId=tss_match_phrase_query&recommendedCount=8
+  response:
+    body:
+      string: '{"explains":[],"count":11,"quotes":[{"exchange":"GER","shortname":"iShs
+        VII-Core S&P 500 U.ETF   R","quoteType":"ETF","symbol":"SXR8.DE","index":"quotes","score":25075.0,"typeDisp":"ETF","longname":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","exchDisp":"XETRA","isYahooFinance":true},{"exchange":"LSE","shortname":"ISHARES
+        VII PLC ISHRS CORE S&P ","quoteType":"ETF","symbol":"CSPX.L","index":"quotes","score":22951.0,"typeDisp":"ETF","longname":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","exchDisp":"London","isYahooFinance":true},{"exchange":"MIL","shortname":"ISHARES
+        CORE S&P 500 UCITS ETF ","quoteType":"ETF","symbol":"CSSPX.MI","index":"quotes","score":20318.0,"typeDisp":"ETF","longname":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","exchDisp":"Milan","isYahooFinance":true},{"exchange":"AMS","shortname":"iShares
+        Core S&P 500 UCITS ETF ","quoteType":"ETF","symbol":"CSPX.AS","index":"quotes","score":20174.0,"typeDisp":"ETF","longname":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","exchDisp":"Amsterdam","isYahooFinance":true},{"exchange":"LSE","shortname":"ISHARES
+        VII PLC ISHRS CORE S&P ","quoteType":"ETF","symbol":"CSP1.L","index":"quotes","score":20123.0,"typeDisp":"ETF","longname":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","exchDisp":"London","isYahooFinance":true},{"exchange":"EBS","shortname":"iSh
+        Cor S&P500 USD A","quoteType":"ETF","symbol":"CSSPX.SW","index":"quotes","score":20049.0,"typeDisp":"ETF","longname":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","exchDisp":"Swiss","isYahooFinance":true}],"news":[],"nav":[],"lists":[{"slug":"the-berkshire-hathaway-portfolio","name":"The
+        Berkshire Hathaway Portfolio","index":"the-berkshire-hathaway-portfolio","score":48.5999,"type":"ALGO_WATCHLIST","brandSlug":"yahoo-finance","pfId":"the_berkshire_hathaway_portfolio","symbolCount":20,"dailyPercentGain":1.1067995414057676,"followerCount":136952,"iconUrl":"https://edgecast-img.yahoo.net/mysterio/api/c1699b006cb1043f7174f137cf5a2dab3ce87405dda0f2d7f58ced39ebb370a8/finance/resizefill_w96_h96/https://s.yimg.com/dh/ap/default/161012/the-berkshire-hathaway-portfolio.jpg","userId":"X3NJ2A7VDSABUI4URBWME2PZNM"},{"slug":"most-active-penny-stocks","name":"Most
+        Active Penny Stocks","index":"most-active-penny-stocks","score":18.389765,"type":"ALGO_WATCHLIST","brandSlug":"yahoo-finance","pfId":"most_active_penny_stocks","symbolCount":30,"dailyPercentGain":55.821448610826046,"followerCount":37815,"iconUrl":"https://edgecast-img.yahoo.net/mysterio/api/26a4087f26113a9f01fdb35c900a7112eaa81d24d74f9ca80fd3615e7f26a360/finance/resizefill_w96_h96/https://s.yimg.com/cv/apiv2/fin/img/assets/watchlist/penny-stocks-top-gainers.jpg","userId":"X3NJ2A7VDSABUI4URBWME2PZNM"},{"slug":"420_stocks","name":"Cannabis
+        Stocks","index":"420_stocks","score":11.063703,"type":"ALGO_WATCHLIST","brandSlug":"yahoo-finance","pfId":"420_stocks","symbolCount":21,"dailyPercentGain":0.18038315870953472,"followerCount":79280,"iconUrl":"https://edgecast-img.yahoo.net/mysterio/api/37370ee58fe69c1ab32eb16a041ca0cac28f8173aade7ad628b55b75fee4d659/finance/resizefill_w96_h96/https://s.yimg.com/uc/fin/img/420stocks.jpg","userId":"X3NJ2A7VDSABUI4URBWME2PZNM"},{"slug":"tech-stocks-that-move-the-market","name":"Tech
+        Stocks That Move The Market","index":"tech-stocks-that-move-the-market","score":4.7063317,"type":"ALGO_WATCHLIST","brandSlug":"yahoo-finance","pfId":"the_only_tech_stocks_that_matter","symbolCount":19,"dailyPercentGain":-0.0864581539157776,"followerCount":37887,"iconUrl":"https://edgecast-img.yahoo.net/mysterio/api/e531ccfa507a9c7e6f2af0ea01dae98c7ca8b8b817dbf76558ad55fd65339390/finance/resizefill_w96_h96/https://s.yimg.com/dh/ap/default/161012/the-only-tech-stocks-that-matter.jpg","userId":"X3NJ2A7VDSABUI4URBWME2PZNM"},{"slug":"crowded-tech-hedge-fund-positions","name":"Crowded
+        Tech Hedge Fund Positions","index":"crowded-tech-hedge-fund-positions","score":3.3922489,"type":"ALGO_WATCHLIST","brandSlug":"yahoo-finance","pfId":"crowded_tech_hedge_fund_positions","symbolCount":30,"dailyPercentGain":1.7162767546042805,"followerCount":9837,"iconUrl":"https://edgecast-img.yahoo.net/mysterio/api/4c5ba31b2c82884fd4ea26216766e936c30f677794a9347af63937d12fce57e4/finance/resizefill_w96_h96/https://s.yimg.com/dh/ap/finance/portfolios/crowded-tech-hedge-fund-positions.png","userId":"X3NJ2A7VDSABUI4URBWME2PZNM"}],"researchReports":[],"screenerFieldResults":[],"totalTime":35,"timeTakenForQuotes":429,"timeTakenForNews":0,"timeTakenForAlgowatchlist":400,"timeTakenForPredefinedScreener":400,"timeTakenForCrunchbase":400,"timeTakenForNav":0,"timeTakenForResearchReports":0,"timeTakenForQuestions":0,"timeTakenForScreenerField":0,"timeTakenForCulturalAssets":0,"timeTakenForSearchLists":0}'
+    headers:
+      Age:
+      - '3'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=600, stale-while-revalidate=180
+      content-encoding:
+      - gzip
+      content-length:
+      - '1456'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:00 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-search--mtls-production-use1.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '37'
+      y-rid:
+      - 415r55llgecvg
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/SXR8.DE?interval=1d&range=1d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"SXR8.DE","exchangeName":"GER","fullExchangeName":"XETRA","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624547,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Berlin","regularMarketPrice":690.04,"regularMarketChangePercent":-2.147,"fulldayPrice":690.04,"fulldayChange":-15.14,"fulldayChangePercent":-2.147,"fiftyTwoWeekHigh":755.3,"fiftyTwoWeekLow":595.6,"regularMarketDayHigh":706.44,"regularMarketDayLow":687.5,"regularMarketVolume":42086,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"iShs VII-Core S&P 500 U.ETF   R","chartPreviousClose":705.18,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795593600,"start":1795586400,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600},"post":{"timezone":"CET","end":1795635000,"start":1795624200,"gmtoffset":3600}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795624547],"indicators":{"quote":[{"open":[704.3800048828125],"low":[687.5],"high":[706.4400024414062],"close":[690.0399780273438],"volume":[42086]}],"adjclose":[{"adjclose":[690.0399780273438]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '1'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1318'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:00 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '2'
+      y-rid:
+      - 1qceu5plgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/SXR8.DE?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"SXR8.DE","exchangeName":"GER","fullExchangeName":"XETRA","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624547,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Berlin","regularMarketPrice":690.04,"regularMarketChangePercent":-2.147,"fulldayPrice":690.04,"fulldayChange":-15.14,"fulldayChangePercent":-2.147,"fiftyTwoWeekHigh":755.3,"fiftyTwoWeekLow":595.6,"regularMarketDayHigh":706.44,"regularMarketDayLow":687.5,"regularMarketVolume":42086,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"iShs VII-Core S&P 500 U.ETF   R","chartPreviousClose":719.86,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795593600,"start":1795586400,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600},"post":{"timezone":"CET","end":1795635000,"start":1795624200,"gmtoffset":3600}},"dataGranularity":"1d","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795161600,1795420800,1795507200,1795593600],"indicators":{"quote":[{"open":[727.8800048828125,704.0800170898438,695.760009765625,718.4400024414062,704.3800048828125],"volume":[20326,65209,70776,33805,42086],"high":[729.1599731445312,708.3599853515625,722.1199951171875,718.5,706.4400024414062],"low":[715.5,694.0599975585938,695.0999755859375,702.7999877929688,687.5],"close":[719.280029296875,694.0599975585938,718.6599731445312,705.1799926757812,690.0399780273438]}],"adjclose":[{"adjclose":[719.280029296875,694.0599975585938,718.6599731445312,705.1799926757812,690.0399780273438]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1719'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '3'
+      y-rid:
+      - 17l46phlgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/SXR8.DE?includePrePost=True&interval=1h&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"SXR8.DE","exchangeName":"GER","fullExchangeName":"XETRA","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624547,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Berlin","regularMarketPrice":690.04,"regularMarketChangePercent":-2.147,"fulldayPrice":690.04,"fulldayChange":-15.14,"fulldayChangePercent":-2.147,"fiftyTwoWeekHigh":755.3,"fiftyTwoWeekLow":595.6,"regularMarketDayHigh":706.44,"regularMarketDayLow":687.5,"regularMarketVolume":42086,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"iShs VII-Core S&P 500 U.ETF   R","chartPreviousClose":719.86,"previousClose":705.18,"scale":3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","start":1795586400,"end":1795593600,"gmtoffset":3600},"regular":{"timezone":"CET","start":1795593600,"end":1795624200,"gmtoffset":3600},"post":{"timezone":"CET","start":1795624200,"end":1795635000,"gmtoffset":3600}},"tradingPeriods":[[{"timezone":"CET","start":1795075200,"end":1795105800,"gmtoffset":3600}],[{"timezone":"CET","start":1795161600,"end":1795192200,"gmtoffset":3600}],[{"timezone":"CET","start":1795420800,"end":1795451400,"gmtoffset":3600}],[{"timezone":"CET","start":1795507200,"end":1795537800,"gmtoffset":3600}],[{"timezone":"CET","start":1795593600,"end":1795624200,"gmtoffset":3600}]],"dataGranularity":"1h","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795078800,1795082400,1795086000,1795089600,1795093200,1795096800,1795100400,1795104000,1795161600,1795165200,1795168800,1795172400,1795176000,1795179600,1795183200,1795186800,1795190400,1795420800,1795424400,1795428000,1795431600,1795435200,1795438800,1795442400,1795446000,1795449600,1795507200,1795510800,1795514400,1795518000,1795521600,1795525200,1795528800,1795532400,1795536000,1795593600,1795597200,1795600800,1795604400,1795608000,1795611600,1795615200,1795618800,1795622400,1795624200],"indicators":{"quote":[{"open":[727.8800048828125,727.760009765625,727.0,727.3800048828125,728.4000244140625,728.5399780273438,726.3800048828125,725.0999755859375,718.4600219726562,704.0800170898438,704.4600219726562,701.5,704.9000244140625,703.0,699.5800170898438,699.7999877929688,708.0,697.8200073242188,695.760009765625,698.260009765625,698.9199829101562,701.5399780273438,701.2999877929688,699.7000122070312,709.52001953125,714.8800048828125,719.52001953125,718.4400024414062,714.3400268554688,712.4600219726562,709.0999755859375,708.9600219726562,707.0599975585938,703.8200073242188,710.5800170898438,705.0,704.3800048828125,704.9199829101562,701.9600219726562,701.1199951171875,698.0,697.2999877929688,696.3200073242188,695.7000122070312,691.0,690.0399780273438],"volume":[0,637,940,1637,2688,1187,2226,4670,1703,0,4573,3072,2403,6110,5181,11439,12919,3298,0,13312,4785,3179,5315,4656,17753,7036,2206,0,4540,3554,3556,2752,3148,4099,3378,1317,0,6420,2008,1616,1846,823,17043,4342,2157,0],"low":[727.1799926757812,725.8400268554688,726.719970703125,727.3200073242188,727.6400146484375,726.0,724.3400268554688,715.5,717.8200073242188,703.8599853515625,701.2000122070312,701.5,702.5,699.260009765625,696.6599731445312,699.7999877929688,695.5599975585938,694.7000122070312,695.0999755859375,697.97998046875,698.7999877929688,700.6599731445312,697.7000122070312,698.5,706.8599853515625,714.5999755859375,717.6400146484375,714.4600219726562,711.8800048828125,708.0,706.719970703125,705.780029296875,702.9000244140625,702.7999877929688,704.0,703.239990234375,703.8599853515625,700.0,699.4400024414062,698.0,695.9199829101562,695.780029296875,687.5,690.47998046875,689.9199829101562,690.0399780273438],"high":[728.47998046875,727.7999877929688,727.6799926757812,729.1599731445312,728.6400146484375,728.9000244140625,728.1799926757812,726.280029296875,719.8599853515625,705.2000122070312,704.9000244140625,705.8200073242188,705.0,703.3800048828125,699.760009765625,707.0,708.3599853515625,698.6199951171875,698.5,701.0800170898438,701.4400024414062,702.1799926757812,701.2999877929688,712.0999755859375,717.2999877929688,722.1199951171875,720.8200073242188,718.5,714.5800170898438,712.8599853515625,709.5800170898438,708.97998046875,707.0599975585938,710.02001953125,710.97998046875,707.02001953125,706.4400024414062,704.9199829101562,702.2000122070312,701.1199951171875,698.0,698.2999877929688,697.02001953125,697.280029296875,693.5399780273438,690.0399780273438],"close":[727.7999877929688,727.0800170898438,727.260009765625,728.5999755859375,727.9199829101562,726.3400268554688,725.2999877929688,717.7000122070312,719.7999877929688,704.4600219726562,701.4199829101562,704.9400024414062,703.2999877929688,699.6400146484375,699.7000122070312,707.0,697.2999877929688,695.6199951171875,698.280029296875,698.719970703125,701.3200073242188,700.97998046875,699.1599731445312,708.239990234375,714.260009765625,720.0,719.9000244140625,714.6400146484375,712.1199951171875,709.0399780273438,709.0,707.1799926757812,703.719970703125,710.0,705.6799926757812,705.0,705.0399780273438,701.6199951171875,700.9199829101562,698.260009765625,697.9400024414062,696.1400146484375,696.0399780273438,691.3800048828125,692.0,690.0399780273438]}]}}],"error":null}}'
     headers:
       Age:
       - '1'
@@ -344,11 +576,503 @@ interactions:
       content-encoding:
       - gzip
       content-length:
-      - '1737'
+      - '1714'
       content-type:
       - application/json;charset=utf-8
       date:
-      - Tue, 24 Nov 2026 17:29:29 GMT
+      - Wed, 25 Nov 2026 19:16:00 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '8'
+      y-rid:
+      - 0fe1pvtlgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSPX.L?interval=1d&range=1d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"USD","symbol":"CSPX.L","exchangeName":"LSE","fullExchangeName":"LSE","instrumentType":"ETF","firstTradeDate":1284534000,"regularMarketTime":1795631074,"hasPrePostMarketData":false,"gmtoffset":0,"timezone":"GMT","exchangeTimezoneName":"Europe/London","regularMarketPrice":756.28,"regularMarketChangePercent":-2.212,"fulldayPrice":756.28,"fulldayChange":-17.11,"fulldayChangePercent":-2.212,"fiftyTwoWeekHigh":888.76,"fiftyTwoWeekLow":682.846,"regularMarketDayHigh":774.332,"regularMarketDayLow":753.01,"regularMarketVolume":244923,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"ISHARES VII PLC ISHRS CORE
+        S&P ","chartPreviousClose":773.39,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"GMT","end":1795593600,"start":1795590900,"gmtoffset":0},"regular":{"timezone":"GMT","end":1795624200,"start":1795593600,"gmtoffset":0},"post":{"timezone":"GMT","end":1795626900,"start":1795624200,"gmtoffset":0}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795631074],"indicators":{"quote":[{"low":[753.010009765625],"open":[770.9400024414062],"volume":[244923],"high":[774.332275390625],"close":[756.280029296875]}],"adjclose":[{"adjclose":[756.280029296875]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '1'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1318'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:00 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '2'
+      y-rid:
+      - 5jfe8l5lgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSPX.L?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"USD","symbol":"CSPX.L","exchangeName":"LSE","fullExchangeName":"LSE","instrumentType":"ETF","firstTradeDate":1284534000,"regularMarketTime":1795631074,"hasPrePostMarketData":false,"gmtoffset":0,"timezone":"GMT","exchangeTimezoneName":"Europe/London","regularMarketPrice":756.28,"regularMarketChangePercent":-2.212,"fulldayPrice":756.28,"fulldayChange":-17.11,"fulldayChangePercent":-2.212,"fiftyTwoWeekHigh":888.76,"fiftyTwoWeekLow":682.846,"regularMarketDayHigh":774.332,"regularMarketDayLow":753.01,"regularMarketVolume":244923,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"ISHARES VII PLC ISHRS CORE
+        S&P ","chartPreviousClose":789.92,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"GMT","end":1795593600,"start":1795590900,"gmtoffset":0},"regular":{"timezone":"GMT","end":1795624200,"start":1795593600,"gmtoffset":0},"post":{"timezone":"GMT","end":1795626900,"start":1795624200,"gmtoffset":0}},"dataGranularity":"1d","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795161600,1795420800,1795507200,1795593600],"indicators":{"quote":[{"volume":[212773,339851,387336,201400,244923],"open":[799.72998046875,772.8200073242188,764.8499755859375,783.489990234375,770.9400024414062],"high":[801.7100219726562,778.219970703125,788.8599853515625,784.1099853515625,774.332275390625],"close":[789.1599731445312,762.4000244140625,783.6099853515625,773.3900146484375,756.280029296875],"low":[779.119873046875,757.9058837890625,763.4000244140625,770.3499755859375,753.010009765625]}],"adjclose":[{"adjclose":[789.1599731445312,762.4000244140625,783.6099853515625,773.3900146484375,756.280029296875]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1745'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-canary-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '4'
+      y-rid:
+      - 7kkq375lgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSPX.L?includePrePost=True&interval=1h&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"USD","symbol":"CSPX.L","exchangeName":"LSE","fullExchangeName":"LSE","instrumentType":"ETF","firstTradeDate":1284534000,"regularMarketTime":1795631074,"hasPrePostMarketData":false,"gmtoffset":0,"timezone":"GMT","exchangeTimezoneName":"Europe/London","regularMarketPrice":756.28,"regularMarketChangePercent":-2.212,"fulldayPrice":756.28,"fulldayChange":-17.11,"fulldayChangePercent":-2.212,"fiftyTwoWeekHigh":888.76,"fiftyTwoWeekLow":682.846,"regularMarketDayHigh":774.332,"regularMarketDayLow":753.01,"regularMarketVolume":244923,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"ISHARES VII PLC ISHRS CORE
+        S&P ","chartPreviousClose":789.92,"previousClose":773.39,"scale":3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"GMT","start":1795590900,"end":1795593600,"gmtoffset":0},"regular":{"timezone":"GMT","start":1795593600,"end":1795624200,"gmtoffset":0},"post":{"timezone":"GMT","start":1795624200,"end":1795626900,"gmtoffset":0}},"tradingPeriods":[[{"timezone":"GMT","start":1795075200,"end":1795105800,"gmtoffset":0}],[{"timezone":"GMT","start":1795161600,"end":1795192200,"gmtoffset":0}],[{"timezone":"GMT","start":1795420800,"end":1795451400,"gmtoffset":0}],[{"timezone":"GMT","start":1795507200,"end":1795537800,"gmtoffset":0}],[{"timezone":"GMT","start":1795593600,"end":1795624200,"gmtoffset":0}]],"dataGranularity":"1h","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795078800,1795082400,1795086000,1795089600,1795093200,1795096800,1795100400,1795104000,1795161600,1795165200,1795168800,1795172400,1795176000,1795179600,1795183200,1795186800,1795190400,1795420800,1795424400,1795428000,1795431600,1795435200,1795438800,1795442400,1795446000,1795449600,1795507200,1795510800,1795514400,1795518000,1795521600,1795525200,1795528800,1795532400,1795536000,1795593600,1795597200,1795600800,1795604400,1795608000,1795611600,1795615200,1795618800,1795622400,1795624200],"indicators":{"quote":[{"low":[798.760009765625,798.0900268554688,798.97900390625,800.2899780273438,799.239990234375,798.4099731445312,796.4600219726562,785.969970703125,788.2000122070312,772.3200073242188,769.4199829101562,769.5700073242188,770.0800170898438,767.6699829101562,765.7999877929688,769.2999877929688,764.7899780273438,762.9000244140625,764.2000122070312,765.4500122070312,766.8800048828125,767.9199829101562,763.5999755859375,763.4000244140625,772.7999877929688,773.97998046875,782.25,780.1199951171875,778.6099853515625,774.2100219726562,773.8699951171875,773.489990234375,770.4290771484375,771.219970703125,772.010009765625,771.5,770.0700073242188,765.8922119140625,765.9000244140625,763.5599975585938,762.5,761.6425170898438,753.010009765625,755.6121826171875,755.219970703125,756.280029296875],"high":[800.1599731445312,800.0800170898438,801.1500244140625,801.7100219726562,800.9600219726562,801.25,801.0700073242188,798.72998046875,790.5634155273438,774.3400268554688,773.2899780273438,773.9619140625,772.8900146484375,770.8699951171875,769.5399780273438,777.0,778.219970703125,767.5499877929688,767.7000122070312,769.9299926757812,769.2999877929688,769.5900268554688,768.7584838867188,777.1500244140625,785.0399780273438,788.8599853515625,785.489990234375,784.1099853515625,780.5999755859375,779.469970703125,777.1699829101562,776.9290771484375,775.4500122070312,779.989990234375,781.530029296875,775.8200073242188,773.2999877929688,771.8300170898438,768.6199951171875,767.4099731445312,764.27001953125,764.5,763.0800170898438,763.0,759.5599975585938,756.280029296875],"volume":[20486,7568,5254,8002,22331,23179,28556,76981,13685,64420,16801,20657,17075,19229,25370,53153,0,128844,0,95415,29347,0,52946,33176,76797,54167,15816,19581,20565,12089,13638,1865,16679,53988,47126,3714,25663,17856,10416,7967,13733,24656,84595,14427,196804,0],"open":[799.72998046875,799.8699951171875,799.1762084960938,800.510009765625,800.75,800.3900146484375,799.22998046875,797.0,789.489990234375,772.8200073242188,772.5999755859375,769.6400146484375,772.7230224609375,770.510009765625,768.2999877929688,769.5399780273438,777.0,766.3499755859375,764.8499755859375,767.5,766.8900146484375,769.030029296875,768.6099853515625,765.6699829101562,775.22998046875,781.0499877929688,784.280029296875,783.489990234375,780.3300170898438,778.5900268554688,775.8800048828125,776.780029296875,775.1799926757812,771.75,779.969970703125,773.6500244140625,770.9400024414062,771.6400146484375,768.1356811523438,767.280029296875,764.02001953125,764.0,762.0599975585938,761.7000122070312,756.97998046875,756.280029296875],"close":[799.7100219726562,799.1223754882812,800.52001953125,800.7706298828125,800.530029296875,799.1500244140625,797.5,789.3900146484375,789.8699951171875,772.5599975585938,769.75,772.5499877929688,770.510009765625,768.47998046875,769.489990234375,776.989990234375,766.3300170898438,763.97998046875,767.5999755859375,766.8900146484375,768.9600219726562,768.1400146484375,765.4600219726562,776.1400146484375,781.1400146484375,784.780029296875,784.1599731445312,780.3599853515625,778.6900024414062,775.72998046875,776.739990234375,775.1599731445312,771.8740844726562,779.989990234375,774.0599975585938,774.030029296875,771.8400268554688,767.7000122070312,766.9299926757812,764.0499877929688,763.8599853515625,762.1099853515625,762.0399780273438,757.0,757.8800048828125,756.280029296875]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-encoding:
+      - gzip
+      content-length:
+      - '1906'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '6'
+      y-rid:
+      - 5bbtg5dlgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSPX.AS?interval=1d&range=1d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"CSPX.AS","exchangeName":"AMS","fullExchangeName":"Amsterdam","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624501,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Amsterdam","regularMarketPrice":690.25,"regularMarketChangePercent":-2.272,"fulldayPrice":690.25,"fulldayChange":-16.05,"fulldayChangePercent":-2.272,"fiftyTwoWeekHigh":755.35,"fiftyTwoWeekLow":595.61,"regularMarketDayHigh":706.68,"regularMarketDayLow":687.7,"regularMarketVolume":11015,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"iShares Core S&P 500 UCITS
+        ETF ","chartPreviousClose":706.3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795593600,"start":1795593600,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600},"post":{"timezone":"CET","end":1795624200,"start":1795624200,"gmtoffset":3600}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795624501],"indicators":{"quote":[{"close":[690.25],"volume":[11015],"high":[706.6799926757812],"low":[687.7000122070312],"open":[704.4199829101562]}],"adjclose":[{"adjclose":[690.25]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1316'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-baseline-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '2'
+      y-rid:
+      - 295oi29lgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSPX.AS?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"CSPX.AS","exchangeName":"AMS","fullExchangeName":"Amsterdam","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624501,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Amsterdam","regularMarketPrice":690.25,"regularMarketChangePercent":-2.272,"fulldayPrice":690.25,"fulldayChange":-16.05,"fulldayChangePercent":-2.272,"fiftyTwoWeekHigh":755.35,"fiftyTwoWeekLow":595.61,"regularMarketDayHigh":706.68,"regularMarketDayLow":687.7,"regularMarketVolume":11015,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"iShares Core S&P 500 UCITS
+        ETF ","chartPreviousClose":718.78,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795593600,"start":1795593600,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600},"post":{"timezone":"CET","end":1795624200,"start":1795624200,"gmtoffset":3600}},"dataGranularity":"1d","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795161600,1795420800,1795507200,1795593600],"indicators":{"quote":[{"high":[728.8800048828125,709.8099975585938,721.7000122070312,718.3400268554688,706.6799926757812],"open":[728.1699829101562,703.9299926757812,695.280029296875,718.3400268554688,704.4199829101562],"low":[715.5800170898438,694.1699829101562,695.1500244140625,700.4500122070312,687.7000122070312],"close":[718.780029296875,694.1699829101562,718.9299926757812,706.2999877929688,690.25],"volume":[4579,24120,17582,7913,11015]}],"adjclose":[{"adjclose":[718.780029296875,694.1699829101562,718.9299926757812,706.2999877929688,690.25]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1740'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '4'
+      y-rid:
+      - 192lr3hlgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSPX.AS?includePrePost=True&interval=1h&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"CSPX.AS","exchangeName":"AMS","fullExchangeName":"Amsterdam","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624501,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Amsterdam","regularMarketPrice":690.25,"regularMarketChangePercent":-2.272,"fulldayPrice":690.25,"fulldayChange":-16.05,"fulldayChangePercent":-2.272,"fiftyTwoWeekHigh":755.35,"fiftyTwoWeekLow":595.61,"regularMarketDayHigh":706.68,"regularMarketDayLow":687.7,"regularMarketVolume":11015,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"iShares Core S&P 500 UCITS
+        ETF ","chartPreviousClose":718.78,"previousClose":706.3,"scale":3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","start":1795593600,"end":1795593600,"gmtoffset":3600},"regular":{"timezone":"CET","start":1795593600,"end":1795624200,"gmtoffset":3600},"post":{"timezone":"CET","start":1795624200,"end":1795624200,"gmtoffset":3600}},"tradingPeriods":[[{"timezone":"CET","start":1795075200,"end":1795105800,"gmtoffset":3600}],[{"timezone":"CET","start":1795161600,"end":1795192200,"gmtoffset":3600}],[{"timezone":"CET","start":1795420800,"end":1795451400,"gmtoffset":3600}],[{"timezone":"CET","start":1795507200,"end":1795537800,"gmtoffset":3600}],[{"timezone":"CET","start":1795593600,"end":1795624200,"gmtoffset":3600}]],"dataGranularity":"1h","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795078800,1795082400,1795086000,1795089600,1795093200,1795096800,1795100400,1795104000,1795161600,1795165200,1795168800,1795172400,1795176000,1795179600,1795183200,1795186800,1795190400,1795420800,1795424400,1795428000,1795431600,1795435200,1795438800,1795442400,1795446000,1795449600,1795507200,1795510800,1795514400,1795518000,1795521600,1795525200,1795528800,1795532400,1795536000,1795593600,1795597200,1795600800,1795604400,1795608000,1795611600,1795615200,1795618800,1795622400,1795624200],"indicators":{"quote":[{"low":[727.3200073242188,725.7999877929688,726.9500122070312,727.6500244140625,727.9299926757812,726.25,725.0,715.5800170898438,718.0,703.6400146484375,701.2899780273438,701.8499755859375,702.5,699.239990234375,696.469970703125,700.239990234375,695.6400146484375,694.8200073242188,695.1500244140625,698.27001953125,698.8300170898438,700.7000122070312,697.9299926757812,698.8599853515625,707.5,714.8800048828125,718.0,714.52001953125,711.8900146484375,708.4000244140625,707.0,706.0,700.4500122070312,703.5,704.219970703125,703.0800170898438,703.8900146484375,699.9500122070312,699.5999755859375,698.0,696.0,695.760009765625,687.7000122070312,690.4199829101562,690.0,690.25],"volume":[0,142,218,58,1819,108,142,1016,528,0,1139,508,706,2408,1490,7221,5141,3293,0,1177,1224,851,2172,1623,6425,1543,284,0,879,505,522,503,1911,297,1016,277,0,868,245,1763,583,491,4249,1532,359,0],"open":[728.1699829101562,727.8599853515625,726.9500122070312,727.6500244140625,728.4000244140625,727.9099731445312,726.260009765625,725.7899780273438,719.719970703125,703.9299926757812,704.2999877929688,701.8499755859375,704.9000244140625,703.4000244140625,699.75,700.239990234375,709.8099975585938,697.1599731445312,695.280029296875,698.2999877929688,698.9099731445312,701.6500244140625,700.8300170898438,699.469970703125,709.219970703125,715.0499877929688,720.02001953125,718.3400268554688,713.6799926757812,711.8499755859375,709.0499877929688,708.969970703125,707.0999755859375,704.7999877929688,710.6400146484375,705.0499877929688,704.4199829101562,704.9500122070312,702.1400146484375,701.1099853515625,698.0,697.25,696.4600219726562,696.0,691.0,690.25],"close":[728.0,727.0,727.780029296875,728.8699951171875,727.989990234375,726.4400024414062,725.0999755859375,718.0,718.6900024414062,704.5,701.5599975585938,704.9199829101562,703.030029296875,699.9199829101562,699.3099975585938,706.0,696.8800048828125,696.1599731445312,698.239990234375,698.8400268554688,701.3300170898438,700.7000122070312,699.4500122070312,708.780029296875,714.5599975585938,720.0,719.8599853515625,714.52001953125,711.97998046875,709.010009765625,708.9600219726562,706.97998046875,704.3400268554688,710.469970703125,705.2100219726562,705.0,705.239990234375,701.239990234375,700.6699829101562,698.5599975585938,697.9600219726562,696.22998046875,695.8699951171875,692.0,692.1099853515625,690.25],"high":[728.22998046875,727.8599853515625,727.8200073242188,728.8800048828125,728.489990234375,728.5900268554688,726.5700073242188,725.8200073242188,719.719970703125,705.3099975585938,704.5,705.8300170898438,705.0,703.4000244140625,699.75,706.0,709.8099975585938,699.1900024414062,698.260009765625,701.02001953125,701.3800048828125,702.1799926757812,700.8300170898438,712.8099975585938,717.97998046875,721.7000122070312,720.6799926757812,718.3400268554688,714.5800170898438,712.3599853515625,709.489990234375,709.1599731445312,707.260009765625,710.469970703125,710.9500122070312,706.9000244140625,706.6799926757812,704.9500122070312,702.2999877929688,701.1099853515625,698.0,698.0700073242188,696.8099975585938,696.8900146484375,692.9099731445312,690.25]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-encoding:
+      - gzip
+      content-length:
+      - '1713'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '9'
+      y-rid:
+      - 2e83b65lgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSP1.L?interval=1d&range=1d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"GBp","symbol":"CSP1.L","exchangeName":"LSE","fullExchangeName":"LSE","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624522,"hasPrePostMarketData":false,"gmtoffset":0,"timezone":"GMT","exchangeTimezoneName":"Europe/London","regularMarketPrice":57817.0,"regularMarketChangePercent":-2.042,"fulldayPrice":57817.0,"fulldayChange":-1205.0,"fulldayChangePercent":-2.042,"fiftyTwoWeekHigh":63836.0,"fiftyTwoWeekLow":51671.0,"regularMarketDayHigh":59133.0,"regularMarketDayLow":57669.0,"regularMarketVolume":12261,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"ISHARES VII PLC ISHRS CORE
+        S&P ","chartPreviousClose":59022.0,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"GMT","start":1795590900,"end":1795593600,"gmtoffset":0},"regular":{"timezone":"GMT","start":1795593600,"end":1795624200,"gmtoffset":0},"post":{"timezone":"GMT","start":1795624200,"end":1795626900,"gmtoffset":0}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795624522],"indicators":{"quote":[{"high":[59133.0],"open":[58941.0],"close":[57817.0],"volume":[12261],"low":[57669.0]}],"adjclose":[{"adjclose":[57817.0]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1276'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '3'
+      y-rid:
+      - 6c39ebhlgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSP1.L?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"GBp","symbol":"CSP1.L","exchangeName":"LSE","fullExchangeName":"LSE","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624522,"hasPrePostMarketData":false,"gmtoffset":0,"timezone":"GMT","exchangeTimezoneName":"Europe/London","regularMarketPrice":57817.0,"regularMarketChangePercent":-2.042,"fulldayPrice":57817.0,"fulldayChange":-1205.0,"fulldayChangePercent":-2.042,"fiftyTwoWeekHigh":63836.0,"fiftyTwoWeekLow":51671.0,"regularMarketDayHigh":59133.0,"regularMarketDayLow":57669.0,"regularMarketVolume":12261,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"ISHARES VII PLC ISHRS CORE
+        S&P ","chartPreviousClose":60070.0,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"GMT","start":1795590900,"end":1795593600,"gmtoffset":0},"regular":{"timezone":"GMT","start":1795593600,"end":1795624200,"gmtoffset":0},"post":{"timezone":"GMT","start":1795624200,"end":1795626900,"gmtoffset":0}},"dataGranularity":"1d","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795161600,1795420800,1795507200,1795593600],"indicators":{"quote":[{"low":[59894.0,58200.0,58175.84765625,58767.0,57669.0],"open":[60795.0,58936.0,58278.0,60073.0,58941.0],"close":[60201.0,58202.0,60143.0,59022.0,57817.0],"high":[60949.0,59412.0,60511.0,60142.0,59133.0],"volume":[8965,14111,19505,10893,12261]}],"adjclose":[{"adjclose":[60201.0,58202.0,60143.0,59022.0,57817.0]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1510'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '4'
+      y-rid:
+      - 0jv9o3hlgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSP1.L?includePrePost=True&interval=1h&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"GBp","symbol":"CSP1.L","exchangeName":"LSE","fullExchangeName":"LSE","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624522,"hasPrePostMarketData":false,"gmtoffset":0,"timezone":"GMT","exchangeTimezoneName":"Europe/London","regularMarketPrice":57817.0,"regularMarketChangePercent":-2.042,"fulldayPrice":57817.0,"fulldayChange":-1205.0,"fulldayChangePercent":-2.042,"fiftyTwoWeekHigh":63836.0,"fiftyTwoWeekLow":51671.0,"regularMarketDayHigh":59133.0,"regularMarketDayLow":57669.0,"regularMarketVolume":12261,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"ISHARES VII PLC ISHRS CORE
+        S&P ","chartPreviousClose":60070.0,"previousClose":59022.0,"scale":3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"GMT","start":1795590900,"end":1795593600,"gmtoffset":0},"regular":{"timezone":"GMT","start":1795593600,"end":1795624200,"gmtoffset":0},"post":{"timezone":"GMT","start":1795624200,"end":1795626900,"gmtoffset":0}},"tradingPeriods":[[{"timezone":"GMT","start":1795075200,"end":1795105800,"gmtoffset":0}],[{"timezone":"GMT","start":1795161600,"end":1795192200,"gmtoffset":0}],[{"timezone":"GMT","start":1795420800,"end":1795451400,"gmtoffset":0}],[{"timezone":"GMT","start":1795507200,"end":1795537800,"gmtoffset":0}],[{"timezone":"GMT","start":1795593600,"end":1795624200,"gmtoffset":0}]],"dataGranularity":"1h","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795078800,1795082400,1795086000,1795089600,1795093200,1795096800,1795100400,1795104000,1795161600,1795165200,1795168800,1795172400,1795176000,1795179600,1795183200,1795186800,1795190400,1795420800,1795424400,1795428000,1795431600,1795435200,1795438800,1795442400,1795446000,1795449600,1795507200,1795510800,1795514400,1795518000,1795521600,1795525200,1795528800,1795532400,1795536000,1795593600,1795597200,1795600800,1795604400,1795608000,1795611600,1795615200,1795618800,1795622400,1795624200],"indicators":{"quote":[{"high":[60841.0,60837.015625,60852.0,60916.2421875,60892.0,60906.09375,60949.0,60762.0,60250.0,59055.0,58995.0,59060.0,58966.1015625,58859.0,58649.1015625,59223.0,59412.0,58613.0,58450.0,58654.0,58682.0,58751.0,58684.0,59645.0,60050.0,60511.0,60312.0,60142.0,60112.0,59647.55859375,59375.953125,59342.0,59149.0,59469.0,59500.0,59088.0,59133.0,59019.0,58841.0,58721.0,58473.0,58478.0,58386.0,58400.0,58120.0,57817.0],"low":[60723.0,60714.0,60752.0,60789.0,60784.0,60705.0,60644.0,59894.0,60084.69921875,58913.0,58679.0,58748.0,58742.0,58586.0,58379.0,58645.4296875,58293.0,58200.0,58175.84765625,58413.89453125,58475.0,58638.0,58393.67578125,58495.0,59219.0,59801.0,60095.0,59795.0,59587.0,59284.0,59188.0,59089.0,58767.0,58860.0,58929.0,58855.0,58878.0,58609.0,58572.20703125,58438.0,58286.0,58240.0,57669.0,57844.0,57800.0,57817.0],"close":[60794.0,60794.0,60818.0,60881.390625,60830.0,60757.0,60644.0,60133.0,60250.0,58964.0,58727.0,58978.0,58848.0,58607.7421875,58649.1015625,59223.0,58469.0,58327.0,58450.0,58451.640625,58656.0,58647.0,58506.0,59641.0,59972.0,60227.1875,60219.0,59795.0,59591.0,59368.0,59356.0,59173.0,58991.0,59469.0,59000.0,58976.0,58967.0,58779.0,58710.0,58491.0,58435.0,58330.0,58326.0,57950.0,57970.0,57817.0],"volume":[0,308,764,3544,214,541,453,1681,1066,0,1651,1644,1358,1359,1410,1674,2018,516,0,1320,1101,1096,923,769,3835,4154,135,0,677,513,447,845,1667,3128,1680,605,0,1102,904,674,1167,792,3463,3106,385,0],"open":[60795.0,60798.0,60771.8515625,60800.0,60892.0,60850.0,60734.72265625,60655.0,60195.0,58936.0,58978.0,58748.0,58966.1015625,58859.0,58597.0,58651.0,59412.0,58450.0,58278.0,58447.0,58491.0,58675.0,58655.0,58543.0,59445.0,59996.0,60222.0,60071.0,59776.0,59572.0,59367.8203125,59342.0,59126.0,58907.8046875,59478.0,58942.0,58941.0,58994.0,58822.0,58721.0,58473.0,58458.0,58337.3671875,58233.9453125,57969.0,57817.0]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-encoding:
+      - gzip
+      content-length:
+      - '1556'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
       server:
       - ATS
       vary:
@@ -358,7 +1082,168 @@ interactions:
       x-envoy-upstream-service-time:
       - '7'
       y-rid:
-      - 3u7vjdllgbibq
+      - 4l54t95lgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSSPX.SW?interval=1d&range=1d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"USD","symbol":"CSSPX.SW","exchangeName":"EBS","fullExchangeName":"Swiss","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624546,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Zurich","regularMarketPrice":756.3,"regularMarketChangePercent":-2.249,"fulldayPrice":756.3,"fulldayChange":-17.4,"fulldayChangePercent":-2.249,"fiftyTwoWeekHigh":845.9,"fiftyTwoWeekLow":684.8,"regularMarketDayHigh":772.9,"regularMarketDayLow":754.3,"regularMarketVolume":26755,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"iSh Cor S&P500 USD A","chartPreviousClose":773.7,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795593600,"start":1795593600,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600},"post":{"timezone":"CET","end":1795624200,"start":1795624200,"gmtoffset":3600}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795624546],"indicators":{"quote":[{"volume":[26755],"low":[754.2999877929688],"high":[772.9000244140625],"close":[756.2999877929688],"open":[770.7000122070312]}],"adjclose":[{"adjclose":[756.2999877929688]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1315'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-baseline-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '3'
+      y-rid:
+      - 3jiji9plgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSSPX.SW?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"USD","symbol":"CSSPX.SW","exchangeName":"EBS","fullExchangeName":"Swiss","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624546,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Zurich","regularMarketPrice":756.3,"regularMarketChangePercent":-2.249,"fulldayPrice":756.3,"fulldayChange":-17.4,"fulldayChangePercent":-2.249,"fiftyTwoWeekHigh":845.9,"fiftyTwoWeekLow":684.8,"regularMarketDayHigh":772.9,"regularMarketDayLow":754.3,"regularMarketVolume":26755,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"iSh Cor S&P500 USD A","chartPreviousClose":789.3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","start":1795593600,"end":1795593600,"gmtoffset":3600},"regular":{"timezone":"CET","start":1795593600,"end":1795624200,"gmtoffset":3600},"post":{"timezone":"CET","start":1795624200,"end":1795624200,"gmtoffset":3600}},"dataGranularity":"1d","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795161600,1795420800,1795507200,1795593600],"indicators":{"quote":[{"high":[801.5,777.0,788.2999877929688,784.0,772.9000244140625],"low":[787.0,762.9000244140625,763.5,771.0,754.2999877929688],"volume":[11735,27032,33878,18858,26755],"open":[799.7000122070312,772.5999755859375,765.0,783.2999877929688,770.7000122070312],"close":[789.2999877929688,762.9000244140625,783.9000244140625,773.7000122070312,756.2999877929688]}],"adjclose":[{"adjclose":[789.2999877929688,762.9000244140625,783.9000244140625,773.7000122070312,756.2999877929688]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1659'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '4'
+      y-rid:
+      - 6lk6n91lgecvh
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/CSSPX.SW?includePrePost=True&interval=1h&range=5d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"USD","symbol":"CSSPX.SW","exchangeName":"EBS","fullExchangeName":"Swiss","instrumentType":"ETF","firstTradeDate":1274252400,"regularMarketTime":1795624546,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Zurich","regularMarketPrice":756.3,"regularMarketChangePercent":-2.249,"fulldayPrice":756.3,"fulldayChange":-17.4,"fulldayChangePercent":-2.249,"fiftyTwoWeekHigh":845.9,"fiftyTwoWeekLow":684.8,"regularMarketDayHigh":772.9,"regularMarketDayLow":754.3,"regularMarketVolume":26755,"longName":"iShares
+        Core S&P 500 UCITS ETF USD (Acc)","shortName":"iSh Cor S&P500 USD A","chartPreviousClose":789.3,"previousClose":773.7,"scale":3,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795593600,"start":1795593600,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600},"post":{"timezone":"CET","end":1795624200,"start":1795624200,"gmtoffset":3600}},"tradingPeriods":[[{"timezone":"CET","end":1795105800,"start":1795075200,"gmtoffset":3600}],[{"timezone":"CET","end":1795192200,"start":1795161600,"gmtoffset":3600}],[{"timezone":"CET","end":1795451400,"start":1795420800,"gmtoffset":3600}],[{"timezone":"CET","end":1795537800,"start":1795507200,"gmtoffset":3600}],[{"timezone":"CET","end":1795624200,"start":1795593600,"gmtoffset":3600}]],"dataGranularity":"1h","range":"5d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795075200,1795078800,1795082400,1795086000,1795089600,1795093200,1795096800,1795100400,1795104000,1795161600,1795165200,1795168800,1795172400,1795176000,1795179600,1795183200,1795186800,1795190400,1795420800,1795424400,1795428000,1795431600,1795435200,1795438800,1795442400,1795446000,1795449600,1795507200,1795510800,1795514400,1795518000,1795521600,1795525200,1795528800,1795532400,1795536000,1795593600,1795597200,1795600800,1795604400,1795608000,1795611600,1795615200,1795618800,1795622400,1795624200],"indicators":{"quote":[{"close":[799.4000244140625,799.5,800.2000122070312,801.5,800.2999877929688,798.7999877929688,797.4000244140625,787.0,null,773.0,769.5999755859375,773.9000244140625,770.5999755859375,768.0999755859375,768.4000244140625,775.0,766.0,764.5,767.7000122070312,767.0,768.7999877929688,768.0999755859375,764.2999877929688,773.0999755859375,780.4000244140625,784.7999877929688,784.5999755859375,780.0,779.2999877929688,775.0,776.9000244140625,775.0999755859375,772.2999877929688,783.7000122070312,772.2999877929688,772.4000244140625,771.4000244140625,766.9000244140625,766.7999877929688,764.0999755859375,763.5,762.0999755859375,756.5,757.0,757.7000122070312,756.2999877929688],"open":[799.7000122070312,799.2999877929688,800.2000122070312,801.0999755859375,800.0999755859375,800.0,799.0,790.0,null,772.5999755859375,772.2000122070312,770.2999877929688,772.0999755859375,770.0,765.7000122070312,770.7999877929688,777.0,765.0,765.0,768.0,767.5,769.0,767.7000122070312,765.5,779.4000244140625,783.7000122070312,784.9000244140625,783.2999877929688,780.0,779.2999877929688,776.0,776.7999877929688,775.0999755859375,773.2999877929688,780.9000244140625,772.5999755859375,770.7000122070312,771.0999755859375,767.9000244140625,767.4000244140625,763.0,762.4000244140625,762.0,761.4000244140625,756.9000244140625,756.2999877929688],"low":[799.4000244140625,798.0,800.2000122070312,801.0999755859375,800.0999755859375,798.7999877929688,797.4000244140625,787.0,null,769.2999877929688,769.5999755859375,770.2999877929688,770.5999755859375,768.0999755859375,765.7000122070312,770.7999877929688,765.0,762.9000244140625,764.7000122070312,767.0,767.5,768.0999755859375,764.0,763.5,779.0,783.7000122070312,784.5999755859375,780.0,779.2999877929688,775.0,775.2000122070312,774.2000122070312,771.0,772.4000244140625,772.2999877929688,772.4000244140625,770.4000244140625,766.9000244140625,766.5,763.9000244140625,763.0,762.0999755859375,754.2999877929688,757.0,755.7000122070312,756.2999877929688],"high":[800.0999755859375,799.5999755859375,800.2000122070312,801.5,800.7999877929688,800.0,799.0,790.0,null,773.5,772.2000122070312,773.9000244140625,772.2999877929688,770.0,768.4000244140625,775.0,777.0,767.2000122070312,767.7000122070312,769.7999877929688,768.7999877929688,769.0,767.7000122070312,773.0999755859375,784.4000244140625,788.2999877929688,784.9000244140625,784.0,780.0,779.2999877929688,777.0,777.0999755859375,775.0999755859375,783.7000122070312,780.9000244140625,772.5999755859375,772.9000244140625,771.0999755859375,767.9000244140625,767.4000244140625,763.5,762.4000244140625,762.0,761.4000244140625,759.5,756.2999877929688],"volume":[0,1006,595,117,790,2103,235,2142,null,0,382,5651,203,3304,1628,3243,8000,654,0,1226,15560,554,632,5776,3556,3141,1285,0,2136,444,558,5454,790,2847,2136,2182,0,1594,1354,504,6233,1013,5684,5653,404,0]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-encoding:
+      - gzip
+      content-length:
+      - '1389'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Wed, 25 Nov 2026 19:16:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '9'
+      y-rid:
+      - 7528h8tlgecvh
     status:
       code: 200
       message: OK

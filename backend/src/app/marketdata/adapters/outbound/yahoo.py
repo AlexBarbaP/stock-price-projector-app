@@ -229,6 +229,7 @@ class YahooMarketDataProvider:
             known = None
         quotes = await self._call(lambda: _search_quotes(known.value if known else text))
         gate = asyncio.Semaphore(SEARCH_CONCURRENCY)
+        long_named: set[str] = set()  # tickers whose provider metadata carries a `longName`
 
         async def enrich(quote: dict[str, Any]) -> Listing | None:
             ticker = str(quote["symbol"])
@@ -237,7 +238,10 @@ class YahooMarketDataProvider:
                     isin = known or await self._call(lambda: _isin_for(ticker))
                     if isin is None:
                         return None
-                    return _listing(isin, ticker, await self._call(lambda: _metadata(ticker)))
+                    meta = await self._call(lambda: _metadata(ticker))
+                    if meta.get("longName"):
+                        long_named.add(ticker)
+                    return _listing(isin, ticker, meta)
                 except ProviderUnavailableError:
                     raise
                 except ProviderError:
@@ -253,7 +257,7 @@ class YahooMarketDataProvider:
         unexpected = [o for o in outcomes if isinstance(o, BaseException) and o not in failures]
         if unexpected:
             raise unexpected[0]
-        if known and listings:
+        if known and listings and listings[0].ticker in long_named:
             listings += await self._other_listings(known, listings)
         return listings[:MAX_SEARCH_RESULTS]
 
@@ -262,7 +266,8 @@ class YahooMarketDataProvider:
 
         Yahoo's ISIN search returns one listing per fund (often London, USD), not the EUR ones.
         One extra search by the fund's name; a failure leaves the ISIN hits as they are. A
-        different share class has a different name and is not kept.
+        different share class has a different name and is not kept. Only a `longName` counts: a
+        short name is often truncated and can drop the share class.
         """
         name = _normalised(found[0].name)
         have = {x.ticker for x in found}
@@ -275,13 +280,16 @@ class YahooMarketDataProvider:
         async def same_fund(ticker: str) -> Listing | None:
             async with gate:
                 try:
-                    listing = _listing(isin, ticker, await self._call(lambda: _metadata(ticker)))
+                    meta = await self._call(lambda: _metadata(ticker))
                 except ProviderError:
                     return None
-            return listing if _normalised(listing.name) == name else None
+            if _normalised(str(meta.get("longName") or "")) != name:
+                return None
+            return _listing(isin, ticker, meta)
 
         tickers = list(dict.fromkeys(str(q["symbol"]) for q in quotes))
-        candidates = [t for t in tickers if t not in have][:MAX_ENRICHED_RESULTS]
+        room = max(MAX_SEARCH_RESULTS - len(found), 0)  # the rest would be cut anyway
+        candidates = [t for t in tickers if t not in have][:room]
         extra = await asyncio.gather(*(same_fund(t) for t in candidates))
         return [x for x in extra if x is not None]
 

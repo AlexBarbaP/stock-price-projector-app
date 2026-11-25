@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI, Request
+from vcr import errors as vcr_errors  # pyright: ignore[reportMissingTypeStubs]
 
 from app.marketdata.adapters.inbound.http import get_market_data_provider
 from app.marketdata.adapters.outbound import yahoo as yahoo_module
@@ -120,6 +121,37 @@ def _yfinance_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator
     singletons.clear()
 
 
+@pytest.fixture(autouse=True)
+def _one_request_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Concurrent lookups interleave yfinance's shared state, so the requests made (and a
+    cassette's contents) would vary from run to run."""
+    monkeypatch.setattr(yahoo_module, "SEARCH_CONCURRENCY", 1)
+
+
+@pytest.fixture(autouse=True)
+def _no_unrecorded_request(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> Iterator[None]:
+    """Fail a test whose request is missing from its cassette.
+
+    The adapter maps VCR's miss to `ProviderError`, which the ISIN search swallows on purpose,
+    so without this a stale cassette would pass silently.
+    """
+    misses: list[str] = []
+    miss: Any = vcr_errors.CannotOverwriteExistingCassetteException
+    original: Any = miss.__init__
+
+    def record(self: Any, *args: Any, **kwargs: Any) -> None:
+        original(self, *args, **kwargs)
+        misses.append(str(kwargs.get("failed_request", "")))
+
+    monkeypatch.setattr(miss, "__init__", record)
+    yield
+    if request.node.name == "test_an_http_error_from_yahoo_is_a_provider_error":
+        return  # the hand-edited 500 cassette: yfinance's follow-up consent request is unrecorded
+    assert misses == [], "a request is missing from the cassette"
+
+
 class _Naps:
     """Records every backoff sleep: a recorded response must never need a retry."""
 
@@ -158,9 +190,17 @@ async def test_search_by_isin_maps_every_field_of_a_eur_listing(
     found = await yahoo.search(SP500_ISIN.value)
 
     assert [(x.isin, x.exchange, x.ticker, x.currency) for x in found] == [
-        (SP500_ISIN, "XMIL", "CSSPX.MI", EUR)
+        (SP500_ISIN, exchange, ticker, Currency(currency))
+        for exchange, ticker, currency in [
+            ("XMIL", "CSSPX.MI", "EUR"),
+            ("XETR", "SXR8.DE", "EUR"),
+            ("XLON", "CSPX.L", "USD"),
+            ("XAMS", "CSPX.AS", "EUR"),
+            ("XLON", "CSP1.L", "GBP"),
+            ("XSWX", "CSSPX.SW", "USD"),
+        ]
     ]
-    assert found[0].name == "iShares Core S&P 500 UCITS ETF USD (Acc)"
+    assert {x.name for x in found} == {"iShares Core S&P 500 UCITS ETF USD (Acc)"}
 
 
 @pytest.mark.vcr
@@ -169,8 +209,17 @@ async def test_search_by_isin_returns_the_non_eur_listing_with_its_currency(
 ) -> None:
     found = await yahoo.search(WORLD_ISIN.value)
 
+    # The London USD hit first, then the other listings of the same fund found by its name.
     assert [(x.isin, x.exchange, x.ticker, x.currency) for x in found] == [
-        (WORLD_ISIN, "XLON", "IWDA.L", Currency("USD"))
+        (WORLD_ISIN, exchange, ticker, Currency(currency))
+        for exchange, ticker, currency in [
+            ("XLON", "IWDA.L", "USD"),
+            ("XAMS", "IWDA.AS", "EUR"),
+            ("XETR", "EUNL.DE", "EUR"),
+            ("XMIL", "SWDA.MI", "EUR"),
+            ("XLON", "SWDA.L", "GBP"),
+            ("XSWX", "SWDA.SW", "USD"),
+        ]
     ]
 
 
@@ -705,3 +754,53 @@ async def test_an_isin_search_without_a_hit_does_not_search_by_name(
 
     assert await _provider().search("IE00BWTN6Y99") == []
     assert searches == ["IE00BWTN6Y99"]
+
+
+async def test_the_name_rule_needs_a_long_name_on_both_sides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A short name is often truncated and can drop the share class: never match on it."""
+    searches: list[str] = []
+    provider = _fund_provider(
+        monkeypatch,
+        by_name=["HDLV.DE"],
+        names={"HDLV.L": FUND_NAME, "HDLV.DE": FUND_NAME},
+        searches=searches,
+    )
+    original = yahoo_module._metadata  # pyright: ignore[reportPrivateUsage]
+
+    def short_only(ticker: str) -> dict[str, Any]:
+        meta = original(ticker)
+        if ticker == "HDLV.DE":
+            meta["shortName"] = meta.pop("longName")
+        return meta
+
+    monkeypatch.setattr(yahoo_module, "_metadata", short_only)
+
+    found = await provider.search("IE00BWTN6Y99")
+
+    assert [x.ticker for x in found] == ["HDLV.L"]
+
+
+async def test_name_search_metadata_lookups_stop_at_the_result_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tickers = [f"T{i}.DE" for i in range(30)]
+    names = {"HDLV.L": FUND_NAME, **{t: FUND_NAME for t in tickers}}
+    currencies = dict.fromkeys(tickers, "EUR")
+    provider = _fund_provider(monkeypatch, by_name=tickers, names=names, searches=[])
+    looked_up: list[str] = []
+    original = yahoo_module._metadata  # pyright: ignore[reportPrivateUsage]
+
+    def counting(ticker: str) -> dict[str, Any]:
+        looked_up.append(ticker)
+        if ticker in currencies:
+            return {"currency": "EUR", "exchangeName": "GER", "longName": FUND_NAME}
+        return original(ticker)
+
+    monkeypatch.setattr(yahoo_module, "_metadata", counting)
+
+    found = await provider.search("IE00BWTN6Y99")
+
+    assert len(found) == yahoo_module.MAX_SEARCH_RESULTS
+    assert len(looked_up) == yahoo_module.MAX_SEARCH_RESULTS  # the ISIN hit plus 19 candidates
