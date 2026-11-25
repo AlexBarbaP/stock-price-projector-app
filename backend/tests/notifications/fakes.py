@@ -3,10 +3,15 @@
 Like a database, it hands out copies: a change reaches the store only through `save`.
 """
 
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from uuid import UUID
 
+from app.marketdata.application.api import LatestPrice, MarketdataApi, PriceSeries, SymbolSummary
 from app.notifications.domain.notification import Notification
+from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.isin import ISIN
+from app.shared_kernel.symbol_id import SymbolId
 
 
 def _copy(n: Notification) -> Notification:
@@ -61,3 +66,31 @@ class InMemoryNotifications:
         for n in unread:
             n.mark_read(now)
         return len(unread)
+
+
+class NoSymbolsMarketdata(MarketdataApi):
+    """A `MarketdataApi` that knows no Symbols; the other calls are never made in these tests."""
+
+    async def symbol_summaries(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, SymbolSummary]:
+        return {}
+
+    async def find_symbols_by_isins(
+        self, isins: Sequence[ISIN]
+    ) -> Mapping[ISIN, Sequence[SymbolSummary]]:
+        raise NotImplementedError
+
+    async def added_symbol_ids(self) -> Sequence[SymbolId]:
+        raise NotImplementedError
+
+    async def adjusted_close_series(self, symbol_id: SymbolId, period: DateRange) -> PriceSeries:
+        raise NotImplementedError
+
+    async def adjusted_close_series_batch(
+        self, symbol_ids: Sequence[SymbolId], period: DateRange
+    ) -> Mapping[SymbolId, PriceSeries]:
+        raise NotImplementedError
+
+    async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:
+        raise NotImplementedError

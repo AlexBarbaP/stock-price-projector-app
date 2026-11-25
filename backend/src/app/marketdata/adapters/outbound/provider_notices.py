@@ -29,7 +29,7 @@ class OutboxProviderNotices:
         event = ProviderUnavailable(
             event_id=self._ids.new_id(),
             occurred_at=self._clock.now(),
-            reason=reason.value,
+            reason=reason,
             until=until,
         )
         async with self._session_factory() as session, session.begin():

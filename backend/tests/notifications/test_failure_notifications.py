@@ -18,8 +18,16 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.marketdata.adapters.inbound.api import SqlMarketdataApi
+from app.marketdata.adapters.outbound.provider_notices import OutboxProviderNotices
+from app.marketdata.adapters.outbound.resilience import Resilience
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
-from app.marketdata.application.api import PriceUpdateFailed, ProviderUnavailable
+from app.marketdata.application.api import (
+    FailureReason,
+    PriceUpdateFailed,
+    ProviderUnavailable,
+    UnavailableReason,
+)
+from app.marketdata.application.errors import ProviderUnavailableError
 from app.marketdata.domain.symbol import Symbol
 from app.notifications.adapters.inbound.events import subscriptions
 from app.platform.clock import FixedClock
@@ -31,6 +39,7 @@ from app.ports.events import DomainEvent, HandlerContext
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 from tests.marketdata.fakes import EUR, FAKE_ISIN, OTHER_FAKE_ISIN
+from tests.support.n_plus_one import query_budget
 
 AT = datetime(2026, 11, 24, 9, 30, tzinfo=UTC)
 SETTINGS = Settings(db_password="test", events_dispatcher_enabled=False)
@@ -77,6 +86,11 @@ def _dispatcher(engine: AsyncEngine) -> Dispatcher:
     )
 
 
+async def _deliver(dispatcher: Dispatcher) -> None:
+    with query_budget():
+        await dispatcher.run_once()
+
+
 async def _publish(engine: AsyncEngine, *events: DomainEvent) -> None:
     async with AsyncSession(engine) as session, session.begin():
         await OutboxEventPublisher(session, "marketdata").publish_all(events)
@@ -94,7 +108,7 @@ async def _notifications(engine: AsyncEngine) -> list[Row]:
 
 
 def _failed(
-    scope: str, ids: list[UUID], reason: str, data_as_of: date | None, n: int = 10
+    scope: str, ids: list[UUID], reason: FailureReason, data_as_of: date | None, n: int = 10
 ) -> PriceUpdateFailed:
     return PriceUpdateFailed(
         event_id=UUID(int=n),
@@ -111,11 +125,12 @@ async def test_a_failed_daily_run_creates_one_notification_naming_the_symbols(
 ):
     dispatcher = _dispatcher(engine)
     await _publish(
-        engine, _failed("job_run", [FIRST, SECOND], "provider_unavailable", date(2026, 11, 20))
+        engine,
+        _failed("job_run", [FIRST, SECOND], FailureReason.PROVIDER_UNAVAILABLE, date(2026, 11, 20)),
     )
 
-    await dispatcher.run_once()
-    await dispatcher.run_once()
+    await _deliver(dispatcher)
+    await _deliver(dispatcher)
 
     [(kind, severity, title, message, screen, link_id)] = await _notifications(engine)
     assert (kind, severity) == ("price_update_failed", "warning")
@@ -128,7 +143,7 @@ async def test_a_failed_daily_run_creates_one_notification_naming_the_symbols(
 
 async def test_redelivering_the_event_creates_no_duplicate(engine: AsyncEngine):
     clock = FixedClock(AT)
-    event = _failed("job_run", [FIRST], "provider_error", None)
+    event = _failed("job_run", [FIRST], FailureReason.PROVIDER_ERROR, None)
     factory = async_sessionmaker(engine, expire_on_commit=False)
     [subscription] = [
         s
@@ -147,9 +162,9 @@ async def test_redelivering_the_event_creates_no_duplicate(engine: AsyncEngine):
 
 
 async def test_a_failed_backfill_links_to_that_symbol(engine: AsyncEngine):
-    await _publish(engine, _failed("backfill", [SECOND], "provider_error", None))
+    await _publish(engine, _failed("backfill", [SECOND], FailureReason.PROVIDER_ERROR, None))
 
-    await _dispatcher(engine).run_once()
+    await _deliver(_dispatcher(engine))
 
     [(kind, _, _, message, screen, link_id)] = await _notifications(engine)
     assert kind == "price_update_failed"
@@ -159,10 +174,13 @@ async def test_a_failed_backfill_links_to_that_symbol(engine: AsyncEngine):
 
 @pytest.mark.parametrize(
     ("reason", "expected"),
-    [("circuit_open", "keeps failing"), ("budget_exhausted", "daily request budget")],
+    [
+        (UnavailableReason.CIRCUIT_OPEN, "keeps failing"),
+        (UnavailableReason.BUDGET_EXHAUSTED, "daily request budget"),
+    ],
 )
 async def test_provider_unavailable_creates_one_notification_with_the_reason(
-    engine: AsyncEngine, reason: str, expected: str
+    engine: AsyncEngine, reason: UnavailableReason, expected: str
 ):
     until = datetime(2026, 11, 24, 10, 15, tzinfo=UTC)
     await _publish(
@@ -171,13 +189,13 @@ async def test_provider_unavailable_creates_one_notification_with_the_reason(
     )
     dispatcher = _dispatcher(engine)
 
-    await dispatcher.run_once()
-    await dispatcher.run_once()
+    await _deliver(dispatcher)
+    await _deliver(dispatcher)
 
     [(kind, severity, title, message, screen, _)] = await _notifications(engine)
     assert (kind, severity, title) == ("provider_unavailable", "warning", "Market data unavailable")
     assert expected in message
-    assert "2026-11-24 10:15 UTC" in message
+    assert "2026-11-24 11:15 (Amsterdam time)" in message
     assert screen is None
 
 
@@ -185,11 +203,72 @@ async def test_provider_unavailable_without_a_retry_time_says_later(engine: Asyn
     await _publish(
         engine,
         ProviderUnavailable(
-            event_id=UUID(int=21), occurred_at=AT, reason="circuit_open", until=None
+            event_id=UUID(int=21), occurred_at=AT, reason=UnavailableReason.CIRCUIT_OPEN, until=None
         ),
     )
 
-    await _dispatcher(engine).run_once()
+    await _deliver(_dispatcher(engine))
 
     [(_, _, _, message, _, _)] = await _notifications(engine)
     assert "later" in message
+
+
+async def test_a_backfill_with_no_history_says_so_and_carries_the_failure_date(
+    engine: AsyncEngine,
+):
+    await _publish(engine, _failed("backfill", [FIRST], FailureReason.NO_HISTORY, None))
+
+    await _deliver(_dispatcher(engine))
+
+    [(_, _, _, message, _, _)] = await _notifications(engine)
+    assert "no price history" in message
+    assert "2026-11-24" in message
+
+
+async def test_a_removed_symbol_is_named_as_removed(engine: AsyncEngine):
+    gone = UUID(int=99)
+    await _publish(engine, _failed("job_run", [FIRST, gone], FailureReason.PROVIDER_ERROR, None))
+
+    await _deliver(_dispatcher(engine))
+
+    [(_, _, _, message, screen, _)] = await _notifications(engine)
+    assert "Alpha Fund" in message
+    assert "1 removed Symbol" in message
+    assert screen == "symbols"
+
+
+async def test_a_single_removed_symbol_links_to_the_list(engine: AsyncEngine):
+    await _publish(engine, _failed("backfill", [UUID(int=99)], FailureReason.PROVIDER_ERROR, None))
+
+    await _deliver(_dispatcher(engine))
+
+    [(_, _, _, message, screen, link_id)] = await _notifications(engine)
+    assert "1 removed Symbol" in message
+    assert (screen, link_id) == ("symbols", None)
+
+
+class _SpentBudget:
+    async def try_consume(self, day: date) -> bool:
+        return False
+
+
+async def test_a_spent_budget_in_resilience_reaches_a_notification(engine: AsyncEngine):
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    clock = FixedClock(AT)
+    resilience = Resilience(
+        clock,
+        budget=_SpentBudget(),
+        notices=OutboxProviderNotices(factory, clock, SequentialIdGenerator(), lambda: None),
+    )
+
+    async def call() -> None:
+        raise AssertionError("the budget refuses before the call")
+
+    with pytest.raises(ProviderUnavailableError):
+        await resilience.run(call)
+    await _deliver(_dispatcher(engine))
+
+    [(kind, _, _, message, _, _)] = await _notifications(engine)
+    assert kind == "provider_unavailable"
+    assert "daily request budget" in message
+    assert "2026-11-25 00:00 (Amsterdam time)" in message

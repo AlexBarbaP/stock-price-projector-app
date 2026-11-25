@@ -5,15 +5,18 @@ roll back the `HandlerContext` session. Titles and messages are never logged.
 """
 
 from collections.abc import Mapping
-from datetime import UTC
+from datetime import datetime
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from app.marketdata.application.api import (
+    FailureReason,
     MarketdataApi,
     PriceUpdateFailed,
     ProviderUnavailable,
     SymbolSummary,
+    UnavailableReason,
 )
 from app.notifications.adapters.outbound.notifications import SqlNotificationRepository
 from app.notifications.application.commands.raise_notification import RaiseNotification
@@ -34,13 +37,15 @@ MAX_NAMED_SYMBOLS = 5
 _ids = Uuid7Generator()
 
 _FAILURE_REASONS = {
-    "provider_unavailable": "The market data provider could not be reached.",
-    "provider_error": "The market data provider returned an error.",
+    FailureReason.PROVIDER_UNAVAILABLE: "The market data provider could not be reached.",
+    FailureReason.PROVIDER_ERROR: "The market data provider returned an error.",
+    FailureReason.NO_HISTORY: "The market data provider has no price history for it.",
 }
 _UNAVAILABLE_REASONS = {
-    "circuit_open": "The market data provider keeps failing, so calls are paused.",
-    "budget_exhausted": "The daily request budget for market data is used up.",
+    UnavailableReason.CIRCUIT_OPEN: "The market data provider keeps failing, so calls are paused.",
+    UnavailableReason.BUDGET_EXHAUSTED: "The daily request budget for market data is used up.",
 }
+DISPLAY_ZONE = ZoneInfo("Europe/Amsterdam")
 
 
 def short_reference(event_id: UUID) -> str:
@@ -68,17 +73,27 @@ async def _on_event_dead_lettered(event: EventDeadLettered, ctx: HandlerContext)
 
 def _named(symbol_ids: list[UUID], summaries: Mapping[SymbolId, SymbolSummary]) -> str:
     names = [s.name for i in symbol_ids if (s := summaries.get(SymbolId(i))) is not None]
-    if not names:
-        return f"{len(symbol_ids)} Symbol(s)"
+    removed = len(symbol_ids) - len(names)
     shown = ", ".join(names[:MAX_NAMED_SYMBOLS])
     extra = len(names) - MAX_NAMED_SYMBOLS
-    return shown if extra <= 0 else f"{shown} and {extra} more"
+    if extra > 0:
+        shown += f" and {extra} more"
+    if removed:
+        note = f"{removed} removed Symbol(s)"
+        shown = f"{shown} and {note}" if shown else note
+    return shown
 
 
-def _failure_link(symbol_ids: list[UUID]) -> NotificationLink:
-    if len(symbol_ids) == 1:
+def _failure_link(
+    symbol_ids: list[UUID], summaries: Mapping[SymbolId, SymbolSummary]
+) -> NotificationLink:
+    if len(symbol_ids) == 1 and SymbolId(symbol_ids[0]) in summaries:
         return NotificationLink(LinkScreen.SYMBOL, str(symbol_ids[0]))
     return NotificationLink(LinkScreen.SYMBOLS)
+
+
+def _local(moment: datetime) -> datetime:
+    return moment.astimezone(DISPLAY_ZONE)
 
 
 def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
@@ -88,12 +103,14 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
         message = f"{reason} Symbols: {_named(event.symbol_ids, summaries)}."
         if event.data_as_of is not None:
             message += f" The stored data is dated {event.data_as_of.isoformat()}."
+        else:
+            message += f" The update failed on {_local(event.occurred_at):%Y-%m-%d}."
         await _raise(ctx)(
             NotificationKind.PRICE_UPDATE_FAILED,
             Severity.WARNING,
             PRICE_UPDATE_FAILED_TITLE,
             message,
-            link=_failure_link(event.symbol_ids),
+            link=_failure_link(event.symbol_ids, summaries),
             source_event_id=event.event_id,
         )
 
@@ -102,7 +119,9 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
         if event.until is None:
             retry = "It will be retried later."
         else:
-            retry = f"It will be retried after {event.until.astimezone(UTC):%Y-%m-%d %H:%M} UTC."
+            retry = (
+                f"It will be retried after {_local(event.until):%Y-%m-%d %H:%M} (Amsterdam time)."
+            )
         await _raise(ctx)(
             NotificationKind.PROVIDER_UNAVAILABLE,
             Severity.WARNING,

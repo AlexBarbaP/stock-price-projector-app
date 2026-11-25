@@ -7,11 +7,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from enum import StrEnum
 from typing import ClassVar, Protocol
 from uuid import UUID
 
 from pydantic import AwareDatetime
 
+from app.marketdata.application.errors import UnavailableReason as UnavailableReason
 from app.marketdata.domain.latest_price import PriceSource
 from app.marketdata.domain.symbol import BackfillState
 from app.ports.events import DomainEvent
@@ -86,13 +88,21 @@ class PricesUpdated(DomainEvent):
     last_price_date: date
 
 
+class FailureReason(StrEnum):
+    """Why a price update failed; the code travels in `PriceUpdateFailed.reason`."""
+
+    PROVIDER_UNAVAILABLE = "provider_unavailable"
+    PROVIDER_ERROR = "provider_error"
+    NO_HISTORY = "no_history"
+
+
 class PriceUpdateFailed(DomainEvent):
     """Prices could not be updated. `scope` is `job_run` or `backfill`; `reason` is a code."""
 
     event_type: ClassVar[str] = "marketdata.PriceUpdateFailed"
     scope: str
     symbol_ids: list[UUID]
-    reason: str
+    reason: FailureReason
     data_as_of: date | None
 
 
@@ -104,7 +114,7 @@ class ProviderUnavailable(DomainEvent):
     """
 
     event_type: ClassVar[str] = "marketdata.ProviderUnavailable"
-    reason: str
+    reason: UnavailableReason
     until: AwareDatetime | None
 
 

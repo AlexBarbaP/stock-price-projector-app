@@ -14,7 +14,12 @@ from uuid import UUID
 
 import structlog
 
-from app.marketdata.application.api import DailyPricesUpdated, PricesUpdated, PriceUpdateFailed
+from app.marketdata.application.api import (
+    DailyPricesUpdated,
+    FailureReason,
+    PricesUpdated,
+    PriceUpdateFailed,
+)
 from app.marketdata.application.commands.backfill_price_history import (
     EARLIEST_HISTORY_DAY,
     REASON_PROVIDER_ERROR,
@@ -46,11 +51,11 @@ class _Fetched:
 
     def __init__(self) -> None:
         self.bars: dict[SymbolId, list[PriceBar]] = {}
-        self.failures: dict[SymbolId, str] = {}
+        self.failures: dict[SymbolId, FailureReason] = {}
         self.calls = 0
 
     @property
-    def reason(self) -> str:
+    def reason(self) -> FailureReason:
         if REASON_PROVIDER_UNAVAILABLE in self.failures.values():
             return REASON_PROVIDER_UNAVAILABLE
         return REASON_PROVIDER_ERROR

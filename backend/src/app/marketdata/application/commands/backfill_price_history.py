@@ -8,7 +8,7 @@ the transaction of the last write. Re-running it stores no duplicates.
 
 from datetime import date
 
-from app.marketdata.application.api import PricesUpdated, PriceUpdateFailed
+from app.marketdata.application.api import FailureReason, PricesUpdated, PriceUpdateFailed
 from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
 from app.marketdata.application.ports.outbound.backfill_units import BackfillUnits
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
@@ -21,9 +21,9 @@ from app.shared_kernel.symbol_id import SymbolId
 # Earlier than any listing: the provider returns history from the Symbol's first trading day.
 EARLIEST_HISTORY_DAY = date(1970, 1, 1)
 
-REASON_PROVIDER_ERROR = "provider_error"
-REASON_PROVIDER_UNAVAILABLE = "provider_unavailable"
-REASON_NO_HISTORY = "no_history"
+REASON_PROVIDER_ERROR = FailureReason.PROVIDER_ERROR
+REASON_PROVIDER_UNAVAILABLE = FailureReason.PROVIDER_UNAVAILABLE
+REASON_NO_HISTORY = FailureReason.NO_HISTORY
 
 
 class InFlightBackfills:
@@ -117,7 +117,7 @@ class BackfillPriceHistory:
                 )
             )
 
-    async def _fail(self, symbol_id: SymbolId, reason: str) -> None:
+    async def _fail(self, symbol_id: SymbolId, reason: FailureReason) -> None:
         async with self._units.begin() as scope:
             symbol = await scope.symbols.get(symbol_id, for_update=True)
             if symbol is None:

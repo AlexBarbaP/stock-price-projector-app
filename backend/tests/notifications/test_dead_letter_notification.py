@@ -6,7 +6,7 @@ A throwaway publisher schema holds a test-only event whose handler always fails;
 
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
-from typing import ClassVar, cast
+from typing import ClassVar
 from uuid import UUID
 
 import pytest
@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.marketdata.application.api import MarketdataApi
 from app.notifications.adapters.inbound.events import subscriptions
 from app.platform.clock import FixedClock
 from app.platform.events.dispatcher import Dispatcher
@@ -27,9 +26,10 @@ from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.ids import SequentialIdGenerator
 from app.platform.settings import Settings
 from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, subscribe
+from tests.notifications.fakes import NoSymbolsMarketdata
 
 # The dead-letter handler reads no Symbols.
-NO_MARKETDATA = cast(MarketdataApi, None)
+NO_MARKETDATA = NoSymbolsMarketdata()
 PUBLISHER = "deadletter_pub"
 AT = datetime(2026, 11, 23, 9, 30, tzinfo=UTC)
 SETTINGS = Settings(db_password="test", events_dispatcher_enabled=False)

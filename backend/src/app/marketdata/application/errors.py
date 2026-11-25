@@ -41,7 +41,8 @@ class ProviderUnavailableError(ProviderError):
     `reason` is set when the adapter refused the call without making it (`until` says when it may
     be tried again). `announce` is true on exactly one such refusal per breaker opening (closed to
     open only: a failed half-open trial re-opens it silently) and per budget day; `Resilience`
-    then publishes `ProviderUnavailable` through the `ProviderNotices` port.
+    then publishes `ProviderUnavailable` through the `ProviderNotices` port (the use cases publish
+    only `PriceUpdateFailed`; the `notifications` module subscribes to both).
     """
 
     def __init__(
