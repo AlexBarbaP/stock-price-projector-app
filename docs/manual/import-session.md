@@ -1,6 +1,6 @@
 # Import session
 
-An **Import** is the first step of bringing a broker CSV export (DEGIRO or Interactive Brokers) into your [wallet](wallet.md). You upload the file, look at the preview, and either carry on or cancel. The Import screen arrives in ticket 05-05, so for now this is the API. Matching products to Symbols, skipping duplicates and confirming come in later tickets, and nothing is written to your wallet by this step. Every call needs a logged-in session (401 without one).
+An **Import** is the first step of bringing a broker CSV export (DEGIRO or Interactive Brokers) into your [wallet](wallet.md). You upload the file, look at the preview, and either carry on or cancel. The Import screen arrives in ticket 05-05, so for now this is the API. Skipping duplicates and confirming come in later tickets, and nothing is written to your wallet by this step. Every call needs a logged-in session (401 without one).
 
 ## Upload
 
@@ -19,7 +19,37 @@ An **Import** is the first step of bringing a broker CSV export (DEGIRO or Inter
 - `ignored`: lines that are not wallet transactions (deposits, interest, and so on), each with its reason; they do not block;
 - `errors`: lines that could not be read, each with line number and reason;
 - `counts` of rows, ignored and errors, `created_at` and `expires_at`;
-- `can_confirm` and `reasons`: false, with the reasons, while any row error exists.
+- `products`: the securities in the file, each with its match (see below);
+- `can_confirm` and `reasons`: false, with the reasons, while any row error exists, while a product is unmatched (`ambiguous` or `missing`) or while a product is non-EUR.
+
+## Products and matching
+
+The preview lists each security in the file once, as a **product**: name, ISIN, the broker's exchange code and trade currency. Each product has a `key` (`<isin>:<broker exchange code>`), a `state`, the chosen `symbol_id` (when matched), `candidates` (your tracked [Symbols](symbols.md) with that ISIN) and a `reason` when it blocks. Matches are worked out again on every read, so adding a Symbol and reloading the preview updates them.
+
+| State | Meaning |
+| --- | --- |
+| `matched` | A remembered choice applies, or exactly one tracked Symbol has the ISIN and sits on the exchange the broker code maps to. |
+| `ambiguous` | You must choose: several tracked Symbols have the ISIN, or there is one but on another exchange, or the broker's exchange code is not known to the app. |
+| `missing` | No tracked Symbol has the ISIN. Add one on the Symbols page, then read the preview again. |
+| `non-eur` | The product trades in another currency. It cannot be imported. |
+
+An unmatched (`ambiguous` or `missing`) or `non-eur` product keeps `can_confirm` false, with one reason per product.
+
+### Choosing a Symbol
+
+`PUT /api/v1/imports/{id}/products/{product_key}` with `{"symbol_id": "..."}` sets the product's Symbol and answers `200` with the updated preview. Unknown fields are refused. The choice is saved at once as a **remembered mapping** for this broker format, ISIN and exchange code, so later imports of the same product match without asking. Cancelling the import keeps it.
+
+A remembered mapping applies only while its Symbol is still tracked with that ISIN. If you remove the Symbol, the mapping stops applying and the automatic rule runs again; choose a Symbol again if needed.
+
+### Refusals
+
+| Status | Type | Meaning |
+| --- | --- | --- |
+| 404 | | No such product in this import. |
+| 422 | `symbol-not-tracked` | That Symbol is not tracked. |
+| 422 | `product-match-refused` | The product is non-EUR, the Symbol has a different ISIN, or the Symbol is not listed in EUR. The detail says which. |
+
+Expired and unknown imports answer `410` and `404` as before.
 
 ## Cancel
 
