@@ -6,7 +6,7 @@ After you log in you see the **app shell**: a menu on the left and the page on t
 
 The menu lists six items: **Dashboard**, **Wallet**, **Withdrawal plan**, **Import**, **Notifications** and **Settings**. The page you are on is highlighted. Settings stays highlighted while you move between its sections.
 
-- Withdrawal plan and Import are not built yet. They carry a **Coming soon** badge, and opening one shows a page that says "This screen is coming soon." Each item loses its badge when its screen arrives. [Wallet](wallet.md) is built and has no badge. [Notifications](notifications.md) is built and has no "Coming soon" badge. Instead it can show an **unread badge**: a small round number with the count of unread notifications. It is hidden at 0, reads "99+" above 99, refreshes when you return to the browser window and every 60 seconds, and updates at once after you mark notifications read.
+- Withdrawal plan is not built yet. It carries a **Coming soon** badge, and opening it shows a page that says "This screen is coming soon." The item loses its badge when its screen arrives. [Wallet](wallet.md) and [Import](import.md) are built and have no badge. [Notifications](notifications.md) is built and has no "Coming soon" badge. Instead it can show an **unread badge**: a small round number with the count of unread notifications. It is hidden at 0, reads "99+" above 99, refreshes when you return to the browser window and every 60 seconds, and updates at once after you mark notifications read.
 - Below the menu you see the e-mail or username you are logged in with, and the **Log out** button.
 
 ## Logging out
