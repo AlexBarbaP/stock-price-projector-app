@@ -1,9 +1,10 @@
 import { CanvasRenderer } from "echarts/renderers";
 import { LineChart } from "echarts/charts";
 import { DataZoomComponent, GridComponent, TooltipComponent } from "echarts/components";
-import { init, use as registerEcharts, type ECharts } from "echarts/core";
+import { use as registerEcharts } from "echarts/core";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useEchart } from "@/lib/useEchart";
 import { formatDate, formatPrice } from "@/lib/format";
 
 registerEcharts([LineChart, GridComponent, TooltipComponent, DataZoomComponent, CanvasRenderer]);
@@ -34,23 +35,10 @@ function windowStart(dates: string[], years: number | null): string | null {
 /** Wraps ECharts on a canvas: one canvas for any number of points, zoom slider plus presets. */
 export default function PriceChart({ dates, closes, name }: PriceChartProps) {
   const host = useRef<HTMLDivElement>(null);
-  const chart = useRef<ECharts | null>(null);
+  const chart = useEchart(host);
   const [table, setTable] = useState(false);
   const [preset, setPreset] = useState<string>("Max");
   const [rows, setRows] = useState(TABLE_PAGE);
-
-  useEffect(() => {
-    if (!host.current) return;
-    const instance = init(host.current, undefined, { renderer: "canvas" });
-    chart.current = instance;
-    const onResize = () => instance.resize();
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.removeEventListener("resize", onResize);
-      instance.dispose();
-      chart.current = null;
-    };
-  }, []);
 
   useEffect(() => {
     chart.current?.setOption({

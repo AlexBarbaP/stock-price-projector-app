@@ -18,11 +18,14 @@ export function useRefreshQuotesOnOpen(onRefreshed: () => void): QuoteRefreshVie
   return data;
 }
 
-/** True when the API flagged any held Symbol's price as stale; selects the API's flags only. */
+/**
+ * True when the API flagged a Symbol held today as stale. "Held" is the API's own holdings row
+ * with shares left; a Symbol already sold keeps its row but not its warning. Selects only.
+ */
 export function anyHeldStale(
   refreshed: QuoteRefreshView[] | undefined,
   holdings: HoldingsResponse,
 ): boolean {
-  const held = new Set(holdings.rows.map((r) => r.symbol_id));
+  const held = new Set(holdings.rows.filter((r) => /[1-9]/.test(r.shares)).map((r) => r.symbol_id));
   return refreshed?.some((q) => q.stale && held.has(q.symbol_id)) ?? false;
 }

@@ -125,7 +125,8 @@ export function PerformanceSection({
         <>
           {missing.length > 0 && (
             <p className="mb-2 text-sm text-amber-900">
-              No price for {missing.join(", ")} on some days, so it adds nothing to those days.
+              No price for {missing.join(", ")} on some days, so{" "}
+              {missing.length === 1 ? "it adds" : "they add"} nothing to those days.
             </p>
           )}
           {table ? (

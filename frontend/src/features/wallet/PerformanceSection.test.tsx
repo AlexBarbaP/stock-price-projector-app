@@ -66,7 +66,7 @@ const holdings = {
   incomplete: false,
 };
 
-function stubApi(perf: unknown | Response, refreshed: unknown[] = []) {
+function stubApi(perf: unknown | Response, refreshed: unknown[] = [], held: unknown = holdings) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -85,7 +85,7 @@ function stubApi(perf: unknown | Response, refreshed: unknown[] = []) {
           next_cursor: null,
         });
       if (key === "GET /api/v1/transactions") return json({ items: [], next_cursor: null });
-      if (key === "GET /api/v1/holdings") return json(holdings);
+      if (key === "GET /api/v1/holdings") return json(held);
       if (key === "GET /api/v1/performance") return perf instanceof Response ? perf : json(perf);
       throw new Error(`unexpected request ${key}`);
     }),
@@ -141,6 +141,30 @@ describe("Wallet performance section", () => {
     stubApi(performance(), [{ symbol_id: "sym-9", stale: true }]);
     renderWallet();
     expect(await screen.findByText("Stale")).toBeVisible();
+  });
+
+  it("does not flag Stale when the only failed refresh is for a Symbol already sold", async () => {
+    const soldRow = { ...heldRow, symbol_id: "sym-sold", shares: "0.000000" };
+    stubApi(performance(), [{ symbol_id: "sym-sold", stale: true }], {
+      ...holdings,
+      rows: [heldRow, soldRow],
+    });
+    renderWallet();
+    await screen.findByTestId("chart");
+    await waitFor(() => expect(screen.getByText(/Prices as of/)).toBeVisible());
+    expect(screen.queryByText("Stale")).toBeNull();
+  });
+
+  it("uses 'it' for one Symbol without a price and 'they' for several", async () => {
+    stubApi(performance({ missing_prices: ["sym-9"] }));
+    renderWallet();
+    expect(await screen.findByText(/so it adds nothing/)).toBeVisible();
+  });
+
+  it("says 'they' when several Symbols have no price", async () => {
+    stubApi(performance({ missing_prices: ["sym-9", "sym-x"] }));
+    renderWallet();
+    expect(await screen.findByText(/so they add nothing/)).toBeVisible();
   });
 
   it("refetches the performance after the quote refresh on open", async () => {

@@ -6,9 +6,10 @@ import {
   TooltipComponent,
   LegendComponent,
 } from "echarts/components";
-import { init, use as registerEcharts, type ECharts } from "echarts/core";
+import { use as registerEcharts } from "echarts/core";
 import { useEffect, useRef } from "react";
 import type { PerformancePointResponse } from "@/api/generated";
+import { useEchart } from "@/lib/useEchart";
 import { formatDate, formatMoney, formatSignedMoney, formatSignedPercent } from "@/lib/format";
 
 registerEcharts([
@@ -34,20 +35,7 @@ export function tooltipText(p: PerformancePointResponse): string {
 /** D07: Portfolio value and Net invested on one canvas, with a zoom slider. */
 export default function PerformanceChart({ points }: { points: PerformancePointResponse[] }) {
   const host = useRef<HTMLDivElement>(null);
-  const chart = useRef<ECharts | null>(null);
-
-  useEffect(() => {
-    if (!host.current) return;
-    const instance = init(host.current, undefined, { renderer: "canvas" });
-    chart.current = instance;
-    const onResize = () => instance.resize();
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.removeEventListener("resize", onResize);
-      instance.dispose();
-      chart.current = null;
-    };
-  }, []);
+  const chart = useEchart(host);
 
   useEffect(() => {
     chart.current?.setOption({
