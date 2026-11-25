@@ -78,6 +78,14 @@ function stubApi(holdings: Holdings | Response, refreshed: unknown[] | Response 
         return refreshed instanceof Response ? refreshed : json(refreshed);
       if (key === "GET /api/v1/symbols") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/transactions") return json({ items: [], next_cursor: null });
+      if (key === "GET /api/v1/performance")
+        return json({
+          points: [],
+          latest_price_date: null,
+          prices_as_of: null,
+          data_age_seconds: null,
+          missing_prices: [],
+        });
       if (key === "GET /api/v1/holdings") {
         return holdings instanceof Response ? holdings : json(holdings);
       }

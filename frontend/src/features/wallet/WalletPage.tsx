@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
 import { HoldingsTable } from "./HoldingsTable";
+import { PerformanceSection } from "./PerformanceSection";
 import { TransactionFormSheet, type TransactionFormValues } from "./TransactionFormSheet";
 import { TransactionsSection } from "./TransactionsSection";
 import type { SearchUpdater, TransactionSearch } from "./transactions";
@@ -98,7 +99,8 @@ export function WalletPage({
           </div>
         }
       />
-      {/* Empty slot for the performance chart (ticket 06) and the Box 3 link (ticket 07). */}
+      <PerformanceSection onAdd={() => setForm({ mode: "add" })} />
+      {/* Empty slot for the Box 3 link (ticket 07). */}
       <div data-slot="wallet-extras" />
       {holdings.isPending && <p className="text-sm text-muted-foreground">Loading holdings…</p>}
       {holdings.isError && (

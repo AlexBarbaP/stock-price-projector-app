@@ -1,8 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-const REFRESHED = ["listTransactions", "listHoldings", "getHolding"];
+const REFRESHED = ["listTransactions", "listHoldings", "getHolding", "getPerformance"];
 
-/** After the ledger changed: refetch the Transactions list, the holdings and one holding. */
+/** After the ledger changed: refetch the Transactions list, the holdings, one holding and the performance series. */
 export function refreshLedgerViews(queryClient: QueryClient) {
   return queryClient.invalidateQueries({
     predicate: ({ queryKey }) => {
