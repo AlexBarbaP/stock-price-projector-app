@@ -55,6 +55,18 @@ Expired and unknown imports answer `410` and `404` as before.
 
 Each row has a fingerprint. A row whose fingerprint is already stored on a transaction of the same broker format is a **duplicate**: it was imported before, so confirm skips it. The preview shows it as `duplicate`, all others as `new`. A row repeated inside one file counts as a duplicate of its first occurrence. Duplicates never block confirming. Statuses are worked out again on every read.
 
+## DEGIRO Transactions
+
+The DEGIRO Transactions export (one line per buy or sell) is read by its own parser. It was built on synthetic data written from DEGIRO's documented format, not on a real export. Ticket 05-09 checks it against real anonymised samples, and the columns below may need adjusting then.
+
+- **Format.** Comma-separated, dates as `dd-mm-yyyy`, numbers with a dot for thousands and a comma for decimals (`1.035,40`). A byte-order mark and CRLF line endings are fine.
+- **Headers.** English or Dutch, matched by name, in any order. English: Date, Time, Product, ISIN, Reference exchange, Venue, Quantity, Price, Local value, Value EUR, Exchange rate, Transaction and/or third party fees EUR, Total EUR, Order ID. Dutch: Datum, Tijd, Product, ISIN, Referentiebeurs (or Beurs), Uitvoeringsplaats, Aantal, Koers, Lokale waarde, Waarde EUR, Wisselkoers, Transactiekosten en/of kosten van derden EUR, Totaal EUR, Order-ID. DEGIRO leaves the header of each currency column empty; that column belongs to the named column before it. Required: date, product, ISIN, reference exchange, quantity, price, local value and fees. Any other column is an error ("Unknown column"), as is a missing required one.
+- **Buy or sell.** The sign of the quantity decides: negative is a sell, otherwise a buy. The quantity, price and amount are stored as positive numbers.
+- **Fees.** DEGIRO writes fees as negative numbers; the parser stores them as positive fees. An empty fee is zero.
+- **Exchange code to MIC.** The reference exchange code (for example `EAM`) is mapped to a market identifier (MIC, for example `XAMS`) so the product can be matched to a tracked Symbol. An empty or unknown code maps to nothing, so the preview asks you to choose the Symbol ([Products and matching](#products-and-matching)).
+- **Refunds are Row errors.** A positive fee is a refund. A Parsed row holds only fees of zero or more, and dropping the refund silently would misstate your cost. The row is a Row error, which blocks confirm until you look at the file.
+- **Duplicates.** Each row's fingerprint is `degiro_import|date|ISIN|kind|quantity|amount|n`. Identical rows on the same day get 1, 2, ... as `n`, so two real identical fills are kept and re-uploading the same file is skipped as duplicates. The order ID is not part of it.
+
 ## Confirm
 
 `POST /api/v1/imports/{id}/confirm` (no body) writes every `new` row as a transaction, with source `DEGIRO import` or `IBKR import` and its fingerprint, and then deletes the import. It is all or nothing: if any row is refused, nothing is written and the import stays. The same rules as adding a transaction by hand apply (for example a sale cannot take a holding below zero). Fees without a product are written with no Symbol. Answers `200` with `{"written": n, "skipped": m}` (`skipped` is the duplicates). If every row was a duplicate, `written` is 0 and the import is still deleted.
