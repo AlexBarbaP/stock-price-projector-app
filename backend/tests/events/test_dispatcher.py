@@ -843,3 +843,64 @@ async def test_a_batch_whose_payloads_all_fail_to_load_never_calls_the_handler(
 
     assert report == DispatchReport(retried=3)
     assert calls == []
+
+
+# -- catch-up of a new subscription (task 07-06) -----------------------------------------------
+
+
+async def test_a_new_subscription_catches_up_on_events_dispatched_before_it_existed(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1), _event(2))
+    await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+    await _publish(engine, _event(3))
+
+    report = await _dispatcher(engine, clock, _recording("sub.a"), _recording("sub.b")).run_once()
+
+    assert report.delivered == 4  # sub.a: event 3; sub.b: events 1, 2 and 3
+    assert await _effects(engine) == [
+        (UUID(int=1), "sub.a"),
+        (UUID(int=1), "sub.b"),
+        (UUID(int=2), "sub.a"),
+        (UUID(int=2), "sub.b"),
+        (UUID(int=3), "sub.a"),
+        (UUID(int=3), "sub.b"),
+    ]
+
+
+async def test_a_subscription_with_delivery_history_gets_no_redelivery_after_restart(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1), _event(2))
+    await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+
+    report = await _dispatcher(engine, clock, _recording("sub.a")).run_once()
+
+    assert report == DispatchReport()
+    assert await _effects(engine) == [(UUID(int=1), "sub.a"), (UUID(int=2), "sub.a")]
+
+
+async def test_catch_up_on_thousands_of_events_runs_in_outbox_order_within_the_query_budget(
+    engine: AsyncEngine, clock: FixedClock
+):
+    seen: list[UUID] = []
+
+    async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
+        seen.append(event.event_id)
+
+    old = [_event(n) for n in range(1, 3001)]
+    async with AsyncSession(engine) as session, session.begin():
+        await OutboxEventPublisher(session, PUBLISHER).publish_all(old)
+    while (await _dispatcher(engine, clock).run_once()).work_done:
+        pass
+    dispatcher = _dispatcher(
+        engine, clock, subscribe(ThingRecorded, "sub.late", SUBSCRIBER, handle)
+    )
+
+    while True:
+        with query_budget():
+            report = await dispatcher.run_once()
+        if not report.work_done:
+            break
+
+    assert seen == [e.event_id for e in old]

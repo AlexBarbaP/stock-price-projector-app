@@ -3,6 +3,12 @@ handler at least once, and in effect exactly once.
 
 One `run_once()`:
 
+0. **Catch up** (first pass of each dispatcher only). A subscription with no delivery history in
+   a publisher's schema gets a pending delivery for every outbox row of its event type already
+   there, in one `INSERT ... SELECT` per publisher, so a module subscribing late sees the events
+   dispatched before it existed. Existing subscriptions are untouched. This relies on outbox rows
+   never being purged (a test keeps every outbox `DELETE`/`TRUNCATE` out of the source): a purge
+   would have to record what it removed and make catch-up refuse or report the gap.
 1. **Expand.** New outbox rows of each publisher get one `outbox_delivery` row per current
    subscription and are marked dispatched.
 2. **Collect.** Due pending deliveries (`next_attempt_at <= now`) are read per publisher.
@@ -26,7 +32,7 @@ name and the exception, and `last_error_kind` stores the class name only.
 """
 
 import asyncio
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
@@ -43,6 +49,7 @@ from sqlalchemy import (
     column,
     delete,
     func,
+    literal,
     select,
     tuple_,
     update,
@@ -139,6 +146,7 @@ class Dispatcher:
             self._subscriptions[sub.handler_name] = sub
             self._by_event_type[sub.event_type.event_type].append(sub)
             self._registry.register(sub.event_type)
+        self._caught_up = False
         self._lock = asyncio.Lock()
         self._woken = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -179,6 +187,10 @@ class Dispatcher:
     async def run_once(self) -> DispatchReport:
         async with self._lock:
             now = self._clock.now()
+            if not self._caught_up:
+                for publisher in self._publishers:
+                    await self._catch_up(publisher, now)
+                self._caught_up = True
             expanded = 0
             for publisher in self._publishers:
                 expanded += await self._expand(publisher, now)
@@ -202,6 +214,56 @@ class Dispatcher:
 
     def _module_of(self, due: _Due) -> str:
         return self._subscriptions[due.handler_name].module
+
+    async def _catch_up(self, publisher: str, now: datetime) -> None:
+        """Give each subscription without delivery history in `publisher` a delivery for every
+        outbox row of its event type already there: two statements, whatever the backlog.
+
+        "No history" is the marker of a subscription that did not exist while this publisher's
+        events were expanded, because expansion gives every current subscription a delivery.
+        Once caught up it has history, so a later start does nothing. Rows not yet dispatched
+        get their deliveries here too; `_expand` then skips them (`ON CONFLICT DO NOTHING`).
+        """
+        if not self._subscriptions:
+            return
+        tables = tables_for(publisher)
+        outbox, delivery = tables.outbox, tables.outbox_delivery
+        async with self._session_factory() as session, session.begin():
+            known = set(
+                (
+                    await session.scalars(
+                        select(delivery.c.handler_name)
+                        .where(delivery.c.handler_name.in_(list(self._subscriptions)))
+                        .distinct()
+                    )
+                ).all()
+            )
+            new = [sub for name, sub in self._subscriptions.items() if name not in known]
+            if not new:
+                return
+            subs = values(
+                column("handler_name", Text()), column("event_type", Text()), name="new_sub"
+            ).data([(sub.handler_name, sub.event_type.event_type) for sub in new])
+            inserted = await session.execute(
+                pg_insert(delivery)
+                .from_select(
+                    ["event_id", "handler_name", "status", "attempts", "next_attempt_at"],
+                    select(
+                        outbox.c.event_id,
+                        subs.c.handler_name,
+                        literal("pending"),
+                        literal(0),
+                        literal(now, DateTime(timezone=True)),
+                    ).join(subs, subs.c.event_type == outbox.c.event_type),
+                )
+                .on_conflict_do_nothing()
+                .returning(delivery.c.handler_name)
+            )
+            caught_up = Counter(inserted.scalars())
+        for handler, events in sorted(caught_up.items()):
+            log.info(
+                "events.subscription_caught_up", publisher=publisher, handler=handler, events=events
+            )
 
     async def _expand(self, publisher: str, now: datetime) -> int:
         """Give new outbox rows their deliveries; returns how many rows it expanded."""
