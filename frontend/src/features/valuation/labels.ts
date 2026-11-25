@@ -1,4 +1,10 @@
-import type { ModelId, PeriodPreset, ValuationLabel, WindowUnitParam } from "@/api/generated";
+import type {
+  ModelId,
+  ProjectionResponse,
+  PeriodPreset,
+  ValuationLabel,
+  WindowUnitParam,
+} from "@/api/generated";
 
 /** D08: window presets the owner can pick; the API takes the amount and unit. */
 export const WINDOW_PRESETS: { label: string; amount: number; unit: WindowUnitParam }[] = [
@@ -43,5 +49,11 @@ export const MODEL_COLOURS: Record<ModelId, string> = {
 export const formatScore = (score: number) =>
   score > 0 ? `+${score}` : String(score).replace("-", "−");
 
-/** Show the Valuation data as stale after this many seconds (covers a long weekend). */
-export const STALE_AFTER_SECONDS = 4 * 86_400;
+/** Name of what the targets come from, as the API reports it. */
+export function sourceName(p: ProjectionResponse): string {
+  const fromConsensus = p.target_source.notices.some((n) => n.kind === "targets_from_consensus");
+  const model = p.models.find((m) => m.model === p.target_source.default_model);
+  if (model && !fromConsensus) return `Default model: ${model.model_name}`;
+  const consensus = `Consensus of ${p.consensus.models_used.length} models`;
+  return model ? `${consensus} (fallback from ${model.model_name})` : consensus;
+}

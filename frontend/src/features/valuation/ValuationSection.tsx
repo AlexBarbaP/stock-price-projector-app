@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { problemDetail } from "@/lib/problem";
 import { BandsTable } from "./BandsTable";
 import { ComparisonTable } from "./ComparisonTable";
-import { MODEL_COLOURS, STALE_AFTER_SECONDS } from "./labels";
+import { MODEL_COLOURS } from "./labels";
 import { ValuationControls, type PeriodChoice, type SellWindow } from "./ValuationControls";
 import { ValuationSummary } from "./ValuationSummary";
 import { DataAge } from "./DataAge";
@@ -30,7 +30,7 @@ function projectionQuery(window: SellWindow, choice: PeriodChoice | null) {
 }
 
 /** D08: valuation for one Symbol. Every figure comes from the API; nothing is computed here. */
-export function ValuationSection({ symbolId }: { symbolId: string }) {
+export function ValuationSection({ symbolId, stale }: { symbolId: string; stale: boolean }) {
   const [window, setWindow] = useState<SellWindow>({ amount: 1, unit: "months" });
   const [choice, setChoice] = useState<PeriodChoice | null>(null);
   const [hidden, setHidden] = useState<ModelId[]>([]);
@@ -79,7 +79,7 @@ export function ValuationSection({ symbolId }: { symbolId: string }) {
 
       {p && (
         <>
-          <DataAge seconds={p.data_age_seconds} staleAfter={STALE_AFTER_SECONDS} />
+          <DataAge seconds={p.data_age_seconds} stale={stale} />
           {warnings.length > 0 && (
             <ul className="flex flex-col gap-1 text-sm text-amber-900">
               {warnings.map((text) => (

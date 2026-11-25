@@ -1,5 +1,5 @@
 import { LineChart } from "echarts/charts";
-import { GridComponent, TooltipComponent } from "echarts/components";
+import { GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
 import { use as registerEcharts } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
@@ -8,7 +8,7 @@ import { formatPrice } from "@/lib/format";
 import { useEchart } from "@/lib/useEchart";
 import { MODEL_COLOURS } from "./labels";
 
-registerEcharts([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
+registerEcharts([LineChart, GridComponent, MarkLineComponent, TooltipComponent, CanvasRenderer]);
 
 export type ProjectionChartProps = {
   history: HistoryPointResponse[];
@@ -81,6 +81,14 @@ export default function ProjectionChart({
         sampling: "lttb",
         lineStyle: { width: 1.5, color: "#64748b" },
         itemStyle: { color: "#64748b" },
+        // D08 "today" marker: the last price date, where the history ends and the bands start.
+        markLine: {
+          silent: true,
+          symbol: "none",
+          lineStyle: { color: "#64748b", type: "dotted" },
+          label: { formatter: "Today" },
+          data: history.length > 0 ? [{ xAxis: history[history.length - 1].date }] : [],
+        },
       },
     ];
     for (const band of bands) {

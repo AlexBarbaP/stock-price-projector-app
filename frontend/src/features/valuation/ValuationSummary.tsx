@@ -1,14 +1,6 @@
 import type { ProjectionResponse } from "@/api/generated";
 import { formatDate, formatPrice } from "@/lib/format";
-import { formatScore, LABEL_TEXT } from "./labels";
-
-/** Name of what the targets come from, as the API reports it. */
-export function sourceName(p: ProjectionResponse): string {
-  const model = p.models.find((m) => m.model === p.target_source.default_model);
-  return model
-    ? `Default model: ${model.model_name}`
-    : `Consensus of ${p.consensus.models_used.length} models`;
-}
+import { formatScore, LABEL_TEXT, sourceName } from "./labels";
 
 /** Gauge from -100 to +100 with the Label thresholds at -33 and +33 (presentation only). */
 function Gauge({ score, label }: { score: number | null; label: string }) {

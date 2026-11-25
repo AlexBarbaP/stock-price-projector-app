@@ -101,12 +101,12 @@ function stub(over: (url: URL) => Record<string, unknown> = () => ({}), delayMs 
   return projections;
 }
 
-const open = () =>
+const open = (stale = false) =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <ValuationSection symbolId="a" />
+      <ValuationSection symbolId="a" stale={stale} />
     </QueryClientProvider>,
   );
 
@@ -260,22 +260,26 @@ describe("ValuationSection", () => {
         "Default model gives no value for this window; showing the consensus instead",
       ),
     ).toBeVisible();
+    expect(screen.queryByText(/Default model:/)).toBeNull();
+    expect(
+      screen.getAllByText("Consensus of 3 models (fallback from Log-linear trend channel)").length,
+    ).toBe(2);
     expect(
       screen.getByText("Only 180 daily closes in 6M — too few for the trend channel"),
     ).toBeVisible();
   });
 
-  it("shows a stale-data badge from the data age", async () => {
+  it("shows a stale-data badge when the API flags the data stale", async () => {
     stub(() => ({ data_age_seconds: 6 * 86_400 }));
-    open();
+    open(true);
     const badge = await screen.findByTestId("valuation-data-age");
     expect(badge).toHaveAttribute("data-stale", "true");
     expect(badge).toHaveTextContent("Stale");
     expect(badge).toHaveTextContent("6 d old");
   });
 
-  it("does not flag fresh data as stale", async () => {
-    stub();
+  it("does not flag an old close as stale unless the API says so", async () => {
+    stub(() => ({ data_age_seconds: 6 * 86_400 }));
     open();
     const badge = await screen.findByTestId("valuation-data-age");
     expect(badge).toHaveAttribute("data-stale", "false");

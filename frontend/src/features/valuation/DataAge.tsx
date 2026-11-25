@@ -1,9 +1,8 @@
 import { ageLabel } from "@/components/DataAgeBadge";
 import { cn } from "@/lib/utils";
 
-/** How old the last close is, from the API's data age; warning style past `staleAfter`. */
-export function DataAge({ seconds, staleAfter }: { seconds: number; staleAfter: number }) {
-  const stale = seconds > staleAfter;
+/** How old the last close is, from the API's data age; warning style when the API flags the data stale. */
+export function DataAge({ seconds, stale }: { seconds: number; stale: boolean }) {
   return (
     <span
       data-testid="valuation-data-age"

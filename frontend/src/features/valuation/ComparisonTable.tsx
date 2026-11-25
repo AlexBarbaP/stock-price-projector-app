@@ -1,7 +1,6 @@
 import type { ProjectionResponse } from "@/api/generated";
 import { formatFraction, formatPrice } from "@/lib/format";
-import { formatScore } from "./labels";
-import { sourceName } from "./ValuationSummary";
+import { formatScore, sourceName } from "./labels";
 
 const num = "py-2 text-right tabular-nums";
 

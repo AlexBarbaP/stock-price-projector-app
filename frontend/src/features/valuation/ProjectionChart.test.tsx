@@ -5,7 +5,11 @@ const setOption = vi.fn();
 const init = vi.fn(() => ({ setOption, resize: vi.fn(), dispose: vi.fn() }));
 vi.mock("echarts/core", () => ({ init, use: vi.fn() }));
 vi.mock("echarts/charts", () => ({ LineChart: {} }));
-vi.mock("echarts/components", () => ({ GridComponent: {}, TooltipComponent: {} }));
+vi.mock("echarts/components", () => ({
+  GridComponent: {},
+  MarkLineComponent: {},
+  TooltipComponent: {},
+}));
 vi.mock("echarts/renderers", () => ({ CanvasRenderer: {} }));
 
 const { default: ProjectionChart } = await import("./ProjectionChart");
@@ -41,5 +45,18 @@ describe("ProjectionChart", () => {
     expect(drawn).toContain("Target source fair");
     expect(drawn).toContain("Trend range");
     expect(drawn.some((n) => n.startsWith("Monte Carlo"))).toBe(false);
+  });
+
+  it("marks today, the last price date, on the price line", () => {
+    render(
+      <ProjectionChart history={history} bands={[band(null)]} hidden={[]} modelNames={names} />,
+    );
+    const price = (
+      setOption.mock.calls.at(-1)?.[0].series as {
+        name: string;
+        markLine?: { data: { xAxis: string }[] };
+      }[]
+    ).find((s) => s.name === "Price");
+    expect(price?.markLine?.data).toEqual([expect.objectContaining({ xAxis: "2026-11-20" })]);
   });
 });

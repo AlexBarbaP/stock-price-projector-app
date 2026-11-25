@@ -143,7 +143,7 @@ export function SymbolPage() {
         </Suspense>
       )}
 
-      {complete && <ValuationSection symbolId={symbolId} />}
+      {complete && <ValuationSection symbolId={symbolId} stale={stale} />}
     </div>
   );
 }
