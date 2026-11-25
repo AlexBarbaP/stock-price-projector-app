@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { vi } from "vitest";
 import type {
   ImportPreviewResponse,
+  ListingSuggestionResponse,
   ParsedRowResponse,
   ProductMatchResponse,
 } from "@/api/generated";
@@ -117,6 +118,19 @@ async function goTo(step: string) {
 
 const IMPORTS = "POST /api/v1/imports";
 const ONE = "/api/v1/imports/imp-1";
+const SUGGESTIONS = `GET ${ONE}/suggestions`;
+const SYMBOLS = "POST /api/v1/symbols";
+
+const noSuggestion = (p: ProductMatchResponse): ListingSuggestionResponse => ({
+  key: p.key,
+  suggestion: null,
+  reason: "No EUR listing found on XETR",
+});
+const suggested = (p: ProductMatchResponse, ticker: string): ListingSuggestionResponse => ({
+  key: p.key,
+  suggestion: { isin: p.isin, exchange: "XETR", ticker, name: p.name, currency: "EUR" },
+  reason: null,
+});
 
 describe("Upload", () => {
   it("sends the file as {filename, content} and shows the detected format", async () => {
@@ -243,6 +257,7 @@ describe("Match", () => {
           }),
           201,
         ),
+      [SUGGESTIONS]: () => json({ products: [noSuggestion(missing)] }),
     });
     renderImport();
     await goTo("Match");
@@ -254,6 +269,7 @@ describe("Match", () => {
       "href",
       "/symbols",
     );
+    expect(await screen.findByText("No EUR listing found on XETR")).toBeVisible();
     expect(screen.getByText(/trades in usd/i)).toBeVisible();
     expect(screen.getByText(/blocks the import/i)).toBeVisible();
     expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
@@ -282,6 +298,7 @@ describe("Match", () => {
     let reads = 0;
     stubApi({
       [IMPORTS]: () => json(preview({ products: [missing], can_confirm: false }), 201),
+      [SUGGESTIONS]: () => json({ products: [noSuggestion(missing)] }),
       [`GET ${ONE}`]: () => {
         reads += 1;
         return json(preview());
@@ -292,6 +309,117 @@ describe("Match", () => {
     fireEvent.click(screen.getByRole("button", { name: /check again/i }));
     await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled());
     expect(reads).toBeGreaterThan(0);
+  });
+});
+
+describe("Match suggestions", () => {
+  const missing = (n: number): ProductMatchResponse =>
+    product({
+      key: `IE00FAKE000${n}:XET`,
+      name: `Example Fund ${n}`,
+      isin: `IE00FAKE000${n}`,
+      state: "missing",
+      symbol_id: null,
+      candidates: [],
+      reason: "No tracked Symbol has this ISIN",
+    });
+  const matched = (p: ProductMatchResponse): ProductMatchResponse => ({
+    ...p,
+    state: "matched",
+    symbol_id: `sym-${p.isin}`,
+    candidates: [{ symbol_id: `sym-${p.isin}`, name: p.name, exchange: "XETR", ticker: "X" }],
+    reason: null,
+  });
+  const symbolView = (body: { isin: string; exchange: string; ticker: string }) =>
+    json({ id: `sym-${body.isin}`, name: "Example", currency: "EUR", ...body }, 201);
+
+  it("shows the found listing with Add and match, and no Add all for one", async () => {
+    stubApi({
+      [IMPORTS]: () => json(preview({ products: [missing(1)], can_confirm: false }), 201),
+      [SUGGESTIONS]: () => json({ products: [suggested(missing(1), "EXF1.DE")] }),
+    });
+    renderImport();
+    await goTo("Match");
+    expect(await screen.findByText("Found: Example Fund 1, XETR, EXF1.DE, EUR")).toBeVisible();
+    expect(screen.getByRole("button", { name: /add and match/i })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /add all/i })).toBeNull();
+  });
+
+  it("adds the listing with POST /symbols, reads the preview again and shows it matched", async () => {
+    const added: unknown[] = [];
+    stubApi({
+      [IMPORTS]: () => json(preview({ products: [missing(1)], can_confirm: false }), 201),
+      [SUGGESTIONS]: () => json({ products: [suggested(missing(1), "EXF1.DE")] }),
+      [SYMBOLS]: async (r) => {
+        const body = (await r.json()) as { isin: string; exchange: string; ticker: string };
+        added.push(body);
+        return symbolView(body);
+      },
+      [`GET ${ONE}`]: () => json(preview({ products: [matched(missing(1))] })),
+    });
+    renderImport();
+    await goTo("Match");
+    fireEvent.click(await screen.findByRole("button", { name: /add and match/i }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled());
+    expect(added).toEqual([{ isin: "IE00FAKE0001", exchange: "XETR", ticker: "EXF1.DE" }]);
+    expect(screen.getByText(/matched.*xetr/i)).toBeVisible();
+  });
+
+  it("adds every suggestion with Add all", async () => {
+    const added: string[] = [];
+    stubApi({
+      [IMPORTS]: () =>
+        json(preview({ products: [missing(1), missing(2)], can_confirm: false }), 201),
+      [SUGGESTIONS]: () =>
+        json({
+          products: [suggested(missing(1), "EXF1.DE"), suggested(missing(2), "EXF2.DE")],
+        }),
+      [SYMBOLS]: async (r) => {
+        const body = (await r.json()) as { isin: string; exchange: string; ticker: string };
+        added.push(body.ticker);
+        return symbolView(body);
+      },
+      [`GET ${ONE}`]: () => json(preview({ products: [matched(missing(1)), matched(missing(2))] })),
+    });
+    renderImport();
+    await goTo("Match");
+    fireEvent.click(await screen.findByRole("button", { name: /add all/i }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled());
+    expect(added.sort()).toEqual(["EXF1.DE", "EXF2.DE"]);
+  });
+
+  it("shows an add error on that product only and still matches the others", async () => {
+    stubApi({
+      [IMPORTS]: () =>
+        json(preview({ products: [missing(1), missing(2)], can_confirm: false }), 201),
+      [SUGGESTIONS]: () =>
+        json({
+          products: [suggested(missing(1), "EXF1.DE"), suggested(missing(2), "EXF2.DE")],
+        }),
+      [SYMBOLS]: async (r) => {
+        const body = (await r.json()) as { isin: string; exchange: string; ticker: string };
+        return body.ticker === "EXF1.DE"
+          ? problem(503, "The market data provider is unavailable.")
+          : symbolView(body);
+      },
+      [`GET ${ONE}`]: () =>
+        json(
+          preview({
+            products: [missing(1), matched(missing(2))],
+            can_confirm: false,
+          }),
+        ),
+    });
+    renderImport();
+    await goTo("Match");
+    fireEvent.click(await screen.findByRole("button", { name: /add all/i }));
+    const first = (await screen.findByText("Example Fund 1")).closest("li")!;
+    expect(
+      await within(first).findByText("The market data provider is unavailable."),
+    ).toBeVisible();
+    const second = screen.getByText("Example Fund 2").closest("li")!;
+    await waitFor(() => expect(within(second).getByText(/^matched/i)).toBeVisible());
+    expect(within(second).queryByRole("alert")).toBeNull();
   });
 });
 

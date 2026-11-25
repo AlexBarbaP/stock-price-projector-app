@@ -665,6 +665,16 @@ export type ImportPreviewResponse = {
 };
 
 /**
+ * ImportSuggestionsResponse
+ */
+export type ImportSuggestionsResponse = {
+    /**
+     * Products
+     */
+    products: Array<ListingSuggestionResponse>;
+};
+
+/**
  * LatestPriceView
  *
  * The newer of the stored quote and the last adjusted close, with its age.
@@ -694,6 +704,47 @@ export type LatestPriceView = {
  * Screens a notification can point to; the frontend maps each to a route.
  */
 export type LinkScreen = 'symbol' | 'symbols' | 'withdrawal_plan' | 'wallet' | 'import' | 'settings';
+
+/**
+ * ListingResponse
+ */
+export type ListingResponse = {
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Exchange
+     */
+    exchange: string;
+    /**
+     * Isin
+     */
+    isin: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Ticker
+     */
+    ticker: string;
+};
+
+/**
+ * ListingSuggestionResponse
+ */
+export type ListingSuggestionResponse = {
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    suggestion: ListingResponse | null;
+};
 
 /**
  * ListingView
@@ -1965,6 +2016,48 @@ export type SetProductMatchResponses = {
 };
 
 export type SetProductMatchResponse = SetProductMatchResponses[keyof SetProductMatchResponses];
+
+export type SuggestListingsData = {
+    body?: never;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: never;
+    url: '/api/v1/imports/{import_id}/suggestions';
+};
+
+export type SuggestListingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such import
+     */
+    404: ProblemDetails;
+    /**
+     * The import has expired
+     */
+    410: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SuggestListingsError = SuggestListingsErrors[keyof SuggestListingsErrors];
+
+export type SuggestListingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportSuggestionsResponse;
+};
+
+export type SuggestListingsResponse = SuggestListingsResponses[keyof SuggestListingsResponses];
 
 export type ListNotificationsData = {
     body?: never;

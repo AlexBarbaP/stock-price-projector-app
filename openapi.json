@@ -1179,6 +1179,22 @@
         "title": "ImportPreviewResponse",
         "type": "object"
       },
+      "ImportSuggestionsResponse": {
+        "properties": {
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ListingSuggestionResponse"
+            },
+            "title": "Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "products"
+        ],
+        "title": "ImportSuggestionsResponse",
+        "type": "object"
+      },
       "LatestPriceView": {
         "description": "The newer of the stored quote and the last adjusted close, with its age.",
         "properties": {
@@ -1225,6 +1241,75 @@
         ],
         "title": "LinkScreen",
         "type": "string"
+      },
+      "ListingResponse": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "exchange": {
+            "title": "Exchange",
+            "type": "string"
+          },
+          "isin": {
+            "title": "Isin",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "isin",
+          "exchange",
+          "ticker",
+          "name",
+          "currency"
+        ],
+        "title": "ListingResponse",
+        "type": "object"
+      },
+      "ListingSuggestionResponse": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "suggestion",
+          "reason"
+        ],
+        "title": "ListingSuggestionResponse",
+        "type": "object"
       },
       "ListingView": {
         "description": "A provider search result with whether it can be added; `symbol_id` when already tracked.",
@@ -3352,6 +3437,80 @@
           }
         },
         "summary": "Set Product Match",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{import_id}/suggestions": {
+      "get": {
+        "description": "The listing each missing product most likely is: the single EUR listing of its ISIN on\nits exchange, found at the market data provider. Asks the provider; call on demand.",
+        "operationId": "suggestListings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSuggestionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such import"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The import has expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggest Listings",
         "tags": [
           "imports"
         ]

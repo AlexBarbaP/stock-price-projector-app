@@ -4,11 +4,11 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from uuid import UUID
 
-from app.portfolio.application.errors import ConcurrentChangeError
+from app.portfolio.application.errors import ConcurrentChangeError, MarketDataUnavailableError
 from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol
 from app.portfolio.domain.imports import Import, ImportFormat, ImportProduct, ParseResult
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
-from app.portfolio.domain.product_matching import Candidate, ProductMapping
+from app.portfolio.domain.product_matching import Candidate, Listing, ProductMapping
 from app.portfolio.domain.transaction import Transaction, TransactionSource
 from app.ports.events import DomainEvent
 from app.shared_kernel import Currency, SymbolId
@@ -220,3 +220,18 @@ def tracked(isin: str, exchange: str, n: int = 1, currency: str = "EUR") -> Cand
     return Candidate(
         SymbolId(UUID(int=n)), isin, exchange, f"FAKE{n}.X", "Fake World Fund", Currency(currency)
     )
+
+
+class FakeListingFinder:
+    """Fake `ListingFinder` over fixed provider listings; records each ISIN asked for."""
+
+    def __init__(self, *listings: Listing) -> None:
+        self._listings = list(listings)
+        self.calls: list[str] = []
+        self.unavailable = False
+
+    async def listings_of_isin(self, isin: str) -> Sequence[Listing]:
+        self.calls.append(isin)
+        if self.unavailable:
+            raise MarketDataUnavailableError
+        return [item for item in self._listings if item.isin == isin]

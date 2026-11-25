@@ -36,6 +36,21 @@ class SymbolSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class ListingSummary:
+    """A Listing as the provider reports it; not necessarily added as a Symbol."""
+
+    isin: ISIN
+    exchange: str
+    ticker: str
+    name: str
+    currency: Currency
+
+
+class ListingsUnavailableError(Exception):
+    """The market data provider could not answer right now (unavailable or a bad response)."""
+
+
+@dataclass(frozen=True, slots=True)
 class LatestPrice:
     symbol_id: SymbolId
     price: Money
@@ -163,4 +178,10 @@ class MarketdataApi(Protocol):
 
     async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:
         """One query for the batch; a Symbol with no price is absent."""
+        ...
+
+    async def listings_of_isin(self, isin: ISIN) -> Sequence[ListingSummary]:
+        """The provider's listings of the ISIN, in any currency (one provider search by ISIN,
+        which also finds the fund's other listings, ADR 0042). Calls the provider: use on demand
+        only. Raises `ListingsUnavailableError` when the provider cannot answer."""
         ...

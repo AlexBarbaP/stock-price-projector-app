@@ -7,7 +7,13 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from uuid import UUID
 
-from app.marketdata.application.api import LatestPrice, MarketdataApi, PriceSeries, SymbolSummary
+from app.marketdata.application.api import (
+    LatestPrice,
+    ListingSummary,
+    MarketdataApi,
+    PriceSeries,
+    SymbolSummary,
+)
 from app.notifications.domain.notification import Notification
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.isin import ISIN
@@ -93,4 +99,7 @@ class NoSymbolsMarketdata(MarketdataApi):
         raise NotImplementedError
 
     async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:
+        raise NotImplementedError
+
+    async def listings_of_isin(self, isin: ISIN) -> Sequence[ListingSummary]:
         raise NotImplementedError

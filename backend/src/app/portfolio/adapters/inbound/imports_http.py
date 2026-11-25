@@ -18,6 +18,7 @@ from app.platform.symbol_lock import SqlSymbolLock
 from app.portfolio.adapters.outbound.imported_references import SqlImportedReferences
 from app.portfolio.adapters.outbound.imports import SqlImportRepository
 from app.portfolio.adapters.outbound.ledgers import SqlLedgerRepository
+from app.portfolio.adapters.outbound.listing_finder import MarketdataListingFinder
 from app.portfolio.adapters.outbound.product_mappings import SqlProductMappingRepository
 from app.portfolio.adapters.outbound.symbol_catalog import MarketdataSymbolCatalog
 from app.portfolio.adapters.outbound.symbol_lookup import MarketdataSymbolLookup
@@ -41,9 +42,15 @@ from app.portfolio.application.errors import (
 )
 from app.portfolio.application.import_review import ImportReviewer
 from app.portfolio.application.product_matcher import ProductMatcher
+from app.portfolio.application.suggest_listings import SuggestListings
 from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.imports import ImportFormat, ParsedRow, RowKind, RowStatus
-from app.portfolio.domain.product_matching import MatchState, ProductMatch
+from app.portfolio.domain.product_matching import (
+    Listing,
+    ListingSuggestion,
+    MatchState,
+    ProductMatch,
+)
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.symbol_id import SymbolId
 
@@ -160,6 +167,46 @@ class ProductMatchResponse(BaseModel):
         )
 
 
+class ListingResponse(BaseModel):
+    isin: str
+    exchange: str
+    ticker: str
+    name: str
+    currency: str
+
+    @classmethod
+    def of(cls, item: Listing) -> ListingResponse:
+        return cls(
+            isin=item.isin,
+            exchange=item.exchange,
+            ticker=item.ticker,
+            name=item.name,
+            currency=item.currency.code,
+        )
+
+
+class ListingSuggestionResponse(BaseModel):
+    key: str
+    """The product's `key` in the preview."""
+    suggestion: ListingResponse | None
+    """The listing to add (with `POST /symbols`); None when there is no single EUR listing."""
+    reason: str | None
+    """Why there is no suggestion."""
+
+    @classmethod
+    def of(cls, s: ListingSuggestion) -> ListingSuggestionResponse:
+        return cls(
+            key=s.product_key,
+            suggestion=None if s.listing is None else ListingResponse.of(s.listing),
+            reason=s.reason,
+        )
+
+
+class ImportSuggestionsResponse(BaseModel):
+    products: list[ListingSuggestionResponse]
+    """One per `missing` product, in preview order."""
+
+
 class SetProductMatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -259,6 +306,21 @@ def _create(request: Request, session: DbSession) -> CreateImport:
 def _show(request: Request, session: DbSession) -> ShowImport:
     return ShowImport(
         SqlImportRepository(session), request.app.state.clock, _reviewer(request, session)
+    )
+
+
+def _suggest(request: Request, session: DbSession) -> SuggestListings:
+    parsers = request.app.state.statement_parsers
+    return SuggestListings(
+        SqlImportRepository(session),
+        request.app.state.clock,
+        ProductMatcher(
+            parsers,
+            MarketdataSymbolLookup(request.app.state.marketdata_api),
+            SqlProductMappingRepository(session),
+        ),
+        parsers,
+        MarketdataListingFinder(request.app.state.marketdata_api),
     )
 
 
@@ -367,6 +429,20 @@ async def get_import(
     """The preview of an import."""
     try:
         return ImportPreviewResponse.of(await command(import_id))
+    except _REFUSALS as e:
+        raise _refusal(e) from e
+
+
+@router.get("/{import_id}/suggestions", responses=_RESPONSES)
+async def suggest_listings(
+    import_id: UUID, query: Annotated[SuggestListings, Depends(_suggest)]
+) -> ImportSuggestionsResponse:
+    """The listing each missing product most likely is: the single EUR listing of its ISIN on
+    its exchange, found at the market data provider. Asks the provider; call on demand."""
+    try:
+        return ImportSuggestionsResponse(
+            products=[ListingSuggestionResponse.of(s) for s in await query(import_id)]
+        )
     except _REFUSALS as e:
         raise _refusal(e) from e
 

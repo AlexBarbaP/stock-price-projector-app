@@ -1,20 +1,57 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { ImportPreviewResponse, ProductMatchResponse } from "@/api/generated";
-import { setProductMatchMutation } from "@/api/generated/@tanstack/react-query.gen";
+import { useState } from "react";
+import type {
+  ImportPreviewResponse,
+  ListingResponse,
+  ListingSuggestionResponse,
+  ProductMatchResponse,
+} from "@/api/generated";
+import {
+  addSymbolMutation,
+  setProductMatchMutation,
+  suggestListingsOptions,
+} from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
+import { invalidateSymbols } from "@/features/marketdata/invalidate";
 import { problemDetail } from "@/lib/problem";
 import { isGone } from "./labels";
 
+function Suggestion({
+  listing,
+  disabled,
+  onAdd,
+}: {
+  listing: ListingResponse;
+  disabled: boolean;
+  onAdd: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p>{`Found: ${listing.name}, ${listing.exchange}, ${listing.ticker}, ${listing.currency}`}</p>
+      <Button variant="outline" onClick={onAdd} disabled={disabled}>
+        Add and match
+      </Button>
+    </div>
+  );
+}
+
 function Product({
   product,
+  suggestion,
+  addError,
   disabled,
   onChoose,
+  onAdd,
 }: {
   product: ProductMatchResponse;
+  suggestion: ListingSuggestionResponse | undefined;
+  addError: string | undefined;
   disabled: boolean;
   onChoose: (symbolId: string) => void;
+  onAdd: (listing: ListingResponse) => void;
 }) {
+  const listing = product.state === "missing" ? suggestion?.suggestion : null;
   const chosen = product.candidates.find((c) => c.symbol_id === product.symbol_id);
   return (
     <li className="space-y-2 rounded-md border bg-card p-3 text-sm">
@@ -40,10 +77,19 @@ function Product({
           ))}
         </fieldset>
       )}
-      {product.state === "missing" && (
+      {listing && <Suggestion listing={listing} disabled={disabled} onAdd={() => onAdd(listing)} />}
+      {product.state === "missing" && !listing && (
         <Link to="/symbols" target="_blank" className="underline">
           Search and add symbol
         </Link>
+      )}
+      {product.state === "missing" && !listing && suggestion?.reason && (
+        <p className="text-muted-foreground">{suggestion.reason}</p>
+      )}
+      {product.state === "missing" && addError && (
+        <p role="alert" className="text-destructive">
+          {addError}
+        </p>
       )}
       {product.state === "non-eur" && (
         <p className="font-medium">This product blocks the import.</p>
@@ -55,7 +101,8 @@ function Product({
   );
 }
 
-/** Step 3: each product with its state; the owner picks a listing when it is ambiguous. */
+/** Step 3: each product with its state; the owner picks a listing when it is ambiguous, and adds
+ * the listing the API suggests for a missing one. */
 export function MatchStep({
   preview,
   onPreview,
@@ -76,6 +123,45 @@ export function MatchStep({
       if (isGone(error)) onGone();
     },
   });
+  const missing = preview.products.some((p) => p.state === "missing");
+  const suggestions = useQuery({
+    ...suggestListingsOptions({ path: { import_id: preview.id } }),
+    enabled: missing,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const byKey = new Map((suggestions.data?.products ?? []).map((s) => [s.key, s]));
+  const addable = preview.products.flatMap((p) => {
+    const listing = p.state === "missing" ? byKey.get(p.key)?.suggestion : null;
+    return listing ? [{ key: p.key, listing }] : [];
+  });
+  const queryClient = useQueryClient();
+  const add = useMutation(addSymbolMutation());
+  const [adding, setAdding] = useState(false);
+  const [addErrors, setAddErrors] = useState<Record<string, string>>({});
+  /** Adds each listing in turn; an error stays on its product and the others go on. */
+  const addListings = async (items: { key: string; listing: ListingResponse }[]) => {
+    setAdding(true);
+    const errors: Record<string, string> = {};
+    for (const { key, listing } of items) {
+      try {
+        await add.mutateAsync({
+          body: { isin: listing.isin, exchange: listing.exchange, ticker: listing.ticker },
+        });
+      } catch (error) {
+        errors[key] = problemDetail(error);
+      }
+    }
+    setAddErrors((previous) => {
+      const next = { ...previous };
+      for (const { key } of items) delete next[key];
+      return { ...next, ...errors };
+    });
+    setAdding(false);
+    void invalidateSymbols(queryClient);
+    onRefresh();
+  };
+  const busy = choose.isPending || adding;
   const blocked = preview.products.some((p) => p.state !== "matched");
   return (
     <section aria-labelledby="match-heading" className="space-y-4">
@@ -87,7 +173,10 @@ export function MatchStep({
           <Product
             key={p.key}
             product={p}
-            disabled={choose.isPending}
+            suggestion={byKey.get(p.key)}
+            addError={addErrors[p.key]}
+            disabled={busy}
+            onAdd={(listing) => void addListings([{ key: p.key, listing }])}
             onChoose={(symbolId) =>
               choose.mutate({
                 path: { import_id: preview.id, product_key: p.key },
@@ -97,6 +186,11 @@ export function MatchStep({
           />
         ))}
       </ul>
+      {addable.length >= 2 && (
+        <Button onClick={() => void addListings(addable)} disabled={busy}>
+          Add all
+        </Button>
+      )}
       {choose.isError && (
         <p role="alert" className="text-sm text-destructive">
           {problemDetail(choose.error)}

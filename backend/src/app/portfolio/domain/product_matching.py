@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.portfolio.domain.imports import ImportProduct
+from app.portfolio.domain.imports import EUR, ImportProduct
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.symbol_id import SymbolId
@@ -88,3 +88,50 @@ def match_product(
             f"No tracked Symbol for {name} ({item.product.isin}); add the listing.",
         )
     return ProductMatch(item, MatchState.AMBIGUOUS, None, found, f"Choose the Symbol for {name}.")
+
+
+@dataclass(frozen=True, slots=True)
+class Listing:
+    """One security on one exchange as the market-data provider reports it."""
+
+    isin: str
+    exchange: str
+    ticker: str
+    name: str
+    currency: Currency
+
+
+@dataclass(frozen=True, slots=True)
+class ListingSuggestion:
+    """The listing a missing Product most likely is, or why there is none."""
+
+    product_key: str
+    listing: Listing | None
+    reason: str | None
+    """Why there is no suggestion; None when there is one."""
+
+
+def suggest_listing(
+    item: ImportProduct, listings: Sequence[Listing], market_exchange: str | None
+) -> ListingSuggestion:
+    """The single EUR listing of the Product's ISIN on `market_exchange`, else no suggestion.
+
+    `listings` are the provider's listings of the Product's ISIN; `market_exchange` is the
+    Market Data exchange its broker code maps to (None when the code is unknown)."""
+    key = item.product_key
+    if market_exchange is None:
+        return ListingSuggestion(
+            key, None, f"The broker exchange {item.product.exchange_code} is not known"
+        )
+    found = [
+        candidate
+        for candidate in listings
+        if candidate.isin == item.product.isin
+        and candidate.exchange == market_exchange
+        and candidate.currency == EUR
+    ]
+    if len(found) == 1:
+        return ListingSuggestion(key, found[0], None)
+    if not found:
+        return ListingSuggestion(key, None, f"No EUR listing found on {market_exchange}")
+    return ListingSuggestion(key, None, f"Several EUR listings found on {market_exchange}")

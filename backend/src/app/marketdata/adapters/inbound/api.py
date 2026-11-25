@@ -1,14 +1,22 @@
 """The marketdata module's published interface, backed by its own database transactions."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.marketdata.adapters.outbound.prices import SqlPriceStore
 from app.marketdata.adapters.outbound.quotes import SqlPriceReader
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
-from app.marketdata.application.api import LatestPrice, PricePoint, PriceSeries, SymbolSummary
+from app.marketdata.application.api import (
+    LatestPrice,
+    ListingSummary,
+    PricePoint,
+    PriceSeries,
+    SymbolSummary,
+)
+from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.marketdata.application.queries.latest_prices import GetLatestPrices
+from app.marketdata.application.queries.listings_of_isin import ListingsOfIsin
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.symbol import EUR
 from app.shared_kernel.clock import Clock
@@ -33,9 +41,16 @@ def _summary_of(view: SymbolView) -> SymbolSummary:
 class SqlMarketdataApi:
     """`MarketdataApi`: each call runs in a fresh transaction of its own."""
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession], clock: Clock) -> None:
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        clock: Clock,
+        provider: Callable[[], MarketDataProvider | None] = lambda: None,
+    ) -> None:
+        """`provider` answers the provider of the moment (the one on `app.state`), or None."""
         self._session_factory = session_factory
         self._clock = clock
+        self._provider = provider
 
     async def symbol_summaries(
         self, symbol_ids: Sequence[SymbolId]
@@ -76,3 +91,7 @@ class SqlMarketdataApi:
     async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:
         async with self._session_factory() as session, session.begin():
             return await GetLatestPrices(SqlPriceReader(session), self._clock)(symbol_ids)
+
+    async def listings_of_isin(self, isin: ISIN) -> Sequence[ListingSummary]:
+        # No transaction: the provider is never called inside one (ADR 0027).
+        return await ListingsOfIsin(self._provider())(isin)

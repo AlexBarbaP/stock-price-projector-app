@@ -49,3 +49,7 @@ class ImportNotConfirmableError(Exception):
         super().__init__(" ".join(reasons))
         self.reasons = reasons
         self.rows = rows
+
+
+class MarketDataUnavailableError(Exception):
+    """The market data provider could not answer right now."""

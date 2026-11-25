@@ -161,7 +161,9 @@ def create_app(
         else None
     )
     app.state.market_data_scheduler = MarketDataScheduler(app)
-    app.state.marketdata_api = SqlMarketdataApi(app.state.session_factory, app.state.clock)
+    app.state.marketdata_api = SqlMarketdataApi(
+        app.state.session_factory, app.state.clock, lambda: app.state.market_data_provider
+    )
     app.state.password_hasher = Argon2idPasswordHasher()
     app.state.session_idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
     # Modules build their `OutboxEventPublisher` with `on_commit=app.state.dispatcher.wake`.
