@@ -1,0 +1,27 @@
+# 0041. Opt-in catch-up for new subscriptions
+
+- **Status:** accepted
+- **Date:** 2026-11-25
+- **Amends:** [0022](0022-transactional-outbox-for-domain-events.md)
+
+## Context
+
+ADR 0022 expands an outbox event into deliveries only for the subscriptions that exist when the dispatcher expands it. A subscriber added later never sees older events. The Box 3 projection showed the cost: Taxation (spec 07) subscribed after Portfolio had recorded transactions, so its holding movements missed them and the estimate was wrong. 07-01 review N5 noted the missing "rebuild". Replaying is safe for Taxation because ADR 0039 applies an event only if its event ID is greater than the last one that touched a Transaction, and the inbox stops the same (event, handler) running twice.
+
+## Decision
+
+- **Opt-in flag.** `subscribe(...)` and `subscribe_many(...)` take `catch_up: bool = False` (`Subscription.catch_up`). Only Taxation's four handlers (recorded, edited, deleted, imported) set it. It is opt-in because Notifications handlers must not replay old alerts as new warnings or errors.
+- **Gap fill per event.** On each dispatcher's first pass, per publisher, one `INSERT ... SELECT` creates a delivery for every outbox event of a catch-up handler's type that has no `outbox_delivery` row for that handler (`NOT EXISTS`, `ON CONFLICT DO NOTHING`), in outbox order. It is two statements per publisher whatever the backlog, atomic, and runs in the background dispatcher task, so start-up is not blocked. Because it works per event and not per handler, a partly filled projection (a handler that got only some events) is repaired too.
+- **Safe to replay.** ADR 0039's last-event-ID rule and tombstones make the projection insensitive to order and repeats; the inbox and idempotent handlers guard duplicates. A catch-up handler must stay safe in any order.
+- **Dead stays dead.** A delivery that already exists, including a `dead` one, is not touched: only missing rows are filled.
+- **No purge.** Catch-up relies on `outbox` and `outbox_delivery` rows never being deleted. A test (`tests/events/test_outbox_retention.py`) fails on any delete or truncate of those tables, and the dispatcher docstring states the reliance. Whoever adds a purge must first make catch-up refuse or report the gap. The inbox is not covered: the dispatcher deletes the inbox rows of failed calls.
+- **Drain order.** Filled deliveries are due at once and drain through the normal 100-per-pass collect in outbox order, ahead of newer live events. Other handlers of the same publisher wait about N/100 passes for a backlog of N.
+
+## Consequences
+
+- Closes the "no rebuild" gap from 07-01 review N5. A new or repaired projection fills itself on the next start; no manual replay.
+- Cost: one outbox scan per publisher per start, when a catch-up handler exists.
+- Existing subscriptions without the flag, such as Notifications, are unaffected.
+- Withdrawal (spec 10) should opt in for its projections of Portfolio events.
+- A renamed catch-up handler counts as new for the gap fill; the inbox is keyed by handler name, so only handler idempotency protects it.
+- Two dispatchers starting together are safe (`ON CONFLICT DO NOTHING`); one may deadlock once and retry on the next pass.

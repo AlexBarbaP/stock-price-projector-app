@@ -57,3 +57,7 @@ The value and lines are still returned, but the total is partial: it adds only t
 The lines may differ from `value_on_1_january` by 0.01 because each is rounded on its own.
 
 A year before your first transaction gives a value of 0 and no lines. For distributing ETFs the adjusted close is adjusted for later distributions, so a past year's value can shift a little after the year ends.
+
+## Transactions recorded before Box 3 existed
+
+The estimate includes transactions recorded before Box 3 existed. The app replays them into the estimate when it starts, so a restart is enough; there is nothing to import again.

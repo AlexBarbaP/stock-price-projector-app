@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-23
+- **Amended by:** [0041](0041-opt-in-catch-up-for-new-subscriptions.md) (opt-in catch-up for new subscriptions)
 
 ## Context
 
