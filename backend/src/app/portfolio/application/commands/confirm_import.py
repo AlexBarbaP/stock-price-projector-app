@@ -55,9 +55,9 @@ class _Refusal:
     reason: str
 
 
-def _describe(position: int, row: ParsedRow) -> str:
+def _describe(row: ParsedRow) -> str:
     what = "account fee" if row.product is None else f"{row.kind} {row.product.name}"
-    return f"Row {position} ({what} on {row.trade_date.isoformat()})"
+    return f"Line {row.line} ({what} on {row.trade_date.isoformat()})"
 
 
 def _command(row: ParsedRow, symbol_id: SymbolId | None) -> RecordTransactionCommand:
@@ -146,7 +146,7 @@ class ConfirmImport:
                 tx = build_transaction(self._ids.new_id(), _command(row, symbol_id))
                 planned.append(_Planned(position, row, tx))
             except InvalidValueError as e:
-                refusals.append(_Refusal((position,), f"{_describe(position, row)}: {e}"))
+                refusals.append(_Refusal((position,), f"{_describe(row)}: {e}"))
         if refusals:
             raise _refuse(refusals)
         return planned
@@ -188,7 +188,7 @@ def _record_group(ledger: SymbolLedger | AccountLedger, group: list[_Planned]) -
             for p in group
             if p.tx.type is TransactionType.SELL and p.tx.trade_date <= e.trade_date
         )
-        named = ", ".join(_describe(p.position, p.row) for p in group if p.position in culprits)
+        named = ", ".join(_describe(p.row) for p in group if p.position in culprits)
         return _Refusal(culprits, f"{named}: {e}")
     except InvalidValueError as e:
         return _Refusal(tuple(p.position for p in group), str(e))

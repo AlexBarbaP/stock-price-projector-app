@@ -47,6 +47,7 @@ from tests.support.symbol_lock import NoSymbolLock
 
 START = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
 EUR = Currency("EUR")
+LINE = 2
 ISIN_A = "ZZTEST000004"
 ISIN_B = "ZZTEST000012"
 SYMBOL_A = tracked(ISIN_A, "XETR", 1)
@@ -79,6 +80,7 @@ def trade(
         fees=Money(Decimal(fees), money),
         fingerprint=fp,
         source=TransactionSource.DEGIRO_IMPORT,
+        line=LINE,
     )
 
 
@@ -103,6 +105,7 @@ def account_fee(fp: str, amount: str = "2.50") -> ParsedRow:
         fees=eur("0"),
         fingerprint=fp,
         source=TransactionSource.DEGIRO_IMPORT,
+        line=LINE,
     )
 
 
@@ -117,6 +120,7 @@ def dividend(fp: str, amount: str = "3.10") -> ParsedRow:
         fees=eur("0"),
         fingerprint=fp,
         source=TransactionSource.DEGIRO_IMPORT,
+        line=LINE,
     )
 
 
@@ -153,7 +157,8 @@ class Rig:
         )
 
     async def upload(self, *rows: ParsedRow, errors: Sequence[RowError] = ()) -> ImportPreview:
-        self.parser.result = ParseResult(tuple(rows), (), tuple(errors))
+        numbered = tuple(replace(row, line=n) for n, row in enumerate(rows, start=2))
+        self.parser.result = ParseResult(numbered, (), tuple(errors))
         return await self.create("a.csv", "FAKE rows")
 
     def holding_shares(self, symbol: SymbolId) -> Decimal:
@@ -339,7 +344,7 @@ async def test_a_sell_below_zero_refuses_the_whole_confirm_and_names_the_row():
         await r.confirm(preview.import_id)
 
     assert refused.value.rows == (3,)
-    assert "Row 3" in refused.value.reasons[0]
+    assert "Line 4" in refused.value.reasons[0]
     assert r.ledgers.all_transactions() == []
     assert r.publisher.events == []
     assert r.imports.count == 1
@@ -357,7 +362,7 @@ async def test_every_broken_ledger_is_named_not_only_the_first():
 
 async def test_a_row_breaking_a_transaction_rule_refuses_the_confirm_and_names_it():
     r = Rig()
-    broken = replace(dividend("fp-2"), fees=eur("1"))
+    broken = buy("  ")  # a blank fingerprint: only the Transaction refuses it
     preview = await r.upload(buy("fp-1"), broken)
 
     with pytest.raises(ImportNotConfirmableError) as refused:

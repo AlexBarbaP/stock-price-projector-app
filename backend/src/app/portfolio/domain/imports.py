@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from app.portfolio.domain.errors import ImportExpiredError
@@ -67,8 +67,24 @@ class ParsedProduct:
 
 @dataclass(frozen=True, slots=True)
 class ParsedRow:
-    """One row of the file read as a transaction to be. `product` is None for an account-level
-    fee. Money is parsed straight from text, never through a float."""
+    """One row of the file read as a transaction to be. Money is parsed straight from text, never
+    through a float.
+
+    Sign convention (spec 04's Transaction rules): every value is a positive magnitude and the
+    kind gives the direction. A parser converts the broker's signs (DEGIRO's "-2,00" fee, a
+    negative buy total) before building the row.
+
+    - buy and sell: a product, a quantity above zero, a price above zero, fees of zero or more.
+      The amount is informational.
+    - fee: no quantity and no price, an amount above zero, fees of exactly zero. The product is
+      None for an account-level fee.
+    - dividend: as a fee, and a product.
+
+    A row that breaks this raises `InvalidValueError` naming its `line`; a parser turns that into
+    a Row error, so the preview cannot confirm.
+
+    `line` is the file line, from 1, counted from the file's first line, header included.
+    """
 
     kind: RowKind
     trade_date: date
@@ -79,6 +95,38 @@ class ParsedRow:
     fees: Money
     fingerprint: str
     source: TransactionSource
+    line: int
+
+    def __post_init__(self) -> None:
+        if self.line < 1:
+            raise InvalidValueError("A line counts from 1.")
+        if self.kind in (RowKind.BUY, RowKind.SELL):
+            self._check_trade()
+        else:
+            self._check_cash()
+
+    def _refuse(self, message: str) -> InvalidValueError:
+        return InvalidValueError(f"Line {self.line}: {message}")
+
+    def _check_trade(self) -> None:
+        if self.product is None:
+            raise self._refuse(f"A {self.kind} needs a product.")
+        if self.quantity is None or self.quantity <= 0:
+            raise self._refuse(f"A {self.kind} needs a quantity above zero.")
+        if self.price is None or self.price.amount <= 0:
+            raise self._refuse(f"A {self.kind} needs a price above zero.")
+        if self.fees.amount < 0:
+            raise self._refuse("The fees cannot be negative.")
+
+    def _check_cash(self) -> None:
+        if self.kind is RowKind.DIVIDEND and self.product is None:
+            raise self._refuse("A dividend needs a product.")
+        if self.quantity is not None or self.price is not None:
+            raise self._refuse(f"A {self.kind} has no quantity or price.")
+        if self.amount.amount <= 0:
+            raise self._refuse(f"A {self.kind} needs an amount above zero.")
+        if self.fees.amount != 0:
+            raise self._refuse(f"A {self.kind} has no separate fees.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +160,15 @@ class RowError:
 
     line: int
     reason: str
+
+
+def read_row(*, line: int, **fields: Any) -> ParsedRow | RowError:
+    """What a parser calls to build a row: a Parsed row, or the Row error naming `line` when the
+    row breaks `ParsedRow`'s convention (so the preview cannot confirm)."""
+    try:
+        return ParsedRow(line=line, **fields)
+    except InvalidValueError as e:
+        return RowError(line, str(e))
 
 
 @dataclass(frozen=True, slots=True)

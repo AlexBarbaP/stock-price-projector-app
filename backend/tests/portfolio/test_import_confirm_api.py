@@ -4,6 +4,7 @@ Five Symbols, so a per-ledger or per-row query would repeat past the detector's 
 """
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -40,6 +41,7 @@ URL = "/api/v1/imports"
 UPLOAD = {"filename": "a.csv", "content": "FAKE rows"}
 ISINS = ["ZZTEST000004", "ZZTEST000012", "ZZTEST000020", "ZZTEST000038", "ZZTEST000046"]
 EUR = Currency("EUR")
+LINE = 2
 DAY = date(2026, 11, 20)
 
 
@@ -62,6 +64,7 @@ def trade(kind: RowKind, isin: str, fp: str, quantity: str = "2", on: date = DAY
         fees=eur("1"),
         fingerprint=fp,
         source=TransactionSource.DEGIRO_IMPORT,
+        line=LINE,
     )
 
 
@@ -76,6 +79,7 @@ def account_fee(fp: str) -> ParsedRow:
         fees=eur("0"),
         fingerprint=fp,
         source=TransactionSource.DEGIRO_IMPORT,
+        line=LINE,
     )
 
 
@@ -108,7 +112,8 @@ async def upload(
     rows: Sequence[ParsedRow],
     errors: Sequence[RowError] = (),
 ) -> dict[str, Any]:
-    parser.result = ParseResult(tuple(rows), (), tuple(errors))
+    numbered = tuple(replace(row, line=n) for n, row in enumerate(rows, start=2))
+    parser.result = ParseResult(numbered, (), tuple(errors))
     r = await client.post(URL, json=UPLOAD)
     assert r.status_code == 201, r.text
     return r.json()
@@ -224,7 +229,7 @@ async def test_a_sell_below_zero_refuses_the_whole_confirm_naming_the_row(
 
     assert r.status_code == 409
     assert r.json()["rows"] == [11]
-    assert "Row 11" in r.json()["reasons"][0]
+    assert "Line 12" in r.json()["reasons"][0]
     assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.transaction") == 0
     assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.outbox") == 0
     assert (await client.get(f"{URL}/{preview['id']}")).status_code == 200

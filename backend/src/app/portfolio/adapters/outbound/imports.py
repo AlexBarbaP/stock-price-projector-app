@@ -58,6 +58,7 @@ def _row_out(r: ParsedRow) -> dict[str, Any]:
         "fees": _money_out(r.fees),
         "fingerprint": r.fingerprint,
         "source": r.source.value,
+        "line": r.line,
     }
 
 
@@ -75,6 +76,7 @@ def _row_in(d: dict[str, Any]) -> ParsedRow:
         fees=_money_required(d["fees"]),
         fingerprint=d["fingerprint"],
         source=TransactionSource(d["source"]),
+        line=d["line"],
     )
 
 

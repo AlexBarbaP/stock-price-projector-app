@@ -80,6 +80,8 @@ class ParsedRowResponse(BaseModel):
     """The currency of price, amount and fees."""
     fingerprint: str
     source: TransactionSource
+    line: int
+    """The file line, from 1, header included."""
     status: RowStatus
     """`new` rows are written by confirm; `duplicate` rows are already stored and skipped."""
 
@@ -102,6 +104,7 @@ class ParsedRowResponse(BaseModel):
             currency=r.amount.currency.code,
             fingerprint=r.fingerprint,
             source=r.source,
+            line=r.line,
             status=status,
         )
 

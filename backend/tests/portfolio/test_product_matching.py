@@ -47,6 +47,9 @@ ISIN_A = "ZZTEST000004"
 ISIN_B = "ZZTEST000012"
 
 
+LINE = 2
+
+
 def row(isin: str, code: str = "XET", currency: str = "EUR", fp: str = "fp") -> ParsedRow:
     eur = Currency(currency)
     return ParsedRow(
@@ -59,6 +62,7 @@ def row(isin: str, code: str = "XET", currency: str = "EUR", fp: str = "fp") -> 
         fees=Money(Decimal("0"), eur),
         fingerprint=fp,
         source=TransactionSource.DEGIRO_IMPORT,
+        line=LINE,
     )
 
 

@@ -753,6 +753,10 @@ export type ParsedRowResponse = {
     fingerprint: string;
     kind: RowKind;
     /**
+     * Line
+     */
+    line: number;
+    /**
      * Price
      */
     price: string | null;

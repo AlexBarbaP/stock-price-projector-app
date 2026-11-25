@@ -1223,6 +1223,10 @@
           "kind": {
             "$ref": "#/components/schemas/RowKind"
           },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
           "price": {
             "anyOf": [
               {
@@ -1278,6 +1282,7 @@
           "currency",
           "fingerprint",
           "source",
+          "line",
           "status"
         ],
         "title": "ParsedRowResponse",

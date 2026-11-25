@@ -41,6 +41,7 @@ from tests.portfolio.fakes import (
 
 START = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
 EUR = Currency("EUR")
+LINE = 2
 
 
 def a_buy(fingerprint: str = "fp-1") -> ParsedRow:
@@ -54,6 +55,7 @@ def a_buy(fingerprint: str = "fp-1") -> ParsedRow:
         fees=Money(Decimal("1.00"), EUR),
         fingerprint=fingerprint,
         source=TransactionSource.DEGIRO_IMPORT,
+        line=LINE,
     )
 
 

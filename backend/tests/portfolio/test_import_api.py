@@ -67,6 +67,7 @@ async def test_create_answers_201_with_the_preview(client: AsyncClient):
         "currency": "EUR",
         "fingerprint": "x",
         "source": "degiro_import",
+        "line": 2,
         "status": "new",
     }
 
