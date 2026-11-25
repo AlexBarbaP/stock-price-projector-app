@@ -33,7 +33,7 @@ Replaced with fake values, the same real value always giving the same fake one a
 - e-mails (`user1@example.com`) and IBANs (`NL00FAKE...`), wherever they appear in a value;
 - in descriptions, the words after `from`, `to`, `by` (and Dutch `van`, `naar`, `door`, `aan`), which are treated as a counterparty name. Product names after from/to are replaced too, so "Dividend from ACME" becomes "Dividend from Fake Person 1". That is fine for sample data.
 
-Multiplied by `--scale`, in exact decimal arithmetic: quantities and money amounts (quantity, value, fees, change, balance, proceeds, commission, net cash and similar). Number formatting is kept: decimal and thousands separators, quoting, line endings and any byte order mark.
+Multiplied by `--scale`, in exact decimal arithmetic: quantities and money amounts (quantity, value, fees, the DEGIRO AutoFX fee, change, balance, proceeds, commission, net cash and similar). Number formatting is kept: decimal and thousands separators, quoting, line endings and any byte order mark.
 
 Left alone: the header, every column, dates and times, prices, exchange rates, ISINs, symbols, currencies. Because prices stay and amounts scale with quantities, amount = quantity x price still holds.
 
