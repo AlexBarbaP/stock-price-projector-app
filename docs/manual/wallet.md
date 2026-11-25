@@ -95,4 +95,6 @@ See [Wallet: transactions](wallet-transactions.md) for the API behind the form.
 
 The **Portfolio value** tile on the [Dashboard](app-shell.md) summarises the same totals as the holdings table.
 
-Not on this screen yet: the performance chart and the Box 3 link.
+The [Performance section](performance.md#the-performance-section-on-the-wallet) at the top of the screen charts Portfolio value against Net invested.
+
+Not on this screen yet: the Box 3 link.

@@ -1,6 +1,6 @@
 # Performance series
 
-How the portfolio did over time: one **Portfolio value** and one **Net invested** figure for each day, worked out from your Transactions and the stored prices each time you ask. Nothing is stored. The API only for now; the chart arrives with ticket 06-02. Every call needs a logged-in session. Amounts are EUR.
+How the portfolio did over time: one **Portfolio value** and one **Net invested** figure for each day, worked out from your Transactions and the stored prices each time you ask. Nothing is stored. The [Wallet](wallet.md) shows it as a chart (see below); the API serves the same data. Every call needs a logged-in session. Amounts are EUR.
 
 ## Endpoint
 
@@ -25,6 +25,16 @@ How the portfolio did over time: one **Portfolio value** and one **Net invested*
 - Today uses the Latest price, which is the newer of the stored Quote and the last close. If a held Symbol has no Latest price today, the carried-forward close is used.
 - A Symbol with no price at all is left out of the value and listed in `missing_prices`.
 
-## Not yet
+## The Performance section on the Wallet
 
-The chart on the Wallet and the Dashboard arrives with ticket 06-02.
+The **Performance** section sits at the top of the [Wallet](wallet.md), above the holdings table. It shows two lines, **Portfolio value** and **Net invested**, one point per day.
+
+- **Zoom**: drag the slider under the chart, or zoom inside the chart (scroll wheel or pinch).
+- **Tooltip**: hover a day to see the date, both values, and the difference between them in euros and as a percentage. The percentage is left out when Net invested is zero or below.
+- **Table view**: the "Table view" toggle swaps the chart for a table of the same days, newest first. "Show more" adds older days until the whole series is listed. Toggle back for the chart.
+- **Data-age badge**: shows when the prices were last updated. It turns stale only when the price refresh failed for a Symbol you hold (the same flag as the badge on the holdings table), not simply because the price is a day old.
+- **Missing prices**: if a held Symbol has no price on some days, a line says "No price for <Symbols> on some days, so it adds nothing to those days."
+- **Empty state**: with no Transactions you see "No transactions yet", with **Add a transaction** (opens the transaction panel) and a link to [Import](import.md).
+- While loading it says "Loading performance…"; if it fails, "Could not load performance."
+
+The series refreshes after you add, edit or delete a Transaction, after an import, and after the Wallet's quote refresh on opening.
