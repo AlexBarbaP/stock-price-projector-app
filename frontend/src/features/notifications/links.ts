@@ -1,17 +1,26 @@
 import type { LinkScreen, NotificationLinkView } from "@/api/generated";
 import type { AppPath } from "@/features/shell/paths";
 
-/** Screens a notification can point to, mapped to the route that shows them. A screen with
- * no route yet (such as `symbol`) is left out, so its notification shows no link. */
-const screenRoutes: Partial<Record<LinkScreen, AppPath>> = {
+/** Where a notification's "Open" link goes: a route, with the symbol id for a symbol page. */
+export type NotificationTarget =
+  { to: AppPath | "/symbols" } | { to: "/symbols/$symbolId"; params: { symbolId: string } };
+
+/** Screens that need no id, mapped to the route that shows them. */
+const screenRoutes: Partial<Record<LinkScreen, AppPath | "/symbols">> = {
   wallet: "/wallet",
   withdrawal_plan: "/withdrawal-plan",
   import: "/import",
   settings: "/settings",
+  symbols: "/symbols",
 };
 
-/** The route of a notification's related screen; an unknown screen or no link gives `null`. */
-export function notificationLink(link: NotificationLinkView | null): AppPath | null {
+/** The target of a notification's related screen; an unknown screen, a symbol link without
+ * an id or no link gives `null`. */
+export function notificationLink(link: NotificationLinkView | null): NotificationTarget | null {
   if (!link) return null;
-  return screenRoutes[link.screen] ?? null;
+  if (link.screen === "symbol") {
+    return link.id ? { to: "/symbols/$symbolId", params: { symbolId: link.id } } : null;
+  }
+  const to = screenRoutes[link.screen];
+  return to ? { to } : null;
 }

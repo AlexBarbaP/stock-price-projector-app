@@ -123,6 +123,8 @@ describe("Notifications screen", () => {
           read_at: "2026-11-24T11:30:00Z",
           created_at: "2026-11-22T12:00:00Z",
         }),
+        item({ id: "p", kind: "price_update_failed", severity: "warning", title: "Price p" }),
+        item({ id: "q", kind: "provider_unavailable", severity: "warning", title: "Price q" }),
         item({ id: "c", kind: "something_new", severity: "info", title: "Future kind" }),
       ],
     });
@@ -144,6 +146,8 @@ describe("Notifications screen", () => {
     expect(second.queryByText(/times/)).toBeNull();
     expect(second.getByTestId("kind-unexpected_error")).toBeVisible();
 
+    expect(within(entry("Price p")).getByTestId("kind-price_update_failed")).toBeVisible();
+    expect(within(entry("Price q")).getByTestId("kind-provider_unavailable")).toBeVisible();
     // An unknown kind still renders, with the default icon.
     expect(within(entry("Future kind")).getByTestId("kind-default")).toBeVisible();
   });
@@ -311,13 +315,21 @@ describe("notificationLink", () => {
     ["withdrawal_plan", "/withdrawal-plan"],
     ["import", "/import"],
     ["settings", "/settings"],
+    ["symbols", "/symbols"],
   ])("maps %s to %s", (screenName, path) => {
-    expect(notificationLink({ screen: screenName, id: null })).toBe(path);
+    expect(notificationLink({ screen: screenName, id: null })).toEqual({ to: path });
   });
 
-  it("gives no link for an unknown screen, a screen without a route yet or no link", () => {
+  it("maps a symbol link to the symbol's page", () => {
+    expect(notificationLink({ screen: "symbol", id: "abc" })).toEqual({
+      to: "/symbols/$symbolId",
+      params: { symbolId: "abc" },
+    });
+  });
+
+  it("gives no link for an unknown screen, a symbol without an id or no link", () => {
     expect(notificationLink({ screen: "nope" as LinkScreen, id: null })).toBeNull();
-    expect(notificationLink({ screen: "symbol", id: "VWCE" })).toBeNull();
+    expect(notificationLink({ screen: "symbol", id: null })).toBeNull();
     expect(notificationLink(null)).toBeNull();
   });
 });

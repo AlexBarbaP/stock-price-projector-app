@@ -1,4 +1,11 @@
-import { AlertTriangle, Bell, OctagonAlert, type LucideIcon } from "lucide-react";
+import {
+  AlertTriangle,
+  Bell,
+  CloudOff,
+  OctagonAlert,
+  TrendingDown,
+  type LucideIcon,
+} from "lucide-react";
 
 export type KindStyle = {
   /** Used as the icon's test id suffix and accessible label. */
@@ -25,6 +32,20 @@ const kinds: Record<string, KindStyle> = {
     icon: AlertTriangle,
     tone: "bg-destructive/10 text-destructive",
     actionable: true,
+  },
+  price_update_failed: {
+    key: "price_update_failed",
+    label: "Price update failed",
+    icon: TrendingDown,
+    tone: "bg-amber-500/10 text-amber-600",
+    actionable: false,
+  },
+  provider_unavailable: {
+    key: "provider_unavailable",
+    label: "Provider unavailable",
+    icon: CloudOff,
+    tone: "bg-amber-500/10 text-amber-600",
+    actionable: false,
   },
 };
 

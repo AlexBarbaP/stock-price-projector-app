@@ -99,7 +99,7 @@ function NotificationItem({
           <time dateTime={notification.created_at}>{relativeTime(notification.created_at)}</time>
           {target && (
             <Link
-              to={target}
+              {...target}
               className="font-medium text-primary underline-offset-4 hover:underline"
             >
               Open

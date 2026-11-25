@@ -25,7 +25,7 @@ export function UnreadNotificationsTile({ onHasData }: TileProps) {
           return (
             <li key={notification.id}>
               {target ? (
-                <Link to={target} className={linkClass}>
+                <Link {...target} className={linkClass}>
                   {notification.title}
                 </Link>
               ) : (
