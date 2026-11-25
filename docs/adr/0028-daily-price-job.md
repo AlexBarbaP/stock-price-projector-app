@@ -30,3 +30,7 @@ Spec 03 needs the stored prices to follow the market every day, including days t
 - Downstream consumers (spec 12) can rely on one `DailyPricesUpdated` per succeeded day, and must accept an empty `symbol_ids`.
 - The scheduler (ADR 0030) catches the re-raised error, calls `run_daily_prices` at `job_time` and at startup, and reschedules on a job-time change.
 - A weekday holiday records a succeeded run with nothing updated; a holiday calendar would need a later decision.
+
+## Update (2026-11-25)
+
+`JobRun.job` is now a constructor argument (the caller passes `JOB_DAILY_PRICES`) instead of a fixed value. A failed day that is retried at the next start gets a new `job_run` id, so the id on `DailyPricesUpdated` belongs to the run that succeeded. A fetch failure is announced once per run, on the first catch-up day. Budget and breaker refusals travel in `PriceUpdateFailed.reason` as `budget_exhausted` or `circuit_open` (the `FailureReason` enum was extended), not as `provider_unavailable`.

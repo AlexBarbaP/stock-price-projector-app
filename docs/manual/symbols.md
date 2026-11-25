@@ -119,7 +119,7 @@ Reading never calls the provider, so a quote only appears after you refresh.
 - `POST /api/v1/symbols/{id}/quote/refresh` refreshes one symbol (404 for an unknown ID).
 - `POST /api/v1/symbols/quotes/refresh` refreshes every added symbol.
 
-Each answer has the symbol ID, its `latest_price` and `stale`. A symbol whose stored quote is younger than the **minimum quote interval** (see [Market data settings](market-data-settings.md)) is not fetched again; its stored quote comes back. If the provider fails or is unavailable, the call still succeeds: you get the stored price (the quote, otherwise the last close) with `stale: true`. When the provider is unavailable, the remaining symbols are marked stale without more calls.
+Each answer has the symbol ID, its `latest_price` and `stale`. A symbol whose stored quote is younger than the **minimum quote interval** (see [Market data settings](market-data-settings.md)) is not fetched again; its stored quote comes back. If the provider fails or is unavailable, the call still succeeds: you get the stored price (the quote, otherwise the last close) with `stale: true`. A quote in a currency other than EUR is refused: it is not stored, and the symbol is flagged stale with its stored price. When the provider is unavailable, the remaining symbols are marked stale without more calls.
 
 Quotes are not refreshed on a schedule, and the real provider adapter is not wired yet (task 03), so refreshing works only against the provider the app is configured with.
 

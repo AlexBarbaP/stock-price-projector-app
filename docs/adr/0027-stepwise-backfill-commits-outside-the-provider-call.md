@@ -17,3 +17,7 @@ The use case asks a `BackfillUnits` port (`app.marketdata.application.ports.outb
 - No transaction spans the provider call; the last write and its event stay atomic through the outbox.
 - A Symbol removed mid-download leaves no orphan prices and no events.
 - Tests need a fake `BackfillUnits` that records the state committed at each step, not only the final one.
+
+## Update (2026-11-25)
+
+Quote refresh follows the same pattern. `RefreshQuote` asks a `QuoteUnits` port (`application/ports/outbound/quote_units.py`, adapter `SqlQuoteUnits`) for scopes: a read-only scope loads the Symbol views and stored prices, the provider is called with no scope open, and a second scope stores the quote and reads the latest price in one transaction. If the Symbol was removed during the provider call, nothing is written. A non-EUR quote is not stored and the Symbol is flagged stale. The HTTP refresh routes no longer open a request session. Known small window: the second scope checks that the Symbol still exists without taking the Symbol lock, so a removal committing between that check and the write can leave an orphan `quote` row; it is invisible because reads go through the Symbol.

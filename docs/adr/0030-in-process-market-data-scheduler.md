@@ -24,3 +24,10 @@ Spec 03 (decision 16) needs the daily price job to run at `job_time`, a catch-up
 - Tests run with the scheduler off and turn it on explicitly.
 - APScheduler 3.x has no type stubs: its imports carry narrow pyright ignores. A move to 4.x or a separate worker needs a new ADR.
 - Scheduler state is in memory, so it works for a single API process only.
+
+## Update (2026-11-25)
+
+- **Start order:** the app lifespan starts the scheduler before the event dispatcher. At startup a `dispatcher.wake` before the dispatcher runs is a harmless flag.
+- **Shutdown:** `stop()` pauses the scheduler (no new jobs), waits up to 30 s for running jobs, cancels the ones still running, then the lifespan stops the dispatcher and disposes the engine. A `SymbolAdded` delivered while paused is dropped; the startup resume picks that Backfill up.
+- **Docker:** 30 s is longer than Docker's default 10 s stop timeout (no `stop_grace_period` in `compose.yaml`), so under `make up` a long job is killed before the cancel path runs. That is safe: a killed Backfill stays `backfilling` and the startup resume covers it (ADR 0027). The full grace applies under `make dev`.
+- `MARKETDATA_SCHEDULER_ENABLED` is now in `.env.example` and `compose.yaml` (default true).

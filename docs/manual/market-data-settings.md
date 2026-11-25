@@ -43,6 +43,7 @@ What you see meanwhile:
 
 - Quote refreshes keep working from stored data. The price on the Symbols page is the stored quote or last close, and its data-age badge turns amber and starts with "Stale" (see [Symbols](symbols.md#the-symbols-page)).
 - The daily price job records the Symbols it could not update as failed for that day.
+- What you see: when the budget is spent or the breaker is open, a background price update or Backfill that is refused raises a **Price update failed** notification whose reason reads "The daily request budget for market data is used up." or "The market data provider keeps failing, so calls are paused." (not "could not be reached"), next to the **Market data unavailable** notification. The Symbols page and the Symbol screen show the stored price with the amber "Stale" badge.
 - Symbol search and adding a Symbol need the provider and answer "unavailable" (503) until it is back.
 - The app records one `ProviderUnavailable` event when an outage starts (once per outage, not again when a trial call fails and the pause restarts; and once per budget day). A **Market data unavailable** notification is raised for it, see [Notifications](notifications.md). After a restart the event may be recorded once more, and if the database write for it fails, it is skipped.
 
