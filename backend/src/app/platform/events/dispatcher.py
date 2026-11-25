@@ -3,7 +3,8 @@ handler at least once, and in effect exactly once.
 
 One `run_once()`:
 
-0. **Catch up** (first pass of each dispatcher only). Each subscription built with
+0. **Catch up** (first pass per publisher; a failed one is retried next pass; a publisher that
+   cannot carry an opted-in type is skipped). Each subscription built with
    `catch_up=True` gets a pending delivery for every outbox row of its event type that has none
    for it yet, in one `INSERT ... SELECT` per publisher in outbox order. It fills gaps per event,
    so a projection that subscribed late, or missed part of the history, is completed; the inbox
@@ -119,6 +120,12 @@ class _Outcome:
     """When the handler call finished: retry backoff counts from here."""
 
 
+def _may_carry(publisher: str, event_type: str) -> bool:
+    """A publisher's outbox holds its own events (`<module>.Name`) and the dead letters the
+    dispatcher publishes for any module."""
+    return event_type.startswith(f"{publisher}.") or event_type == EventDeadLettered.event_type
+
+
 class DuplicateHandlerError(ValueError):
     pass
 
@@ -149,7 +156,7 @@ class Dispatcher:
             self._subscriptions[sub.handler_name] = sub
             self._by_event_type[sub.event_type.event_type].append(sub)
             self._registry.register(sub.event_type)
-        self._caught_up = False
+        self._caught_up: set[str] = set()
         self._lock = asyncio.Lock()
         self._woken = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -190,10 +197,10 @@ class Dispatcher:
     async def run_once(self) -> DispatchReport:
         async with self._lock:
             now = self._clock.now()
-            if not self._caught_up:
-                for publisher in self._publishers:
+            for publisher in self._publishers:
+                if publisher not in self._caught_up:
                     await self._catch_up(publisher, now)
-                self._caught_up = True
+                    self._caught_up.add(publisher)
             expanded = 0
             for publisher in self._publishers:
                 expanded += await self._expand(publisher, now)
@@ -222,7 +229,11 @@ class Dispatcher:
         """Give each `catch_up` subscription a delivery for every outbox row of its event type in
         `publisher` that has none for it: one statement, whatever the backlog. Rows not yet
         dispatched are included; `_expand` then skips them (`ON CONFLICT DO NOTHING`)."""
-        opted_in = [sub for sub in self._subscriptions.values() if sub.catch_up]
+        opted_in = [
+            sub
+            for sub in self._subscriptions.values()
+            if sub.catch_up and _may_carry(publisher, sub.event_type.event_type)
+        ]
         if not opted_in:
             return
         tables = tables_for(publisher)

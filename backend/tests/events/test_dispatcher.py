@@ -936,3 +936,92 @@ async def test_catch_up_on_thousands_of_events_runs_in_outbox_order_within_the_q
             break
 
     assert seen == [e.event_id for e in old]
+
+
+async def test_a_dead_delivery_stays_dead_after_restart(engine: AsyncEngine, clock: FixedClock):
+    await _publish(engine, _event(1))
+    first = _dispatcher(engine, clock, _failing("sub.a", 99))
+    await _run_until_settled(first, clock)
+    effects_before = await _effects(engine)
+
+    restarted = _dispatcher(
+        engine, clock, subscribe(ThingRecorded, "sub.a", SUBSCRIBER, _noop, catch_up=True)
+    )
+    report = await _run_until_settled(restarted, clock)
+
+    assert report == DispatchReport()
+    assert await _effects(engine) == effects_before == []
+    assert len(await _dead_letters(engine)) == 1
+
+
+async def _noop(event: DomainEvent, ctx: HandlerContext) -> None:
+    await _record_effect(event, ctx, "sub.a")
+
+
+class _FailsOnce:
+    """A session factory whose first session raises, as a deadlock victim would."""
+
+    def __init__(self, inner: async_sessionmaker[AsyncSession]) -> None:
+        self._inner = inner
+        self._failed = False
+
+    def __call__(self) -> AsyncSession:
+        if not self._failed:
+            self._failed = True
+            raise RuntimeError("deadlock detected")
+        return self._inner()
+
+
+async def test_a_failed_catch_up_is_retried_on_the_next_pass(
+    engine: AsyncEngine, clock: FixedClock
+):
+    await _publish(engine, _event(1))
+    await _dispatcher(engine, clock).run_once()
+    inner = async_sessionmaker(engine, expire_on_commit=False)
+    dispatcher = Dispatcher(
+        _FailsOnce(inner),  # pyright: ignore[reportArgumentType]
+        clock,
+        SETTINGS,
+        [PUBLISHER, SUBSCRIBER],
+        [_recording("sub.late", catch_up=True)],
+    )
+
+    with pytest.raises(RuntimeError, match="deadlock"):
+        await dispatcher.run_once()
+    report = await dispatcher.run_once()
+
+    assert report.delivered == 1
+    assert await _effects(engine) == [(UUID(int=1), "sub.late")]
+
+
+async def test_a_handler_whose_event_type_never_occurs_gets_no_deliveries(
+    engine: AsyncEngine, clock: FixedClock
+):
+    async def handle(event: DomainEvent, ctx: HandlerContext) -> None:
+        await _record_effect(event, ctx, "sub.other")
+
+    await _publish(engine, _event(1), _event(2))
+    await _dispatcher(engine, clock).run_once()
+
+    dispatcher = _dispatcher(
+        engine, clock, subscribe(OtherThing, "sub.other", SUBSCRIBER, handle, catch_up=True)
+    )
+    report = await _run_until_settled(dispatcher, clock)
+
+    assert report == DispatchReport()
+    assert await _effects(engine) == []
+
+
+async def test_catch_up_does_not_scan_a_publisher_that_never_carries_its_event_types(
+    engine: AsyncEngine, clock: FixedClock
+):
+    scanned: list[str] = []
+
+    def spy(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+        if statement.startswith("INSERT INTO") and "SELECT" in statement:
+            scanned.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", spy)
+    await _dispatcher(engine, clock, _recording("sub.a", catch_up=True)).run_once()
+
+    assert [s.split(" ")[2] for s in scanned] == [f"{PUBLISHER}.outbox_delivery"]
