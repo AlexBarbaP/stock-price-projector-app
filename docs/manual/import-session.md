@@ -67,6 +67,21 @@ The DEGIRO Transactions export (one line per buy or sell) is read by its own par
 - **Refunds are Row errors.** A positive fee is a refund. A Parsed row holds only fees of zero or more, and dropping the refund silently would misstate your cost. The row is a Row error, which blocks confirm until you look at the file.
 - **Duplicates.** Each row's fingerprint is `degiro_import|date|ISIN|kind|quantity|amount|n`. Identical rows on the same day get 1, 2, ... as `n`, so two real identical fills are kept and re-uploading the same file is skipped as duplicates. The order ID is not part of it.
 
+## IBKR Flex Query
+
+The Interactive Brokers Flex Query CSV is read by its own parser (`ibkr-flex`). It was built on synthetic data written from IBKR's documented layout, not on a real export. Ticket 05-09 checks it against real anonymised samples, and the columns below may need adjusting then.
+
+- **Set up the query.** In IBKR's Flex Queries, create an Activity Flex Query with the **Trades** and **Cash Transactions** sections, format CSV, with section headers on (the file then has `BOF`, `EOS` and `EOF` lines, which are skipped, as are blank lines). Dates as `yyyyMMdd` or `yyyy-MM-dd`. A header row can repeat; each one starts a new section.
+- **Trades columns.** Required: CurrencyPrimary, Description, ISIN, ListingExchange, TransactionID, TradeDate, Buy/Sell, Quantity, TradePrice, IBCommission. Accepted optional: ClientAccountID, AssetClass, Symbol, Conid, Proceeds, NetCash, IBCommissionCurrency. Only stocks and ETFs (AssetClass STK) are read; the commission must be in the trade currency.
+- **Cash Transactions columns.** Required: CurrencyPrimary, Description, TransactionID, Date/Time, Amount, Type. Accepted optional: ClientAccountID, AssetClass, Symbol, Conid, ISIN, ListingExchange. A dividend also needs ISIN and ListingExchange.
+- **Unknown columns.** Any other column is a Row error on its header line ("Unknown column: ..."), as is a missing required one. The rows under it are still read.
+- **Buy or sell.** `Buy/Sell` decides. A sell has a negative Quantity; a wrong sign is a Row error. IBCommission is negative in IBKR files and is stored as a positive fee.
+- **Cash rows.** `Dividends` become dividends (gross, amount only) and `Other Fees` become fees. Deposits/Withdrawals, Broker Interest Received or Paid and Withholding Tax are ignored rows, each with its reason. Any other type is a Row error.
+- **Dividend product.** A dividend's Description is event text, so its product is named by its Symbol.
+- **Exchange code to MIC.** ListingExchange (for example `AEB`) is mapped to a market identifier (MIC, for example `XAMS`) for the common European exchanges. An empty code, an unknown code and the US codes map to nothing, so the preview asks you to choose the Symbol ([Products and matching](#products-and-matching)).
+- **Non-EUR trades.** They are parsed; they are blocked later, at matching.
+- **Duplicates.** Each row's fingerprint is the source plus its TransactionID. A TransactionID that repeats within the file is a Row error, not a duplicate; one already stored is a duplicate as usual.
+
 ## Confirm
 
 `POST /api/v1/imports/{id}/confirm` (no body) writes every `new` row as a transaction, with source `DEGIRO import` or `IBKR import` and its fingerprint, and then deletes the import. It is all or nothing: if any row is refused, nothing is written and the import stays. The same rules as adding a transaction by hand apply (for example a sale cannot take a holding below zero). Fees without a product are written with no Symbol. Answers `200` with `{"written": n, "skipped": m}` (`skipped` is the duplicates). If every row was a duplicate, `written` is 0 and the import is still deleted.
