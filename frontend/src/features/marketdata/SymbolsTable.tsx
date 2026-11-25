@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import type { LatestPriceView, QuoteRefreshView, SymbolView } from "@/api/generated";
+import type { QuoteRefreshView, SymbolView } from "@/api/generated";
 import {
   listSymbolsInfiniteOptions,
   removeSymbolMutation,
@@ -79,18 +79,8 @@ function RemoveControl({ symbol }: { symbol: SymbolView }) {
   );
 }
 
-/** The refresh result may be older than a list refetch that landed after it: keep the newer. */
-function newerPrice(
-  refreshed: LatestPriceView | null | undefined,
-  listed: LatestPriceView | null | undefined,
-): LatestPriceView | null {
-  if (!refreshed) return listed ?? null;
-  if (!listed) return refreshed;
-  return Date.parse(refreshed.as_of) >= Date.parse(listed.as_of) ? refreshed : listed;
-}
-
 function Row({ symbol, refreshed }: { symbol: SymbolView; refreshed?: QuoteRefreshView }) {
-  const price = newerPrice(refreshed?.latest_price, symbol.latest_price);
+  const price = symbol.latest_price;
   return (
     <tr className="border-b last:border-0">
       <td className="py-3 pr-4 font-medium">

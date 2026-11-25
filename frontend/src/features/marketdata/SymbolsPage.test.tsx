@@ -212,7 +212,8 @@ describe("Symbols page: tracked symbols", () => {
 
     await screen.findByText("Fund 49");
     await waitFor(() => expect(calls).toContain("POST /api/v1/symbols/quotes/refresh"));
-    expect(calls.filter((c) => c.startsWith("GET /api/v1/symbols"))).toHaveLength(1);
+    // The opening list read, plus at most one refetch after the refresh; never one per row.
+    expect(calls.filter((c) => c.startsWith("GET /api/v1/symbols")).length).toBeLessThanOrEqual(2);
     expect(calls.filter((c) => /symbols\/s\d/.test(c))).toEqual([]);
   });
 
@@ -243,11 +244,33 @@ describe("Symbols page: tracked symbols", () => {
     expect(tracked.queryByText(/€ 10,00/)).toBeNull();
   });
 
+  it("shows the list's data age after a refetch when the as_of values are equal", async () => {
+    const priced = (age: number): Symbol["latest_price"] => ({
+      price: "98.3100",
+      as_of: "2026-11-24T10:00:00Z",
+      data_age_seconds: age,
+      source: "quote",
+    });
+    const api: Api = {
+      symbols: [symbol({ id: "a", latest_price: priced(7200) })],
+      refreshPrice: priced(7200),
+      onList: (n) => {
+        if (n >= 2) api.symbols = [symbol({ id: "a", latest_price: priced(10800) })];
+      },
+    };
+    stubApi(api);
+    renderAt("/symbols");
+    const tracked = within(await waitFor(() => row("Example S&P 500 UCITS ETF")));
+
+    await waitFor(() => expect(tracked.getByText("3 h old")).toBeVisible());
+    expect(tracked.queryByText("2 h old")).toBeNull();
+  });
+
   it("polls the list while a backfill is pending, then stops", async () => {
     const api: Api = {
       symbols: [symbol({ id: "a", backfill_state: "pending" })],
       onList: (n) => {
-        if (n >= 2) api.symbols = [symbol({ id: "a", backfill_state: "complete" })];
+        if (n >= 3) api.symbols = [symbol({ id: "a", backfill_state: "complete" })];
       },
     };
     stubApi(api);
