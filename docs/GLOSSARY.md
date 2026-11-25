@@ -37,6 +37,7 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Default model | The single model the owner picks as Target source in settings, instead of the Consensus. |
 | Label thresholds | The editable score cut-offs that map a Valuation score to a label: a lower one below 0 and an upper one above 0, both inside -100 to 100 (default -33 and +33). Above the upper threshold is overpriced, below the lower is underpriced, anything between is on price. |
 | Period suggestion rule | The ordered rule that suggests an Analysis period for a Sell window. Default: up to 1 month gives 1Y, up to 6 months 3Y, up to 2 years 5Y, longer gives Max. |
+| Valuation settings | The owner's valuation options: the Target source, the model weights for the Consensus, the Label thresholds, the Period suggestion rule and the minimum number of price points each model needs. In-code defaults until spec 08 ticket 09 makes them editable. |
 | Label board | The stored current label and score for each Symbol, for the 1-month window with its suggested period. The Dashboard labels tile and other modules read it. Refreshing it publishes no event; spec 12 announces label changes. |
 | Yearly target | The amount the owner wants to withdraw in a calendar year. It is soft: missing it is allowed. |
 
