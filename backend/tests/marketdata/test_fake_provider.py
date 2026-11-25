@@ -42,6 +42,14 @@ async def test_history_is_weekdays_up_to_today_and_honours_from_day() -> None:
     ]
 
 
+async def test_history_reaches_last_years_first_of_january_and_is_floored_two_years_back() -> None:
+    provider = FakeMarketDataProvider(_Clock())
+    bars = await provider.daily_history(FAKE_LISTING.ticker, date(1970, 1, 1))
+    assert bars[0].day == date(2024, 1, 1)  # a Monday: 1 January two years back
+    assert date(2025, 12, 31) in {bar.day for bar in bars}
+    assert bars[-1].day == date(2026, 11, 25)
+
+
 async def test_unknown_listing_or_ticker_is_a_provider_error() -> None:
     provider = FakeMarketDataProvider(_Clock())
     with pytest.raises(ProviderError):

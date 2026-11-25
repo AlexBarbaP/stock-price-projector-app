@@ -10,6 +10,8 @@ test.skip(
 );
 
 const FUND = "Fake World Fund";
+// Dated in the current year, so none of it counts on 1 January of that year (keeps the Box 3 journey isolated).
+const YEAR = new Date().getFullYear();
 
 async function recordTrade(
   page: Page,
@@ -44,9 +46,9 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
   await expect(page.getByRole("heading", { name: "Wallet", level: 1 })).toBeVisible();
 
   // Buy 10 at 100, sell 4 at 110: 6 shares held, cost basis 600.
-  await recordTrade(page, { type: "Buy", date: "2026-01-05", quantity: "10", price: "100" });
+  await recordTrade(page, { type: "Buy", date: `${YEAR}-01-05`, quantity: "10", price: "100" });
   await expect(page.getByRole("dialog")).toBeHidden();
-  await recordTrade(page, { type: "Sell", date: "2026-02-02", quantity: "4", price: "110" });
+  await recordTrade(page, { type: "Sell", date: `${YEAR}-02-02`, quantity: "4", price: "110" });
   await expect(page.getByRole("dialog")).toBeHidden();
 
   const holdings = page.getByRole("table", { name: "Holdings per Symbol" });
@@ -64,7 +66,7 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
   await expect(row).toContainText(/800,00/);
 
   // Oversell: 8 held on the date, 50 refused, and the form stays open with D05's sentence.
-  await recordTrade(page, { type: "Sell", date: "2026-03-02", quantity: "50", price: "100" });
+  await recordTrade(page, { type: "Sell", date: `${YEAR}-03-02`, quantity: "50", price: "100" });
   await expect(page.getByRole("alert")).toContainText(
     /You hold 8 shares on .*; you can't sell 50\./,
   );

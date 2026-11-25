@@ -45,7 +45,9 @@ class FakeMarketDataProvider:
         if ticker != FAKE_LISTING.ticker:
             raise ProviderError("unknown ticker")
         today = self._clock.now().date()
-        # Every weekday from `from_day` to today, so a journey can price a past 1 January.
+        # Every weekday from `from_day` (floored at 1 January two years back) to today, so a journey
+        # can price last year's 1 January without a 56-year history.
+        from_day = max(from_day, date(today.year - 2, 1, 1))
         days = (from_day + timedelta(days=n) for n in range((today - from_day).days + 1))
         return [PriceBar(day, FAKE_PRICE) for day in days if day.weekday() < 5]
 

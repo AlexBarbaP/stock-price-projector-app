@@ -3,9 +3,9 @@ import { ensureLoggedIn } from "./support/auth";
 
 // Box 3 journey (spec 07): a buy dated last year, synthetic rates for this year, the Box 3 estimate
 // from the Wallet, then an edit that moves the figures. Offline provider (one fake EUR listing,
-// flat price 100): run with `MARKET_DATA_PROVIDER=fake make gate`. The file name (x) sorts after the
-// Wallet journey, and the journey deletes its buy at the end, so the Wallet journey's holdings
-// are untouched on a rerun.
+// flat price 100): run with `MARKET_DATA_PROVIDER=fake make gate`. The Wallet journey dates its
+// transactions in the current year, so they never count on this year's 1 January; this journey
+// deletes its own buy at the end, so reruns start clean.
 test.skip(
   process.env.MARKET_DATA_PROVIDER !== "fake",
   "needs the offline provider: MARKET_DATA_PROVIDER=fake make gate",
