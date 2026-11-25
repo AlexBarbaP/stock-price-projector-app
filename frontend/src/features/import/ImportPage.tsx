@@ -13,7 +13,7 @@ import { DuplicatesStep } from "./DuplicatesStep";
 import { MatchStep } from "./MatchStep";
 import { PreviewStep } from "./PreviewStep";
 import { UploadStep } from "./UploadStep";
-import { formatLabels, problemStatus, STEPS } from "./labels";
+import { formatLabels, isGone, STEPS } from "./labels";
 
 function Stepper({ current }: { current: number }) {
   return (
@@ -34,7 +34,7 @@ function Stepper({ current }: { current: number }) {
 /** Whether Continue may leave this step; the API's own verdicts decide, nothing is recomputed. */
 function canContinue(step: number, preview: ImportPreviewResponse): boolean {
   if (step === 1) return preview.counts.errors === 0;
-  if (step === 2) return preview.products.every((p) => p.state === "matched");
+  if (step === 2) return preview.can_confirm;
   return true;
 }
 
@@ -44,6 +44,7 @@ export function ImportPage() {
   const [importId, setImportId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [done, setDone] = useState(false);
+  const [expired, setExpired] = useState(false);
   const path = { import_id: importId ?? "" };
   const query = useQuery({
     ...getImportOptions({ path }),
@@ -57,6 +58,7 @@ export function ImportPage() {
     setImportId(null);
     setStep(0);
     setDone(false);
+    setExpired(false);
   };
   const store = (preview: ImportPreviewResponse) =>
     queryClient.setQueryData(getImportQueryKey({ path: { import_id: preview.id } }), preview);
@@ -65,7 +67,7 @@ export function ImportPage() {
   };
 
   const preview = query.data;
-  const gone = query.isError && [404, 410].includes(problemStatus(query.error) ?? 0);
+  const gone = expired || (query.isError && isGone(query.error));
 
   let body;
   if (importId === null) {
@@ -102,6 +104,7 @@ export function ImportPage() {
       <MatchStep
         preview={preview}
         onPreview={store}
+        onGone={() => setExpired(true)}
         onRefresh={() => void query.refetch()}
         refreshing={query.isFetching}
       />
@@ -109,7 +112,9 @@ export function ImportPage() {
   } else if (step === 3) {
     body = <DuplicatesStep preview={preview} />;
   } else {
-    body = <ConfirmStep preview={preview} onDone={() => setDone(true)} />;
+    body = (
+      <ConfirmStep preview={preview} onDone={() => setDone(true)} onGone={() => setExpired(true)} />
+    );
   }
 
   const showNav = preview !== undefined && !gone && !done;

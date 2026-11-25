@@ -25,7 +25,10 @@ export function UploadStep({
 
   const send = async (file: File | undefined) => {
     if (!file) return;
-    upload.mutate({ body: { filename: file.name, content: await file.text() } });
+    const content = await file.text();
+    // Clear the input so picking the same file again still fires a change event.
+    if (input.current) input.current.value = "";
+    upload.mutate({ body: { filename: file.name, content } });
   };
   const onDrop = (event: DragEvent) => {
     event.preventDefault();

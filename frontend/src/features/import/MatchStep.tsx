@@ -4,6 +4,7 @@ import type { ImportPreviewResponse, ProductMatchResponse } from "@/api/generate
 import { setProductMatchMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { problemDetail } from "@/lib/problem";
+import { isGone } from "./labels";
 
 function Product({
   product,
@@ -58,15 +59,23 @@ function Product({
 export function MatchStep({
   preview,
   onPreview,
+  onGone,
   onRefresh,
   refreshing,
 }: {
   preview: ImportPreviewResponse;
   onPreview: (preview: ImportPreviewResponse) => void;
+  onGone: () => void;
   onRefresh: () => void;
   refreshing: boolean;
 }) {
-  const choose = useMutation({ ...setProductMatchMutation(), onSuccess: onPreview });
+  const choose = useMutation({
+    ...setProductMatchMutation(),
+    onSuccess: onPreview,
+    onError: (error) => {
+      if (isGone(error)) onGone();
+    },
+  });
   const blocked = preview.products.some((p) => p.state !== "matched");
   return (
     <section aria-labelledby="match-heading" className="space-y-4">

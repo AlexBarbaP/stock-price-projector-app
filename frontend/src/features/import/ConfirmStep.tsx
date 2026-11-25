@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { refreshLedgerViews } from "@/features/wallet/ledgerViews";
 import { problemDetail } from "@/lib/problem";
 import { RowsTable } from "./RowsTable";
-import { plural } from "./labels";
+import { isGone, plural } from "./labels";
 
 const isRefusal = (e: unknown): e is ImportNotConfirmableProblem =>
   (e as { type?: unknown } | null)?.type === "import-not-confirmable";
@@ -37,9 +37,11 @@ function Refusal({
 export function ConfirmStep({
   preview,
   onDone,
+  onGone,
 }: {
   preview: ImportPreviewResponse;
   onDone: () => void;
+  onGone: () => void;
 }) {
   const queryClient = useQueryClient();
   const confirm = useMutation({
@@ -47,6 +49,9 @@ export function ConfirmStep({
     onSuccess: () => {
       onDone();
       void refreshLedgerViews(queryClient);
+    },
+    onError: (error) => {
+      if (isGone(error)) onGone();
     },
   });
   const run = () => confirm.mutate({ path: { import_id: preview.id } });

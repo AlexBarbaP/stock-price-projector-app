@@ -423,4 +423,75 @@ describe("Cancel and expiry", () => {
     fireEvent.click(screen.getByRole("button", { name: /start again/i }));
     expect(await screen.findByLabelText(/choose a csv file/i)).toBeVisible();
   });
+  it("shows the expired frame when confirm answers 410", async () => {
+    stubApi({
+      [IMPORTS]: () => json(preview(), 201),
+      [`POST ${ONE}/confirm`]: () =>
+        problem(410, "This import expired.", { type: "import-expired" }),
+    });
+    renderImport();
+    await goTo("Confirm");
+    fireEvent.click(screen.getByRole("button", { name: /confirm import/i }));
+    expect(await screen.findByText(/this import expired or no longer exists/i)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /start again/i }));
+    expect(await screen.findByLabelText(/choose a csv file/i)).toBeVisible();
+  });
+
+  it("shows the expired frame when a match choice answers 410", async () => {
+    const ambiguous = product({
+      key: "IE00FAKE0002:AEX",
+      name: "Example World ETF",
+      isin: "IE00FAKE0002",
+      exchange_code: "AEX",
+      state: "ambiguous",
+      symbol_id: null,
+      reason: "Several listings",
+      candidates: [
+        {
+          symbol_id: "sym-a",
+          name: "Example World ETF",
+          exchange: "Euronext Amsterdam",
+          ticker: "EXSA",
+        },
+      ],
+    });
+    stubApi({
+      [IMPORTS]: () =>
+        json(preview({ products: [ambiguous], can_confirm: false, reasons: ["Choose"] }), 201),
+      [`PUT ${ONE}/products/IE00FAKE0002%3AAEX`]: () =>
+        problem(410, "This import expired.", { type: "import-expired" }),
+    });
+    renderImport();
+    await goTo("Match");
+    fireEvent.click(screen.getByRole("radio", { name: /euronext amsterdam/i }));
+    expect(await screen.findByText(/this import expired or no longer exists/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: /start again/i })).toBeVisible();
+  });
+
+  it("lets the owner pick the same file again after an upload error", async () => {
+    let attempts = 0;
+    stubApi({
+      [IMPORTS]: () => {
+        attempts += 1;
+        return attempts === 1
+          ? problem(422, "Unrecognised", { type: "unrecognised-format" })
+          : json(preview(), 201);
+      },
+    });
+    renderImport();
+    const input = await screen.findByLabelText<HTMLInputElement>(/choose a csv file/i);
+    await upload();
+    let stored = "C:\\fakepath\\export.csv";
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get: () => stored,
+      set: (v: string) => {
+        stored = v;
+      },
+    });
+    await screen.findByText(/unrecognised file format/i);
+    await upload();
+    await waitFor(() => expect(stored).toBe(""));
+  });
 });
