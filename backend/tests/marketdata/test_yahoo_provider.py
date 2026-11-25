@@ -782,6 +782,31 @@ async def test_the_name_rule_needs_a_long_name_on_both_sides(
     assert [x.ticker for x in found] == ["HDLV.L"]
 
 
+@pytest.mark.parametrize("currency", [None, "???"])
+async def test_a_same_name_candidate_without_a_usable_currency_is_skipped(
+    monkeypatch: pytest.MonkeyPatch, currency: str | None
+) -> None:
+    provider = _fund_provider(
+        monkeypatch,
+        by_name=["HDLV.DE", "HDLV.AS"],
+        names={"HDLV.L": FUND_NAME, "HDLV.DE": FUND_NAME, "HDLV.AS": FUND_NAME},
+        searches=[],
+    )
+    original = yahoo_module._metadata  # pyright: ignore[reportPrivateUsage]
+
+    def broken(ticker: str) -> dict[str, Any]:
+        meta = original(ticker)
+        if ticker == "HDLV.DE":
+            meta["currency"] = currency
+        return meta
+
+    monkeypatch.setattr(yahoo_module, "_metadata", broken)
+
+    found = await provider.search("IE00BWTN6Y99")
+
+    assert [x.ticker for x in found] == ["HDLV.L", "HDLV.AS"]
+
+
 async def test_name_search_metadata_lookups_stop_at_the_result_cap(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

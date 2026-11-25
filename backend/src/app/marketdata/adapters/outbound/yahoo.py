@@ -281,11 +281,11 @@ class YahooMarketDataProvider:
             async with gate:
                 try:
                     meta = await self._call(lambda: _metadata(ticker))
+                    if _normalised(str(meta.get("longName") or "")) != name:
+                        return None
+                    return _listing(isin, ticker, meta)
                 except ProviderError:
-                    return None
-            if _normalised(str(meta.get("longName") or "")) != name:
-                return None
-            return _listing(isin, ticker, meta)
+                    return None  # one bad candidate never fails the search
 
         tickers = list(dict.fromkeys(str(q["symbol"]) for q in quotes))
         room = max(MAX_SEARCH_RESULTS - len(found), 0)  # the rest would be cut anyway
