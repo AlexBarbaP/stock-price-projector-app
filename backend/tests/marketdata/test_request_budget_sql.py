@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.marketdata.adapters.outbound.provider_notices import OutboxProviderNotices
 from app.marketdata.adapters.outbound.request_budget import SqlRequestBudget
-from app.marketdata.application.errors import REASON_BUDGET_EXHAUSTED, ProviderUnavailableError
+from app.marketdata.application.errors import UnavailableReason
 from app.platform.clock import FixedClock
 from app.platform.ids import SequentialIdGenerator
 
@@ -50,7 +50,7 @@ async def test_concurrent_calls_never_overspend(factory: async_sessionmaker[Asyn
     assert used == 10
 
 
-async def test_an_announced_unavailability_lands_in_the_outbox_once(
+async def test_an_announced_unavailability_lands_in_the_outbox(
     factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
 ) -> None:
     notices = OutboxProviderNotices(
@@ -59,15 +59,9 @@ async def test_an_announced_unavailability_lands_in_the_outbox_once(
         SequentialIdGenerator(),
         lambda: None,
     )
-    refused = ProviderUnavailableError(
-        "spent",
-        reason=REASON_BUDGET_EXHAUSTED,
-        until=datetime(2026, 11, 24, 23, 0, tzinfo=UTC),
-        announce=True,
-    )
+    until = datetime(2026, 11, 24, 23, 0, tzinfo=UTC)
 
-    await notices.unavailable(refused)
-    await notices.unavailable(ProviderUnavailableError("again", reason=REASON_BUDGET_EXHAUSTED))
+    await notices.unavailable(UnavailableReason.BUDGET_EXHAUSTED, until)
 
     async with marketdata_engine.connect() as conn:
         types = (

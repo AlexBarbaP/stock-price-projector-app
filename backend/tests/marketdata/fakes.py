@@ -6,13 +6,13 @@ The ISINs are clearly fake (`ZZTEST...`) and pass the shared-kernel check digit.
 import copy
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from app.marketdata.application.errors import (
-    REASON_BUDGET_EXHAUSTED,
     ProviderError,
     ProviderUnavailableError,
+    UnavailableReason,
 )
 from app.marketdata.application.ports.outbound.backfill_units import BackfillScope
 from app.marketdata.application.ports.outbound.daily_price_units import DailyPriceScope
@@ -364,17 +364,16 @@ class InMemoryDailyUnits:
 
 
 class RecordingNotices:
-    """`ProviderNotices` that keeps the errors it was told to announce."""
+    """`ProviderNotices` that keeps the (reason, until) pairs it was told to announce."""
 
     def __init__(self) -> None:
-        self.announced: list[ProviderUnavailableError] = []
+        self.announced: list[tuple[UnavailableReason, datetime | None]] = []
 
-    async def unavailable(self, error: ProviderUnavailableError) -> None:
-        if error.announce:
-            self.announced.append(error)
+    async def unavailable(self, reason: UnavailableReason, until: datetime | None) -> None:
+        self.announced.append((reason, until))
 
 
 def budget_exhausted(announce: bool = True) -> ProviderUnavailableError:
     return ProviderUnavailableError(
-        "budget spent", reason=REASON_BUDGET_EXHAUSTED, announce=announce
+        "budget spent", reason=UnavailableReason.BUDGET_EXHAUSTED, announce=announce
     )

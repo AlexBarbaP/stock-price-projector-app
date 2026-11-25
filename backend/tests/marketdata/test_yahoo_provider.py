@@ -8,7 +8,7 @@ be asked to fail, and an unknown ticker sends yfinance through Yahoo's consent p
 """
 
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -19,9 +19,15 @@ from fastapi import FastAPI, Request
 
 from app.marketdata.adapters.inbound.http import get_market_data_provider
 from app.marketdata.adapters.outbound import yahoo as yahoo_module
+from app.marketdata.adapters.outbound.provider_notices import OutboxProviderNotices
+from app.marketdata.adapters.outbound.request_budget import SqlRequestBudget
 from app.marketdata.adapters.outbound.resilience import Resilience
 from app.marketdata.adapters.outbound.yahoo import YahooMarketDataProvider
-from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
+from app.marketdata.application.errors import (
+    ListingMismatchError,
+    ProviderError,
+    ProviderUnavailableError,
+)
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
 from app.platform.app_factory import create_production_app
@@ -31,6 +37,7 @@ from app.platform.settings import Settings
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
+from tests.marketdata.fakes import RecordingNotices
 
 CASSETTES = str(Path(__file__).parent / "cassettes")
 EUR = Currency("EUR")
@@ -123,10 +130,18 @@ class _Naps:
         self.slept.append(seconds)
 
 
+class _Budget:
+    async def try_consume(self, day: date) -> bool:
+        return True
+
+
 def _provider(naps: _Naps | None = None) -> YahooMarketDataProvider:
     """A provider whose retries do not wait."""
     clock = FixedClock(NOW)
-    return YahooMarketDataProvider(clock, Resilience(clock, sleep=naps or _Naps()))
+    resilience = Resilience(
+        clock, budget=_Budget(), notices=RecordingNotices(), sleep=naps or _Naps()
+    )
+    return YahooMarketDataProvider(clock, resilience)
 
 
 @pytest.fixture
@@ -235,7 +250,7 @@ def _one_candidate(_query: str) -> list[dict[str, Any]]:
 
 async def test_a_result_without_an_isin_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(yahoo_module, "_isin_for", _no_isin)
-    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(_one_candidate))
+    monkeypatch.setattr(yahoo_module, "_search_quotes", _one_candidate)
 
     assert await _provider().search("anything") == []
 
@@ -247,7 +262,7 @@ async def test_a_failed_isin_lookup_is_a_provider_unavailable_error(
         raise yahoo_module.requests.ConnectionError
 
     monkeypatch.setattr(yahoo_module, "_isin_for", lookup_fails)
-    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(_one_candidate))
+    monkeypatch.setattr(yahoo_module, "_search_quotes", _one_candidate)
 
     with pytest.raises(ProviderUnavailableError):
         await _provider().search("anything")
@@ -269,17 +284,22 @@ async def test_a_non_transient_isin_lookup_failure_drops_only_that_result(
 
     monkeypatch.setattr(yahoo_module, "_isin_for", lookup)
     monkeypatch.setattr(yahoo_module, "_metadata", metadata)
-    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(candidates))
+    monkeypatch.setattr(yahoo_module, "_search_quotes", candidates)
 
     found = await _provider().search("anything")
 
     assert [x.ticker for x in found] == ["GOOD.DE"]
 
 
+def _isin_lookup_says(isin: ISIN | None) -> Callable[[str], ISIN | None]:
+    return lambda _ticker: isin
+
+
 @pytest.mark.vcr
 async def test_resolve_maps_the_xetra_listing_with_its_currency(
-    yahoo: YahooMarketDataProvider,
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
 ) -> None:
+    monkeypatch.setattr(yahoo_module, "_isin_for", _isin_lookup_says(WORLD_ISIN))
     found = await yahoo.resolve(WORLD_ISIN, "XETR", "EUNL.DE")
 
     assert (found.isin, found.exchange, found.ticker, found.currency) == (
@@ -293,10 +313,79 @@ async def test_resolve_maps_the_xetra_listing_with_its_currency(
 
 @pytest.mark.vcr("test_resolve_maps_the_xetra_listing_with_its_currency.yaml")
 async def test_resolve_refuses_a_ticker_listed_on_another_exchange(
-    yahoo: YahooMarketDataProvider,
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
 ) -> None:
+    monkeypatch.setattr(yahoo_module, "_isin_for", _isin_lookup_says(WORLD_ISIN))
     with pytest.raises(ProviderError):
         await yahoo.resolve(WORLD_ISIN, "XPAR", "EUNL.DE")
+
+
+@pytest.mark.vcr("test_resolve_maps_the_xetra_listing_with_its_currency.yaml")
+async def test_resolve_refuses_a_ticker_listed_under_another_isin(
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
+) -> None:
+    monkeypatch.setattr(yahoo_module, "_isin_for", _isin_lookup_says(SP500_ISIN))
+    with pytest.raises(ListingMismatchError):
+        await yahoo.resolve(WORLD_ISIN, "XETR", "EUNL.DE")
+
+
+@pytest.mark.vcr("test_resolve_maps_the_xetra_listing_with_its_currency.yaml")
+async def test_resolve_trusts_an_isin_the_lookup_cannot_confirm(
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
+) -> None:
+    monkeypatch.setattr(yahoo_module, "_isin_for", _isin_lookup_says(None))
+    assert (await yahoo.resolve(WORLD_ISIN, "XETR", "EUNL.DE")).isin == WORLD_ISIN
+
+
+@pytest.mark.parametrize(
+    ("quoted", "currency", "price"),
+    [
+        ("GBp", "GBP", Decimal("1.2345")),
+        ("ZAc", "ZAR", Decimal("1.2345")),
+        ("USD", "USD", Decimal("123.4500")),
+    ],
+)
+async def test_pence_and_cents_listings_map_to_the_major_currency(
+    monkeypatch: pytest.MonkeyPatch,
+    yahoo: YahooMarketDataProvider,
+    quoted: str,
+    currency: str,
+    price: Decimal,
+) -> None:
+    meta = {
+        "currency": quoted,
+        "exchangeName": "LSE",
+        "regularMarketPrice": 123.45,
+        "regularMarketTime": 1_795_000_000,
+    }
+
+    def chart(_ticker: str, **_kw: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+        return {}, meta
+
+    monkeypatch.setattr(yahoo_module, "_chart", chart)
+    monkeypatch.setattr(yahoo_module, "_isin_for", _isin_lookup_says(WORLD_ISIN))
+
+    listing = await yahoo.resolve(WORLD_ISIN, "XLON", "IWDA.L")
+    quote = await yahoo.quote("IWDA.L")
+
+    assert listing.currency == Currency(currency)
+    assert (quote.price.currency, quote.price.amount) == (Currency(currency), price)
+
+
+async def test_a_search_returns_up_to_twenty_listings(monkeypatch: pytest.MonkeyPatch) -> None:
+    candidates = [{"symbol": f"T{n}.DE"} for n in range(25)]
+
+    def search(_query: str) -> list[dict[str, Any]]:
+        return candidates
+
+    def metadata(_ticker: str) -> dict[str, Any]:
+        return {"currency": "EUR", "exchangeName": "GER"}
+
+    monkeypatch.setattr(yahoo_module, "_search_quotes", search)
+    monkeypatch.setattr(yahoo_module, "_isin_for", _isin_lookup_says(APPLE_ISIN))
+    monkeypatch.setattr(yahoo_module, "_metadata", metadata)
+
+    assert len(await _provider().search("anything")) == 20
 
 
 @pytest.mark.vcr
@@ -323,6 +412,18 @@ async def test_a_start_after_today_has_no_bars_and_is_not_an_error(
     monkeypatch.setattr(yahoo_module, "_chart", start_after_end)
 
     assert await yahoo.daily_history("EUNL.DE", date(2099, 1, 4)) == []
+
+
+async def test_a_missing_payload_is_a_provider_error(
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
+) -> None:
+    def no_payload(_ticker: str, **_kw: Any) -> None:
+        raise yahoo_module.yf.exceptions.YFPricesMissingError("X.DE", None)
+
+    monkeypatch.setattr(yahoo_module, "_chart", no_payload)
+
+    with pytest.raises(ProviderError):
+        await yahoo.daily_history("X.DE", date(2026, 11, 21))
 
 
 @pytest.mark.parametrize("reason", [None, "Data doesn't exist for startDate = 1, endDate = 2"])
@@ -409,7 +510,7 @@ async def test_a_slow_isin_lookup_drops_only_its_result(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(yahoo_module, "_isin_for", lookup)
     monkeypatch.setattr(yahoo_module, "_metadata", metadata)
-    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(candidates))
+    monkeypatch.setattr(yahoo_module, "_search_quotes", candidates)
 
     found = await _provider().search("anything")
 
@@ -426,7 +527,7 @@ async def test_a_search_where_every_lookup_is_unavailable_is_unavailable(
         return [{"symbol": "A.DE"}, {"symbol": "B.DE"}]
 
     monkeypatch.setattr(yahoo_module, "_isin_for", lookup)
-    monkeypatch.setattr(YahooMarketDataProvider, "search_quotes", staticmethod(candidates))
+    monkeypatch.setattr(yahoo_module, "_search_quotes", candidates)
 
     with pytest.raises(ProviderUnavailableError):
         await _provider().search("anything")
@@ -441,8 +542,9 @@ async def test_quote_maps_price_and_as_of(yahoo: YahooMarketDataProvider) -> Non
 
 @pytest.mark.vcr
 async def test_an_http_error_from_yahoo_is_a_provider_error(yahoo: YahooMarketDataProvider) -> None:
-    with pytest.raises(ProviderError):
+    with pytest.raises(ProviderError) as raised:
         await yahoo.quote("EUNL.DE")
+    assert type(raised.value) is ProviderError  # not the unavailable subclass
 
 
 async def test_a_rate_limited_call_is_a_provider_unavailable_error() -> None:
@@ -451,6 +553,17 @@ async def test_a_rate_limited_call_is_a_provider_unavailable_error() -> None:
 
     with pytest.raises(ProviderUnavailableError):
         await yahoo_module._call(rate_limited)  # pyright: ignore[reportPrivateUsage]
+
+
+async def test_a_connection_failure_hidden_by_the_cookie_fetch_bug_is_unavailable() -> None:
+    def cookie_fetch() -> None:
+        try:
+            raise yahoo_module.requests.ConnectionError
+        except yahoo_module.requests.exceptions.DNSError:  # type: ignore[attr-defined]  # absent in requests
+            pass
+
+    with pytest.raises(ProviderUnavailableError):
+        await yahoo_module._call(cookie_fetch)  # pyright: ignore[reportPrivateUsage]
 
 
 async def test_a_call_over_the_timeout_is_a_provider_unavailable_error(
@@ -468,6 +581,18 @@ def test_the_production_app_wires_yahoo_as_the_provider() -> None:
     )
     request = Request({"type": "http", "app": app, "headers": []})
     assert isinstance(get_market_data_provider(request), YahooMarketDataProvider)
+
+
+def test_the_production_app_wires_outbox_notices_into_the_resilience() -> None:
+    app = create_production_app(
+        Settings(db_password="test", market_data_provider="yahoo")  # pyright: ignore[reportCallIssue]
+    )
+    request = Request({"type": "http", "app": app, "headers": []})
+    provider = get_market_data_provider(request)
+    assert isinstance(provider, YahooMarketDataProvider)
+    resilience = provider._resilience  # pyright: ignore[reportPrivateUsage]
+    assert isinstance(resilience._notices, OutboxProviderNotices)  # pyright: ignore[reportPrivateUsage]
+    assert isinstance(resilience._budget, SqlRequestBudget)  # pyright: ignore[reportPrivateUsage]
 
 
 async def test_an_app_built_without_a_provider_answers_503(migrated_app: FastAPI) -> None:

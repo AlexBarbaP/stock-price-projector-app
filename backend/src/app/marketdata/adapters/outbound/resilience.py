@@ -19,10 +19,9 @@ from zoneinfo import ZoneInfo
 import structlog
 
 from app.marketdata.application.errors import (
-    REASON_BUDGET_EXHAUSTED,
-    REASON_CIRCUIT_OPEN,
     ProviderError,
     ProviderUnavailableError,
+    UnavailableReason,
 )
 from app.marketdata.application.ports.outbound.provider_notices import ProviderNotices
 from app.marketdata.application.ports.outbound.request_budget import RequestBudget
@@ -48,8 +47,8 @@ class Resilience:
         clock: Clock,
         config: ResilienceConfig = ResilienceConfig(),
         *,
-        budget: RequestBudget | None = None,
-        notices: ProviderNotices | None = None,
+        budget: RequestBudget,
+        notices: ProviderNotices,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         rng: random.Random | None = None,
     ) -> None:
@@ -70,7 +69,7 @@ class Resilience:
         try:
             result = await self._attempts(operation)
         except ProviderUnavailableError as e:
-            if e.reason == REASON_BUDGET_EXHAUSTED:
+            if e.reason == UnavailableReason.BUDGET_EXHAUSTED:
                 self._release_trial(trial)  # no call was made: the provider's health is unknown
                 await self._announce(e)
                 raise
@@ -78,7 +77,9 @@ class Resilience:
             await self._announce(failure)
             raise failure from e
         except ProviderError:
-            self._succeeded(generation, trial)  # the provider answered, it has no usable data
+            # The provider answered, but that says nothing about its health: it neither closes a
+            # half-open breaker nor resets the failure count. The trial slot is freed.
+            self._release_trial(trial)
             raise
         except BaseException:
             self._release_trial(trial)  # cancelled: say nothing about the provider
@@ -108,7 +109,7 @@ class Resilience:
         if self._clock.now() < until or self._trial_running:
             raise ProviderUnavailableError(
                 "The market data provider is paused after repeated failures.",
-                reason=REASON_CIRCUIT_OPEN,
+                reason=UnavailableReason.CIRCUIT_OPEN,
                 until=until,
             )
         self._trial_running = True
@@ -130,17 +131,17 @@ class Resilience:
         log.warning("provider_breaker_opened", until=until.isoformat())
         return ProviderUnavailableError(
             "The market data provider is paused after repeated failures.",
-            reason=REASON_CIRCUIT_OPEN,
+            reason=UnavailableReason.CIRCUIT_OPEN,
             until=until,
-            announce=True,
+            announce=not trial,  # one announcement per outage: a failed trial re-opens silently
         )
 
     async def _announce(self, error: ProviderUnavailableError) -> None:
         """Publish an announced unavailability; a failing publish never hides the real error."""
-        if not error.announce or self._notices is None:
+        if not error.announce or error.reason is None:
             return
         try:
-            await self._notices.unavailable(error)
+            await self._notices.unavailable(error.reason, error.until)
         except Exception:
             log.exception("provider_notice_failed", reason=error.reason)
 
@@ -161,8 +162,6 @@ class Resilience:
             await self._sleep(self._rng.uniform(0, bound))
 
     async def _spend_budget(self) -> None:
-        if self._budget is None:
-            return
         day = self._clock.now().astimezone(BUDGET_ZONE).date()
         if await self._budget.try_consume(day):
             return
@@ -171,7 +170,7 @@ class Resilience:
         midnight = datetime.combine(day + timedelta(days=1), time(0), BUDGET_ZONE)
         raise ProviderUnavailableError(
             "The daily provider request budget is spent.",
-            reason=REASON_BUDGET_EXHAUSTED,
+            reason=UnavailableReason.BUDGET_EXHAUSTED,
             until=midnight,
             announce=announce,
         )

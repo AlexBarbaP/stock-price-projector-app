@@ -8,10 +8,9 @@ import pytest
 
 from app.marketdata.adapters.outbound.resilience import Resilience, ResilienceConfig
 from app.marketdata.application.errors import (
-    REASON_BUDGET_EXHAUSTED,
-    REASON_CIRCUIT_OPEN,
     ProviderError,
     ProviderUnavailableError,
+    UnavailableReason,
 )
 from app.platform.clock import FixedClock
 from tests.marketdata.fakes import RecordingNotices
@@ -63,8 +62,8 @@ def build(
     return Resilience(
         clock or FixedClock(NOW),
         ResilienceConfig(),
-        budget=budget,
-        notices=notices,
+        budget=budget or MemoryBudget(10_000),
+        notices=notices or RecordingNotices(),
         sleep=naps or Naps(),
         rng=random.Random(7),  # noqa: S311
     )
@@ -100,7 +99,14 @@ async def test_backoff_is_full_jitter_within_the_exponential_bound() -> None:
 async def test_the_backoff_bound_is_capped_at_thirty_seconds() -> None:
     naps = Naps()
     config = ResilienceConfig(max_attempts=10)
-    resilience = Resilience(FixedClock(NOW), config, budget=None, sleep=naps, rng=random.Random(1))  # noqa: S311
+    resilience = Resilience(
+        FixedClock(NOW),
+        config,
+        budget=MemoryBudget(10_000),
+        notices=RecordingNotices(),
+        sleep=naps,
+        rng=random.Random(1),  # noqa: S311
+    )
     with pytest.raises(ProviderUnavailableError):
         await resilience.run(Flaky(failures=99))
     assert len(naps.slept) == 9
@@ -128,7 +134,7 @@ async def test_the_breaker_opens_after_five_consecutive_failed_calls_and_announc
     await _fail_calls(resilience, 4)
     with pytest.raises(ProviderUnavailableError) as opening:
         await resilience.run(Flaky(failures=99))
-    assert opening.value.reason == REASON_CIRCUIT_OPEN
+    assert opening.value.reason == UnavailableReason.CIRCUIT_OPEN
     assert opening.value.announce is True
     assert opening.value.until == NOW + timedelta(minutes=15)
 
@@ -136,7 +142,7 @@ async def test_the_breaker_opens_after_five_consecutive_failed_calls_and_announc
     with pytest.raises(ProviderUnavailableError) as refused:
         await resilience.run(untouched)
     assert untouched.calls == 0
-    assert refused.value.reason == REASON_CIRCUIT_OPEN
+    assert refused.value.reason == UnavailableReason.CIRCUIT_OPEN
     assert refused.value.announce is False
 
 
@@ -152,15 +158,17 @@ async def test_the_breaker_half_opens_after_fifteen_minutes_and_closes_on_succes
     assert await resilience.run(Flaky(failures=0)) == "ok"  # closed again
 
 
-async def test_a_failed_trial_call_reopens_the_breaker_and_announces_again() -> None:
+async def test_a_failed_trial_call_reopens_the_breaker_without_announcing_again() -> None:
     clock = FixedClock(NOW)
-    resilience = build(clock)
+    notices = RecordingNotices()
+    resilience = build(clock, notices=notices)
     await _fail_calls(resilience, 5)
     clock.advance(timedelta(minutes=15))
     with pytest.raises(ProviderUnavailableError) as trial:
         await resilience.run(Flaky(failures=99))
-    assert trial.value.reason == REASON_CIRCUIT_OPEN
-    assert trial.value.announce is True
+    assert trial.value.reason == UnavailableReason.CIRCUIT_OPEN
+    assert trial.value.announce is False  # one announcement per outage
+    assert len(notices.announced) == 1
     with pytest.raises(ProviderUnavailableError) as refused:
         await resilience.run(Flaky(failures=0))
     assert refused.value.announce is False
@@ -175,7 +183,7 @@ async def test_the_budget_refuses_call_501_and_resets_the_next_day() -> None:
     with pytest.raises(ProviderUnavailableError) as first:
         await resilience.run(untouched)
     assert untouched.calls == 0
-    assert first.value.reason == REASON_BUDGET_EXHAUSTED
+    assert first.value.reason == UnavailableReason.BUDGET_EXHAUSTED
     assert first.value.announce is True
     # 2026-11-24 12:00 UTC is 13:00 in Amsterdam: the budget day ends at 23:00 UTC
     assert first.value.until == datetime(2026, 11, 24, 23, 0, tzinfo=UTC)
@@ -227,7 +235,7 @@ async def test_concurrent_failing_calls_announce_one_opening_once() -> None:
         *(resilience.run(Flaky(failures=99)) for _ in range(4)), return_exceptions=True
     )
     assert all(isinstance(r, ProviderUnavailableError) for r in results)
-    assert [e.reason for e in notices.announced] == [REASON_CIRCUIT_OPEN]
+    assert [reason for reason, _ in notices.announced] == [UnavailableReason.CIRCUIT_OPEN]
     assert [r.announce for r in results if isinstance(r, ProviderUnavailableError)].count(True) == 1
 
 
@@ -236,7 +244,7 @@ async def test_the_announcement_is_published_by_the_resilience_itself() -> None:
     resilience = build(notices=notices)
     await _fail_calls(resilience, 5)
     assert len(notices.announced) == 1
-    assert notices.announced[0].until == NOW + timedelta(minutes=15)
+    assert notices.announced[0][1] == NOW + timedelta(minutes=15)
 
 
 async def test_a_budget_refusal_is_announced_once_per_day_by_the_resilience() -> None:
@@ -245,17 +253,18 @@ async def test_a_budget_refusal_is_announced_once_per_day_by_the_resilience() ->
     for _ in range(3):
         with pytest.raises(ProviderUnavailableError):
             await resilience.run(Flaky(failures=0))
-    assert [e.reason for e in notices.announced] == [REASON_BUDGET_EXHAUSTED]
+    assert [reason for reason, _ in notices.announced] == [UnavailableReason.BUDGET_EXHAUSTED]
 
 
 async def test_a_failing_notice_publish_does_not_hide_the_provider_error() -> None:
     class Broken:
-        async def unavailable(self, error: ProviderUnavailableError) -> None:
+        async def unavailable(self, reason: UnavailableReason, until: datetime | None) -> None:
             raise RuntimeError("database down")
 
     resilience = Resilience(
         FixedClock(NOW),
         ResilienceConfig(),
+        budget=MemoryBudget(10_000),
         notices=Broken(),
         sleep=Naps(),
         rng=random.Random(1),  # noqa: S311
@@ -263,7 +272,7 @@ async def test_a_failing_notice_publish_does_not_hide_the_provider_error() -> No
     await _fail_calls(resilience, 4)
     with pytest.raises(ProviderUnavailableError) as opening:
         await resilience.run(Flaky(failures=99))
-    assert opening.value.reason == REASON_CIRCUIT_OPEN
+    assert opening.value.reason == UnavailableReason.CIRCUIT_OPEN
 
 
 async def test_a_stale_in_flight_failure_does_not_reopen_the_breaker_or_free_the_trial() -> None:
@@ -293,3 +302,26 @@ async def test_a_stale_in_flight_failure_does_not_reopen_the_breaker_or_free_the
     trial.release()
     assert await trial_task == "ok"
     assert await resilience.run(Flaky(failures=0)) == "ok"  # closed by the trial
+
+
+async def test_a_provider_error_does_not_reset_the_failure_count() -> None:
+    resilience = build()
+    await _fail_calls(resilience, 4)
+    with pytest.raises(ProviderError):
+        await resilience.run(Flaky(failures=99, error=ProviderError("unknown ticker")))
+    with pytest.raises(ProviderUnavailableError) as opening:
+        await resilience.run(Flaky(failures=99))
+    assert opening.value.reason == UnavailableReason.CIRCUIT_OPEN  # the fifth failure still opens
+
+
+async def test_a_provider_error_on_the_trial_does_not_close_the_breaker() -> None:
+    clock = FixedClock(NOW)
+    resilience = build(clock)
+    await _fail_calls(resilience, 5)
+    clock.advance(timedelta(minutes=15))
+    with pytest.raises(ProviderError):
+        await resilience.run(Flaky(failures=99, error=ProviderError("unknown ticker")))
+    probe = Flaky(failures=99)
+    with pytest.raises(ProviderUnavailableError) as again:
+        await resilience.run(probe)  # still half-open: the next call is the trial
+    assert probe.calls == 3 and again.value.reason == UnavailableReason.CIRCUIT_OPEN

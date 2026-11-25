@@ -1,6 +1,7 @@
 """Application errors of the marketdata module."""
 
 from datetime import datetime
+from enum import StrEnum
 
 
 class SymbolNotFoundError(Exception):
@@ -27,24 +28,27 @@ class ListingMismatchError(ProviderError):
     """The provider resolved a listing with another ISIN than the one requested."""
 
 
-REASON_CIRCUIT_OPEN = "circuit_open"
-REASON_BUDGET_EXHAUSTED = "budget_exhausted"
+class UnavailableReason(StrEnum):
+    """Why the adapter refused a call without making it."""
+
+    CIRCUIT_OPEN = "circuit_open"
+    BUDGET_EXHAUSTED = "budget_exhausted"
 
 
 class ProviderUnavailableError(ProviderError):
     """The market data provider cannot be reached right now.
 
-    `reason` is `circuit_open` or `budget_exhausted` when the adapter refused the call without
-    making it (`until` says when it may be tried again). `announce` is true on exactly one such
-    refusal per breaker opening and per budget day: the use cases publish `ProviderUnavailable`
-    for it.
+    `reason` is set when the adapter refused the call without making it (`until` says when it may
+    be tried again). `announce` is true on exactly one such refusal per breaker opening (closed to
+    open only: a failed half-open trial re-opens it silently) and per budget day; `Resilience`
+    then publishes `ProviderUnavailable` through the `ProviderNotices` port.
     """
 
     def __init__(
         self,
         message: str = "The market data provider cannot be reached right now.",
         *,
-        reason: str | None = None,
+        reason: UnavailableReason | None = None,
         until: datetime | None = None,
         announce: bool = False,
     ) -> None:
