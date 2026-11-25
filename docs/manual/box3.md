@@ -15,11 +15,12 @@ Open Settings and choose Taxation (Box 3). Each year has one row:
 
 How to use it:
 
-- Type percentages, not fractions: 6.04 for 6.04 %. A decimal comma such as "6,04" is accepted.
-- Anything that is not a plain number is refused, with the reason shown under the field. Nothing is saved until every field is valid.
+- Type percentages, not fractions: 6,04 for 6,04 %. A decimal comma or a decimal point is accepted in every field, the allowance included (57000,00 or 57000.00). Saved rows show percentages and the allowance with a decimal comma and no thousands grouping (6,04 and 57000,00).
+- The allocation field shows the hint "50" while empty.
+- Anything that is not a plain number is refused, with the reason shown under the field ("Enter a percentage such as 5,5"). A refusal clears when you edit that field. Nothing is saved until every field is valid.
 - With a partner, leave Your allocation % blank and it is 50 %.
 - Each row has its own Save button. It saves that year only, and creates the year if it is new.
-- "Add year" adds an empty row for a new year.
+- "Add year" adds an empty row for a new year. If rates for that year already exist, Save is refused with "Rates for YYYY already exist. Edit that row instead." under the Year field, and nothing is saved.
 - With no years yet, the section says "No rates yet" and offers Add year.
 - Enter the Belastingdienst's published figures yourself. Nothing is filled in for you.
 
@@ -32,13 +33,15 @@ The screen shows the estimate for one year.
 - The holdings on 1 January: one row per Symbol with its shares, the last close on or before 1 January, that price's date and the value. A Symbol with no price shows "No price" and "—".
 - The calculation card, with no fiscal partner: Value on 1 January, Allowance, Box 3 base, Deemed return, Rate and one **Estimated tax** row.
 - With a fiscal partner: **Allowance × 2 (fiscal partner)**, **Estimated household tax** and **Your estimated share (x%)**, where x is your allocation.
-- Percentages show exactly as you entered them (6,04 % stays 6,04 %, not rounded).
+- Percentages show exactly as you entered them (6,04 % stays 6,04 %, not rounded), with a decimal comma.
+- While another year loads, the view shows "Loading estimate…" and not the previous year's figures.
+- A `year` in the address below 2000 or after next year is ignored, and the view opens the current year.
 - It is an estimate, never an assessment.
 
 ### When something is missing
 
-- A price is missing: an alert names the Symbols, the total in the holdings table is marked "(incomplete)" because it adds only the priced Symbols, and no tax is shown.
-- No rates for the year: the card links to the Taxation section in Settings, where you enter them (see "Taxation section in Settings" above). If a price is also missing, the alert shows as well.
+- A price is missing: an alert names the Symbols, the total in the holdings table is marked "(incomplete)" because it adds only the priced Symbols, and no tax is shown. If rates exist, the calculation card still shows Value on 1 January, Deemed return and Rate (and Your allocation with a fiscal partner), without the allowance, base and tax rows, plus the "Edit rates for YYYY in Settings" link.
+- No rates for the year: there is no calculation card. A note says "No Box 3 rates for YYYY yet" with an "add them in Settings" link to the Taxation section (see "Taxation section in Settings" above). If a price is also missing, the alert shows as well.
 
 ### Refreshing
 
