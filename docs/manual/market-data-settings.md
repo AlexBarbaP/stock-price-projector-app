@@ -37,7 +37,7 @@ See [Symbols](symbols.md) for refreshing quotes.
 The app asks Yahoo Finance for prices and limits how hard it does so. Two things can make it stop asking for a while:
 
 - **Repeated failures.** A failed call is retried up to three times. After five calls in a row that fail, the app stops calling the provider for 15 minutes, then tries one call; if it works, normal service resumes.
-- **The daily budget is spent.** The app counts every provider operation, retries included, per day (Europe/Amsterdam). One operation is one call to the provider library, which can be several web requests (an ISIN lookup can make up to 3). When the count reaches the budget, no more calls go out until the next day.
+- **The daily budget is spent.** The app counts every attempt of a provider operation per day (Europe/Amsterdam), and each retry is another attempt that spends one call. One attempt is one call to the provider library, which can be several web requests (an ISIN lookup can make up to 3). A name search costs up to 41 calls, or up to 123 if every attempt is retried. When the count reaches the budget, no more calls go out until the next day.
 
 What you see meanwhile:
 
@@ -47,7 +47,7 @@ What you see meanwhile:
 - Symbol search and adding a Symbol need the provider and answer "unavailable" (503) until it is back.
 - The app records one `ProviderUnavailable` event when an outage starts (once per outage, not again when a trial call fails and the pause restarts; and once per budget day). A **Market data unavailable** notification is raised for it, see [Notifications](notifications.md). After a restart the event may be recorded once more, and if the database write for it fails, it is skipped.
 
-**Daily request budget.** The environment setting `MARKETDATA_DAILY_REQUEST_BUDGET` (default 500, must be above 0) sets the number of provider calls per day. A name search with the cap of 20 results can spend up to 41 of them, so about 12 such searches use the default 500. It is read at start-up, so restart the app after changing it. It is not on the settings screen or the API. The count is stored in the database, so a restart does not reset it.
+**Daily request budget.** The environment setting `MARKETDATA_DAILY_REQUEST_BUDGET` (default 500, must be above 0) sets the number of provider calls per day. A name search with the cap of 20 results can spend up to 41 of them (up to 123 if every attempt is retried, since each retry spends a call), so about 12 such searches use the default 500 on a good day. It is read at start-up, so restart the app after changing it. It is not on the settings screen or the API. The count is stored in the database, so a restart does not reset it.
 
 ## Prices quoted in pence
 
