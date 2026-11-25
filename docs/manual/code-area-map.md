@@ -27,6 +27,7 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `require_session`, `api_v1_router`, `PUBLIC_OPERATIONS`, frontend route guard and 401 handler (`src/features/auth/session.ts`, `src/router.tsx`) | [log-in-and-out](log-in-and-out.md): "Every page needs a session" section |
 | `identity` `ChangePassword`, `Account.change_password`, `SessionRepository.delete_all_except`, `PUT /auth/password`, `AccountSection` (`src/features/settings`), `src/lib/problem.ts` | [change-password](change-password.md); [app-shell](app-shell.md): "Settings" |
 | `frontend/e2e/` (Playwright journeys, `support/auth.ts` `ensureLoggedIn`) | [e2e-journeys](e2e-journeys.md): journey 1 and how expiry is simulated. Each journey file calls `ensureLoggedIn` first |
+| `backend/tools/anonymise_export.py` (export anonymiser, owner tool) | [preparing-broker-samples](preparing-broker-samples.md) |
 | `portfolio` module, performance chart | TBD by spec 06 |
 | `taxation` module, Box 3 estimate | TBD by spec 07 |
 | `valuation` module, models, valuation settings (spec 08 extends the Symbol screen) | TBD by spec 08 |
