@@ -13,6 +13,7 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 - [Symbols](symbols.md): adding an EUR listing, why a non-EUR or duplicate listing is refused, latest price and quote refresh, removing a symbol (API only for now).
 - [Symbol screen](symbol-screen.md): the header and delayed quote, the data-age badge, stale data, the backfilling state, the price chart with zoom, 1Y/5Y/Max and "Show as table".
 - [Wallet: transactions](wallet-transactions.md): recording a buy, sell, dividend or fee, EUR only, rounding, the tracked-Symbol rule, why a sell beyond your holding is refused, the 409 on a race (API only for now).
+- [Import session](import-session.md): uploading a broker CSV, the 5 MB limit, format detection, preview, cancel, the 24-hour expiry and the problems you can get (API only for now).
 - [Wallet](wallet.md): the Wallet screen, quotes refreshed on open, the holdings table and totals row, "Prices as of", missing prices and "–", the empty wallet, Manage symbols.
 - [Holdings](holdings.md): per-Symbol shares, cost, current value, unrealized and realized gain, dividends, fees paid, totals, the `incomplete` flag, why the list is not paginated (API only for now).
 - [Market data settings](market-data-settings.md): the minimum quote interval and the daily job time (API only for now).
