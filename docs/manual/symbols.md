@@ -12,15 +12,17 @@ Open it from the **Symbols** tile on the Dashboard (link **Search symbols**) or 
 
 - **Last price** is shown in euro in Dutch format (for example "€ 98,31"); a symbol with no price shows "–".
 - **Data-age badge** reads "Prices as of 21 nov 2026, 18:35 · 2 h old" (Amsterdam time; "just now", "N min old", "N h old" or "N d old"). When the last refresh failed and the price is the stored one, the badge turns amber and starts with "Stale". A symbol with no price yet (for example a new one) shows "No price yet".
-- **Backfill** shows Pending, Backfilling history, Complete or Failed. A new symbol turns Pending and then Backfilling history by itself.
+- **Backfill** shows Pending, Backfilling history, Complete or Failed. A new symbol turns Pending and then Backfilling history by itself. Complete also shows "Finished" with the date and time (Amsterdam) the history finished loading. While any symbol is Pending or Backfilling the list reloads every 3 seconds, so the state changes without a reload; it stops when none is.
+- While the list first loads you see grey placeholder rows instead of text.
+- The **Actions** column has a visible heading.
 - The list loads in one request; "Load more" appears when there are more than 100 symbols.
 - With no symbols you see "No symbols yet. Search above to add one."
 
-**Quotes refresh when you open the page.** Opening it refreshes every symbol's quote once (see "Refreshing quotes" below; symbols inside the minimum quote interval are not fetched again). The list shows at once and the prices update when the refresh answers. A failed refresh keeps the stored price and marks it stale.
+**Quotes refresh when you open the page.** Opening it refreshes every symbol's quote once (see "Refreshing quotes" below; symbols inside the minimum quote interval are not fetched again). The list shows at once; when the refresh answers, the list is read again, so the prices shown are always the list's own (the refresh only tells which symbols are stale). A failed refresh keeps the stored price and marks it stale.
 
 **Search and add.** Type in the search box (name, ticker or ISIN). Search starts after 2 characters and a short pause. Each result shows name, ISIN, exchange, ticker and currency, with a button:
 
-- **Add** adds that exact listing. A confirmation "Added ... (exchange, ticker)." appears and the list updates; the result then shows **Added**.
+- **Add** adds that exact listing. Typing in the box clears the previous confirmation or refusal. A confirmation "Added ... (exchange, ticker)." appears and the list updates; the result then shows **Added**.
 - **Added** (disabled): you already track it.
 - **Add** disabled with the reason under the result, for example "Only EUR listings can be added".
 - If the add is refused, the message appears under the box ("This listing is already added." for 409, otherwise the refusal text).
@@ -28,7 +30,7 @@ Open it from the **Symbols** tile on the Dashboard (link **Search symbols**) or 
 
 The same ETF on two exchanges appears as two results, each with its own button.
 
-**Remove.** Press **Remove** on a row, then **Confirm remove** ("Remove <name>? Its stored prices are deleted too.") or **Cancel**.
+**Remove.** Press **Remove** on a row, then **Confirm remove** ("Remove <name>? Its stored prices are deleted too.") or **Cancel**. Keyboard focus moves to **Cancel** when the confirmation opens, and back to **Remove** when you cancel.
 
 ## Adding a symbol
 

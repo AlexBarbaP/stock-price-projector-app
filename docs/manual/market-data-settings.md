@@ -8,7 +8,7 @@ Two options control how the app fetches prices. You change them in the app (belo
 2. Edit **Minimum quote refresh interval (minutes)** (1 to 1440) and **Daily job time (Europe/Amsterdam)** (`HH:MM`).
 3. Select **Save**. A "Settings saved" message appears at the bottom right; close it with its x button.
 
-If the API rejects a value, the message shows under that field and nothing is saved. Fix the value and save again. The daily job moves to the new job time as soon as the save succeeds.
+Leaving the interval empty shows "The minimum interval is required." under it and nothing is sent. If the API rejects a value, the message shows under that field and nothing is saved. Fix the value and save again. The daily job moves to the new job time as soon as the save succeeds.
 
 ## API
 
