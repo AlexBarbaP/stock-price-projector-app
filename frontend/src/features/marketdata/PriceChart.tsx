@@ -21,7 +21,7 @@ const PRESETS = [
   { label: "5Y", years: 5 },
   { label: "Max", years: null },
 ] as const;
-const TABLE_ROWS = 30;
+const TABLE_PAGE = 30;
 
 /** First date of a preset window ending at the last date; null means the whole history. */
 function windowStart(dates: string[], years: number | null): string | null {
@@ -36,6 +36,8 @@ export default function PriceChart({ dates, closes, name }: PriceChartProps) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<ECharts | null>(null);
   const [table, setTable] = useState(false);
+  const [preset, setPreset] = useState<string>("Max");
+  const [rows, setRows] = useState(TABLE_PAGE);
 
   useEffect(() => {
     if (!host.current) return;
@@ -77,36 +79,48 @@ export default function PriceChart({ dates, closes, name }: PriceChartProps) {
     });
   }, [dates, closes, name]);
 
-  const applyPreset = (years: number | null) => {
+  // A hidden host has no size, so a resize meanwhile leaves the canvas blank: redraw on show.
+  useEffect(() => {
+    if (!table) chart.current?.resize();
+  }, [table]);
+
+  const applyPreset = (label: string, years: number | null) => {
+    setPreset(label);
     const start = windowStart(dates, years) ?? dates[0];
     const end = dates.at(-1);
     if (start === undefined || end === undefined) return;
     chart.current?.dispatchAction({ type: "dataZoom", startValue: start, endValue: end });
   };
 
-  const recent = dates.slice(-TABLE_ROWS).map((d, i, all) => ({
-    date: d,
-    close: closes[dates.length - all.length + i] ?? "",
-  }));
+  /** Newest first; "Show more" pages further back through the whole history. */
+  const shown = Math.min(rows, dates.length);
+  const recent = Array.from({ length: shown }, (_, i) => {
+    const at = dates.length - 1 - i;
+    return { date: dates[at] ?? "", close: closes[at] ?? "" };
+  });
 
   return (
     <section aria-label={`Price history of ${name}`} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <div role="group" aria-label="Range" className="flex gap-1">
           {PRESETS.map((p) => (
-            <Button key={p.label} variant="outline" onClick={() => applyPreset(p.years)}>
+            <Button
+              key={p.label}
+              variant={preset === p.label ? "default" : "outline"}
+              aria-pressed={preset === p.label}
+              onClick={() => applyPreset(p.label, p.years)}
+            >
               {p.label}
             </Button>
           ))}
         </div>
         <Button
           variant="secondary"
-
           aria-pressed={table}
           className="ml-auto"
           onClick={() => setTable((v) => !v)}
         >
-          {table ? "Show chart" : "Show as table"}
+          Table view
         </Button>
       </div>
       <div
@@ -118,7 +132,7 @@ export default function PriceChart({ dates, closes, name }: PriceChartProps) {
       />
       {table && (
         <table className="w-full text-sm">
-          <caption className="sr-only">Most recent closing prices of {name}</caption>
+          <caption className="sr-only">Closing prices of {name}, newest first</caption>
           <thead>
             <tr className="border-b text-left">
               <th className="py-1">Date</th>
@@ -134,6 +148,15 @@ export default function PriceChart({ dates, closes, name }: PriceChartProps) {
             ))}
           </tbody>
         </table>
+      )}
+      {table && shown < dates.length && (
+        <Button
+          variant="outline"
+          className="self-center"
+          onClick={() => setRows((n) => n + TABLE_PAGE)}
+        >
+          Show more
+        </Button>
       )}
     </section>
   );

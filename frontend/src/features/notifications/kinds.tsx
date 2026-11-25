@@ -3,7 +3,7 @@ import {
   Bell,
   CloudOff,
   OctagonAlert,
-  TrendingDown,
+  RefreshCwOff,
   type LucideIcon,
 } from "lucide-react";
 
@@ -36,7 +36,7 @@ const kinds: Record<string, KindStyle> = {
   price_update_failed: {
     key: "price_update_failed",
     label: "Price update failed",
-    icon: TrendingDown,
+    icon: RefreshCwOff,
     tone: "bg-amber-500/10 text-amber-600",
     actionable: false,
   },

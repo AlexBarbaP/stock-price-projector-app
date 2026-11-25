@@ -7,6 +7,7 @@ const euro = new Intl.NumberFormat(LOCALE, {
   currency: "EUR",
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
+  roundingMode: "halfEven",
 });
 
 /** D00: a negative number shows the true minus sign (U+2212), not the ASCII hyphen. */
@@ -15,26 +16,45 @@ const minus = (text: string) => text.replace(/-/g, "\u2212");
 /** Display only: the API sends the price as a decimal string in euro ("€ 1.234,56"). */
 export const formatPrice = (price: string) => minus(euro.format(Number(price)));
 
-const money = (currency: string) =>
-  new Intl.NumberFormat(LOCALE, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+/** ADR 0004: ROUND_HALF_EVEN at display, so a half rounds to the even digit like the API. */
+const ROUNDING = { roundingMode: "halfEven" } as const;
+
+const moneyFormats = new Map<string, Intl.NumberFormat>();
+const money = (currency: string) => {
+  let format = moneyFormats.get(currency);
+  if (!format) {
+    format = new Intl.NumberFormat(LOCALE, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      ...ROUNDING,
+    });
+    moneyFormats.set(currency, format);
+  }
+  return format;
+};
 
 /** Display only: a money amount (decimal string) with 2 dp, "€ 1.234,56" (ADR 0004). */
 export const formatMoney = (amount: string, currency = "EUR") =>
   minus(money(currency).format(Number(amount)));
 
-const signedMoney = (currency: string) =>
-  new Intl.NumberFormat(LOCALE, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-    signDisplay: "exceptZero",
-  });
+const signedMoneyFormats = new Map<string, Intl.NumberFormat>();
+const signedMoney = (currency: string) => {
+  let format = signedMoneyFormats.get(currency);
+  if (!format) {
+    format = new Intl.NumberFormat(LOCALE, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      signDisplay: "exceptZero",
+      ...ROUNDING,
+    });
+    signedMoneyFormats.set(currency, format);
+  }
+  return format;
+};
 
 /** Display only: a gain or loss with its sign, "€ +900,00" (D00: never colour alone). */
 export const formatSignedMoney = (amount: string, currency = "EUR") =>
@@ -43,6 +63,7 @@ export const formatSignedMoney = (amount: string, currency = "EUR") =>
 const shares = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 0,
   maximumFractionDigits: 6,
+  roundingMode: "halfEven",
 });
 
 /** Display only: a share quantity (decimal string), up to 6 dp without trailing zeros. */
@@ -51,6 +72,7 @@ export const formatShares = (quantity: string) => shares.format(Number(quantity)
 const percent = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
+  roundingMode: "halfEven",
 });
 
 /** Display only: a percentage the API already worked out ("22.89" becomes "22,89%"). */
@@ -60,6 +82,7 @@ const signedPercent = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
   signDisplay: "exceptZero",
+  roundingMode: "halfEven",
 });
 
 /** Display only: a percentage with its sign ("17.31" becomes "+17,31%"). */
@@ -79,6 +102,9 @@ export const formatDate = (isoDate: string) => {
   // Noon UTC is the same calendar day in Amsterdam all year.
   return date.format(new Date(Date.UTC(year, month - 1, day, 12)));
 };
+
+/** The Amsterdam calendar date of an ISO 8601 instant ("2026-11-24T23:30:00Z" is "25 nov 2026"). */
+export const formatInstantDate = (iso: string) => date.format(new Date(iso));
 
 const dateTime = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",

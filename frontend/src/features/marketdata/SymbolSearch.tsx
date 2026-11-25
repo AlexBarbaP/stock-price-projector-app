@@ -4,7 +4,7 @@ import type { ListingView } from "@/api/generated";
 import { addSymbolMutation, searchSymbolsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { errorDetail } from "./format";
+import { problemDetail } from "@/lib/problem";
 import { invalidateSymbols } from "./invalidate";
 import { useDebouncedValue } from "./useDebouncedValue";
 
@@ -64,28 +64,27 @@ export function SymbolSearch() {
     retry: false,
   });
   const [confirmation, setConfirmation] = useState<string | null>(null);
-  const [pending, setPending] = useState<string | null>(null);
   const add = useMutation({
     ...addSymbolMutation(),
     onSuccess: async (symbol) => {
       setConfirmation(`Added ${symbol.name} (${symbol.exchange}, ${symbol.ticker}).`);
       await invalidateSymbols(queryClient);
     },
-    onSettled: () => setPending(null),
   });
 
   const addListing = (listing: ListingView) => {
-    setPending(keyOf(listing));
     setConfirmation(null);
     add.mutate({
       body: { isin: listing.isin, exchange: listing.exchange, ticker: listing.ticker },
     });
   };
 
+  /** The listing being added right now, from the mutation itself. */
+  const pending = add.isPending ? add.variables?.body : undefined;
   const addError = add.isError
     ? add.error.status === 409
       ? "This listing is already added."
-      : errorDetail(add.error)
+      : problemDetail(add.error)
     : null;
 
   return (
@@ -95,12 +94,15 @@ export function SymbolSearch() {
         aria-label="Search by name, ticker or ISIN"
         placeholder="Search by name, ticker or ISIN"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          add.reset();
+          setConfirmation(null);
+        }}
       />
       {confirmation && (
         <p
           role="status"
-          aria-label="Symbol added"
           className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
         >
           {confirmation}
@@ -116,7 +118,7 @@ export function SymbolSearch() {
       )}
       {searching && results.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {errorDetail(results.error)}
+          {problemDetail(results.error)}
         </p>
       )}
       {searching && results.isSuccess && results.data.length === 0 && (
@@ -128,7 +130,11 @@ export function SymbolSearch() {
             <Listing
               key={keyOf(listing)}
               listing={listing}
-              adding={pending === keyOf(listing)}
+              adding={
+                pending?.isin === listing.isin &&
+                pending.exchange === listing.exchange &&
+                pending.ticker === listing.ticker
+              }
               onAdd={() => addListing(listing)}
             />
           ))}

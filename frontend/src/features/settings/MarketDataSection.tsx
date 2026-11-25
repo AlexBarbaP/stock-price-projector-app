@@ -23,11 +23,17 @@ function MarketDataForm({ initial }: { initial: Values }) {
       setSaved(true);
     },
   });
+  const [required, setRequired] = useState<string | null>(null);
   const api = problemMessages(save.error);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
+    if (values.interval.trim() === "") {
+      setRequired("The minimum interval is required.");
+      return;
+    }
+    setRequired(null);
     save.mutate({
       body: { min_quote_interval_minutes: Number(values.interval), job_time: values.jobTime },
     });
@@ -42,7 +48,7 @@ function MarketDataForm({ initial }: { initial: Values }) {
         hint="A quote is not fetched again before this many minutes have passed."
         value={values.interval}
         onChange={(e) => setValues({ ...values, interval: e.target.value })}
-        error={api.fields.min_quote_interval_minutes}
+        error={required ?? api.fields.min_quote_interval_minutes}
       />
       <FormField
         label="Daily job time (Europe/Amsterdam)"

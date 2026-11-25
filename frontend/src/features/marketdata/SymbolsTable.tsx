@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LatestPriceView, QuoteRefreshView, SymbolView } from "@/api/generated";
 import {
   listSymbolsInfiniteOptions,
@@ -9,15 +9,27 @@ import {
 import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatPrice } from "@/lib/format";
-import { BACKFILL_LABELS, errorDetail } from "./format";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDateTime, formatPrice } from "@/lib/format";
+import { problemDetail } from "@/lib/problem";
+import { BACKFILL_LABELS } from "./format";
 import { invalidateSymbols } from "./invalidate";
+import { POLL_MS } from "./poll";
 
 export type Refreshed = Record<string, QuoteRefreshView>;
 
 function RemoveControl({ symbol }: { symbol: SymbolView }) {
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+  // Move focus with the swap of controls, so a keyboard user does not lose their place.
+  useEffect(() => {
+    if (confirming) cancelButton.current?.focus();
+    else if (wasConfirming.current) removeButton.current?.focus();
+    wasConfirming.current = confirming;
+  }, [confirming]);
   const remove = useMutation({
     ...removeSymbolMutation(),
     onSuccess: () => invalidateSymbols(queryClient),
@@ -25,6 +37,7 @@ function RemoveControl({ symbol }: { symbol: SymbolView }) {
   if (!confirming) {
     return (
       <Button
+        ref={removeButton}
         variant="outline"
         className="h-8 px-3"
         aria-label={`Remove ${symbol.name}`}
@@ -46,6 +59,7 @@ function RemoveControl({ symbol }: { symbol: SymbolView }) {
           Confirm remove
         </Button>
         <Button
+          ref={cancelButton}
           variant="outline"
           className="h-8 px-3"
           onClick={() => {
@@ -58,15 +72,25 @@ function RemoveControl({ symbol }: { symbol: SymbolView }) {
       </div>
       {remove.isError && (
         <p role="alert" className="text-xs text-destructive">
-          {errorDetail(remove.error)}
+          {problemDetail(remove.error)}
         </p>
       )}
     </div>
   );
 }
 
+/** The refresh result may be older than a list refetch that landed after it: keep the newer. */
+function newerPrice(
+  refreshed: LatestPriceView | null | undefined,
+  listed: LatestPriceView | null | undefined,
+): LatestPriceView | null {
+  if (!refreshed) return listed ?? null;
+  if (!listed) return refreshed;
+  return Date.parse(refreshed.as_of) >= Date.parse(listed.as_of) ? refreshed : listed;
+}
+
 function Row({ symbol, refreshed }: { symbol: SymbolView; refreshed?: QuoteRefreshView }) {
-  const price: LatestPriceView | null = refreshed?.latest_price ?? symbol.latest_price ?? null;
+  const price = newerPrice(refreshed?.latest_price, symbol.latest_price);
   return (
     <tr className="border-b last:border-0">
       <td className="py-3 pr-4 font-medium">
@@ -91,7 +115,14 @@ function Row({ symbol, refreshed }: { symbol: SymbolView; refreshed?: QuoteRefre
           stale={refreshed?.stale ?? false}
         />
       </td>
-      <td className="py-3 pr-4">{BACKFILL_LABELS[symbol.backfill_state]}</td>
+      <td className="py-3 pr-4">
+        {BACKFILL_LABELS[symbol.backfill_state]}
+        {symbol.backfill_state === "complete" && symbol.backfill_finished_at && (
+          <span className="block text-xs text-muted-foreground">
+            Finished {formatDateTime(symbol.backfill_finished_at)}
+          </span>
+        )}
+      </td>
       <td className="py-3 text-right">
         <RemoveControl symbol={symbol} />
       </td>
@@ -116,9 +147,24 @@ export function SymbolsTable({ refreshed }: { refreshed: Refreshed }) {
     ...listSymbolsInfiniteOptions({ query: { limit: 100 } }),
     initialPageParam: {} as { query?: { cursor?: string } } | string | null,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
+    // A new Symbol's history loads in the background: follow it until it is done.
+    refetchInterval: (query) =>
+      query.state.data?.pages.some((page) =>
+        page.items.some(
+          (s) => s.backfill_state === "pending" || s.backfill_state === "backfilling",
+        ),
+      )
+        ? POLL_MS
+        : false,
   });
   if (list.isPending) {
-    return <p className="text-sm text-muted-foreground">Loading symbols…</p>;
+    return (
+      <div aria-label="Loading symbols" role="group" className="flex flex-col gap-3">
+        {[0, 1, 2].map((n) => (
+          <Skeleton key={n} className="h-10 w-full" />
+        ))}
+      </div>
+    );
   }
   if (list.isError) {
     return (
@@ -144,7 +190,7 @@ export function SymbolsTable({ refreshed }: { refreshed: Refreshed }) {
           <tr className="border-b text-xs text-muted-foreground">
             {HEADINGS.map((heading, n) => (
               <th key={n} scope="col" className="pb-2 pr-4 font-medium">
-                {heading === "Actions" ? <span className="sr-only">Actions</span> : heading}
+                {heading}
               </th>
             ))}
           </tr>

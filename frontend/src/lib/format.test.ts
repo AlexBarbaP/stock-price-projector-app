@@ -1,5 +1,6 @@
 import {
   formatDate,
+  formatInstantDate,
   formatMoney,
   formatPercent,
   formatPrice,
@@ -18,6 +19,12 @@ describe("formatMoney", () => {
 
   it("rounds to two decimals", () => {
     expect(plain(formatMoney("0.126"))).toBe("€ 0,13");
+  });
+
+  it("rounds a half to the even cent (ADR 0004)", () => {
+    expect(plain(formatMoney("0.125"))).toBe("€ 0,12");
+    expect(plain(formatMoney("0.135"))).toBe("€ 0,14");
+    expect(plain(formatSignedMoney("-0.125"))).toBe("€ \u22120,12");
   });
 
   it("uses the given currency", () => {
@@ -63,5 +70,11 @@ describe("formatPercent", () => {
   it("shows the API percentage with two decimals and a percent sign", () => {
     expect(formatPercent("22.89")).toBe("22,89%");
     expect(formatPercent("-3.5")).toBe("\u22123,50%");
+  });
+});
+
+describe("formatInstantDate", () => {
+  it("shows the Amsterdam date of an instant, not the UTC date", () => {
+    expect(formatInstantDate("2026-11-24T23:30:00Z")).toBe("25 nov 2026");
   });
 });

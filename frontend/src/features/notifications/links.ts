@@ -1,12 +1,15 @@
 import type { LinkScreen, NotificationLinkView } from "@/api/generated";
 import type { AppPath } from "@/features/shell/paths";
 
+/** Routes a notification can open without an id: the shell pages plus the Symbols list. */
+export type NotificationRoute = AppPath | "/symbols";
+
 /** Where a notification's "Open" link goes: a route, with the symbol id for a symbol page. */
 export type NotificationTarget =
-  { to: AppPath | "/symbols" } | { to: "/symbols/$symbolId"; params: { symbolId: string } };
+  { to: NotificationRoute } | { to: "/symbols/$symbolId"; params: { symbolId: string } };
 
 /** Screens that need no id, mapped to the route that shows them. */
-const screenRoutes: Partial<Record<LinkScreen, AppPath | "/symbols">> = {
+const screenRoutes: Partial<Record<LinkScreen, NotificationRoute>> = {
   wallet: "/wallet",
   withdrawal_plan: "/withdrawal-plan",
   import: "/import",

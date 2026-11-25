@@ -7,11 +7,33 @@ import {
   refreshQuoteMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
-import { formatDate, formatPrice } from "@/lib/format";
-import { errorDetail } from "./format";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatInstantDate, formatPrice } from "@/lib/format";
+import { problemDetail } from "@/lib/problem";
 
-const PriceChart = lazy(() => import("./PriceChart"));
-const POLL_MS = 3000;
+import { POLL_MS } from "./poll";
+
+const loadChart = () => import("./PriceChart");
+const PriceChart = lazy(loadChart);
+
+function ChartSkeleton() {
+  return (
+    <div role="group" aria-label="Loading chart">
+      <Skeleton className="h-96 w-full" />
+    </div>
+  );
+}
+
+function HeaderSkeleton() {
+  return (
+    <div role="group" aria-label="Loading symbol" className="flex flex-col gap-3">
+      <Skeleton className="h-8 w-80" />
+      <Skeleton className="h-4 w-48" />
+      <Skeleton className="h-10 w-64" />
+      <ChartSkeleton />
+    </div>
+  );
+}
 
 /** D04 basic Symbol screen. Spec 08 adds valuation in the space below the chart. */
 export function SymbolPage() {
@@ -24,6 +46,10 @@ export function SymbolPage() {
       return state === "pending" || state === "backfilling" ? POLL_MS : false;
     },
   });
+  // Start fetching the chart code now: it overlaps the symbol and price requests.
+  useEffect(() => {
+    void loadChart();
+  }, []);
   const refresh = useMutation(refreshQuoteMutation());
   const refreshed = useRef<string | null>(null);
   const { mutate } = refresh;
@@ -44,12 +70,12 @@ export function SymbolPage() {
       <div>
         <h1 className="text-2xl font-semibold">Symbol</h1>
         <p role="alert" className="mt-4 text-sm text-destructive">
-          {errorDetail(symbol.error)}
+          {problemDetail(symbol.error)}
         </p>
       </div>
     );
   }
-  if (!symbol.data) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!symbol.data) return <HeaderSkeleton />;
 
   const s = symbol.data;
   const quote = refresh.data?.latest_price ?? s.latest_price;
@@ -85,7 +111,7 @@ export function SymbolPage() {
           role="alert"
           className="rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900"
         >
-          Market data unavailable — showing prices from {formatDate(quote.as_of.slice(0, 10))}
+          Market data unavailable — showing prices from {formatInstantDate(quote.as_of)}
         </p>
       )}
 
@@ -99,13 +125,19 @@ export function SymbolPage() {
           The price history could not be loaded.
         </p>
       )}
-      {prices.isError && (
+      {refresh.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {errorDetail(prices.error)}
+          The latest price could not be refreshed. {problemDetail(refresh.error)}
         </p>
       )}
+      {prices.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {problemDetail(prices.error)}
+        </p>
+      )}
+      {complete && prices.isPending && <ChartSkeleton />}
       {prices.data && (
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading chart…</p>}>
+        <Suspense fallback={<ChartSkeleton />}>
           <PriceChart dates={prices.data.dates} closes={prices.data.closes} name={s.name} />
         </Suspense>
       )}

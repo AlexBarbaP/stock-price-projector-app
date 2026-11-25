@@ -304,6 +304,17 @@ describe("Notifications screen", () => {
     expect(within(entry("Title x")).queryByRole("link")).toBeNull();
   });
 
+  it("renders a symbol notification's link to the symbol's page", async () => {
+    stubApi({ items: [item({ id: "s", link: { screen: "symbol", id: "sym-1" } })] });
+    renderPage();
+    await screen.findByText("Title s");
+
+    expect(within(entry("Title s")).getByRole("link", { name: /open/i })).toHaveAttribute(
+      "href",
+      "/symbols/sym-1",
+    );
+  });
+
   it("is a ready item in the navigation", () => {
     expect(navItems.find((n) => n.id === "notifications")?.status).toBe("ready");
   });

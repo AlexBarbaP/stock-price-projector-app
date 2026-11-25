@@ -1,32 +1,14 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
+import type { ListingView, SymbolView } from "@/api/generated";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
 
-type Latest = { price: string; as_of: string; data_age_seconds: number; source: string };
-type Symbol = {
-  id: string;
-  isin: string;
-  exchange: string;
-  ticker: string;
-  name: string;
-  currency: string;
-  backfill_state: string;
-  backfill_finished_at: string | null;
-  first_trading_date: string | null;
-  latest_price: Latest | null;
-};
-type Listing = {
-  isin: string;
-  exchange: string;
-  ticker: string;
-  name: string;
-  currency: string;
-  can_add: boolean;
-  reason: string | null;
-  symbol_id: string | null;
-};
+vi.mock("./poll", () => ({ POLL_MS: 20 }));
+
+type Symbol = SymbolView;
+type Listing = ListingView;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -80,7 +62,22 @@ type Api = {
   removeResponse?: () => Response;
   /** Search results carry `symbol_id` of a tracked Symbol, as the API does. */
   trackFromSymbols?: boolean;
+  listDelayMs?: number;
+  /** The quote refresh answers with this price instead of the symbol's own. */
+  refreshPrice?: Symbol["latest_price"];
+  /** Called on each list request; may change `api.symbols`. */
+  onList?: (n: number) => void;
 };
+
+/** What the API sends for a listing that is already a tracked Symbol. */
+function trackedAs(symbols: Symbol[], l: Listing) {
+  const id =
+    symbols.find((s) => s.isin === l.isin && s.exchange === l.exchange && s.ticker === l.ticker)
+      ?.id ?? null;
+  return id === null
+    ? { symbol_id: null }
+    : { symbol_id: id, can_add: false, reason: "Already added" };
+}
 
 function stubApi(api: Api) {
   const calls: string[] = [];
@@ -96,12 +93,16 @@ function stubApi(api: Api) {
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/notifications") return json({ items: [], next_cursor: null });
-      if (key === "GET /api/v1/symbols") return json({ items: api.symbols, next_cursor: null });
+      if (key === "GET /api/v1/symbols") {
+        if (api.listDelayMs) await new Promise((resolve) => setTimeout(resolve, api.listDelayMs));
+        api.onList?.(calls.filter((c) => c.startsWith("GET /api/v1/symbols?")).length);
+        return json({ items: api.symbols, next_cursor: null });
+      }
       if (key === "POST /api/v1/symbols/quotes/refresh") {
         return json(
           api.symbols.map((s) => ({
             symbol_id: s.id,
-            latest_price: s.latest_price,
+            latest_price: api.refreshPrice === undefined ? s.latest_price : api.refreshPrice,
             stale: api.staleIds?.includes(s.id) ?? false,
           })),
         );
@@ -114,10 +115,7 @@ function stubApi(api: Api) {
         return json(
           listings.map((l) => ({
             ...l,
-            symbol_id:
-              api.symbols.find(
-                (s) => s.isin === l.isin && s.exchange === l.exchange && s.ticker === l.ticker,
-              )?.id ?? null,
+            ...trackedAs(api.symbols, l),
           })),
         );
       }
@@ -216,6 +214,67 @@ describe("Symbols page: tracked symbols", () => {
     await waitFor(() => expect(calls).toContain("POST /api/v1/symbols/quotes/refresh"));
     expect(calls.filter((c) => c.startsWith("GET /api/v1/symbols"))).toHaveLength(1);
     expect(calls.filter((c) => /symbols\/s\d/.test(c))).toEqual([]);
+  });
+
+  it("shows skeleton rows while the list loads", async () => {
+    stubApi({ symbols: [symbol({ id: "a" })], listDelayMs: 50 });
+    renderAt("/symbols");
+
+    expect(await screen.findByRole("group", { name: "Loading symbols" })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole("group", { name: "Loading symbols" })).toBeNull(),
+    );
+  });
+
+  it("keeps the newer price when the opening refresh answers with an older one", async () => {
+    stubApi({
+      symbols: [symbol({ id: "a" })],
+      refreshPrice: {
+        price: "10.0000",
+        as_of: "2026-11-01T10:00:00Z",
+        data_age_seconds: 99999,
+        source: "quote",
+      },
+    });
+    renderAt("/symbols");
+    const tracked = within(await waitFor(() => row("Example S&P 500 UCITS ETF")));
+
+    await waitFor(() => expect(tracked.getByText(/€ 98,31/)).toBeVisible());
+    expect(tracked.queryByText(/€ 10,00/)).toBeNull();
+  });
+
+  it("polls the list while a backfill is pending, then stops", async () => {
+    const api: Api = {
+      symbols: [symbol({ id: "a", backfill_state: "pending" })],
+      onList: (n) => {
+        if (n >= 2) api.symbols = [symbol({ id: "a", backfill_state: "complete" })];
+      },
+    };
+    stubApi(api);
+    renderAt("/symbols");
+
+    const tracked = within(await waitFor(() => row("Example S&P 500 UCITS ETF")));
+    expect(tracked.getByText("Pending")).toBeVisible();
+    await waitFor(() => expect(tracked.getByText("Complete")).toBeVisible());
+  });
+
+  it("shows when the history finished loading", async () => {
+    stubApi({ symbols: [symbol({ id: "a" })] });
+    renderAt("/symbols");
+    const tracked = within(await waitFor(() => row("Example S&P 500 UCITS ETF")));
+
+    expect(tracked.getByText(/Finished 23 nov 2026, 11:00/)).toBeVisible();
+  });
+
+  it("moves focus into the remove confirmation and back on cancel", async () => {
+    stubApi({ symbols: [symbol({ id: "a" })] });
+    renderAt("/symbols");
+    const tracked = within(await waitFor(() => row("Example S&P 500 UCITS ETF")));
+
+    fireEvent.click(tracked.getByRole("button", { name: "Remove Example S&P 500 UCITS ETF" }));
+    expect(tracked.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    fireEvent.click(tracked.getByRole("button", { name: "Cancel" }));
+    expect(tracked.getByRole("button", { name: "Remove Example S&P 500 UCITS ETF" })).toHaveFocus();
   });
 
   it("shows an empty state when nothing is tracked", async () => {
@@ -332,7 +391,7 @@ describe("Symbols page: search and add", () => {
       }),
     );
 
-    expect(await screen.findByRole("status", { name: "Symbol added" })).toHaveTextContent(
+    expect(await screen.findByRole("status")).toHaveTextContent(
       "Added Example S&P 500 UCITS ETF (XETRA, EXS5).",
     );
     expect(bodies).toEqual([{ isin: "IE00FAKE0001", exchange: "XETRA", ticker: "EXS5" }]);
@@ -375,6 +434,9 @@ describe("Symbols page: search and add", () => {
     fireEvent.click(within(results).getByRole("button", { name: /^Add Example/ }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This listing is already added.");
+
+    search("EXS");
+    expect(screen.queryByText("This listing is already added.")).toBeNull();
   });
 
   it("shows no results", async () => {

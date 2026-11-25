@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { refreshAllQuotesMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { PageHeader } from "@/features/shell/PageHeader";
 import { SymbolSearch } from "./SymbolSearch";
@@ -13,7 +13,13 @@ export function SymbolsPage() {
     onSuccess: (views) => setRefreshed(Object.fromEntries(views.map((v) => [v.symbol_id, v]))),
   });
   // Opening the page refreshes every quote; the API skips providers inside the minimum interval.
-  useEffect(() => refresh({}), [refresh]);
+  // A ref guards against the second effect run of React's dev double mount.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    refresh({});
+  }, [refresh]);
 
   return (
     <>

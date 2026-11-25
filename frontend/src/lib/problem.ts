@@ -1,5 +1,13 @@
 import type { ProblemDetails, ValidationProblem } from "@/api/generated";
 
+const GENERIC = "Something went wrong. Try again.";
+
+/** The problem-details message of a failed call, or a generic one. */
+export function problemDetail(error: unknown): string {
+  const detail = (error as { detail?: unknown } | null)?.detail;
+  return typeof detail === "string" && detail !== "" ? detail : GENERIC;
+}
+
 /** Splits a problem-details error into per-field messages (by the last `loc` part) and a form message. */
 export function problemMessages(error: ProblemDetails | ValidationProblem | null): {
   fields: Record<string, string>;
@@ -14,5 +22,5 @@ export function problemMessages(error: ProblemDetails | ValidationProblem | null
     }
     return { fields };
   }
-  return { fields: {}, form: error.detail || "Something went wrong. Try again." };
+  return { fields: {}, form: problemDetail(error) };
 }

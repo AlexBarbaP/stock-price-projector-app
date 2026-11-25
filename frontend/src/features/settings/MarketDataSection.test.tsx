@@ -104,4 +104,40 @@ describe("Market data section", () => {
     );
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("reports an empty interval as required and sends nothing", async () => {
+    const put = vi.fn(() => json(CURRENT));
+    renderSection(put);
+
+    fireEvent.change(await screen.findByLabelText("Minimum quote refresh interval (minutes)"), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("The minimum interval is required.")).toBeVisible();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("says so when the settings cannot be loaded", async () => {
+    const routes: Record<string, Handler> = {
+      "GET /api/v1/auth/session": () => json({ identifier: "owner@example.com" }),
+      "GET /api/v1/system/status": () => json({ status: "ok" }),
+      "GET /api/v1/settings/market-data": () => json({ detail: "boom" }, 500),
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(String(input), init);
+        return (
+          routes[`${request.method} ${new URL(request.url).pathname}`] ?? (() => json({}, 404))
+        )(request);
+      }),
+    );
+    const router = createAppRouter(
+      createMemoryHistory({ initialEntries: ["/settings?section=market-data"] }),
+    );
+    render(<App router={router} />);
+
+    expect(await screen.findByText("Could not load the market data settings.")).toBeVisible();
+  });
 });

@@ -3,7 +3,8 @@ import { vi } from "vitest";
 
 const setOption = vi.fn();
 const dispatchAction = vi.fn();
-const init = vi.fn(() => ({ setOption, dispatchAction, resize: vi.fn(), dispose: vi.fn() }));
+const resize = vi.fn();
+const init = vi.fn(() => ({ setOption, dispatchAction, resize, dispose: vi.fn() }));
 vi.mock("echarts/core", () => ({ init, use: vi.fn() }));
 vi.mock("echarts/charts", () => ({ LineChart: {} }));
 vi.mock("echarts/components", () => ({
@@ -48,9 +49,39 @@ describe("PriceChart", () => {
     expect(dispatchAction.mock.lastCall?.[0].startValue).toBe(dates[0]);
   });
 
-  it("offers a table alternative", () => {
+  it("marks the selected range preset", () => {
     render(<PriceChart dates={dates} closes={closes} name="Fund" />);
-    fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
+    expect(screen.getByRole("button", { name: "Max" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "1Y" }));
+    expect(screen.getByRole("button", { name: "1Y" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Max" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("offers a table alternative behind a toggle with a fixed label", () => {
+    render(<PriceChart dates={dates} closes={closes} name="Fund" />);
+    const toggle = screen.getByRole("button", { name: "Table view" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Table view" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(screen.getByRole("table")).toBeVisible();
+  });
+
+  it("pages the table back through the whole history, newest first", () => {
+    render(<PriceChart dates={dates} closes={closes} name="Fund" />);
+    fireEvent.click(screen.getByRole("button", { name: "Table view" }));
+    expect(screen.getAllByRole("row")).toHaveLength(31);
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(screen.getAllByRole("row")).toHaveLength(61);
+  });
+
+  it("redraws the chart when it is shown again after the table", () => {
+    render(<PriceChart dates={dates} closes={closes} name="Fund" />);
+    fireEvent.click(screen.getByRole("button", { name: "Table view" }));
+    resize.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Table view" }));
+    expect(resize).toHaveBeenCalled();
   });
 });
