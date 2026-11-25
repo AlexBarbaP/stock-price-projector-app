@@ -16,11 +16,11 @@ import itertools
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Protocol
 
-from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
+from app.marketdata.application.errors import ProviderError, UnavailableReason
 from app.marketdata.domain.listing import Listing
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
@@ -49,7 +49,7 @@ class CountingBudget:
 
 
 class NoNotices:
-    async def unavailable(self, error: ProviderUnavailableError) -> None:
+    async def unavailable(self, reason: UnavailableReason, until: datetime | None) -> None:
         return None
 
 
