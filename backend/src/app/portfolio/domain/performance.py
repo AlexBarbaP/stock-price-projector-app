@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from app.portfolio.domain.transaction import EUR, TransactionType
+from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
 
@@ -33,7 +34,7 @@ class DatedTransaction:
 
     def __post_init__(self) -> None:
         if self.type in (TransactionType.BUY, TransactionType.SELL) and self.quantity is None:
-            raise ValueError("a buy or sell needs a quantity")
+            raise InvalidValueError("a buy or sell needs a quantity")
 
     @property
     def shares_change(self) -> Decimal:
@@ -152,11 +153,7 @@ def performance_series(
     A past day prices each held Symbol at its last close on or before that day (carry-forward);
     `today` prices it at its Latest price, falling back to the carried close. Empty when there
     are no Transactions. When the first one is dated after `today` the series is that one day,
-    priced at the Latest price, so it agrees with the holdings total.
-
-    Day one has no carry-forward: before the first Transaction nothing is held, so a Symbol
-    with no close on or before that day is priced by its Latest price or listed as missing
-    (by design, no behaviour to change)."""
+    priced at the Latest price, so it agrees with the holdings total."""
     if not transactions:
         return PerformanceSeries((), (), ())
     wallet = _Wallet(transactions)

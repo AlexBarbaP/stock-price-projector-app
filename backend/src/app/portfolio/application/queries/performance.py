@@ -5,6 +5,7 @@ one Latest-price call; the pure domain builds the series and this boundary round
 """
 
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from app.portfolio.application.ports.outbound.close_prices import ClosePrices, DailyClose
@@ -54,8 +55,14 @@ def _dated(row: TransactionRow) -> DatedTransaction:
     )
 
 
+def _pct(value: Decimal, net_invested: Decimal) -> Decimal | None:
+    """Difference as a percentage of the shown Net invested; None when that is zero or less."""
+    if net_invested <= 0:
+        return None
+    return round_percent((value - net_invested) / net_invested * 100)
+
+
 def _row(point: PerformancePoint) -> PerformanceRow:
-    pct = point.difference_pct
     value = round_money(point.value.amount)
     net_invested = round_money(point.net_invested.amount)
     return PerformanceRow(
@@ -63,7 +70,7 @@ def _row(point: PerformancePoint) -> PerformanceRow:
         value=value,
         net_invested=net_invested,
         difference=value - net_invested,
-        difference_pct=None if pct is None else round_percent(pct),
+        difference_pct=_pct(value, net_invested),
     )
 
 
@@ -108,6 +115,9 @@ class PortfolioPerformance:
             return _empty()
         first = min(t.trade_date for t in transactions)
         end = max(today, first)  # a first Transaction after today still shows its own day
+        # Closes start on day one, so nothing is carried forward into it: a Symbol with no close
+        # on day one shows as missing that day (it is priced at its Latest price only when day
+        # one is also the last day).
         closes, prices = await self._market_data(_traded(transactions), DateRange(first, end))
         latest = {s: p.price.amount for s, p in prices.items()}
         return _view(performance_series(transactions, closes, latest, today), prices)

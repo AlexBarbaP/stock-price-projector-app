@@ -11,9 +11,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from app.platform.database import DbSession
-from app.portfolio.adapters.outbound.close_prices import MarketdataClosePrices
-from app.portfolio.adapters.outbound.latest_prices import MarketdataLatestPrices
-from app.portfolio.adapters.outbound.transactions import SqlTransactionReadModel
+from app.portfolio.adapters.inbound.performance_wiring import build_portfolio_performance
 from app.portfolio.application.queries.performance import PortfolioPerformance
 from app.portfolio.application.queries.views import PerformanceRow
 
@@ -60,12 +58,8 @@ class PerformanceResponse(BaseModel):
 
 
 def _performance(request: Request, session: DbSession) -> PortfolioPerformance:
-    marketdata = request.app.state.marketdata_api
-    return PortfolioPerformance(
-        SqlTransactionReadModel(session),
-        MarketdataClosePrices(marketdata),
-        MarketdataLatestPrices(marketdata),
-        request.app.state.clock,
+    return build_portfolio_performance(
+        session, request.app.state.marketdata_api, request.app.state.clock
     )
 
 

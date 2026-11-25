@@ -372,3 +372,18 @@ async def test_the_shown_difference_is_the_rounded_value_minus_the_rounded_net_i
         "49.99",
         "0.01",
     )
+
+
+async def test_a_zero_shown_difference_never_sits_next_to_a_non_zero_percentage():
+    """Value 0.5 x 100.01 = 50.005 and net invested 0.5 x 99.99 = 49.995 both show 50.00."""
+    query, *_ = _query([buy(TUE, "0.5", "99.99")], {SYMBOL: {TUE: "100.01"}}, {SYMBOL: "100.01"})
+
+    view = await query()
+
+    point = view.points[-1]
+    assert (str(point.value), str(point.net_invested), str(point.difference)) == (
+        "50.00",
+        "50.00",
+        "0.00",
+    )
+    assert str(point.difference_pct) == "0.00"
