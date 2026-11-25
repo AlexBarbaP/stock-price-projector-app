@@ -25,13 +25,13 @@ from app.portfolio.application.api import (
 )
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel import DateRange, SymbolId
-from tests.taxation.test_holdings_projection import (
-    _event_id,  # pyright: ignore[reportPrivateUsage]  # shared test helper
-    _snapshot,  # pyright: ignore[reportPrivateUsage]  # shared test helper
+from tests.taxation.support import (
     deleted,
     edited,
+    event_id,
     feed,
     recorded,
+    snapshot,
 )
 
 URL = "/api/v1/box3/estimates"
@@ -141,9 +141,9 @@ async def test_a_filled_estimate(
 ):
     await feed(
         engine,
-        recorded(1, _snapshot(1, symbol=VWCE, quantity="1000", day=date(2025, 3, 3))),
-        recorded(2, _snapshot(2, symbol=AGGH, quantity="500", day=date(2025, 6, 2))),
-        recorded(3, _snapshot(3, symbol=AGGH, quantity="9", day=date(2026, 1, 1))),
+        recorded(1, snapshot(1, symbol=VWCE, quantity="1000", day=date(2025, 3, 3))),
+        recorded(2, snapshot(2, symbol=AGGH, quantity="500", day=date(2025, 6, 2))),
+        recorded(3, snapshot(3, symbol=AGGH, quantity="9", day=date(2026, 1, 1))),
     )
     await _symbol(engine, VWCE, "ZZTEST001002", "VWCE", "Vanguard FTSE All-World")
     await _symbol(engine, AGGH, "ZZTEST002000", "AGGH", "iShares Global Agg Bond")
@@ -202,7 +202,7 @@ async def test_without_movements_there_is_no_first_year(client: AsyncClient):
 
 
 async def test_a_year_without_rates_says_so(client: AsyncClient, engine: AsyncEngine):
-    await feed(engine, recorded(1, _snapshot(1, symbol=VWCE, quantity="10")))
+    await feed(engine, recorded(1, snapshot(1, symbol=VWCE, quantity="10")))
     await _closes(engine, VWCE, {date(2025, 12, 31): "100"})
 
     body = await _estimate(client)
@@ -217,7 +217,7 @@ async def test_a_year_without_rates_says_so(client: AsyncClient, engine: AsyncEn
 async def test_a_held_symbol_without_a_close_says_price_missing(
     client: AsyncClient, engine: AsyncEngine
 ):
-    await feed(engine, recorded(1, _snapshot(1, symbol=VWCE, quantity="10")))
+    await feed(engine, recorded(1, snapshot(1, symbol=VWCE, quantity="10")))
     assert (await client.put("/api/v1/box3/rates/2026", json=RATES)).status_code == 200
 
     body = await _estimate(client)
@@ -254,11 +254,11 @@ async def test_the_estimate_follows_recorded_edited_deleted_and_imported_transac
     async def value() -> str:
         return str((await _estimate(client))["value_on_1_january"])
 
-    first = _snapshot(1, symbol=VWCE, quantity="10", day=date(2025, 5, 1))
+    first = snapshot(1, symbol=VWCE, quantity="10", day=date(2025, 5, 1))
     await feed(engine, recorded(1, first))
     assert await value() == "1000.00"
 
-    changed = _snapshot(1, symbol=VWCE, quantity="4", day=date(2025, 5, 1))
+    changed = snapshot(1, symbol=VWCE, quantity="4", day=date(2025, 5, 1))
     await feed(engine, edited(2, first, changed))
     assert await value() == "400.00"
 
@@ -266,7 +266,7 @@ async def test_the_estimate_follows_recorded_edited_deleted_and_imported_transac
     assert await value() == "0.00"
 
     imported = TransactionsImported(
-        event_id=_event_id(4),
+        event_id=event_id(4),
         occurred_at=NOW,
         import_id=UUID(int=9),
         source=TransactionSource.DEGIRO_IMPORT,
@@ -290,7 +290,7 @@ async def test_many_symbols_stay_within_the_query_budget(
     symbols = [UUID(int=2000 + i) for i in range(6)]
     await feed(
         engine,
-        *(recorded(i + 1, _snapshot(i + 1, symbol=s, quantity="1")) for i, s in enumerate(symbols)),
+        *(recorded(i + 1, snapshot(i + 1, symbol=s, quantity="1")) for i, s in enumerate(symbols)),
     )
     for s in symbols:
         await _closes(engine, s, {date(2025, 12, 31): "10"})

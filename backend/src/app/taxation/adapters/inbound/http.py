@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.platform.database import DbSession
 from app.platform.problems import ProblemError, ValidationProblem
 from app.shared_kernel import Money
+from app.shared_kernel.rounding import round_money
 from app.taxation.adapters.outbound.box3_rates import SqlBox3RatesReader, SqlBox3RatesRepository
 from app.taxation.adapters.outbound.close_prices import MarketdataClosePrices
 from app.taxation.adapters.outbound.holding_movements import SqlSharesHeldReader
@@ -25,7 +26,12 @@ from app.taxation.application.queries.box3_estimate import (
     NoTaxReason,
 )
 from app.taxation.application.queries.list_box3_rates import ListBox3Rates
-from app.taxation.domain.box3_rates import EUR, Box3Rates, InvalidBox3RatesError
+from app.taxation.domain.box3_rates import (
+    EUR,
+    FRACTION_DP,
+    Box3Rates,
+    InvalidBox3RatesError,
+)
 
 # Needs a session: mounted on `api_v1`, which carries `require_session`.
 router = APIRouter(prefix="/box3", tags=["box3"])
@@ -45,6 +51,11 @@ class Box3RatesBody(BaseModel):
     """Owner's share of the Box 3 base. Omitted: 1 without a partner, 0.5 with one."""
 
 
+def _fraction_dp(value: Decimal) -> Decimal:
+    """A fraction at the stored scale, so PUT and GET show the same text."""
+    return value.quantize(Decimal(1).scaleb(-FRACTION_DP))
+
+
 class Box3RatesResponse(BaseModel):
     year: int
     deemed_return: Decimal
@@ -57,11 +68,11 @@ class Box3RatesResponse(BaseModel):
     def of(cls, rates: Box3Rates) -> Box3RatesResponse:
         return cls(
             year=rates.year,
-            deemed_return=rates.deemed_return,
-            allowance_per_person=rates.allowance_per_person.amount,
-            rate=rates.rate,
+            deemed_return=_fraction_dp(rates.deemed_return),
+            allowance_per_person=round_money(rates.allowance_per_person.amount),
+            rate=_fraction_dp(rates.rate),
             fiscal_partner=rates.fiscal_partner,
-            owners_allocation=rates.owners_allocation,
+            owners_allocation=_fraction_dp(rates.owners_allocation),
         )
 
 

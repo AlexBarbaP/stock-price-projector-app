@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import func, literal, select, update
+from sqlalchemy import func, literal, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,17 +60,6 @@ class SqlHoldingMovementRepository:
     async def tombstone(self, movements: Sequence[HoldingMovement]) -> None:
         await self._upsert(movements, tombstone=True)
 
-    async def clear(self, transaction_id: UUID, event_id: UUID) -> None:
-        await self._session.execute(
-            update(Row)
-            .where(
-                Row.transaction_id == transaction_id,
-                Row.last_event_id < event_id,
-                ~Row.tombstone,
-            )
-            .values(shares_change=Decimal(0), last_event_id=event_id)
-        )
-
 
 class SqlSharesHeldReader:
     def __init__(self, session: AsyncSession) -> None:
@@ -87,5 +76,7 @@ class SqlSharesHeldReader:
         return {SymbolId(symbol_id): total for symbol_id, total in rows}
 
     async def first_year(self) -> int | None:
-        first = await self._session.scalar(select(func.min(Row.trade_date)).where(~Row.tombstone))
+        first = await self._session.scalar(
+            select(func.min(Row.trade_date)).where(~Row.tombstone, Row.shares_change != 0)
+        )
         return None if first is None else first.year

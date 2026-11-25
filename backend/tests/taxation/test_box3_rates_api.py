@@ -81,21 +81,31 @@ async def test_create_replace_and_list_ordered_by_year(client: AsyncClient) -> N
     assert created.status_code == 200
     assert created.json() == {
         "year": 2026,
-        "deemed_return": "0.0604",
+        "deemed_return": "0.060400",
         "allowance_per_person": "59357.00",
-        "rate": "0.36",
+        "rate": "0.360000",
         "fiscal_partner": False,
-        "owners_allocation": "1",
+        "owners_allocation": "1.000000",
     }
+    assert (await client.get("/api/v1/box3/rates")).json() == {"items": [created.json()]}
     assert (await client.put("/api/v1/box3/rates/2025", json=BODY)).status_code == 200
     replaced = await client.put(
         "/api/v1/box3/rates/2026", json={**BODY, "rate": "0.30", "fiscal_partner": True}
     )
-    assert replaced.json()["owners_allocation"] == "0.5"
+    assert replaced.json()["owners_allocation"] == "0.500000"
     items = (await client.get("/api/v1/box3/rates")).json()["items"]
     assert [i["year"] for i in items] == [2025, 2026]
     assert Decimal(items[1]["rate"]) == Decimal("0.30")
     assert items[1]["fiscal_partner"] is True
+
+
+async def test_a_whole_number_allowance_is_shown_with_two_decimals(client: AsyncClient) -> None:
+    response = await client.put(
+        "/api/v1/box3/rates/2026", json={**BODY, "allowance_per_person": "59357"}
+    )
+    assert response.json()["allowance_per_person"] == "59357.00"
+    listed = (await client.get("/api/v1/box3/rates")).json()["items"][0]
+    assert listed["allowance_per_person"] == "59357.00"
 
 
 async def _refused(client: AsyncClient, year: int, body: Mapping[str, object], field: str) -> None:

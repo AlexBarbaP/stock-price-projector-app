@@ -8,6 +8,9 @@ from app.shared_kernel import Currency, InvalidValueError, Money
 EUR = Currency("EUR")
 FIRST_YEAR = 2000
 DEFAULT_PARTNER_ALLOCATION = Decimal("0.5")
+FRACTION_DP = 6
+ALLOWANCE_DP = 2
+"""Decimal places the database keeps; the domain refuses more, so nothing is rounded silently."""
 
 
 class InvalidBox3RatesError(InvalidValueError):
@@ -26,7 +29,14 @@ def require_year(year: int, latest_year: int) -> None:
         raise InvalidBox3RatesError("year", f"year can be at most {latest_year}.")
 
 
+def _capped(field: str, value: Decimal, places: int) -> None:
+    exponent = value.as_tuple().exponent
+    if isinstance(exponent, int) and -exponent > places:
+        raise InvalidBox3RatesError(field, f"{field} can have at most {places} decimal places.")
+
+
 def _fraction(field: str, value: Decimal) -> None:
+    _capped(field, value, FRACTION_DP)
     if not Decimal(0) <= value <= Decimal(1):
         raise InvalidBox3RatesError(field, f"{field} must be between 0 and 1.")
 
@@ -45,8 +55,7 @@ class Box3Rates:
     owners_allocation: Decimal
 
     def __post_init__(self) -> None:
-        if self.year < FIRST_YEAR:
-            raise InvalidBox3RatesError("year", f"year must be {FIRST_YEAR} or later.")
+        require_year(self.year, self.year)  # the upper limit is the Clock's, checked by `define`
         _fraction("deemed_return", self.deemed_return)
         _fraction("rate", self.rate)
         _fraction("owners_allocation", self.owners_allocation)
@@ -54,6 +63,7 @@ class Box3Rates:
             raise InvalidBox3RatesError("allowance_per_person", "The allowance is in EUR.")
         if self.allowance_per_person.amount < 0:
             raise InvalidBox3RatesError("allowance_per_person", "The allowance can't be negative.")
+        _capped("allowance_per_person", self.allowance_per_person.amount, ALLOWANCE_DP)
         if not self.fiscal_partner and self.owners_allocation != 1:
             raise InvalidBox3RatesError(
                 "owners_allocation", "Without a fiscal partner the allocation must be 1."

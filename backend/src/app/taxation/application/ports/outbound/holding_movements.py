@@ -4,7 +4,6 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Protocol
-from uuid import UUID
 
 from app.shared_kernel.symbol_id import SymbolId
 from app.taxation.domain.holding_movement import HoldingMovement
@@ -16,11 +15,8 @@ class HoldingMovementRepository(Protocol):
 
     async def upsert(self, movements: Sequence[HoldingMovement]) -> None:
         """Insert the movements, or replace the ones whose Transaction a later event has not
-        touched. One statement, however many movements."""
-        ...
-
-    async def clear(self, transaction_id: UUID, event_id: UUID) -> None:
-        """The Transaction is no longer a buy or sell: zero its movement, if it has one."""
+        touched. One statement, however many movements. A zero-share movement is a marker: the
+        Transaction is not a buy or sell."""
         ...
 
     async def tombstone(self, movements: Sequence[HoldingMovement]) -> None:
@@ -38,6 +34,6 @@ class SharesHeldReader(Protocol):
         ...
 
     async def first_year(self) -> int | None:
-        """The year of the earliest movement (tombstones excluded), or `None` when there is
-        none. One `min()` query."""
+        """The year of the earliest movement (tombstones and zero-share markers excluded), or
+        `None` when there is none. One `min()` query."""
         ...

@@ -13,4 +13,7 @@ class MarketdataSymbolNames:
 
     async def labels(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, SymbolLabel]:
         summaries = await self._marketdata.symbol_summaries(symbol_ids)
-        return {s: SymbolLabel(name=x.name, ticker=x.ticker) for s, x in summaries.items()}
+        return {
+            symbol_id: SymbolLabel(name=summary.name, ticker=summary.ticker)
+            for symbol_id, summary in summaries.items()
+        }

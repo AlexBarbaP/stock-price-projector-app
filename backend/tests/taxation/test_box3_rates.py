@@ -110,3 +110,21 @@ def test_has_no_public_setters() -> None:
     rates = _rates()
     with pytest.raises(AttributeError):
         rates.rate = Decimal("0.5")  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("field", ["deemed_return", "rate"])
+def test_a_fraction_with_more_than_six_decimal_places_is_refused(field: str) -> None:
+    with pytest.raises(InvalidBox3RatesError) as exc:
+        _rates(**{field: Decimal("0.1234567")})
+    assert _field(exc) == field
+
+
+def test_an_allowance_with_more_than_two_decimal_places_is_refused() -> None:
+    with pytest.raises(InvalidBox3RatesError) as exc:
+        _rates(allowance_per_person=Money(Decimal("100.005"), EUR))
+    assert _field(exc) == "allowance_per_person"
+
+
+def test_six_decimal_places_and_a_scale_of_two_pass() -> None:
+    rates = _rates(deemed_return=Decimal("0.123456"))
+    assert rates.deemed_return == Decimal("0.123456")

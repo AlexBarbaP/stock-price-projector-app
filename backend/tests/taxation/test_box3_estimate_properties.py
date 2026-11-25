@@ -13,10 +13,13 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from hypothesis import given, settings
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.platform.clock import FixedClock
+from app.platform.database import create_session_factory
 from app.portfolio.application.api import (
     TransactionDeleted,
     TransactionEdited,
@@ -28,13 +31,17 @@ from app.portfolio.domain.transaction import Transaction, TransactionType
 from app.ports.events import DomainEvent
 from app.shared_kernel import Money, SymbolId
 from app.shared_kernel.rounding import round_money
+from app.taxation.adapters.outbound.holding_movements import (
+    SqlHoldingMovementRepository,
+    SqlSharesHeldReader,
+)
 from app.taxation.application.commands.project_holdings import ProjectHoldings
-from app.taxation.application.queries.box3_estimate import EstimateBox3
+from app.taxation.application.queries.box3_estimate import Box3EstimateView, EstimateBox3
 from app.taxation.domain.box3_estimate import DatedClose
 from app.taxation.domain.box3_rates import EUR, Box3Rates
 from app.taxation.domain.holding_movement import HoldingMovement
 from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL, buy, sell
-from tests.taxation.test_box3_estimate import FakeClosePrices, FakeRates, FakeSymbolNames
+from tests.taxation.support import FakeClosePrices, FakeRates, FakeSymbolNames
 
 YEAR = 2026
 JAN_1 = date(YEAR, 1, 1)
@@ -68,14 +75,10 @@ class InMemoryMovements:
             if self._writable(m.transaction_id, m.last_event_id):
                 self._rows[m.transaction_id] = (replace(m, shares_change=Decimal(0)), True)
 
-    async def clear(self, transaction_id: UUID, event_id: UUID) -> None:
-        kept = self._rows.get(transaction_id)
-        if kept is not None and self._writable(transaction_id, event_id):
-            zeroed = replace(kept[0], shares_change=Decimal(0), last_event_id=event_id)
-            self._rows[transaction_id] = (zeroed, False)
-
     async def first_year(self) -> int | None:
-        years = [m.trade_date.year for m, tomb in self._rows.values() if not tomb]
+        years = [
+            m.trade_date.year for m, tomb in self._rows.values() if not tomb and m.shares_change
+        ]
         return min(years, default=None)
 
     async def shares_before(self, day: date) -> Mapping[SymbolId, Decimal]:
@@ -84,6 +87,32 @@ class InMemoryMovements:
             if m.trade_date < day:
                 held[m.symbol_id] = held.get(m.symbol_id, Decimal(0)) + m.shares_change
         return {s: q for s, q in held.items() if q != 0}
+
+
+class PostgresMovements:
+    """The same ports over the real adapters, one transaction per call like the dispatcher."""
+
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._factory = create_session_factory(engine)
+
+    async def upsert(self, movements: Sequence[HoldingMovement]) -> None:
+        async with self._factory() as session, session.begin():
+            await SqlHoldingMovementRepository(session).upsert(movements)
+
+    async def tombstone(self, movements: Sequence[HoldingMovement]) -> None:
+        async with self._factory() as session, session.begin():
+            await SqlHoldingMovementRepository(session).tombstone(movements)
+
+    async def first_year(self) -> int | None:
+        async with self._factory() as session:
+            return await SqlSharesHeldReader(session).first_year()
+
+    async def shares_before(self, day: date) -> Mapping[SymbolId, Decimal]:
+        async with self._factory() as session:
+            return await SqlSharesHeldReader(session).shares_before(day)
+
+
+type Movements = InMemoryMovements | PostgresMovements
 
 
 def _snapshot(tx: Transaction) -> TransactionSnapshot:
@@ -209,7 +238,7 @@ def box3_rates(draw: st.DrawFn) -> Box3Rates:
     )
 
 
-async def _project(events: Sequence[DomainEvent], movements: InMemoryMovements) -> None:
+async def _project(events: Sequence[DomainEvent], movements: Movements) -> None:
     handlers = ProjectHoldings(movements)
     for event in events:
         match event:
@@ -223,36 +252,54 @@ async def _project(events: Sequence[DomainEvent], movements: InMemoryMovements) 
                 raise AssertionError(f"unexpected event {event}")
 
 
+async def _run(
+    history: History,
+    close_prices: Mapping[SymbolId, Sequence[DatedClose]],
+    rates: Box3Rates,
+    movements: Movements,
+) -> Box3EstimateView:
+    await _project(history.events, movements)
+    query = EstimateBox3(
+        movements,
+        FakeRates(rates),
+        FakeClosePrices(close_prices),
+        FakeSymbolNames({}),
+        FixedClock(AT),
+    )
+    return await query(YEAR)
+
+
 def _estimate(
     history: History, close_prices: Mapping[SymbolId, Sequence[DatedClose]], rates: Box3Rates
-):
-    movements = InMemoryMovements()
+) -> Box3EstimateView:
+    return asyncio.run(_run(history, close_prices, rates, InMemoryMovements()))
 
-    async def run():
-        await _project(history.events, movements)
-        query = EstimateBox3(
-            movements,
-            FakeRates(rates),
-            FakeClosePrices(close_prices),
-            FakeSymbolNames({}),
-            FixedClock(AT),
-        )
-        return await query(YEAR)
 
-    return asyncio.run(run())
+async def _estimate_in_postgres(
+    url: str,
+    history: History,
+    close_prices: Mapping[SymbolId, Sequence[DatedClose]],
+    rates: Box3Rates,
+) -> Box3EstimateView:
+    engine = create_async_engine(url)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text("TRUNCATE taxation.holding_movement"))
+        return await _run(history, close_prices, rates, PostgresMovements(engine))
+    finally:
+        await engine.dispose()
 
 
 def _last_close(series: Sequence[DatedClose]) -> Decimal:
     return max((c for c in series if c.day <= JAN_1), key=lambda c: c.day).close
 
 
-@settings(deadline=None)
-@given(histories(), closes(), box3_rates())
-def test_the_value_on_1_january_is_portfolios_holdings_times_the_price_used(
-    history: History, close_prices: dict[SymbolId, list[DatedClose]], rates: Box3Rates
-):
-    result = _estimate(history, close_prices, rates)
-
+def _assert_value_matches_portfolio(
+    result: Box3EstimateView,
+    history: History,
+    close_prices: Mapping[SymbolId, Sequence[DatedClose]],
+    rates: Box3Rates,
+) -> None:
     before = [tx for tx in history.final if tx.trade_date < JAN_1]
     expected = sum(
         (
@@ -266,6 +313,33 @@ def test_the_value_on_1_january_is_portfolios_holdings_times_the_price_used(
     persons = 2 if rates.fiscal_partner else 1
     allowance = rates.allowance_per_person.amount * persons
     assert result.base == Money(round_money(max(Decimal(0), expected - allowance)), EUR)
+
+
+@settings(deadline=None)
+@given(histories(), closes(), box3_rates())
+def test_the_value_on_1_january_is_portfolios_holdings_times_the_price_used(
+    history: History, close_prices: dict[SymbolId, list[DatedClose]], rates: Box3Rates
+):
+    _assert_value_matches_portfolio(
+        _estimate(history, close_prices, rates), history, close_prices, rates
+    )
+
+
+@settings(
+    deadline=None,
+    max_examples=25,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+@given(histories(), closes(), box3_rates())
+def test_the_same_holds_on_the_postgres_repository(
+    migrated_url: str,
+    history: History,
+    close_prices: dict[SymbolId, list[DatedClose]],
+    rates: Box3Rates,
+):
+    result = asyncio.run(_estimate_in_postgres(migrated_url, history, close_prices, rates))
+
+    _assert_value_matches_portfolio(result, history, close_prices, rates)
 
 
 @settings(deadline=None)

@@ -30,7 +30,7 @@ from app.taxation.adapters.inbound.events import subscriptions as taxation_subsc
 from app.taxation.adapters.outbound.holding_movements import SqlSharesHeldReader
 from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import SwappableParser
-from tests.portfolio.test_import_confirm_api import ISINS, sid, trade, upload
+from tests.portfolio.test_import_confirm_api import ISINS, account_fee, sid, trade, upload
 
 NOW = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
 JAN_1 = date(2026, 1, 1)
@@ -190,3 +190,26 @@ async def test_taxation_fills_in_the_events_it_missed_after_partial_delivery(
     await _drain(migrated_app.state.dispatcher)
 
     await _assert_projection_matches_holdings(client, engine)
+
+
+async def test_two_imports_in_one_batch_project_every_trade_and_a_marker_per_fee(
+    client: AsyncClient, parser: SwappableParser, engine: AsyncEngine, migrated_app: FastAPI
+):
+    await _drain(migrated_app.state.dispatcher)  # nothing yet: later events arrive as one batch
+    for n in (1, 2):
+        rows = [
+            trade(RowKind.BUY, ISINS[0], f"fp-buy-{n}", quantity="2", on=date(2025, 8, n)),
+            replace(account_fee(f"fp-fee-{n}"), trade_date=date(2025, 9, n)),
+        ]
+        preview = await upload(client, parser, rows)
+        r = await client.post(f"/api/v1/imports/{preview['id']}/confirm")
+        assert r.status_code == 200, r.text
+
+    await _drain(migrated_app.state.dispatcher)
+
+    assert await _projected(engine) == {VWCE.value: Decimal("4")}
+    async with engine.connect() as conn:
+        markers = await conn.execute(
+            text("SELECT count(*) FROM taxation.holding_movement WHERE shares_change = 0")
+        )
+        assert markers.scalar() == 2

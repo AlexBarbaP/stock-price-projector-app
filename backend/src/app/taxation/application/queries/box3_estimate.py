@@ -59,7 +59,8 @@ class Box3EstimateLine:
 @dataclass(frozen=True, slots=True)
 class Box3EstimateView:
     """The estimate for `year`, rounded. Without rates or with a price missing, the tax figures
-    are `None` and `no_tax_reason` says why; the value and its lines are always there."""
+    are `None` and `no_tax_reason` says why; the value and its lines are always there. Every
+    figure is rounded on its own, so the lines can differ from the total by a cent."""
 
     year: int
     first_year: int | None
@@ -91,11 +92,25 @@ def _line(line: SymbolValue, label: SymbolLabel | None) -> Box3EstimateLine:
     )
 
 
-def _tax_figures(estimate: Box3Estimate | None) -> dict[str, Money | None]:
-    names = ("household_allowance", "base", "household_tax", "owners_share")
-    if estimate is None:
-        return dict.fromkeys(names)
-    return {name: _rounded(getattr(estimate, name)) for name in names}
+@dataclass(frozen=True, slots=True)
+class TaxFigures:
+    """The rounded tax figures; every one is `None` when there is no estimate."""
+
+    household_allowance: Money | None
+    base: Money | None
+    household_tax: Money | None
+    owners_share: Money | None
+
+    @classmethod
+    def of(cls, estimate: Box3Estimate | None) -> TaxFigures:
+        if estimate is None:
+            return cls(None, None, None, None)
+        return cls(
+            household_allowance=_rounded(estimate.household_allowance),
+            base=_rounded(estimate.base),
+            household_tax=_rounded(estimate.household_tax),
+            owners_share=_rounded(estimate.owners_share),
+        )
 
 
 def _reason(rates: Box3Rates | None, value: ValueOn1January) -> NoTaxReason | None:
@@ -138,6 +153,7 @@ class EstimateBox3:
         rates = await self._rates.get(year)
         reason = _reason(rates, value)
         estimate = box3_estimate(value.value, rates) if rates and reason is None else None
+        tax = TaxFigures.of(estimate)
         return Box3EstimateView(
             year=year,
             first_year=await self._shares.first_year(),
@@ -146,5 +162,8 @@ class EstimateBox3:
             lines=tuple(_line(line, labels.get(line.symbol_id)) for line in value.lines),
             rates=rates,
             no_tax_reason=reason,
-            **_tax_figures(estimate),
+            household_allowance=tax.household_allowance,
+            base=tax.base,
+            household_tax=tax.household_tax,
+            owners_share=tax.owners_share,
         )

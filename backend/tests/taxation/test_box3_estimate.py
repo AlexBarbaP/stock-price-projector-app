@@ -15,6 +15,7 @@ from app.taxation.application.ports.outbound.symbol_names import SymbolLabel
 from app.taxation.application.queries.box3_estimate import EstimateBox3, NoTaxReason
 from app.taxation.domain.box3_estimate import DatedClose
 from app.taxation.domain.box3_rates import EUR, Box3Rates, InvalidBox3RatesError
+from tests.taxation.support import FakeClosePrices, FakeRates, FakeSymbolNames
 
 NOW = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
 VWCE = SymbolId(UUID(int=1001))
@@ -55,43 +56,6 @@ class FakeSharesHeld:
     async def shares_before(self, day: date) -> Mapping[SymbolId, Decimal]:
         self.asked.append(day)
         return self._shares
-
-
-class FakeRates:
-    def __init__(self, *known: Box3Rates) -> None:
-        self._known = {r.year: r for r in known}
-
-    async def get(self, year: int) -> Box3Rates | None:
-        return self._known.get(year)
-
-    async def list_all(self) -> Sequence[Box3Rates]:
-        return sorted(self._known.values(), key=lambda r: r.year)
-
-
-class FakeClosePrices:
-    """Answers from fixed closes, keeping only those inside the asked period, like Market Data."""
-
-    def __init__(self, closes: Mapping[SymbolId, Sequence[DatedClose]]) -> None:
-        self._closes = closes
-        self.calls: list[tuple[list[SymbolId], DateRange]] = []
-
-    async def series(
-        self, symbol_ids: Sequence[SymbolId], period: DateRange
-    ) -> Mapping[SymbolId, Sequence[DatedClose]]:
-        self.calls.append((list(symbol_ids), period))
-        return {
-            s: [c for c in self._closes.get(s, []) if period.contains(c.day)] for s in symbol_ids
-        }
-
-
-class FakeSymbolNames:
-    def __init__(self, known: Mapping[SymbolId, SymbolLabel]) -> None:
-        self._known = known
-        self.calls: list[list[SymbolId]] = []
-
-    async def labels(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, SymbolLabel]:
-        self.calls.append(list(symbol_ids))
-        return {s: self._known[s] for s in symbol_ids if s in self._known}
 
 
 LABELS = {
@@ -295,3 +259,16 @@ async def test_the_first_year_is_the_earliest_holding_movement_year_or_none(firs
     query, _, _ = estimate_box3(SHARES, CLOSES, rates(), first=first)
 
     assert (await query(2026)).first_year == first
+
+
+async def test_lines_are_rounded_on_their_own_so_they_can_differ_from_the_total_by_a_cent():
+    query, _, _ = estimate_box3(
+        {VWCE: Decimal("1"), AGGH: Decimal("1")},
+        {VWCE: [close(date(2025, 12, 31), "0.0050")], AGGH: [close(date(2025, 12, 31), "0.0050")]},
+        rates(),
+    )
+
+    result = await query(2026)
+
+    assert [line.value for line in result.lines] == [eur("0.00"), eur("0.00")]
+    assert result.value_on_1_january == eur("0.01")
