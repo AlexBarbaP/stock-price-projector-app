@@ -19,7 +19,6 @@ from app.shared_kernel.money import Money
 
 FAKE_LISTING = Listing(ISIN("ZZTEST000004"), "XETR", "FAKE.DE", "Fake World Fund", Currency("EUR"))
 FAKE_PRICE = Decimal("100.0000")
-HISTORY_DAYS = 30
 
 
 class FakeMarketDataProvider:
@@ -46,8 +45,9 @@ class FakeMarketDataProvider:
         if ticker != FAKE_LISTING.ticker:
             raise ProviderError("unknown ticker")
         today = self._clock.now().date()
-        days = (today - timedelta(days=n) for n in range(HISTORY_DAYS, -1, -1))
-        return [PriceBar(day, FAKE_PRICE) for day in days if day >= from_day and day.weekday() < 5]
+        # Every weekday from `from_day` to today, so a journey can price a past 1 January.
+        days = (from_day + timedelta(days=n) for n in range((today - from_day).days + 1))
+        return [PriceBar(day, FAKE_PRICE) for day in days if day.weekday() < 5]
 
     async def quote(self, ticker: str) -> Quote:
         if ticker != FAKE_LISTING.ticker:
