@@ -81,8 +81,8 @@ class ParsedRow:
       None for an account-level fee.
     - dividend: as a fee, and a product.
 
-    A row that breaks this raises `InvalidValueError` naming its `line`; a parser turns that into
-    a Row error, so the preview cannot confirm.
+    A row that breaks this raises `InvalidValueError` (the reason does not repeat the `line`);
+    a parser turns that into a Row error, so the preview cannot confirm.
 
     `line` is the file line, from 1, counted from the file's first line, header included.
     """
@@ -109,7 +109,7 @@ class ParsedRow:
             self._check_cash()
 
     def _refuse(self, message: str) -> InvalidValueError:
-        return InvalidValueError(f"Line {self.line}: {message}")
+        return InvalidValueError(message)
 
     def _check_trade(self) -> None:
         if self.product is None:

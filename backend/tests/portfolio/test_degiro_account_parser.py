@@ -314,12 +314,15 @@ def test_a_continued_description_is_classified_on_its_joined_text() -> None:
     assert [(i.line, i.reason) for i in result.ignored] == [(2, "Withholding tax isn't modelled.")]
 
 
-def test_a_continued_product_and_a_stray_first_continuation() -> None:
+def test_a_continued_product_is_joined() -> None:
     fee = '15-01-2023,07:00,15-01-2023,SAMPLE US,ZZTEST000012,Dividend,,USD,"2,50",USD,"1,00",'
     result = parser.parse(f"{HEADER}\n{fee}\n,,,ETF,,,,,,,,\n")
 
     assert result.errors == ()
     assert result.rows[0].product is not None
     assert result.rows[0].product.name == "SAMPLE US ETF"
+
+
+def test_a_continuation_straight_after_the_header_is_a_row_error() -> None:
     first = parser.parse(f"{HEADER}\n,,,ETF,,,,,,,,\n")
     assert [e.line for e in first.errors] == [2]

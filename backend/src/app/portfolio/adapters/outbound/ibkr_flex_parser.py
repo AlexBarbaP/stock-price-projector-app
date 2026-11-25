@@ -25,7 +25,6 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Final
 
-from app.portfolio.adapters.outbound.degiro_format import strip_line_prefix
 from app.portfolio.domain.imports import (
     IgnoredRow,
     ImportFormat,
@@ -287,12 +286,12 @@ class _Parse:
         try:
             outcome = _trade(line, cells) if section.trades else _cash(line, cells)
         except _BadRowError as e:
-            self.errors.append(RowError(line, strip_line_prefix(str(e))))
+            self.errors.append(RowError(line, str(e)))
             return
         if isinstance(outcome, IgnoredRow):
             self.ignored.append(outcome)
         elif isinstance(outcome, RowError):
-            self.errors.append(RowError(outcome.line, strip_line_prefix(outcome.reason)))
+            self.errors.append(RowError(outcome.line, outcome.reason))
         else:
             self.rows.append(outcome)
 

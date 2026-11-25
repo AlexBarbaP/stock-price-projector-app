@@ -74,8 +74,8 @@ def test_the_conforming_rows_are_accepted():
         {"product": None},
     ],
 )
-def test_a_trade_that_breaks_the_convention_is_refused_naming_the_line(change: dict[str, object]):
-    with pytest.raises(InvalidValueError, match="Line 37"):
+def test_a_trade_that_breaks_the_convention_is_refused(change: dict[str, object]):
+    with pytest.raises(InvalidValueError, match=r"^(?!Line)"):
         replace(a_buy(), kind=RowKind.SELL, **change)  # pyright: ignore[reportArgumentType]
 
 
@@ -89,8 +89,8 @@ def test_a_trade_that_breaks_the_convention_is_refused_naming_the_line(change: d
         {"price": eur("1")},
     ],
 )
-def test_a_signed_or_shaped_wrong_fee_is_refused_naming_the_line(change: dict[str, object]):
-    with pytest.raises(InvalidValueError, match="Line 37"):
+def test_a_signed_or_shaped_wrong_fee_is_refused(change: dict[str, object]):
+    with pytest.raises(InvalidValueError, match=r"^(?!Line)"):
         replace(a_fee(), **change)  # pyright: ignore[reportArgumentType]
 
 
@@ -119,7 +119,7 @@ def test_a_signed_fee_row_becomes_a_row_error_and_the_preview_cannot_confirm():
     )
     assert isinstance(signed, RowError)
     assert signed.line == 12
-    assert "Line 12" in signed.reason
+    assert not signed.reason.startswith("Line")
 
     now = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
     imp = Import.start(
@@ -171,7 +171,8 @@ def test_a_value_that_rounds_to_zero_is_a_row_error(
         source=TransactionSource.DEGIRO_IMPORT,
     )
     assert isinstance(row, RowError)
-    assert "Line 5" in row.reason
+    assert row.line == 5
+    assert not row.reason.startswith("Line")
 
 
 def test_a_mistyped_field_is_a_row_error_not_an_exception():
@@ -188,4 +189,5 @@ def test_a_mistyped_field_is_a_row_error_not_an_exception():
         source=TransactionSource.DEGIRO_IMPORT,
     )
     assert isinstance(row, RowError)
-    assert "Line 6" in row.reason
+    assert row.line == 6
+    assert not row.reason.startswith("Line")
