@@ -8,8 +8,8 @@ const REFRESHED = [
   "getBox3Estimate",
 ];
 
-/** After the ledger changed: refetch the Transactions list, the holdings, one holding, the performance series and the Box 3 estimate. */
-export function refreshLedgerViews(queryClient: QueryClient) {
+/** Invalidate every query made by one of the generated operations (matched on its `_id`). */
+export function invalidateOperations(queryClient: QueryClient, operations: string[]) {
   return queryClient.invalidateQueries({
     predicate: ({ queryKey }) => {
       const head = queryKey[0];
@@ -18,8 +18,13 @@ export function refreshLedgerViews(queryClient: QueryClient) {
         head !== null &&
         "_id" in head &&
         typeof head._id === "string" &&
-        REFRESHED.includes(head._id)
+        operations.includes(head._id)
       );
     },
   });
+}
+
+/** After the ledger changed: refetch the Transactions list, the holdings, one holding, the performance series and the Box 3 estimate. */
+export function refreshLedgerViews(queryClient: QueryClient) {
+  return invalidateOperations(queryClient, REFRESHED);
 }

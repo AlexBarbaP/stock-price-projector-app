@@ -70,7 +70,7 @@ function stubApi(byYear: Record<number, unknown>) {
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
       const match = /^GET \/api\/v1\/box3\/estimates\/(\d+)$/.exec(key);
-      if (match) return json(byYear[Number(match[1])]);
+      if (match) return json(await byYear[Number(match[1])]);
       throw new Error(`unexpected request ${key}`);
     }),
   );
@@ -88,8 +88,8 @@ describe("Box 3 estimate page", () => {
     renderBox3();
 
     expect(await screen.findByRole("heading", { name: /Box 3 estimate/ })).toBeVisible();
-    expect(screen.getAllByText("Estimate").length).toBeGreaterThan(0);
     const table = await screen.findByRole("table", { name: /holdings on 1 January/i });
+    expect(screen.getAllByText("Estimate")).toHaveLength(2);
     expect(within(table).getByText("Last close on or before 1 Jan")).toBeVisible();
     expect(within(table).getByText("EXWD")).toBeVisible();
     expect(within(table).getByText("Example World ETF")).toBeVisible();
@@ -185,7 +185,13 @@ describe("Box 3 estimate page", () => {
     const table = await screen.findByRole("table", { name: /holdings on 1 January/i });
     expect(within(table).getByText("No price")).toBeVisible();
     expect(screen.queryByText("€ 10,50")).toBeNull();
-    expect(screen.queryByRole("region", { name: /calculation/i })).toBeNull();
+    const card = screen.getByRole("region", { name: /calculation/i });
+    expect(within(card).getByText("5%")).toBeVisible();
+    expect(within(card).getByText("30%")).toBeVisible();
+    expect(
+      within(card).getByRole("link", { name: "Edit rates for 2025 in Settings" }),
+    ).toBeVisible();
+    expect(within(card).queryByText(/Estimated tax/)).toBeNull();
   });
 
   it("says the total is incomplete when the year has no rates and a price is missing", async () => {
@@ -256,5 +262,32 @@ describe("Box 3 estimate page", () => {
       await screen.findByRole("link", { name: "Edit rates for 2024 in Settings" }),
     ).toBeVisible();
     await waitFor(() => expect(calls).toContain("GET /api/v1/box3/estimates/2024"));
+  });
+
+  it("does not show the previous year's figures while a new year loads", async () => {
+    let release: (value: unknown) => void = () => {};
+    stubApi({
+      2025: estimate(),
+      2024: new Promise((resolve) => (release = resolve)),
+    });
+    renderBox3();
+    await screen.findByRole("table", { name: /holdings on 1 January 2025/i });
+
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2024" } });
+    await waitFor(() => expect(screen.getByLabelText("Year")).toHaveValue("2024"));
+
+    expect(screen.queryByRole("table", { name: /holdings on 1 January 2025/i })).toBeNull();
+    release(estimate({ year: 2024, rates: rates({ year: 2024 }) }));
+    expect(await screen.findByRole("table", { name: /holdings on 1 January 2024/i })).toBeVisible();
+  });
+
+  it("ignores a year beyond next year in the URL", async () => {
+    const calls = stubApi({
+      [thisYear]: estimate({ year: thisYear, rates: rates({ year: thisYear }) }),
+    });
+    renderBox3(9999);
+
+    await waitFor(() => expect(calls.join("\n")).toContain("estimates/"));
+    expect(calls.filter((c) => c.includes("9999"))).toEqual([]);
   });
 });

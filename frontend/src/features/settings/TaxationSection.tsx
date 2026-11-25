@@ -9,10 +9,11 @@ import type { Box3RatesResponse } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { shift, toPercent } from "@/lib/format";
+import { invalidateOperations } from "@/features/wallet/ledgerViews";
 import { problemMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
 
-const PERCENT_MESSAGE = "Enter a percentage such as 6.04";
+const PERCENT_MESSAGE = "Enter a percentage such as 5,5";
 /** Plain decimal only (decimal comma or point). Null means refuse; empty passes to the API. */
 function toFraction(percent: string): string | null {
   const text = percent.trim().replace(",", ".");
@@ -39,24 +40,36 @@ const BLANK: Values = {
   allocation: "",
 };
 
+const comma = (decimal: string) => decimal.replace(".", ",");
+
+const FIELD_LABELS: Record<string, string> = {
+  year: "Year",
+  deemed_return: "Deemed return %",
+  allowance_per_person: "Allowance per person €",
+  rate: "Rate %",
+  owners_allocation: "Your allocation %",
+};
+
 function fromRates(r: Box3RatesResponse): Values {
   return {
     year: String(r.year),
-    deemedReturn: toPercent(r.deemed_return),
-    allowance: r.allowance_per_person,
-    rate: toPercent(r.rate),
+    deemedReturn: comma(toPercent(r.deemed_return)),
+    allowance: comma(r.allowance_per_person),
+    rate: comma(toPercent(r.rate)),
     partner: r.fiscal_partner,
-    allocation: r.fiscal_partner ? toPercent(r.owners_allocation) : "",
+    allocation: r.fiscal_partner ? comma(toPercent(r.owners_allocation)) : "",
   };
 }
 
 function RatesRow({
   initial,
   isNew,
+  existingYears,
   onSaved,
 }: {
   initial: Values;
   isNew: boolean;
+  existingYears: number[];
   onSaved: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -65,24 +78,21 @@ function RatesRow({
     ...putBox3RatesMutation(),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: listBox3RatesQueryKey() });
-      await queryClient.invalidateQueries({
-        predicate: ({ queryKey }) => {
-          const head = queryKey[0];
-          return (
-            typeof head === "object" &&
-            head !== null &&
-            "_id" in head &&
-            head._id === "getBox3Estimate"
-          );
-        },
-      });
+      await invalidateOperations(queryClient, ["getBox3Estimate"]);
       onSaved();
     },
   });
   const [local, setLocal] = useState<Record<string, string>>({});
   const api = problemMessages(save.error);
   const label = values.year;
-  const set = (patch: Partial<Values>) => setValues({ ...values, ...patch });
+  const idSuffix = isNew ? "new" : label;
+  const set = (patch: Partial<Values>, field?: string) => {
+    setValues({ ...values, ...patch });
+    if (field)
+      setLocal((current) =>
+        Object.fromEntries(Object.entries(current).filter(([k]) => k !== field)),
+      );
+  };
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -90,16 +100,20 @@ function RatesRow({
     const rate = toFraction(values.rate);
     const allocation = values.partner ? toFraction(values.allocation) : "";
     const refused: Record<string, string> = {};
+    if (isNew && existingYears.includes(Number(values.year))) {
+      refused.year = `Rates for ${values.year} already exist. Edit that row instead.`;
+    }
     if (deemed === null) refused.deemed_return = PERCENT_MESSAGE;
     if (rate === null) refused.rate = PERCENT_MESSAGE;
     if (allocation === null) refused.owners_allocation = PERCENT_MESSAGE;
     setLocal(refused);
-    if (deemed === null || rate === null || allocation === null) return;
+    if (Object.keys(refused).length > 0 || deemed === null || rate === null || allocation === null)
+      return;
     save.mutate({
       path: { year: Number(values.year) },
       body: {
         deemed_return: deemed,
-        allowance_per_person: values.allowance.trim(),
+        allowance_per_person: values.allowance.trim().replace(",", "."),
         rate,
         fiscal_partner: values.partner,
         ...(allocation !== "" ? { owners_allocation: allocation } : {}),
@@ -107,9 +121,15 @@ function RatesRow({
     });
   }
 
-  function cell(name: string, field: string, value: string, change: (v: string) => void) {
+  function cell(
+    name: string,
+    field: string,
+    value: string,
+    change: (v: string) => void,
+    placeholder?: string,
+  ) {
     const error = local[field] ?? api.fields[field];
-    const errorId = `${field}-error-${label}`;
+    const errorId = `${field}-error-${idSuffix}`;
     return (
       <td className="p-2 align-top">
         <Input
@@ -117,6 +137,7 @@ function RatesRow({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           inputMode="decimal"
+          placeholder={placeholder}
           value={value}
           onChange={(e) => change(e.target.value)}
         />
@@ -129,11 +150,12 @@ function RatesRow({
     );
   }
 
+  const yearError = local.year ?? api.fields.year;
   const rendered = new Set(["year", "deemed_return", "allowance_per_person", "rate"]);
   if (values.partner) rendered.add("owners_allocation");
   const hidden = Object.entries(api.fields)
     .filter(([field]) => !rendered.has(field))
-    .map(([field, message]) => `${field}: ${message}`);
+    .map(([field, message]) => `${FIELD_LABELS[field] ?? field}: ${message}`);
   const rowMessage = [api.form, ...hidden].filter(Boolean).join(" ");
 
   return (
@@ -142,28 +164,28 @@ function RatesRow({
         {isNew ? (
           <Input
             aria-label="Year"
-            aria-invalid={api.fields.year ? true : undefined}
-            aria-describedby={api.fields.year ? `year-error-${label}` : undefined}
+            aria-invalid={yearError ? true : undefined}
+            aria-describedby={yearError ? `year-error-${idSuffix}` : undefined}
             inputMode="numeric"
             value={values.year}
-            onChange={(e) => set({ year: e.target.value })}
+            onChange={(e) => set({ year: e.target.value }, "year")}
           />
         ) : (
           <span className="inline-block py-2 font-medium">{values.year}</span>
         )}
-        {api.fields.year && (
-          <p id={`year-error-${label}`} className="mt-1 text-xs text-destructive">
-            {api.fields.year}
+        {yearError && (
+          <p id={`year-error-${idSuffix}`} className="mt-1 text-xs text-destructive">
+            {yearError}
           </p>
         )}
       </td>
       {cell("Deemed return %", "deemed_return", values.deemedReturn, (v) =>
-        set({ deemedReturn: v }),
+        set({ deemedReturn: v }, "deemed_return"),
       )}
       {cell("Allowance per person €", "allowance_per_person", values.allowance, (v) =>
-        set({ allowance: v }),
+        set({ allowance: v }, "allowance_per_person"),
       )}
-      {cell("Rate %", "rate", values.rate, (v) => set({ rate: v }))}
+      {cell("Rate %", "rate", values.rate, (v) => set({ rate: v }, "rate"))}
       <td className="p-2 align-top">
         <input
           type="checkbox"
@@ -174,8 +196,12 @@ function RatesRow({
         />
       </td>
       {values.partner ? (
-        cell("Your allocation %", "owners_allocation", values.allocation, (v) =>
-          set({ allocation: v }),
+        cell(
+          "Your allocation %",
+          "owners_allocation",
+          values.allocation,
+          (v) => set({ allocation: v }, "owners_allocation"),
+          "50",
         )
       ) : (
         <td className="p-2 text-muted-foreground">–</td>
@@ -202,6 +228,7 @@ export function TaxationSection() {
   const [adding, setAdding] = useState(false);
   const [saved, setSaved] = useState(false);
   const items = rates.data?.items ?? [];
+  const years = items.map((r) => r.year);
 
   function done() {
     setAdding(false);
@@ -241,9 +268,15 @@ export function TaxationSection() {
               </thead>
               <tbody>
                 {items.map((r) => (
-                  <RatesRow key={r.year} initial={fromRates(r)} isNew={false} onSaved={done} />
+                  <RatesRow
+                    key={r.year}
+                    initial={fromRates(r)}
+                    isNew={false}
+                    existingYears={years}
+                    onSaved={done}
+                  />
                 ))}
-                {adding && <RatesRow initial={BLANK} isNew onSaved={done} />}
+                {adding && <RatesRow initial={BLANK} isNew existingYears={years} onSaved={done} />}
               </tbody>
             </table>
           )}

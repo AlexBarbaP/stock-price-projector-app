@@ -25,17 +25,15 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
+const symbolLabel = (l: { ticker: string | null; name: string | null; symbol_id: string }) =>
+  l.ticker ?? l.name ?? l.symbol_id;
+
 function Calculation({ data }: { data: Box3EstimateResponse }) {
   const { rates } = data;
-  if (
-    !rates ||
-    data.base === null ||
-    data.household_allowance === null ||
-    data.household_tax === null ||
-    data.owners_share === null
-  )
-    return null;
+  if (!rates) return null;
   const partner = rates.fiscal_partner;
+  const { base, household_allowance: allowance, household_tax: tax, owners_share: share } = data;
+  const taxed = base !== null && allowance !== null && tax !== null && share !== null;
   return (
     <section aria-labelledby="calculation-heading" className="mt-6">
       <Card>
@@ -48,24 +46,33 @@ function Calculation({ data }: { data: Box3EstimateResponse }) {
           </h2>
           <dl className="text-sm">
             <Row label="Value on 1 January" value={formatMoney(data.value_on_1_january)} />
-            <Row
-              label={partner ? "Allowance × 2 (fiscal partner)" : "Allowance"}
-              value={formatMoney(data.household_allowance)}
-            />
-            <Row label="Box 3 base" value={formatMoney(data.base)} strong />
+            {taxed && (
+              <>
+                <Row
+                  label={partner ? "Allowance × 2 (fiscal partner)" : "Allowance"}
+                  value={formatMoney(allowance)}
+                />
+                <Row label="Box 3 base" value={formatMoney(base)} strong />
+              </>
+            )}
             <Row label="Deemed return" value={formatFraction(rates.deemed_return)} />
             <Row label="Rate" value={formatFraction(rates.rate)} />
-            <Row
-              label={partner ? "Estimated household tax" : "Estimated tax"}
-              value={formatMoney(data.household_tax)}
-              strong
-            />
-            {partner && (
+            {taxed && (
               <Row
-                label={`Your estimated share (${formatFraction(rates.owners_allocation)})`}
-                value={formatMoney(data.owners_share)}
+                label={partner ? "Estimated household tax" : "Estimated tax"}
+                value={formatMoney(tax)}
                 strong
               />
+            )}
+            {taxed && partner && (
+              <Row
+                label={`Your estimated share (${formatFraction(rates.owners_allocation)})`}
+                value={formatMoney(share)}
+                strong
+              />
+            )}
+            {!taxed && partner && (
+              <Row label="Your allocation" value={formatFraction(rates.owners_allocation)} />
             )}
           </dl>
           <p className="mt-3 text-sm">
@@ -95,7 +102,7 @@ function Holdings({ data }: { data: Box3EstimateResponse }) {
         {data.lines.map((l) => (
           <tr key={l.symbol_id} className="border-b">
             <td className="py-1">
-              <div>{l.ticker ?? l.name ?? l.symbol_id}</div>
+              <div>{symbolLabel(l)}</div>
               {l.ticker && l.name && <div className="text-muted-foreground">{l.name}</div>}
             </td>
             <td className="py-1 text-right tabular-nums">{formatShares(l.shares)}</td>
@@ -148,9 +155,11 @@ export function Box3Page({
     ...getBox3EstimateOptions({ path: { year } }),
     placeholderData: (p) => p,
   });
-  const data = query.data;
+  const loading = query.isPending || query.isPlaceholderData;
+  // The previous year's figures stay only to keep the year list steady, never as this year's.
+  const data = query.isPlaceholderData ? undefined : query.data;
   const unpriced = data?.lines.filter((l) => l.price === null) ?? [];
-  const years = yearsFor(data?.first_year ?? null, new Date().getFullYear(), year);
+  const years = yearsFor(query.data?.first_year ?? null, new Date().getFullYear(), year);
 
   return (
     <>
@@ -182,7 +191,7 @@ export function Box3Page({
           Back to the Wallet
         </Link>
       </p>
-      {query.isPending && <p className="text-sm text-muted-foreground">Loading estimate…</p>}
+      {loading && <p className="text-sm text-muted-foreground">Loading estimate…</p>}
       {query.isError && (
         <p role="alert" className="text-sm text-destructive">
           Could not load the estimate.
@@ -201,8 +210,8 @@ export function Box3Page({
           )}
           {unpriced.length > 0 && (
             <p role="alert" className="mb-3 text-sm text-amber-900">
-              No price for {unpriced.map((l) => l.ticker ?? l.name ?? l.symbol_id).join(", ")} on or
-              before 1 January, so the total on 1 January is incomplete
+              No price for {unpriced.map(symbolLabel).join(", ")} on or before 1 January, so the
+              total on 1 January is incomplete
               {data.no_tax_reason === "price_missing" && " and no tax is shown"}.
             </p>
           )}

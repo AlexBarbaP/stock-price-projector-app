@@ -70,7 +70,9 @@ const box3Route = createRoute({
   path: "/box3",
   validateSearch: (search: Record<string, unknown>): { year?: number } => {
     const year = Number(search.year);
-    return Number.isInteger(year) && year >= 2000 ? { year } : {};
+    const latest = new Date().getFullYear() + 1;
+    // `year: undefined` (not `{}`) so the router's merge of the raw search cannot keep a refused year.
+    return { year: Number.isInteger(year) && year >= 2000 && year <= latest ? year : undefined };
   },
   component: function Box3Route() {
     const { year = new Date().getFullYear() } = box3Route.useSearch();

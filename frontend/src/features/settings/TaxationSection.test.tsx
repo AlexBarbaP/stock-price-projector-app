@@ -47,13 +47,48 @@ describe("Taxation section", () => {
     renderSection([RATES_2025, RATES_2024]);
 
     const row = await screen.findByRole("row", { name: /2025/ });
-    expect(within(row).getByLabelText("Deemed return % 2025")).toHaveValue("6.04");
-    expect(within(row).getByLabelText("Allowance per person € 2025")).toHaveValue("1000.00");
+    expect(within(row).getByLabelText("Deemed return % 2025")).toHaveValue("6,04");
+    expect(within(row).getByLabelText("Allowance per person € 2025")).toHaveValue("1000,00");
     expect(within(row).getByLabelText("Rate % 2025")).toHaveValue("10");
     expect(within(row).getByLabelText("Fiscal partner 2025")).not.toBeChecked();
     expect(within(row).queryByLabelText("Your allocation % 2025")).toBeNull();
     const partnerRow = screen.getByRole("row", { name: /2024/ });
     expect(within(partnerRow).getByLabelText("Your allocation % 2024")).toHaveValue("50");
+  });
+
+  it("shows a 50 placeholder on a blank allocation and no raw scale", async () => {
+    renderSection([{ ...RATES_2025, deemed_return: "0.060400", allowance_per_person: "57000.00" }]);
+
+    expect(await screen.findByLabelText("Deemed return % 2025")).toHaveValue("6,04");
+    expect(screen.getByLabelText("Allowance per person € 2025")).toHaveValue("57000,00");
+    fireEvent.click(screen.getByLabelText("Fiscal partner 2025"));
+    expect(screen.getByLabelText("Your allocation % 2025")).toHaveAttribute("placeholder", "50");
+  });
+
+  it("refuses to add a year that already has rates, without sending", async () => {
+    const put = vi.fn(() => json(RATES_2025));
+    renderSection([RATES_2025], put);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add year" }));
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2025" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save 2025" })[1]!);
+
+    expect(await screen.findByText(/Rates for 2025 already exist/)).toBeVisible();
+    expect(put).not.toHaveBeenCalled();
+    const ids = Array.from(document.querySelectorAll("[id]")).map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("clears a local error when the field is edited", async () => {
+    renderSection([RATES_2025]);
+
+    const input = await screen.findByLabelText("Rate % 2025");
+    fireEvent.change(input, { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save 2025" }));
+    await screen.findByText(/Enter a percentage/);
+    fireEvent.change(input, { target: { value: "10" } });
+
+    expect(screen.queryByText(/Enter a percentage/)).toBeNull();
   });
 
   it("explains the empty state", async () => {
@@ -179,7 +214,7 @@ describe("Taxation section", () => {
     fireEvent.change(input, { target: { value: typed } });
     fireEvent.click(screen.getByRole("button", { name: "Save 2025" }));
 
-    const message = await screen.findByText(/Enter a percentage such as 6\.04/);
+    const message = await screen.findByText(/Enter a percentage such as 5,5/);
     expect(input).toHaveAccessibleDescription(message.textContent ?? "");
     expect(put).not.toHaveBeenCalled();
   });
@@ -224,6 +259,7 @@ describe("Taxation section", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Save 2025" }));
 
-    expect(await screen.findByText(/Allocation needs a partner\./)).toBeVisible();
+    const message = await screen.findByText(/Allocation needs a partner\./);
+    expect(message).toHaveTextContent("Your allocation %: Allocation needs a partner.");
   });
 });
