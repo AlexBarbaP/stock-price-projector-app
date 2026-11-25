@@ -42,9 +42,10 @@ What your Box 3 tax would be for a year. Always an estimate, never an assessment
 
 | Field | Meaning |
 | --- | --- |
-| `year`, `is_estimate`, `value_date` | The year, always `true`, and 1 January of that year. |
+| `year`, `is_estimate`, `value_date` | The year, `true` (always present, never `false`), and 1 January of that year. |
+| `first_year` | The year of your earliest holding movement (first buy or sell). Null when there is none. |
 | `value_on_1_january` | The value in EUR. |
-| `lines` | One per Symbol held: `symbol_id`, `shares`, `price`, `price_date`, `value`. Price, date and value are null when no price was found. |
+| `lines` | One per Symbol held: `symbol_id`, `name`, `ticker`, `shares`, `price`, `price_date`, `value`. `name` and `ticker` are null for a Symbol Market Data does not know. Price, date and value are null when no price was found. |
 | `rates` | The rates used, or null. |
 | `household_allowance`, `base`, `household_tax`, `owners_share` | The tax figures; all null when `no_tax_reason` is set. |
 | `no_tax_reason` | Why there is no tax: `no_rates` (no rates entered for the year) or `price_missing` (a held Symbol has no price). Null when tax is given. If both apply, `no_rates` is given. |
