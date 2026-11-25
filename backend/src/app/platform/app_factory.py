@@ -43,6 +43,7 @@ from app.portfolio.adapters.inbound.api import SqlPortfolioApi
 from app.portfolio.adapters.inbound.holdings_http import router as holdings_router
 from app.portfolio.adapters.inbound.http import router as portfolio_router
 from app.portfolio.adapters.inbound.imports_http import router as imports_router
+from app.portfolio.adapters.inbound.performance_http import router as performance_router
 from app.portfolio.adapters.outbound.degiro_account import DegiroAccountParser
 from app.portfolio.adapters.outbound.degiro_transactions import DegiroTransactionsParser
 from app.portfolio.adapters.outbound.ibkr_flex_parser import IbkrFlexParser
@@ -202,6 +203,7 @@ def create_app(
             portfolio_router,
             holdings_router,
             imports_router,
+            performance_router,
         )
     )
     app.add_middleware(CorrelationIdMiddleware)

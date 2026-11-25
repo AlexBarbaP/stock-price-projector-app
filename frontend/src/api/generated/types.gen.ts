@@ -774,6 +774,59 @@ export type ParsedRowResponse = {
 };
 
 /**
+ * PerformancePointResponse
+ *
+ * One day: Portfolio value and Net invested, euro, 2 dp; the difference in euro and as a
+ * percentage of Net invested (2 dp; null when Net invested is zero or less).
+ */
+export type PerformancePointResponse = {
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Difference
+     */
+    difference: string;
+    /**
+     * Difference Pct
+     */
+    difference_pct: string | null;
+    /**
+     * Net Invested
+     */
+    net_invested: string;
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
+ * PerformanceResponse
+ *
+ * The whole daily series, not paginated: one bounded result for one chart.
+ */
+export type PerformanceResponse = {
+    /**
+     * Data Age Seconds
+     */
+    data_age_seconds: number | null;
+    /**
+     * Latest Price Date
+     */
+    latest_price_date: string | null;
+    /**
+     * Missing Prices
+     */
+    missing_prices: Array<string>;
+    /**
+     * Points
+     */
+    points: Array<PerformancePointResponse>;
+};
+
+/**
  * PriceSeriesView
  *
  * Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places).
@@ -1778,6 +1831,31 @@ export type MarkNotificationReadResponses = {
 };
 
 export type MarkNotificationReadResponse = MarkNotificationReadResponses[keyof MarkNotificationReadResponses];
+
+export type GetPerformanceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/performance';
+};
+
+export type GetPerformanceErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetPerformanceError = GetPerformanceErrors[keyof GetPerformanceErrors];
+
+export type GetPerformanceResponses = {
+    /**
+     * Successful Response
+     */
+    200: PerformanceResponse;
+};
+
+export type GetPerformanceResponse = GetPerformanceResponses[keyof GetPerformanceResponses];
 
 export type GetMarketDataSettingsData = {
     body?: never;

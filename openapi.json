@@ -1288,6 +1288,99 @@
         "title": "ParsedRowResponse",
         "type": "object"
       },
+      "PerformancePointResponse": {
+        "description": "One day: Portfolio value and Net invested, euro, 2 dp; the difference in euro and as a\npercentage of Net invested (2 dp; null when Net invested is zero or less).",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "difference": {
+            "title": "Difference",
+            "type": "string"
+          },
+          "difference_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference Pct"
+          },
+          "net_invested": {
+            "title": "Net Invested",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "value",
+          "net_invested",
+          "difference",
+          "difference_pct"
+        ],
+        "title": "PerformancePointResponse",
+        "type": "object"
+      },
+      "PerformanceResponse": {
+        "description": "The whole daily series, not paginated: one bounded result for one chart.",
+        "properties": {
+          "data_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Age Seconds"
+          },
+          "latest_price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Price Date"
+          },
+          "missing_prices": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Missing Prices",
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PerformancePointResponse"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "points",
+          "latest_price_date",
+          "data_age_seconds",
+          "missing_prices"
+        ],
+        "title": "PerformanceResponse",
+        "type": "object"
+      },
       "PriceSeriesView": {
         "description": "Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places).",
         "properties": {
@@ -2966,6 +3059,38 @@
         "summary": "Mark Notification Read",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/v1/performance": {
+      "get": {
+        "description": "Portfolio value against Net invested, one point per day, with the data age.",
+        "operationId": "getPerformance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Get Performance",
+        "tags": [
+          "performance"
         ]
       }
     },

@@ -80,3 +80,28 @@ class HoldingsView:
     """The data age of the price at `prices_as_of`; `None` when no held Symbol has a price."""
     incomplete: bool
     """True when a held Symbol has no price yet, so the totals miss its value."""
+
+
+@dataclass(frozen=True, slots=True)
+class PerformanceRow:
+    """One day of the performance series, rounded for showing (ADR 0004): money 2 dp, the
+    percentage 2 dp (`None` when Net invested is zero or less)."""
+
+    day: date
+    value: Decimal
+    net_invested: Decimal
+    difference: Decimal
+    difference_pct: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class PerformanceView:
+    points: Sequence[PerformanceRow]
+    """One per day from the first Transaction to today; empty for an empty wallet."""
+    latest_price_date: date | None
+    """The date of the oldest Latest price among the Symbols held today; `None` when none is
+    held or none has a price."""
+    data_age: timedelta | None
+    """The data age of that price."""
+    missing_prices: Sequence[SymbolId]
+    """Held Symbols with no price on at least one day, so those days miss their value."""
