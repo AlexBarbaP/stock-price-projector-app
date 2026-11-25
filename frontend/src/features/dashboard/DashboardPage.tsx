@@ -136,14 +136,16 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader title="Dashboard" />
-      {noData && <FirstRun />}
-      {tiles.length > 0 && (
-        <div className="grid grid-cols-3 gap-6">
-          {tiles.map((tile) => (
-            <DashboardTileCard key={tile.id} tile={tile} onHasData={onHasData} />
-          ))}
-        </div>
-      )}
+      <div className="flex flex-col gap-6">
+        {noData && <FirstRun />}
+        {tiles.length > 0 && (
+          <div className="grid grid-cols-3 gap-6">
+            {tiles.map((tile) => (
+              <DashboardTileCard key={tile.id} tile={tile} onHasData={onHasData} />
+            ))}
+          </div>
+        )}
+      </div>
       <div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground">
         System status: <BackendStatus />
       </div>
