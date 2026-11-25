@@ -18,6 +18,7 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 - [Holdings](holdings.md): per-Symbol shares, cost, current value, unrealized and realized gain, dividends, fees paid, totals, the `incomplete` flag, why the list is not paginated (API only for now).
 - [Market data settings](market-data-settings.md): the minimum quote interval and the daily job time (API only for now).
 - [Preparing broker samples](preparing-broker-samples.md): running the anonymiser on real DEGIRO and IBKR exports, its rules and refusals, extending its column maps, the check by eye, where the samples go.
+- [Probing ISIN coverage](probing-isin-coverage.md): developer note on running the ISIN probe against Yahoo with your own list.
 - [Re-recording Yahoo cassettes](re-recording-cassettes.md): developer note on the record command, redaction and re-pinning expected values.
 - [Browser journeys](e2e-journeys.md): what `make gate` checks in the browser, journey 1 (access), how session expiry is simulated.
 - [When something fails unexpectedly](unexpected-errors.md): the error with a reference, the "Unexpected error" notification, repeats.

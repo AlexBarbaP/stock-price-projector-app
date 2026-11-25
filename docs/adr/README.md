@@ -40,3 +40,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0034](0034-provider-resilience.md) | Provider resilience: retries, breaker and budget | accepted |
 | [0035](0035-echarts-for-price-charts.md) | ECharts for price charts, wrapped directly and loaded lazily | accepted |
 | [0036](0036-import-previews-are-command-side-use-cases.md) | Import preview use cases sit on the command side | accepted |
+| [0037](0037-yahoo-coverage-of-example-isins.md) | Yahoo coverage of example ISINs | accepted |

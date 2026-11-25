@@ -45,3 +45,4 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `.claude/skills/` (`/spec`, `/plan`, `/build`, `/milestone`, `/status`) | [build-workflow](build-workflow.md) |
 | `.claude/agents/` (implementer, reviewer, doc-writer, explorer, milestone-reviewer) | [build-workflow](build-workflow.md): "Who does what" section |
 | `scripts/backlog.py`, `scripts/backlog_check.py`, `scripts/backlog_report.py`, `.backlog/<spec-id>/` | [build-workflow](build-workflow.md): "Hard stops", "Reading status" sections |
+| `backend/tools/probe_isins.py`, `backend/tools/probe/isins.local.txt` (git-ignored ISIN list) | [probing-isin-coverage](probing-isin-coverage.md) |
