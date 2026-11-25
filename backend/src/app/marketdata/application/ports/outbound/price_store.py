@@ -13,7 +13,7 @@ class PriceStore(Protocol):
     async def upsert(self, symbol_id: SymbolId, bars: Sequence[PriceBar]) -> None:
         """Idempotent: one row per (Symbol, day); a repeated day replaces its close.
 
-        One statement for the whole batch.
+        One statement per batch of rows (the adapter chunks a long history).
         """
         ...
 

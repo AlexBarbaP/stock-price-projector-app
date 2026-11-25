@@ -94,6 +94,9 @@ class FailureReason(StrEnum):
     PROVIDER_UNAVAILABLE = "provider_unavailable"
     PROVIDER_ERROR = "provider_error"
     NO_HISTORY = "no_history"
+    # The adapter refused the call without making it: the budget is spent or the breaker is open.
+    BUDGET_EXHAUSTED = "budget_exhausted"
+    CIRCUIT_OPEN = "circuit_open"
 
 
 class PriceUpdateFailed(DomainEvent):

@@ -175,6 +175,25 @@ async def test_a_failed_backfill_links_to_that_symbol(engine: AsyncEngine):
 @pytest.mark.parametrize(
     ("reason", "expected"),
     [
+        (FailureReason.BUDGET_EXHAUSTED, "daily request budget"),
+        (FailureReason.CIRCUIT_OPEN, "calls are paused"),
+    ],
+)
+async def test_a_refused_price_update_names_the_refusal(
+    engine: AsyncEngine, reason: FailureReason, expected: str
+):
+    await _publish(engine, _failed("backfill", [FIRST], reason, None))
+
+    await _deliver(_dispatcher(engine))
+
+    [(_, _, _, message, _, _)] = await _notifications(engine)
+    assert expected in message
+    assert "could not be reached" not in message
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [
         (UnavailableReason.CIRCUIT_OPEN, "keeps failing"),
         (UnavailableReason.BUDGET_EXHAUSTED, "daily request budget"),
     ],

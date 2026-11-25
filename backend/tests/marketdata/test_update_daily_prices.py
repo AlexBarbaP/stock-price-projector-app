@@ -7,10 +7,13 @@ from uuid import UUID
 from structlog.testing import capture_logs
 
 from app.marketdata.application.api import DailyPricesUpdated, PricesUpdated, PriceUpdateFailed
-from app.marketdata.application.commands.backfill_price_history import BackfillPriceHistory
+from app.marketdata.application.commands.backfill_price_history import (
+    BackfillPriceHistory,
+    InFlightBackfills,
+)
 from app.marketdata.application.commands.update_daily_prices import UpdateDailyPrices
 from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
-from app.marketdata.domain.job_run import JobRun, JobRunStatus
+from app.marketdata.domain.job_run import JOB_DAILY_PRICES, JobRun, JobRunStatus
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.settings import MarketDataSettings
 from app.marketdata.domain.symbol import BackfillState, Symbol
@@ -72,6 +75,7 @@ class _World:
             self.clock,
             ids,
             TradingCalendar(),
+            InFlightBackfills(),
         )
         self.update = UpdateDailyPrices(
             provider, self.units, backfill, self.clock, ids, TradingCalendar()
@@ -84,7 +88,9 @@ class _World:
 
     async def with_success_on(self, day: date) -> _World:
         at = self.clock.now()
-        await self.job_runs.add(JobRun(UUID(int=900), day, JobRunStatus.SUCCEEDED, at, at, 0, 0, 0))
+        await self.job_runs.add(
+            JobRun(UUID(int=900), JOB_DAILY_PRICES, day, JobRunStatus.SUCCEEDED, at, at, 0, 0, 0)
+        )
         return self
 
     def of[E: DomainEvent](self, kind: type[E]) -> list[E]:
@@ -369,4 +375,60 @@ async def test_an_exhausted_budget_fails_the_symbols():
     assert failed_run.status is JobRunStatus.FAILED
     assert failed_run.symbols_failed == 2
     [failure] = world.of(PriceUpdateFailed)
-    assert failure.reason == "provider_unavailable" and failure.data_as_of == TUE
+    assert failure.reason == "budget_exhausted" and failure.data_as_of == TUE
+
+
+async def test_resumed_backfills_are_counted_in_the_run_provider_calls():
+    provider = FakeMarketDataProvider(history=[_bar(date(2020, 1, 2)), _bar(WED)])
+    world = _World(provider)
+    await world.symbols.add(_symbol(FIRST, "FAKE.DE", BackfillState.PENDING))
+    await world.with_stored(SECOND, "OTHER.DE", TUE)
+
+    await world.update()
+
+    [run] = world.job_runs.runs
+    # One backfill plus one fetch for the Symbol that was already complete.
+    assert run.provider_calls == 2
+
+
+async def test_a_symbol_whose_backfill_failed_is_not_fetched_in_full_by_the_run():
+    provider = FakeMarketDataProvider(history=[_bar(WED)])
+    provider.fail_ticker("FAKE.DE", ProviderError("bad symbol"))
+    world = _World(provider)
+    await world.symbols.add(_symbol(FIRST, "FAKE.DE", BackfillState.PENDING))
+    await world.with_stored(SECOND, "OTHER.DE", TUE)
+    await world.with_success_on(TUE)
+
+    await world.update()
+
+    # Once for its backfill; the run's fetch skips it and only asks for the complete Symbol.
+    assert [t for t, _ in world.provider.history_requests] == ["FAKE.DE", "OTHER.DE"]
+    [run] = world.job_runs.runs[1:]
+    assert (run.symbols_updated, run.symbols_failed) == (1, 0)
+
+
+async def test_a_catch_up_announces_a_fetch_failure_once_not_for_every_day():
+    provider = FakeMarketDataProvider(history=[_bar(d) for d in (MON, TUE, WED)])
+    provider.fail_ticker("OTHER.DE", ProviderError("bad symbol"))
+    world = _World(provider)
+    await world.with_stored(FIRST, "FAKE.DE", FRIDAY)
+    await world.with_stored(SECOND, "OTHER.DE", FRIDAY)
+    await world.with_success_on(FRIDAY)
+
+    await world.update()
+
+    assert [e.trading_day for e in world.of(DailyPricesUpdated)] == [MON, TUE, WED]
+    [failure] = world.of(PriceUpdateFailed)
+    assert failure.symbol_ids == [SECOND.value]
+
+
+async def test_the_refusal_reason_is_kept_in_the_log_at_the_catch_site():
+    world = _World(FakeMarketDataProvider(history_error=budget_exhausted()))
+    await world.with_stored(FIRST, "FAKE.DE", TUE)
+    await world.with_success_on(TUE)
+
+    with capture_logs() as logs:
+        await world.update()
+
+    [entry] = [line for line in logs if line["event"] == "daily_prices_provider_unavailable"]
+    assert entry["refusal"] == "budget_exhausted"

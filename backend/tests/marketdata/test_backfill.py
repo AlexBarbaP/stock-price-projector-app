@@ -8,11 +8,15 @@ from uuid import UUID
 import pytest
 
 from app.marketdata.application.api import PricesUpdated, PriceUpdateFailed
-from app.marketdata.application.commands.backfill_price_history import BackfillPriceHistory
+from app.marketdata.application.commands.backfill_price_history import (
+    BackfillPriceHistory,
+    InFlightBackfills,
+)
 from app.marketdata.application.errors import (
     ProviderError,
     ProviderUnavailableError,
     SymbolNotFoundError,
+    UnavailableReason,
 )
 from app.marketdata.application.queries.get_price_series import GetPriceSeries
 from app.marketdata.application.queries.views import SymbolView
@@ -60,6 +64,7 @@ class _World:
             FixedClock(AT),
             SequentialIdGenerator(),
             TradingCalendar(),
+            InFlightBackfills(),
         )
 
     async def with_symbol(self) -> _World:
@@ -185,6 +190,7 @@ async def test_a_failed_backfill_can_be_retried_to_completion():
         FixedClock(AT),
         SequentialIdGenerator(),
         TradingCalendar(),
+        InFlightBackfills(),
     )
     await retry(SYMBOL_ID)
 
@@ -280,6 +286,7 @@ async def test_a_backfill_during_trading_hours_stores_no_bar_for_the_unfinished_
         FixedClock(during_session),
         SequentialIdGenerator(),
         TradingCalendar(),
+        InFlightBackfills(),
     )
 
     await world.backfill(SYMBOL_ID)
@@ -300,6 +307,7 @@ async def test_a_listing_with_only_the_unfinished_day_fails_with_no_history():
         FixedClock(during_session),
         SequentialIdGenerator(),
         TradingCalendar(),
+        InFlightBackfills(),
     )
 
     await world.backfill(SYMBOL_ID)
@@ -311,7 +319,7 @@ async def test_a_listing_with_only_the_unfinished_day_fails_with_no_history():
 
 
 async def test_a_second_backfill_of_a_symbol_already_running_skips():
-    inner: list[None] = []
+    inner: list[int] = []
 
     async def start_another() -> None:
         inner.append(await world.backfill(SYMBOL_ID))
@@ -325,13 +333,30 @@ async def test_a_second_backfill_of_a_symbol_already_running_skips():
     assert world.symbols.stored[SYMBOL_ID].backfill_state is BackfillState.COMPLETE
 
 
-async def test_a_backfill_can_run_again_after_the_first_finished():
-    world = await _World(FakeMarketDataProvider(history=HISTORY)).with_symbol()
+async def test_a_failed_backfill_can_run_again_after_the_first_finished():
+    world = await _World(FakeMarketDataProvider(history_error=ProviderError("x"))).with_symbol()
 
-    await world.backfill(SYMBOL_ID)
-    await world.backfill(SYMBOL_ID)
+    assert await world.backfill(SYMBOL_ID) == 1
+    assert await world.backfill(SYMBOL_ID) == 1
 
     assert len(world.provider.history_requests) == 2
+
+
+async def test_a_redelivered_symbol_added_does_not_backfill_a_complete_symbol_again():
+    world = await _World(FakeMarketDataProvider(history=HISTORY)).with_symbol()
+    assert await world.backfill(SYMBOL_ID) == 1
+    events = len(world.publisher.events)
+
+    assert await world.backfill(SYMBOL_ID) == 0
+
+    assert len(world.provider.history_requests) == 1
+    assert len(world.publisher.events) == events
+
+
+async def test_a_backfill_that_skips_makes_no_provider_call():
+    world = _World(FakeMarketDataProvider(history=HISTORY))
+
+    assert await world.backfill(SYMBOL_ID) == 0  # the Symbol is not there
 
 
 async def test_an_exhausted_budget_fails_the_backfill():
@@ -341,4 +366,14 @@ async def test_an_exhausted_budget_fails_the_backfill():
 
     assert world.symbols.stored[SYMBOL_ID].backfill_state is BackfillState.FAILED
     [event] = world.publisher.events
-    assert isinstance(event, PriceUpdateFailed) and event.reason == "provider_unavailable"
+    assert isinstance(event, PriceUpdateFailed) and event.reason == "budget_exhausted"
+
+
+async def test_an_open_breaker_fails_the_backfill_with_its_own_reason():
+    error = ProviderUnavailableError("open", reason=UnavailableReason.CIRCUIT_OPEN)
+    world = await _World(FakeMarketDataProvider(history_error=error)).with_symbol()
+
+    await world.backfill(SYMBOL_ID)
+
+    [event] = world.publisher.events
+    assert isinstance(event, PriceUpdateFailed) and event.reason == "circuit_open"

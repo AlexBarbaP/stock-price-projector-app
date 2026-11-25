@@ -21,6 +21,7 @@ class JobRun:
     def __init__(
         self,
         job_run_id: UUID,
+        job: str,
         trading_day: date,
         status: JobRunStatus,
         started_at: datetime,
@@ -36,6 +37,7 @@ class JobRun:
         if min(symbols_updated, symbols_failed, provider_calls) < 0:
             raise InvalidValueError("A job run's counts cannot be negative.")
         self._job_run_id = job_run_id
+        self._job = job
         self._trading_day = trading_day
         self._status = status
         self._started_at = started_at
@@ -50,7 +52,7 @@ class JobRun:
 
     @property
     def job(self) -> str:
-        return JOB_DAILY_PRICES
+        return self._job
 
     @property
     def trading_day(self) -> date:

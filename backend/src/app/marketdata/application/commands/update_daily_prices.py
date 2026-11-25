@@ -1,11 +1,13 @@
 """Command: the daily price update, with catch-up for missed trading days.
 
 Steps, each its own transaction (ADR 0027: no provider call inside an open transaction):
-resume unfinished backfills; read what is due; fetch history from the provider (once, for the
-first due day: one request per Symbol from its last stored day + 1, none for a Symbol already
-current); then one transaction per due trading day, oldest first, that stores the prices (first
-day only), writes the day's `job_run` and publishes its events. A day that succeeded is never
-run again; a failed day stops the catch-up and is retried at the next start.
+resume unfinished backfills (each is one provider call, counted in the run); read what is due;
+fetch history from the provider (once, for the first due day: one request per Symbol from its
+last stored day + 1, none for a Symbol already current, none for a Symbol whose backfill is not
+complete: it is not part of the run); then one transaction per due trading day, oldest first,
+that stores the prices (first day only), writes the day's `job_run` and publishes its events. A
+day that succeeded is never run again; a failed day stops the catch-up and is retried at the next
+start. A fetch failure is announced by the first day of a run only, not for each catch-up day.
 """
 
 from dataclasses import dataclass
@@ -23,8 +25,8 @@ from app.marketdata.application.api import (
 from app.marketdata.application.commands.backfill_price_history import (
     EARLIEST_HISTORY_DAY,
     REASON_PROVIDER_ERROR,
-    REASON_PROVIDER_UNAVAILABLE,
     BackfillPriceHistory,
+    unavailable_reason,
 )
 from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
 from app.marketdata.application.ports.outbound.daily_price_units import (
@@ -33,7 +35,7 @@ from app.marketdata.application.ports.outbound.daily_price_units import (
 )
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.marketdata.application.queries.views import SymbolView
-from app.marketdata.domain.job_run import JobRun, JobRunStatus
+from app.marketdata.domain.job_run import JOB_DAILY_PRICES, JobRun, JobRunStatus
 from app.marketdata.domain.price import PriceBar, bars_through
 from app.marketdata.domain.symbol import BackfillState
 from app.marketdata.domain.trading_calendar import TradingCalendar
@@ -45,6 +47,8 @@ from app.shared_kernel.symbol_id import SymbolId
 
 log = structlog.get_logger("daily_prices")
 
+_COMPLETE = BackfillState.COMPLETE
+
 
 class _Fetched:
     """What the provider returned (or failed to) for the Symbols that were due a request."""
@@ -52,13 +56,12 @@ class _Fetched:
     def __init__(self) -> None:
         self.bars: dict[SymbolId, list[PriceBar]] = {}
         self.failures: dict[SymbolId, FailureReason] = {}
+        self.unavailable: FailureReason | None = None
         self.calls = 0
 
     @property
     def reason(self) -> FailureReason:
-        if REASON_PROVIDER_UNAVAILABLE in self.failures.values():
-            return REASON_PROVIDER_UNAVAILABLE
-        return REASON_PROVIDER_ERROR
+        return self.unavailable or REASON_PROVIDER_ERROR
 
 
 class _DayAlreadySucceededError(Exception):
@@ -103,11 +106,13 @@ class UpdateDailyPrices:
         self._calendar = calendar
 
     async def __call__(self) -> None:
-        await self._resume_backfills()
+        resumed_calls = await self._resume_backfills()
         async with self._units.begin() as scope:
             settings = await scope.settings.get()
             after = await scope.job_runs.last_succeeded_day()
-            views = await self._views(scope)
+            # A Symbol still not complete (its backfill failed, or another one is running) gets
+            # its history from the backfill, never from this run's fetch.
+            views = [v for v in await self._views(scope) if v.backfill_state is _COMPLETE]
             symbols = [SymbolId(v.id) for v in views]
             last_days = dict(await scope.prices.last_days(symbols))
         due = self._calendar.due_trading_days(self._clock.now(), settings.job_time, after)
@@ -115,6 +120,7 @@ class UpdateDailyPrices:
             return
         fetch_started_at = self._clock.now()
         fetched = await self._fetch(views, last_days, due[-1])
+        fetched.calls += resumed_calls
         plan = _Plan(symbols, fetched, set(), last_days, fetch_started_at)
         for index, day in enumerate(due):
             step = _Day(day, index == len(due) - 1, index == 0)
@@ -126,25 +132,27 @@ class UpdateDailyPrices:
         views = await scope.symbols.views(await scope.symbols.all_ids())
         return list(views.values())
 
-    async def _resume_backfills(self) -> None:
+    async def _resume_backfills(self) -> int:
+        """Backfill every Symbol that is not complete; the provider calls made."""
         async with self._units.begin() as scope:
             views = await self._views(scope)
+        calls = 0
         for view in views:
-            if view.backfill_state is not BackfillState.COMPLETE:
-                await self._backfill(SymbolId(view.id))
+            if view.backfill_state is not _COMPLETE:
+                calls += await self._backfill(SymbolId(view.id))
+        return calls
 
     async def _fetch(
         self, views: list[SymbolView], last_days: dict[SymbolId, date], newest_due: date
     ) -> _Fetched:
         fetched = _Fetched()
-        unavailable = False
         for view in views:
             symbol_id = SymbolId(view.id)
             last = last_days.get(symbol_id)
             if last is not None and last >= newest_due:
                 continue
-            if unavailable:
-                fetched.failures[symbol_id] = REASON_PROVIDER_UNAVAILABLE
+            if fetched.unavailable:
+                fetched.failures[symbol_id] = fetched.unavailable
                 continue
             from_day = EARLIEST_HISTORY_DAY if last is None else last + timedelta(days=1)
             fetched.calls += 1
@@ -152,9 +160,13 @@ class UpdateDailyPrices:
                 history = await self._provider.daily_history(view.ticker, from_day)
                 # Never store a bar for a day that is not due yet: it may be unfinished.
                 fetched.bars[symbol_id] = bars_through(history, newest_due)
-            except ProviderUnavailableError:
-                unavailable = True
-                fetched.failures[symbol_id] = REASON_PROVIDER_UNAVAILABLE
+            except ProviderUnavailableError as e:
+                fetched.unavailable = unavailable_reason(e)
+                fetched.failures[symbol_id] = fetched.unavailable
+                # The refusal reason (budget, breaker) is logged and carried by the event.
+                log.warning(
+                    "daily_prices_provider_unavailable", refusal=e.reason and e.reason.value
+                )
             except ProviderError:
                 fetched.failures[symbol_id] = REASON_PROVIDER_ERROR
         return fetched
@@ -183,6 +195,7 @@ class UpdateDailyPrices:
                 status = JobRunStatus.FAILED if all_failed else JobRunStatus.SUCCEEDED
                 run = JobRun(
                     job_run_id,
+                    JOB_DAILY_PRICES,
                     step.day,
                     status,
                     started_at,
@@ -245,7 +258,8 @@ class UpdateDailyPrices:
                     job_run_id=job_run_id,
                 )
             )
-        if failed:
+        # The fetch failed once for the whole run: only its first day announces it.
+        if failed and step.first:
             stored_days = [plan.last_days[s] for s in failed if s in plan.last_days]
             events.append(
                 PriceUpdateFailed(

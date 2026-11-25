@@ -17,9 +17,10 @@ from app.marketdata.application.errors import (
 from app.marketdata.application.ports.outbound.backfill_units import BackfillScope
 from app.marketdata.application.ports.outbound.daily_price_units import DailyPriceScope
 from app.marketdata.application.ports.outbound.price_reader import PriceReading
+from app.marketdata.application.ports.outbound.quote_units import QuoteScope
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.job_run import JobRun, JobRunStatus
-from app.marketdata.domain.listing import Listing
+from app.marketdata.domain.listing import Listing, ListingKey
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
 from app.marketdata.domain.settings import DEFAULT_SETTINGS, MarketDataSettings
@@ -274,6 +275,7 @@ class InMemorySymbolReader:
     def __init__(self, symbols: InMemorySymbols) -> None:
         self._symbols = symbols
         self.view_reads = 0
+        self.listing_lookups = 0
 
     @staticmethod
     def _view(symbol: Symbol) -> SymbolView:
@@ -308,6 +310,20 @@ class InMemorySymbolReader:
 
     async def all_ids(self) -> Sequence[SymbolId]:
         return sorted(self._symbols.stored, key=lambda i: i.value)
+
+    async def page(self, *, after: SymbolId | None, limit: int) -> list[SymbolView]:
+        ids = [i for i in await self.all_ids() if after is None or i.value > after.value]
+        return [self._view(self._symbols.stored[i]) for i in ids[:limit]]
+
+    async def symbol_ids_of_listings(
+        self, listings: Sequence[ListingKey]
+    ) -> Mapping[ListingKey, SymbolId]:
+        self.listing_lookups += 1
+        found = {
+            ListingKey(s.isin, s.exchange, s.ticker): s.symbol_id
+            for s in self._symbols.stored.values()
+        }
+        return {key: found[key] for key in listings if key in found}
 
 
 class InMemorySettings:
@@ -363,6 +379,28 @@ class InMemoryDailyUnits:
 
     @asynccontextmanager
     async def begin(self) -> AsyncGenerator[DailyPriceScope]:
+        self.open_scopes += 1
+        try:
+            yield self._scope
+        finally:
+            self.open_scopes -= 1
+
+
+class InMemoryQuoteUnits:
+    """Fake `QuoteUnits`: every scope shares the stores; counts the scopes open at a time."""
+
+    def __init__(
+        self,
+        symbols: InMemorySymbolReader,
+        quotes: InMemoryQuotes,
+        prices: InMemoryPriceReader,
+        settings: InMemorySettings,
+    ) -> None:
+        self._scope = QuoteScope(symbols, quotes, prices, settings)
+        self.open_scopes = 0
+
+    @asynccontextmanager
+    async def begin(self) -> AsyncGenerator[QuoteScope]:
         self.open_scopes += 1
         try:
             yield self._scope

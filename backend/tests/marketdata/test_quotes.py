@@ -20,7 +20,6 @@ from app.marketdata.application.errors import (
     SymbolNotFoundError,
 )
 from app.marketdata.application.ports.outbound.price_reader import PriceReader
-from app.marketdata.application.ports.outbound.symbol_reader import SymbolReader
 from app.marketdata.application.queries.get_settings import GetMarketDataSettings
 from app.marketdata.application.queries.latest_prices import GetLatestPrices
 from app.marketdata.domain.price import PriceBar
@@ -36,11 +35,13 @@ from app.shared_kernel.symbol_id import SymbolId
 from tests.marketdata.fakes import (
     EUR,
     FAKE_ISIN,
+    USD,
     FakeMarketDataProvider,
     FakeSymbolUsage,
     InMemoryPriceReader,
     InMemoryPrices,
     InMemoryQuotes,
+    InMemoryQuoteUnits,
     InMemorySettings,
     InMemorySymbolReader,
     InMemorySymbols,
@@ -79,25 +80,14 @@ class World:
     def latest(self) -> GetLatestPrices:
         return GetLatestPrices(cast(PriceReader, self.price_reader), self.clock)
 
+    def units(self) -> InMemoryQuoteUnits:
+        return InMemoryQuoteUnits(self.reader, self.quotes, self.price_reader, self.settings)
+
     def refresh(self) -> RefreshQuote:
-        return RefreshQuote(
-            self.provider,
-            cast(SymbolReader, self.reader),
-            self.quotes,
-            self.settings,
-            self.latest(),
-            self.clock,
-        )
+        return RefreshQuote(self.provider, self.units(), self.clock)
 
     def refresh_all(self) -> RefreshAllQuotes:
-        return RefreshAllQuotes(
-            self.provider,
-            cast(SymbolReader, self.reader),
-            self.quotes,
-            self.settings,
-            self.latest(),
-            self.clock,
-        )
+        return RefreshAllQuotes(self.provider, self.units(), self.clock)
 
 
 def _price_of(refresh: QuoteRefresh) -> Decimal:
@@ -356,8 +346,9 @@ async def test_refresh_all_loads_symbols_and_quotes_in_a_constant_number_of_quer
 
     assert len(results) == 10
     assert len(w.provider.quote_requests) == 10
+    # Symbols are read before the provider calls and checked again before the write.
     assert (w.reader.view_reads, w.quotes.reads, w.quotes.writes, w.price_reader.reads) == (
-        1,
+        2,
         1,
         1,
         1,
@@ -434,3 +425,45 @@ async def test_an_exhausted_budget_falls_back_to_the_stored_data():
     assert [r.stale for r in results] == [True, True]
     assert results[0].latest is not None and results[0].latest.source == "close"
     assert results[0].latest.data_age == NOON - datetime(2026, 11, 20, 16, 30, tzinfo=UTC)
+
+
+async def test_no_provider_call_happens_inside_an_open_scope():
+    w = World()
+    await w.add_symbol(1, "FAKE.DE")
+    units = w.units()
+    open_during_call: list[int] = []
+
+    class _Provider(FakeMarketDataProvider):
+        async def quote(self, ticker: str) -> Quote:
+            open_during_call.append(units.open_scopes)
+            return _quote("3.0000", NOON)
+
+    await RefreshAllQuotes(_Provider(), units, w.clock)()
+
+    assert open_during_call == [0]
+
+
+async def test_a_quote_in_another_currency_is_refused_and_the_stored_data_flagged_stale():
+    w = World()
+    symbol_id = await w.add_symbol(1, "FAKE.DE")
+    w.provider.quotes["FAKE.DE"] = Quote(Money(Decimal("3.0000"), USD), NOON, NOON)
+
+    result = await w.refresh()(symbol_id)
+
+    assert result.stale is True
+    assert w.quotes.rows == {}
+
+
+async def test_a_symbol_removed_during_the_provider_call_gets_no_quote_row():
+    w = World()
+    symbol_id = await w.add_symbol(1, "FAKE.DE")
+    other = await w.add_symbol(2, "OTHER.DE")
+
+    class _Provider(FakeMarketDataProvider):
+        async def quote(self, ticker: str) -> Quote:
+            await w.symbols.delete(symbol_id)
+            return _quote("3.0000", NOON)
+
+    await RefreshAllQuotes(_Provider(), w.units(), w.clock)()
+
+    assert set(w.quotes.rows) == {other}

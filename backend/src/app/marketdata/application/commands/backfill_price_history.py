@@ -3,16 +3,21 @@
 `pending` (or `backfilling`, `failed`, after a restart) -> `backfilling` -> `complete`, or
 `failed` with `PriceUpdateFailed` (scope `backfill`). Each step commits on its own: the
 `backfilling` state is visible while the provider is called, and `PricesUpdated` is published in
-the transaction of the last write. Re-running it stores no duplicates.
+the transaction of the last write. Re-running it stores no duplicates. A Symbol that is already
+`complete` (a redelivered `SymbolAdded`) is left alone. The history is cut at the newest trading
+day whose job time has passed, so no unfinished day's bar is stored.
 """
 
 from datetime import date
+
+import structlog
 
 from app.marketdata.application.api import FailureReason, PricesUpdated, PriceUpdateFailed
 from app.marketdata.application.errors import ProviderError, ProviderUnavailableError
 from app.marketdata.application.ports.outbound.backfill_units import BackfillUnits
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.marketdata.domain.price import PriceBar, bars_through
+from app.marketdata.domain.symbol import BackfillState
 from app.marketdata.domain.trading_calendar import TradingCalendar
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
@@ -24,6 +29,15 @@ EARLIEST_HISTORY_DAY = date(1970, 1, 1)
 REASON_PROVIDER_ERROR = FailureReason.PROVIDER_ERROR
 REASON_PROVIDER_UNAVAILABLE = FailureReason.PROVIDER_UNAVAILABLE
 REASON_NO_HISTORY = FailureReason.NO_HISTORY
+
+log = structlog.get_logger("backfill")
+
+
+def unavailable_reason(error: ProviderUnavailableError) -> FailureReason:
+    """The failure code of an unavailable provider: the refusal (budget, breaker) when known."""
+    if error.reason is None:
+        return REASON_PROVIDER_UNAVAILABLE
+    return FailureReason(error.reason.value)
 
 
 class InFlightBackfills:
@@ -54,48 +68,54 @@ class BackfillPriceHistory:
         clock: Clock,
         ids: IdGenerator,
         calendar: TradingCalendar,
-        in_flight: InFlightBackfills | None = None,
+        in_flight: InFlightBackfills,
     ) -> None:
-        self._in_flight = in_flight or InFlightBackfills()
+        self._in_flight = in_flight
         self._provider = provider
         self._units = units
         self._clock = clock
         self._ids = ids
         self._calendar = calendar
 
-    async def __call__(self, symbol_id: SymbolId) -> None:
-        """A Symbol that no longer exists is skipped (it may be removed while queued), and so is
-        one that is already being backfilled."""
+    async def __call__(self, symbol_id: SymbolId) -> int:
+        """The provider calls made: 0 when skipped, else 1.
+
+        A Symbol that no longer exists is skipped (it may be removed while queued), and so is
+        one that is already being backfilled or already complete.
+        """
         if not self._in_flight.claim(symbol_id):
-            return
+            return 0
         try:
-            await self._run(symbol_id)
+            return await self._run(symbol_id)
         finally:
             self._in_flight.release(symbol_id)
 
-    async def _run(self, symbol_id: SymbolId) -> None:
+    async def _run(self, symbol_id: SymbolId) -> int:
         async with self._units.begin() as scope:
             symbol = await scope.symbols.get(symbol_id)
-            if symbol is None:
-                return
+            if symbol is None or symbol.backfill_state is BackfillState.COMPLETE:
+                return 0
             symbol.start_backfill()
             await scope.symbols.update(symbol)
             settings = await scope.settings.get()
         try:
             history = await self._provider.daily_history(symbol.ticker, EARLIEST_HISTORY_DAY)
-        except ProviderUnavailableError:
-            await self._fail(symbol_id, REASON_PROVIDER_UNAVAILABLE)
-            return
+        except ProviderUnavailableError as e:
+            # The refusal reason (budget, breaker) is logged and carried by the event.
+            log.warning("backfill_provider_unavailable", refusal=e.reason and e.reason.value)
+            await self._fail(symbol_id, unavailable_reason(e))
+            return 1
         except ProviderError:
             await self._fail(symbol_id, REASON_PROVIDER_ERROR)
-            return
+            return 1
         # Never store the bar of a day that is not due yet: the daily job fetches it.
         newest_due = self._calendar.latest_due_day(self._clock.now(), settings.job_time)
         bars = bars_through(history, newest_due)
         if not bars:
             await self._fail(symbol_id, REASON_NO_HISTORY)
-            return
+            return 1
         await self._complete(symbol_id, bars)
+        return 1
 
     async def _complete(self, symbol_id: SymbolId, bars: list[PriceBar]) -> None:
         first_day = min(bar.day for bar in bars)

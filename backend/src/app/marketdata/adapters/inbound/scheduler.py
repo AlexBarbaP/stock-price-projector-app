@@ -13,6 +13,9 @@ All three share one provider (`app.state.market_data_provider`) and one `InFligh
 With no provider configured, no job is scheduled.
 """
 
+import asyncio
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import time
 from typing import Any
 from uuid import UUID
@@ -44,6 +47,8 @@ _DAILY_JOB_ID = "marketdata.daily_prices"
 _STARTUP_JOB_ID = "marketdata.startup_catch_up"
 # A run missed because the laptop slept is still worth running within a day.
 _MISFIRE_GRACE_SECONDS = 24 * 3600
+# At shutdown a running job gets this long to finish before it is cancelled.
+_SHUTDOWN_GRACE_SECONDS = 30.0
 
 
 class MarketDataScheduler:
@@ -53,6 +58,7 @@ class MarketDataScheduler:
         self._scheduler: Any = AsyncIOScheduler(timezone=AMSTERDAM)
         self._in_flight = InFlightBackfills()
         self._job_time: time | None = None
+        self._running_jobs: set[asyncio.Task[Any]] = set()
 
     @property
     def running(self) -> bool:
@@ -79,9 +85,33 @@ class MarketDataScheduler:
         self._scheduler.add_job(self._run_daily_prices, id=_STARTUP_JOB_ID)
 
     async def stop(self) -> None:
-        if self._scheduler.running:
-            self._scheduler.shutdown(wait=False)
-            self._job_time = None
+        """Stop starting jobs, wait for the running ones (they hold the engine), then shut down.
+
+        A job still running after the grace period is cancelled; an interrupted backfill is
+        resumed by the next startup.
+        """
+        if not self._scheduler.running:
+            return
+        self._scheduler.pause()
+        running = set(self._running_jobs)
+        if running:
+            _, running = await asyncio.wait(running, timeout=_SHUTDOWN_GRACE_SECONDS)
+        self._scheduler.shutdown(wait=False)
+        for task in running:
+            task.cancel()
+        await asyncio.gather(*running, return_exceptions=True)
+        self._job_time = None
+
+    @asynccontextmanager
+    async def _tracked(self) -> AsyncGenerator[None]:
+        task = asyncio.current_task()
+        if task is not None:
+            self._running_jobs.add(task)
+        try:
+            yield
+        finally:
+            if task is not None:
+                self._running_jobs.discard(task)
 
     def reschedule(self, job_time: time) -> None:
         """Move the daily cron job to `job_time` (a no-op while the scheduler is not running)."""
@@ -110,7 +140,8 @@ class MarketDataScheduler:
         if provider is None:
             return
         try:
-            await run_daily_prices(self._app, provider, self._in_flight)
+            async with self._tracked():
+                await run_daily_prices(self._app, provider, self._in_flight)
         except Exception:
             # Already logged and reported by the entry point; the scheduler carries on.
             log.warning("marketdata_job_failed", job=DAILY_SOURCE)
@@ -131,8 +162,9 @@ class MarketDataScheduler:
         run_id = state.ids.new_id()
         with structlog.contextvars.bound_contextvars(correlation_id=str(run_id)):
             try:
-                async with reporting_unhandled_errors(
-                    state.error_reporter, BACKFILL_SOURCE, run_id
+                async with (
+                    self._tracked(),
+                    reporting_unhandled_errors(state.error_reporter, BACKFILL_SOURCE, run_id),
                 ):
                     await backfill(SymbolId(symbol_id))
             except Exception:

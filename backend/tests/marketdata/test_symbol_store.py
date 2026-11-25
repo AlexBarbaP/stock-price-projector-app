@@ -17,7 +17,10 @@ from app.marketdata.adapters.outbound.backfill_units import SqlBackfillUnits
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.api import PricesUpdated, SymbolAdded
 from app.marketdata.application.commands.add_symbol import AddSymbol
-from app.marketdata.application.commands.backfill_price_history import BackfillPriceHistory
+from app.marketdata.application.commands.backfill_price_history import (
+    BackfillPriceHistory,
+    InFlightBackfills,
+)
 from app.marketdata.application.errors import SymbolAlreadyAddedError
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.symbol import BackfillState, Symbol
@@ -198,6 +201,7 @@ async def test_a_backfill_on_postgres_stores_prices_and_publishes_prices_updated
         FixedClock(AT),
         SequentialIdGenerator(),
         TradingCalendar(),
+        InFlightBackfills(),
     )
 
     await backfill(SymbolId(UUID(int=1)))
@@ -216,4 +220,4 @@ async def test_a_backfill_on_postgres_stores_prices_and_publishes_prices_updated
             (await conn.execute(text("SELECT event_type FROM marketdata.outbox"))).scalars().all()
         )
     assert prices == 2
-    assert list(events) == [PricesUpdated.event_type] * 2
+    assert list(events) == [PricesUpdated.event_type]

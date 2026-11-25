@@ -28,6 +28,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       # `fake` is the canned offline provider for e2e (`MARKET_DATA_PROVIDER=fake make gate`).
       MARKET_DATA_PROVIDER: ${MARKET_DATA_PROVIDER:-yahoo}
+      MARKETDATA_SCHEDULER_ENABLED: ${MARKETDATA_SCHEDULER_ENABLED:-true}
     ports:
       - "127.0.0.1:${API_PORT}:8000"
     depends_on:

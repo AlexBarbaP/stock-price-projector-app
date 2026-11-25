@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from app.marketdata.adapters.inbound.events import subscriptions
+from app.marketdata.adapters.outbound.settings import SqlMarketDataSettingsRepository
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.api import SymbolAdded
 from app.marketdata.domain.price import PriceBar
@@ -123,16 +124,24 @@ async def test_a_queued_backfill_runs_and_a_failing_one_is_reported_while_the_sc
     migrated_url: str, engine: AsyncEngine
 ):
     class _FlakyProvider(FakeMarketDataProvider):
+        armed = False
+
         async def daily_history(self, ticker: str, from_day: date) -> list[PriceBar]:
-            if ticker == "FAKE1.DE":
+            if self.armed and ticker == "FAKE1.DE":
                 raise RuntimeError("balance 1234.50")
             return await super().daily_history(ticker, from_day)
 
     await _store(engine, _symbol(1, BackfillState.COMPLETE), _symbol(2, BackfillState.COMPLETE))
-    app = _app(migrated_url, _FlakyProvider(history=HISTORY))
+    provider = _FlakyProvider(history=HISTORY)
+    app = _app(migrated_url, provider)
     scheduler = app.state.market_data_scheduler
 
     async with _running(app):
+        await _until(lambda: _startup_run_done(engine))
+        provider.armed = True
+        # A complete Symbol is never backfilled again: put both back to pending first.
+        async with engine.begin() as conn:
+            await conn.execute(text("UPDATE marketdata.symbol SET backfill_state = 'pending'"))
         scheduler.queue_backfill(UUID(int=1))
         await _until(lambda: _reported(engine))
         assert scheduler.running
@@ -143,6 +152,12 @@ async def test_a_queued_backfill_runs_and_a_failing_one_is_reported_while_the_sc
             return await _state(engine, 2) == "complete"
 
         await _until(second_done)
+
+
+async def _startup_run_done(engine: AsyncEngine) -> bool:
+    async with engine.connect() as conn:
+        row = await conn.execute(text("SELECT count(*) FROM marketdata.job_run"))
+        return int(row.scalar_one()) >= 1
 
 
 async def _reported(engine: AsyncEngine) -> bool:
@@ -246,3 +261,68 @@ async def test_a_symbol_added_event_asks_for_a_backfill():
     await subscription.handle(event, HandlerContext(session=None, clock=FixedClock(AT)))  # pyright: ignore[reportArgumentType]
 
     assert queued == [UUID(int=1)]
+
+
+async def test_shutdown_waits_for_a_running_backfill_before_the_engine_goes(
+    migrated_url: str, engine: AsyncEngine
+):
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def hold() -> None:
+        entered.set()
+        await release.wait()
+
+    await _store(engine, _symbol(1, BackfillState.COMPLETE))
+    app = _app(migrated_url, FakeMarketDataProvider(history=HISTORY))
+    scheduler = app.state.market_data_scheduler
+
+    async with _running(app):
+        await _until(lambda: _startup_run_done(engine))
+        async with engine.begin() as conn:
+            await conn.execute(text("UPDATE marketdata.symbol SET backfill_state = 'pending'"))
+        app.state.market_data_provider.set_during_history(hold)
+        scheduler.queue_backfill(UUID(int=1))
+        async with asyncio.timeout(TIMEOUT):
+            await entered.wait()
+
+        stopping = asyncio.create_task(scheduler.stop())
+        await asyncio.sleep(0.2)
+        assert not stopping.done()  # the job is still running and still needs the engine
+
+        release.set()
+        async with asyncio.timeout(TIMEOUT):
+            await stopping
+
+        assert await _state(engine, 1) == "complete"
+        assert not scheduler.running
+
+
+async def test_a_settings_update_that_rolls_back_leaves_the_daily_job_where_it_was(
+    migrated_url: str, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+):
+    app = _app(migrated_url, FakeMarketDataProvider())
+    scheduler = app.state.market_data_scheduler
+    credentials = {"identifier": OWNER_IDENTIFIER, "password": OWNER_PASSWORD}
+
+    async def refuse(*_: object) -> None:
+        raise RuntimeError("commit failed")
+
+    async with (
+        _running(app),
+        AsyncClient(
+            transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="https://test"
+        ) as client,
+    ):
+        await client.post("/api/v1/auth/register", json=credentials)
+        await client.post("/api/v1/auth/login", json=credentials)
+        before = scheduler.job_time
+        assert before is not None and before != time(6, 15)
+        monkeypatch.setattr(SqlMarketDataSettingsRepository, "save", refuse)
+
+        r = await client.put(
+            "/api/v1/settings/market-data",
+            json={"min_quote_interval_minutes": 15, "job_time": "06:15"},
+        )
+
+        assert r.status_code == 500
+        assert scheduler.job_time == before

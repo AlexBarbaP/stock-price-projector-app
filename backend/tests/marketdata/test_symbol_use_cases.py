@@ -1,9 +1,7 @@
 """AddSymbol and RemoveSymbol against in-memory fakes (use-case seam)."""
 
-from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import cast
 from uuid import UUID
 
 import pytest
@@ -19,17 +17,18 @@ from app.marketdata.application.errors import (
     SymbolInUseError,
     SymbolNotFoundError,
 )
-from app.marketdata.application.ports.outbound.symbol_reader import SymbolReader
 from app.marketdata.application.queries.search_symbols import SearchSymbols
+from app.marketdata.application.queries.views import ListingView
 from app.marketdata.domain.errors import NonEurListingError
 from app.marketdata.domain.listing import Listing
 from app.marketdata.domain.price import PriceBar
-from app.marketdata.domain.symbol import BackfillState
+from app.marketdata.domain.symbol import BackfillState, Symbol
 from app.platform.clock import FixedClock
 from app.platform.ids import SequentialIdGenerator
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 from tests.marketdata.fakes import (
+    EUR,
     FAKE_ISIN,
     OTHER_FAKE_ISIN,
     USD,
@@ -38,6 +37,7 @@ from tests.marketdata.fakes import (
     FakeSymbolUsage,
     InMemoryPrices,
     InMemoryQuotes,
+    InMemorySymbolReader,
     InMemorySymbols,
     RecordingPublisher,
     listing,
@@ -217,22 +217,21 @@ async def test_removing_an_unknown_symbol_is_refused_and_publishes_nothing():
     assert publisher.events == []
 
 
-class InMemorySymbolReader:
-    """Fake `SymbolReader` that only knows the listing lookup."""
+class _Search:
+    """`SearchSymbols` over the fake reader, with the Symbols that are already added."""
 
-    def __init__(self, tracked: dict[tuple[ISIN, str, str], SymbolId]) -> None:
+    def __init__(self, provider: FakeMarketDataProvider, *tracked: tuple[str, str, str, UUID]):
+        self.symbols = InMemorySymbols()
+        self.reader = InMemorySymbolReader(self.symbols)
         self._tracked = tracked
-        self.lookups = 0
+        self._query = SearchSymbols(provider, self.reader)
 
-    async def symbol_ids_of_listings(
-        self, listings: Sequence[tuple[ISIN, str, str]]
-    ) -> Mapping[tuple[ISIN, str, str], SymbolId]:
-        self.lookups += 1
-        return {key: self._tracked[key] for key in listings if key in self._tracked}
-
-
-def _search(provider: FakeMarketDataProvider, reader: InMemorySymbolReader) -> SearchSymbols:
-    return SearchSymbols(provider, cast(SymbolReader, reader))
+    async def __call__(self, query: str) -> list[ListingView]:
+        for isin, exchange, ticker, symbol_id in self._tracked:
+            await self.symbols.add(
+                Symbol(SymbolId(symbol_id), ISIN(isin), exchange, ticker, "Added", EUR)
+            )
+        return await self._query(query)
 
 
 def _search_provider() -> FakeMarketDataProvider:
@@ -246,7 +245,7 @@ def _search_provider() -> FakeMarketDataProvider:
 
 @pytest.mark.parametrize("query", ["World", "other.de", OTHER_FAKE_ISIN])
 async def test_a_name_ticker_or_isin_query_returns_the_listing_fields(query: str):
-    results = await _search(_search_provider(), InMemorySymbolReader({}))(query)
+    results = await _Search(_search_provider())(query)
 
     hit = next(r for r in results if r.isin == OTHER_FAKE_ISIN or "World" in r.name)
     assert hit.model_dump(exclude={"name", "isin", "exchange", "ticker"}) == {
@@ -263,7 +262,7 @@ async def test_a_name_ticker_or_isin_query_returns_the_listing_fields(query: str
 
 
 async def test_a_non_eur_listing_cannot_be_added_and_says_why():
-    [result] = await _search(_search_provider(), InMemorySymbolReader({}))("Dollar")
+    [result] = await _Search(_search_provider())("Dollar")
 
     assert result.currency == "USD"
     assert result.can_add is False
@@ -273,9 +272,9 @@ async def test_a_non_eur_listing_cannot_be_added_and_says_why():
 
 async def test_an_already_added_listing_carries_its_symbol_id_and_cannot_be_added_again():
     known = SymbolId(UUID(int=7))
-    reader = InMemorySymbolReader({(ISIN(OTHER_FAKE_ISIN), "XETR", "OTHER.DE"): known})
+    search = _Search(_search_provider(), (OTHER_FAKE_ISIN, "XETR", "OTHER.DE", known.value))
 
-    [result] = await _search(_search_provider(), reader)("Other")
+    [result] = await search("Other")
 
     assert result.symbol_id == known.value
     assert result.can_add is False
@@ -283,20 +282,20 @@ async def test_an_already_added_listing_carries_its_symbol_id_and_cannot_be_adde
 
 
 async def test_one_isin_on_two_exchanges_is_two_results_and_one_lookup():
-    reader = InMemorySymbolReader({})
+    search = _Search(_search_provider())
 
-    results = await _search(_search_provider(), reader)("Fake World")
+    results = await search("Fake World")
 
     assert sorted(r.exchange for r in results) == ["XETR", "XPAR"]
     assert {r.isin for r in results} == {FAKE_ISIN}
-    assert reader.lookups == 1
+    assert search.reader.listing_lookups == 1
 
 
 async def test_at_most_twenty_results_are_returned():
     many = [listing(ticker=f"T{n}.DE") for n in range(25)]
     provider = FakeMarketDataProvider(*many)
 
-    results = await _search(provider, InMemorySymbolReader({}))("Fake")
+    results = await _Search(provider)("Fake")
 
     assert len(results) == 20
 
@@ -306,4 +305,4 @@ async def test_a_provider_failure_propagates_as_a_provider_error():
     provider.search_error = ProviderUnavailableError("down")
 
     with pytest.raises(ProviderUnavailableError):
-        await _search(provider, InMemorySymbolReader({}))("Fake")
+        await _Search(provider)("Fake")

@@ -13,9 +13,10 @@ from app.marketdata.adapters.inbound.daily_job import build_update_daily_prices,
 from app.marketdata.adapters.outbound.job_runs import SqlJobRunRepository
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.api import DailyPricesUpdated, PricesUpdated, PriceUpdateFailed
+from app.marketdata.application.commands.backfill_price_history import InFlightBackfills
 from app.marketdata.application.commands.update_daily_prices import UpdateDailyPrices
 from app.marketdata.application.errors import ProviderError
-from app.marketdata.domain.job_run import JobRun, JobRunStatus
+from app.marketdata.domain.job_run import JOB_DAILY_PRICES, JobRun, JobRunStatus
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.symbol import BackfillState, Symbol
 from app.platform.app_factory import create_app
@@ -54,7 +55,7 @@ async def _seed(factory: async_sessionmaker[AsyncSession], count: int) -> list[s
             {"day": FRIDAY},
         )
         await SqlJobRunRepository(session).add(
-            JobRun(UUID(int=900), FRIDAY, JobRunStatus.SUCCEEDED, AT, AT, 0, 0, 0)
+            JobRun(UUID(int=900), JOB_DAILY_PRICES, FRIDAY, JobRunStatus.SUCCEEDED, AT, AT, 0, 0, 0)
         )
     return tickers
 
@@ -84,7 +85,7 @@ def _use_case(
         FixedClock(AT),
     )
     app.state.session_factory = factory
-    return build_update_daily_prices(app, provider)
+    return build_update_daily_prices(app, provider, InFlightBackfills())
 
 
 async def test_a_run_commits_prices_job_run_and_events_together(
@@ -120,12 +121,13 @@ async def test_a_run_commits_prices_job_run_and_events_together(
         (TUE, "succeeded", 1, 1, 0),
         (WED, "succeeded", 1, 1, 0),
     ]
-    assert list(events) == [
-        *(
-            [PricesUpdated.event_type, DailyPricesUpdated.event_type, PriceUpdateFailed.event_type]
-            * 3
-        )
-    ]
+    updated, daily, failed = (
+        PricesUpdated.event_type,
+        DailyPricesUpdated.event_type,
+        PriceUpdateFailed.event_type,
+    )
+    # The failure is announced by the first day of the run only.
+    assert list(events) == [updated, daily, failed, updated, daily, updated, daily]
     assert prices == 2 + 3
 
     async with factory() as session, session.begin():
@@ -137,8 +139,12 @@ async def test_a_failed_run_does_not_count_as_a_success(
 ):
     async with factory() as session, session.begin():
         repo = SqlJobRunRepository(session)
-        await repo.add(JobRun(UUID(int=1), MON, JobRunStatus.SUCCEEDED, AT, AT, 1, 0, 1))
-        await repo.add(JobRun(UUID(int=2), TUE, JobRunStatus.FAILED, AT, AT, 0, 1, 1))
+        await repo.add(
+            JobRun(UUID(int=1), JOB_DAILY_PRICES, MON, JobRunStatus.SUCCEEDED, AT, AT, 1, 0, 1)
+        )
+        await repo.add(
+            JobRun(UUID(int=2), JOB_DAILY_PRICES, TUE, JobRunStatus.FAILED, AT, AT, 0, 1, 1)
+        )
     async with factory() as session, session.begin():
         assert await SqlJobRunRepository(session).last_succeeded_day() == MON
 
@@ -174,7 +180,7 @@ async def test_the_entry_point_reports_an_unhandled_error_and_reraises(
     await _seed(factory, 1)
 
     with pytest.raises(RuntimeError):
-        await run_daily_prices(app, _Broken())
+        await run_daily_prices(app, _Broken(), InFlightBackfills())
 
     [(source, _reference)] = app.state.error_reporter.reports
     assert source == "marketdata.daily_prices"
@@ -193,10 +199,18 @@ async def test_a_retried_failed_day_replaces_its_row_and_a_succeeded_day_is_neve
 ):
     async with factory() as session, session.begin():
         repo = SqlJobRunRepository(session)
-        assert await repo.add(JobRun(UUID(int=1), MON, JobRunStatus.FAILED, AT, AT, 0, 1, 1))
-        assert await repo.add(JobRun(UUID(int=2), MON, JobRunStatus.SUCCEEDED, AT, AT, 1, 0, 1))
-        assert not await repo.add(JobRun(UUID(int=3), MON, JobRunStatus.SUCCEEDED, AT, AT, 5, 0, 5))
-        assert not await repo.add(JobRun(UUID(int=4), MON, JobRunStatus.FAILED, AT, AT, 0, 1, 1))
+        assert await repo.add(
+            JobRun(UUID(int=1), JOB_DAILY_PRICES, MON, JobRunStatus.FAILED, AT, AT, 0, 1, 1)
+        )
+        assert await repo.add(
+            JobRun(UUID(int=2), JOB_DAILY_PRICES, MON, JobRunStatus.SUCCEEDED, AT, AT, 1, 0, 1)
+        )
+        assert not await repo.add(
+            JobRun(UUID(int=3), JOB_DAILY_PRICES, MON, JobRunStatus.SUCCEEDED, AT, AT, 5, 0, 5)
+        )
+        assert not await repo.add(
+            JobRun(UUID(int=4), JOB_DAILY_PRICES, MON, JobRunStatus.FAILED, AT, AT, 0, 1, 1)
+        )
 
     async with marketdata_engine.connect() as conn:
         rows = (
@@ -218,7 +232,9 @@ async def test_a_day_that_succeeded_elsewhere_rolls_back_the_runs_writes_and_eve
     async def other_run_wins() -> None:
         async with factory() as session, session.begin():
             await SqlJobRunRepository(session).add(
-                JobRun(UUID(int=901), MON, JobRunStatus.SUCCEEDED, AT, AT, 1, 0, 1)
+                JobRun(
+                    UUID(int=901), JOB_DAILY_PRICES, MON, JobRunStatus.SUCCEEDED, AT, AT, 1, 0, 1
+                )
             )
 
     provider.set_during_history(other_run_wins)

@@ -23,7 +23,7 @@ JOB_SOURCE = "marketdata.daily_prices"
 
 
 def build_update_daily_prices(
-    app: FastAPI, provider: MarketDataProvider, in_flight: InFlightBackfills | None = None
+    app: FastAPI, provider: MarketDataProvider, in_flight: InFlightBackfills
 ) -> UpdateDailyPrices:
     state = app.state
     backfill = BackfillPriceHistory(
@@ -45,7 +45,7 @@ def build_update_daily_prices(
 
 
 async def run_daily_prices(
-    app: FastAPI, provider: MarketDataProvider, in_flight: InFlightBackfills | None = None
+    app: FastAPI, provider: MarketDataProvider, in_flight: InFlightBackfills
 ) -> None:
     """One run of the daily update (with catch-up), logged under its own correlation ID."""
     run_id = app.state.ids.new_id()

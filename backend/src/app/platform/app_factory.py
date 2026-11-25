@@ -117,12 +117,14 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         await purge_expired_sessions(app)
         dispatcher: Dispatcher = app.state.dispatcher
-        if settings.events_dispatcher_enabled:
-            dispatcher.start()
         scheduler: MarketDataScheduler = app.state.market_data_scheduler
         try:
+            # The scheduler first, so a `SymbolAdded` the dispatcher delivers right away finds it
+            # running and its backfill is queued, not dropped.
             if settings.marketdata_scheduler_enabled:
                 await scheduler.start()
+            if settings.events_dispatcher_enabled:
+                dispatcher.start()
             yield
         finally:
             await scheduler.stop()

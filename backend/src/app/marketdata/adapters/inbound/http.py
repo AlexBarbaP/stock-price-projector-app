@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.marketdata.adapters.outbound.prices import SqlPriceStore
+from app.marketdata.adapters.outbound.quote_units import SqlQuoteUnits
 from app.marketdata.adapters.outbound.quotes import SqlPriceReader, SqlQuoteStore
-from app.marketdata.adapters.outbound.settings import SqlMarketDataSettingsRepository
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
 from app.marketdata.adapters.outbound.symbol_usage import PortfolioSymbolUsage
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
@@ -50,6 +50,7 @@ from app.platform.problems import (
     ProblemDetails,
     ProblemError,
     ValidationProblem,
+    invalid_cursor_problem,
     validation_problem,
 )
 from app.platform.symbol_lock import SqlSymbolLock
@@ -117,34 +118,19 @@ def _get(session: DbSession, latest: Annotated[GetLatestPrices, Depends(_latest)
 
 def _refresh_quote(
     request: Request,
-    session: DbSession,
     provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
-    latest: Annotated[GetLatestPrices, Depends(_latest)],
 ) -> RefreshQuote:
-    return RefreshQuote(
-        provider,
-        SqlSymbolReader(session),
-        SqlQuoteStore(session),
-        SqlMarketDataSettingsRepository(session),
-        latest,
-        request.app.state.clock,
-    )
+    # Its own short transactions: the provider is never called inside one (ADR 0027).
+    state = request.app.state
+    return RefreshQuote(provider, SqlQuoteUnits(state.session_factory), state.clock)
 
 
 def _refresh_all_quotes(
     request: Request,
-    session: DbSession,
     provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
-    latest: Annotated[GetLatestPrices, Depends(_latest)],
 ) -> RefreshAllQuotes:
-    return RefreshAllQuotes(
-        provider,
-        SqlSymbolReader(session),
-        SqlQuoteStore(session),
-        SqlMarketDataSettingsRepository(session),
-        latest,
-        request.app.state.clock,
-    )
+    state = request.app.state
+    return RefreshAllQuotes(provider, SqlQuoteUnits(state.session_factory), state.clock)
 
 
 def _refresh_view(refresh: QuoteRefresh) -> QuoteRefreshView:
@@ -175,7 +161,7 @@ def _not_found() -> ProblemError:
     status_code=status.HTTP_201_CREATED,
     responses={
         409: {"model": ProblemDetails, "description": "The listing is already added"},
-        422: {"model": ProblemDetails, "description": "Invalid input or a non-EUR listing"},
+        422: {"model": ValidationProblem, "description": "Invalid input or a non-EUR listing"},
         502: {
             "model": ProblemDetails,
             "description": "The provider could not answer or returned a different listing",
@@ -223,11 +209,7 @@ async def list_symbols(
     try:
         page = await query(cursor=cursor, limit=limit)
     except InvalidCursorError as e:
-        raise ProblemError(
-            422,
-            "Request validation failed.",
-            errors=[{"loc": ["query", "cursor"], "msg": "Invalid cursor.", "type": "cursor"}],
-        ) from e
+        raise invalid_cursor_problem() from e
     return CursorPage[SymbolView](items=page.items, next_cursor=page.next_cursor)
 
 

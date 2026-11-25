@@ -40,6 +40,8 @@ _FAILURE_REASONS = {
     FailureReason.PROVIDER_UNAVAILABLE: "The market data provider could not be reached.",
     FailureReason.PROVIDER_ERROR: "The market data provider returned an error.",
     FailureReason.NO_HISTORY: "The market data provider has no price history for it.",
+    FailureReason.CIRCUIT_OPEN: "The market data provider keeps failing, so calls are paused.",
+    FailureReason.BUDGET_EXHAUSTED: "The daily request budget for market data is used up.",
 }
 _UNAVAILABLE_REASONS = {
     UnavailableReason.CIRCUIT_OPEN: "The market data provider keeps failing, so calls are paused.",

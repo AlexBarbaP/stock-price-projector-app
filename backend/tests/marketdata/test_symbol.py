@@ -90,3 +90,12 @@ def test_a_naive_backfill_finish_time_is_refused_on_completion():
 
     with pytest.raises(InvalidValueError):
         symbol.complete_backfill(FIRST_DAY, datetime(2026, 11, 24, 9, 31))
+
+
+def test_a_complete_backfill_cannot_be_started_again():
+    symbol = _symbol()
+    symbol.start_backfill()
+    symbol.complete_backfill(date(2010, 5, 3), datetime(2026, 11, 24, tzinfo=UTC))
+
+    with pytest.raises(InvalidValueError):
+        symbol.start_backfill()

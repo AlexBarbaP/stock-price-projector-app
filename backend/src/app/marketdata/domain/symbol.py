@@ -54,7 +54,9 @@ class Symbol:
         self._backfill_finished_at = backfill_finished_at
 
     def start_backfill(self) -> None:
-        """Begin (or restart) the price-history backfill: `backfilling`."""
+        """Begin (or restart) the price-history backfill: `backfilling`. Not for a complete one."""
+        if self._backfill_state is BackfillState.COMPLETE:
+            raise InvalidValueError("The backfill is already complete.")
         self._backfill_state = BackfillState.BACKFILLING
 
     def complete_backfill(self, first_trading_date: date, finished_at: datetime) -> None:

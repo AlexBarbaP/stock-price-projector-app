@@ -19,12 +19,10 @@ class SearchSymbols:
     async def __call__(self, query: str) -> list[ListingView]:
         """Raises `ProviderError` or `ProviderUnavailableError`: search has no stored fallback."""
         listings = (await self._provider.search(query))[:MAX_RESULTS]
-        tracked = await self._reader.symbol_ids_of_listings(
-            [(item.isin, item.exchange, item.ticker) for item in listings]
-        )
+        tracked = await self._reader.symbol_ids_of_listings([item.key for item in listings])
         results: list[ListingView] = []
         for item in listings:
-            symbol_id = tracked.get((item.isin, item.exchange, item.ticker))
+            symbol_id = tracked.get(item.key)
             if symbol_id is not None:
                 can_add, reason = False, ALREADY_ADDED_REASON
             elif item.currency != _EUR:

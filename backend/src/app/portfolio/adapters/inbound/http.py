@@ -17,6 +17,7 @@ from app.platform.problems import (
     ProblemDetails,
     ProblemError,
     ValidationProblem,
+    invalid_cursor_problem,
     validation_problem,
 )
 from app.platform.symbol_lock import SqlSymbolLock
@@ -350,11 +351,7 @@ async def list_transactions(
     try:
         page = await query(filters, cursor=cursor, limit=limit)
     except InvalidCursorError as e:
-        raise ProblemError(
-            422,
-            "Request validation failed.",
-            errors=[{"loc": ["query", "cursor"], "msg": "Invalid cursor.", "type": "cursor"}],
-        ) from e
+        raise invalid_cursor_problem() from e
     return CursorPage[TransactionListItem](
         items=[TransactionListItem.of(r) for r in page.items], next_cursor=page.next_cursor
     )

@@ -2,9 +2,11 @@
 
 Within the interval the stored quote is returned and the provider is not called. A provider error
 is never raised: the stored data (the quote, else the last close) comes back flagged stale.
+A quote not in EUR is refused like a provider error. The provider is called outside any
+transaction (ADR 0027), and a quote is stored only for a Symbol that still exists.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
@@ -15,12 +17,11 @@ from app.marketdata.application.errors import (
     SymbolNotFoundError,
 )
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
-from app.marketdata.application.ports.outbound.quote_store import QuoteStore
-from app.marketdata.application.ports.outbound.settings import MarketDataSettingsReader
-from app.marketdata.application.ports.outbound.symbol_reader import SymbolReader
-from app.marketdata.application.queries.latest_prices import GetLatestPrices
+from app.marketdata.application.ports.outbound.quote_units import QuoteUnits
+from app.marketdata.application.queries.latest_prices import latest_prices_of
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.quote import Quote
+from app.marketdata.domain.symbol import EUR
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.symbol_id import SymbolId
 
@@ -39,26 +40,16 @@ def _is_fresh(quote: Quote | None, now: datetime, interval: timedelta) -> bool:
 
 
 class _Refresher:
-    def __init__(
-        self,
-        provider: MarketDataProvider,
-        reader: SymbolReader,
-        quotes: QuoteStore,
-        settings: MarketDataSettingsReader,
-        latest: GetLatestPrices,
-        clock: Clock,
-    ) -> None:
+    def __init__(self, provider: MarketDataProvider, units: QuoteUnits, clock: Clock) -> None:
         self._provider = provider
-        self._reader = reader
-        self._quotes = quotes
-        self._settings = settings
-        self._latest = latest
+        self._units = units
         self._clock = clock
 
     async def _refresh(self, views: Sequence[SymbolView]) -> list[QuoteRefresh]:
         ids = [SymbolId(view.id) for view in views]
-        interval = timedelta(minutes=(await self._settings.get()).min_quote_interval_minutes)
-        stored = await self._quotes.get_many(ids)
+        async with self._units.begin() as scope:
+            interval = timedelta(minutes=(await scope.settings.get()).min_quote_interval_minutes)
+            stored = await scope.quotes.get_many(ids)
         now = self._clock.now()
         fetched: dict[SymbolId, Quote] = {}
         stale: set[SymbolId] = set()
@@ -77,16 +68,23 @@ class _Refresher:
             except ProviderError:
                 stale.add(symbol_id)
             else:
-                fetched[symbol_id] = replace(quote, fetched_at=now)
-        if fetched:
-            await self._quotes.save_many(fetched)
-        latest = await self._latest(ids)
+                if quote.price.currency == EUR:
+                    fetched[symbol_id] = replace(quote, fetched_at=now)
+                else:  # only EUR listings are added: a quote in another currency is not trusted
+                    stale.add(symbol_id)
+        async with self._units.begin() as scope:
+            if fetched:
+                # A Symbol removed during the provider calls gets no quote row.
+                present = await scope.symbols.views(list(fetched))
+                await scope.quotes.save_many({i: q for i, q in fetched.items() if i in present})
+            latest = latest_prices_of(await scope.prices.readings(ids), now)
         return [QuoteRefresh(i, latest.get(i), i in stale) for i in ids]
 
 
 class RefreshQuote(_Refresher):
     async def __call__(self, symbol_id: SymbolId) -> QuoteRefresh:
-        view = await self._reader.get(symbol_id)
+        async with self._units.begin() as scope:
+            view = await scope.symbols.get(symbol_id)
         if view is None:
             raise SymbolNotFoundError
         [result] = await self._refresh([view])
@@ -96,6 +94,7 @@ class RefreshQuote(_Refresher):
 class RefreshAllQuotes(_Refresher):
     async def __call__(self) -> list[QuoteRefresh]:
         """Every added Symbol, in ID order; the interval is checked per Symbol."""
-        ids = await self._reader.all_ids()
-        views: Mapping[SymbolId, SymbolView] = await self._reader.views(ids)
+        async with self._units.begin() as scope:
+            ids = await scope.symbols.all_ids()
+            views = await scope.symbols.views(ids)
         return await self._refresh([views[i] for i in ids if i in views])

@@ -73,6 +73,15 @@ def validation_problem(field: str | None, msg: str, kind: str) -> ProblemError:
     )
 
 
+def invalid_cursor_problem() -> ProblemError:
+    """A 422 for a `cursor` query parameter no list endpoint of this API produced."""
+    return ProblemError(
+        422,
+        "Request validation failed.",
+        errors=[{"loc": ["query", "cursor"], "msg": "Invalid cursor.", "type": "cursor"}],
+    )
+
+
 def problem(
     request: Request,
     status: int,

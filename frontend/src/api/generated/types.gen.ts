@@ -1886,7 +1886,7 @@ export type AddSymbolErrors = {
     /**
      * Invalid input or a non-EUR listing
      */
-    422: ProblemDetails;
+    422: ValidationProblem;
     /**
      * The provider could not answer or returned a different listing
      */

@@ -16,7 +16,12 @@ from app.notifications.application.queries.unread_count import UnreadCount
 from app.notifications.application.queries.views import NotificationView
 from app.platform.database import DbSession
 from app.platform.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, CursorPage
-from app.platform.problems import ProblemDetails, ProblemError, ValidationProblem
+from app.platform.problems import (
+    ProblemDetails,
+    ProblemError,
+    ValidationProblem,
+    invalid_cursor_problem,
+)
 
 # Needs a session: mounted on `api_v1`, which carries `require_session`.
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -60,11 +65,7 @@ async def list_notifications(
     try:
         page = await query(unread_only=unread, cursor=cursor, limit=limit)
     except InvalidCursorError as e:
-        raise ProblemError(
-            422,
-            "Request validation failed.",
-            errors=[{"loc": ["query", "cursor"], "msg": "Invalid cursor.", "type": "cursor"}],
-        ) from e
+        raise invalid_cursor_problem() from e
     return CursorPage[NotificationView](items=page.items, next_cursor=page.next_cursor)
 
 
