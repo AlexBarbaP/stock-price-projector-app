@@ -124,3 +124,16 @@ def test_a_notice_names_the_default_model() -> None:
     notice = TargetSourceNotice(NoticeKind.SCORE_FROM_CONSENSUS, ModelId.MONTE_CARLO)
 
     assert "Monte Carlo (GBM)" in notice.text
+
+
+def test_default_monte_carlo_takes_the_consensus_score_even_if_it_carries_one() -> None:
+    scored = ModelResult(ModelId.MONTE_CARLO, TargetPrices(80.0, 100.0, 120.0), score=90.0)
+    results = (TREND, scored, TECHNICAL)
+    agreed = consensus(results, ModelWeights())
+
+    resolved = resolve_target_source(results, agreed, DefaultModel(ModelId.MONTE_CARLO), THRESHOLDS)
+
+    assert resolved.score == 20
+    assert resolved.notices == (
+        TargetSourceNotice(NoticeKind.SCORE_FROM_CONSENSUS, ModelId.MONTE_CARLO),
+    )

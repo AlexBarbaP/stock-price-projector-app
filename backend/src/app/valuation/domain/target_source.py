@@ -74,7 +74,8 @@ def resolve_target_source(
             targets = own.targets
         else:
             notices.append(TargetSourceNotice(NoticeKind.TARGETS_FROM_CONSENSUS, model))
-        if own is not None and own.score is not None:
+        # Monte Carlo never gives a score (Grill Decision 13): it always takes the consensus one.
+        if own is not None and own.score is not None and model is not ModelId.MONTE_CARLO:
             raw_score = own.score
         else:
             notices.append(TargetSourceNotice(NoticeKind.SCORE_FROM_CONSENSUS, model))

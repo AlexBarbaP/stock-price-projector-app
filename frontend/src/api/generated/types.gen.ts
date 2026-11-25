@@ -28,6 +28,39 @@ export type AddSymbolRequest = {
 export type BackfillState = 'pending' | 'backfilling' | 'complete' | 'failed';
 
 /**
+ * BandResponse
+ *
+ * Low / fair / high lines from the last price date (at the last close) to the window end.
+ */
+export type BandResponse = {
+    /**
+     * End Date
+     */
+    end_date: string;
+    /**
+     * Fair
+     */
+    fair: string;
+    /**
+     * High
+     */
+    high: string;
+    /**
+     * Low
+     */
+    low: string;
+    model: ModelId | null;
+    /**
+     * Start Date
+     */
+    start_date: string;
+    /**
+     * Start Price
+     */
+    start_price: string;
+};
+
+/**
  * Box3EstimateLineResponse
  *
  * One Symbol held at the start of 1 January. Price, its date and value are null when the
@@ -258,6 +291,21 @@ export type ChangePasswordRequest = {
 };
 
 /**
+ * ConsensusResponse
+ */
+export type ConsensusResponse = {
+    /**
+     * Models Used
+     */
+    models_used: Array<ModelId>;
+    /**
+     * Score
+     */
+    score: number | null;
+    targets: TargetsResponse | null;
+};
+
+/**
  * CreateImportRequest
  */
 export type CreateImportRequest = {
@@ -393,6 +441,20 @@ export type HttpValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * HistoryPointResponse
+ */
+export type HistoryPointResponse = {
+    /**
+     * Close
+     */
+    close: string;
+    /**
+     * Date
+     */
+    date: string;
 };
 
 /**
@@ -830,6 +892,39 @@ export type MarketDataSettingsBody = {
 export type MatchState = 'matched' | 'ambiguous' | 'missing' | 'non-eur';
 
 /**
+ * ModelId
+ */
+export type ModelId = 'trend_channel' | 'monte_carlo' | 'record_high' | 'technical';
+
+/**
+ * ModelProjectionResponse
+ */
+export type ModelProjectionResponse = {
+    model: ModelId;
+    /**
+     * Model Name
+     */
+    model_name: string;
+    /**
+     * No Value Reason
+     */
+    no_value_reason: string | null;
+    /**
+     * Score
+     */
+    score: number | null;
+    targets: TargetsResponse | null;
+    /**
+     * Touch Probability
+     */
+    touch_probability: string | null;
+    /**
+     * Warnings
+     */
+    warnings: Array<WarningResponse>;
+};
+
+/**
  * NegativeHoldingProblem
  *
  * A sell or edit that would take a Symbol's shares below zero on `trade_date`.
@@ -875,6 +970,21 @@ export type NegativeHoldingProblem = {
  * Why the estimate shows no tax. No rates wins when both apply.
  */
 export type NoTaxReason = 'no_rates' | 'price_missing';
+
+/**
+ * NoticeResponse
+ */
+export type NoticeResponse = {
+    /**
+     * Kind
+     */
+    kind: string;
+    model: ModelId;
+    /**
+     * Text
+     */
+    text: string;
+};
 
 /**
  * NotificationKind
@@ -1049,6 +1159,25 @@ export type PerformanceResponse = {
 };
 
 /**
+ * PeriodPreset
+ */
+export type PeriodPreset = '6M' | '1Y' | '3Y' | '5Y' | '10Y' | 'MAX';
+
+/**
+ * PeriodResponse
+ */
+export type PeriodResponse = {
+    /**
+     * End
+     */
+    end: string;
+    /**
+     * Start
+     */
+    start: string;
+};
+
+/**
  * PriceSeriesView
  *
  * Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places).
@@ -1129,6 +1258,46 @@ export type ProductMatchResponse = {
      * Symbol Id
      */
     symbol_id: string | null;
+};
+
+/**
+ * ProjectionResponse
+ */
+export type ProjectionResponse = {
+    /**
+     * Bands
+     */
+    bands: Array<BandResponse>;
+    consensus: ConsensusResponse;
+    /**
+     * Data Age Days
+     */
+    data_age_days: number;
+    /**
+     * History
+     */
+    history: Array<HistoryPointResponse>;
+    /**
+     * Last Price Date
+     */
+    last_price_date: string;
+    /**
+     * Models
+     */
+    models: Array<ModelProjectionResponse>;
+    period: PeriodResponse;
+    period_preset: PeriodPreset | null;
+    suggested_period: PeriodPreset;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    target_source: TargetSourceResponse;
+    window: SellWindowResponse;
+    /**
+     * Window End
+     */
+    window_end: string;
 };
 
 /**
@@ -1233,6 +1402,17 @@ export type SellRequest = {
 };
 
 /**
+ * SellWindowResponse
+ */
+export type SellWindowResponse = {
+    /**
+     * Amount
+     */
+    amount: number;
+    unit: WindowUnitParam;
+};
+
+/**
  * SessionResponse
  */
 export type SessionResponse = {
@@ -1256,6 +1436,13 @@ export type SetProductMatchRequest = {
  * Severity
  */
 export type Severity = 'info' | 'warning' | 'error';
+
+/**
+ * SuggestedPeriodResponse
+ */
+export type SuggestedPeriodResponse = {
+    period: PeriodPreset;
+};
 
 /**
  * SymbolView
@@ -1309,6 +1496,43 @@ export type SystemStatus = {
      * Status
      */
     status: 'ok';
+};
+
+/**
+ * TargetSourceResponse
+ */
+export type TargetSourceResponse = {
+    default_model: ModelId | null;
+    label: ValuationLabel | null;
+    /**
+     * Notices
+     */
+    notices: Array<NoticeResponse>;
+    /**
+     * Score
+     */
+    score: number | null;
+    targets: TargetsResponse | null;
+};
+
+/**
+ * TargetsResponse
+ *
+ * Low / fair / high price at the window end, euro, 4 dp.
+ */
+export type TargetsResponse = {
+    /**
+     * Fair
+     */
+    fair: string;
+    /**
+     * High
+     */
+    high: string;
+    /**
+     * Low
+     */
+    low: string;
 };
 
 /**
@@ -1494,6 +1718,38 @@ export type ValidationProblem = {
      */
     type: string;
 };
+
+/**
+ * ValuationLabel
+ */
+export type ValuationLabel = 'overpriced' | 'on_price' | 'underpriced';
+
+/**
+ * WarningResponse
+ */
+export type WarningResponse = {
+    /**
+     * Have
+     */
+    have: number;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Need
+     */
+    need: number;
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * WindowUnitParam
+ */
+export type WindowUnitParam = 'weeks' | 'months' | 'years';
 
 export type LogInData = {
     body: LogInRequest;
@@ -2857,3 +3113,98 @@ export type EditTransactionResponses = {
 };
 
 export type EditTransactionResponse = EditTransactionResponses[keyof EditTransactionResponses];
+
+export type GetSuggestedPeriodData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Window
+         *
+         * Sell window length
+         */
+        window?: number;
+        window_unit?: WindowUnitParam;
+    };
+    url: '/api/v1/valuation/suggested-period';
+};
+
+export type GetSuggestedPeriodErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid window
+     */
+    422: ValidationProblem;
+};
+
+export type GetSuggestedPeriodError = GetSuggestedPeriodErrors[keyof GetSuggestedPeriodErrors];
+
+export type GetSuggestedPeriodResponses = {
+    /**
+     * Successful Response
+     */
+    200: SuggestedPeriodResponse;
+};
+
+export type GetSuggestedPeriodResponse = GetSuggestedPeriodResponses[keyof GetSuggestedPeriodResponses];
+
+export type GetProjectionData = {
+    body?: never;
+    path: {
+        /**
+         * Symbol Id
+         */
+        symbol_id: string;
+    };
+    query?: {
+        /**
+         * Window
+         *
+         * Sell window length
+         */
+        window?: number;
+        window_unit?: WindowUnitParam;
+        /**
+         * Period
+         */
+        period?: PeriodPreset | null;
+        /**
+         * From
+         */
+        from?: string | null;
+        /**
+         * To
+         */
+        to?: string | null;
+    };
+    url: '/api/v1/valuation/symbols/{symbol_id}/projection';
+};
+
+export type GetProjectionErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Unknown Symbol or no prices stored yet
+     */
+    404: ProblemDetails;
+    /**
+     * Invalid window or period
+     */
+    422: ValidationProblem;
+};
+
+export type GetProjectionError = GetProjectionErrors[keyof GetProjectionErrors];
+
+export type GetProjectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectionResponse;
+};
+
+export type GetProjectionResponse = GetProjectionResponses[keyof GetProjectionResponses];

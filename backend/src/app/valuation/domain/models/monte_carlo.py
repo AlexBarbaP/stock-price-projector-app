@@ -1,0 +1,30 @@
+"""Monte Carlo (GBM) model: a stub until its own ticket replaces this file."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from app.valuation.domain.horizon import Horizon
+from app.valuation.domain.model_result import ModelId, ModelResult
+from app.valuation.domain.price_series import PriceSeries
+
+MODEL = ModelId.MONTE_CARLO
+
+
+@dataclass(frozen=True, slots=True)
+class MonteCarloParams:
+    paths: int = 10_000
+
+
+def run(
+    series: PriceSeries,
+    horizon: Horizon,
+    params: MonteCarloParams,
+    min_points: int,
+    rng: np.random.Generator,
+) -> ModelResult:
+    """No value yet."""
+    del series, horizon, params, min_points, rng
+    return ModelResult.no_value(MODEL, "not built yet")

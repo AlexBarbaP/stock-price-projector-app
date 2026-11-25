@@ -1,0 +1,260 @@
+"""`ProjectSymbol` and `SuggestPeriod` with a fake price source, settings and cache."""
+
+import math
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from uuid import UUID
+
+import pytest
+
+from app.platform.clock import FixedClock
+from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.application.errors import NoPricesError, SymbolNotFoundError
+from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
+from app.valuation.application.results import Projection
+from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
+from app.valuation.domain.model_result import ModelId, WarningKind
+from app.valuation.domain.price_series import PriceSeries
+from app.valuation.domain.sell_window import SellWindow
+from app.valuation.domain.target_source import DefaultModel
+from app.valuation.domain.valuation_settings import ValuationSettings
+
+SYMBOL = SymbolId(UUID("00000000-0000-4000-8000-000000000001"))
+START = date(2026, 1, 5)
+CLOCK = FixedClock(datetime(2026, 1, 8, 12, tzinfo=UTC))
+# Ticket 02's residual example: residuals of exactly +/-0.1 around a flat 100 trend.
+RESIDUAL_CLOSES = [100 * math.exp(r) for r in (0.1, -0.1, -0.1, 0.1)]
+
+
+def _daily(closes: list[float]) -> PriceSeries:
+    return PriceSeries.of([START + timedelta(days=i) for i in range(len(closes))], closes)
+
+
+class FakeSource:
+    def __init__(self, series: PriceSeries | None) -> None:
+        self.series = series
+        self.calls = 0
+
+    async def full_series(self, symbol_id: SymbolId) -> PriceSeries:
+        self.calls += 1
+        if self.series is None:
+            raise NoPricesError
+        return self.series
+
+
+class FakeSettings:
+    def __init__(self, settings: ValuationSettings) -> None:
+        self.settings = settings
+
+    async def get(self) -> ValuationSettings:
+        return self.settings
+
+
+class FakeCache:
+    def __init__(self) -> None:
+        self.stored: dict[str, Projection] = {}
+
+    async def get(self, key: str) -> Projection | None:
+        return self.stored.get(key)
+
+    async def put(self, key: str, projection: Projection) -> None:
+        self.stored[key] = projection
+
+
+def _project(
+    series: PriceSeries | None = None,
+    settings: ValuationSettings | None = None,
+    cache: FakeCache | None = None,
+) -> tuple[ProjectSymbol, FakeSource]:
+    source = FakeSource(series or _daily(RESIDUAL_CLOSES))
+    use_case = ProjectSymbol(
+        source, FakeSettings(settings or ValuationSettings()), cache or FakeCache(), CLOCK
+    )
+    return use_case, source
+
+
+MAX = AnalysisPeriod.of(PeriodPreset.MAX)
+ONE_WEEK = SellWindow.weeks(1)
+
+
+async def test_the_residual_example_comes_back_as_decimal_four_places_with_score_50() -> None:
+    use_case, _ = _project()
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    trend = next(m for m in projection.models if m.model is ModelId.TREND_CHANNEL)
+    assert trend.targets is not None
+    assert trend.targets.low == Decimal("90.4837")
+    assert trend.targets.fair == Decimal("100.0000")
+    assert trend.targets.high == Decimal("110.5171")
+    assert isinstance(trend.targets.high, Decimal)
+    assert trend.score == 50
+
+
+async def test_every_model_is_listed_and_the_stubs_show_no_value_with_their_reason() -> None:
+    use_case, _ = _project()
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert [m.model for m in projection.models] == list(ModelId)
+    stubs = [m for m in projection.models if m.model is not ModelId.TREND_CHANNEL]
+    assert all(m.targets is None and m.score is None for m in stubs)
+    assert all(m.no_value_reason == "not built yet" for m in stubs)
+
+
+async def test_the_consensus_equals_the_trend_channel_alone() -> None:
+    use_case, _ = _project()
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert projection.consensus.models_used == (ModelId.TREND_CHANNEL,)
+    assert projection.consensus.score == 50
+    assert projection.consensus.targets == projection.models[0].targets
+    assert projection.target_source.targets == projection.models[0].targets
+    assert projection.target_source.score == 50
+
+
+async def test_a_default_monte_carlo_falls_back_to_the_consensus_with_both_notices() -> None:
+    settings = ValuationSettings(target_source=DefaultModel(ModelId.MONTE_CARLO))
+    use_case, _ = _project(settings=settings)
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    source = projection.target_source
+    assert source.default_model is ModelId.MONTE_CARLO
+    assert source.targets == projection.consensus.targets
+    assert source.score == 50
+    assert [n.kind for n in source.notices] == ["targets_from_consensus", "score_from_consensus"]
+    assert all("Monte Carlo (GBM)" in n.text for n in source.notices)
+
+
+async def test_the_label_comes_from_the_rounded_score_and_the_thresholds() -> None:
+    use_case, _ = _project()
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert projection.target_source.label == "overpriced"
+
+
+async def test_too_few_data_warnings_surface_per_model() -> None:
+    use_case, _ = _project()
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    trend = projection.models[0]
+    assert [(w.kind, w.have, w.need) for w in trend.warnings] == [
+        (WarningKind.TOO_FEW_DATA.value, 4, 250)
+    ]
+    assert "250" in trend.warnings[0].text
+
+
+async def test_bands_cover_each_model_with_targets_and_the_target_source() -> None:
+    use_case, _ = _project()
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert [b.model for b in projection.bands] == [ModelId.TREND_CHANNEL, None]
+    band = projection.bands[0]
+    assert (band.start_date, band.end_date) == (date(2026, 1, 8), date(2026, 1, 15))
+    assert projection.window_end == date(2026, 1, 15)
+    assert band.start_price == Decimal("110.5171")
+    assert (band.low, band.fair, band.high) == (
+        Decimal("90.4837"),
+        Decimal("100.0000"),
+        Decimal("110.5171"),
+    )
+    assert projection.bands[1].model is None
+
+
+async def test_history_covers_exactly_the_resolved_period() -> None:
+    use_case, _ = _project()
+    period = AnalysisPeriod.custom(DateRange(date(2026, 1, 6), date(2026, 1, 7)))
+
+    projection = await use_case.execute(SYMBOL, period, ONE_WEEK)
+
+    assert projection.period == DateRange(date(2026, 1, 6), date(2026, 1, 7))
+    assert [d for d, _ in projection.history] == [date(2026, 1, 6), date(2026, 1, 7)]
+    assert projection.history[0][1] == Decimal("90.4837")
+    assert projection.last_price_date == date(2026, 1, 8)
+    assert projection.period_preset is None
+
+
+async def test_a_preset_period_is_clamped_and_reported() -> None:
+    use_case, source = _project()
+
+    projection = await use_case.execute(SYMBOL, AnalysisPeriod.of(PeriodPreset.ONE_YEAR), ONE_WEEK)
+
+    assert projection.period == DateRange(START, date(2026, 1, 8))
+    assert projection.period_preset is PeriodPreset.ONE_YEAR
+    assert projection.suggested_period is PeriodPreset.ONE_YEAR
+    assert projection.window == ONE_WEEK
+    assert source.calls == 1
+
+
+async def test_the_series_is_loaded_once_and_the_data_age_counts_from_the_last_price() -> None:
+    use_case, source = _project()
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert source.calls == 1
+    assert projection.data_age == timedelta(days=0)
+
+
+async def test_the_same_inputs_twice_give_equal_results() -> None:
+    use_case, _ = _project()
+
+    first = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+    second = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert first == second
+
+
+async def test_a_cached_projection_is_returned_without_recomputing() -> None:
+    cache = FakeCache()
+    use_case, _ = _project(cache=cache)
+    first = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+    assert len(cache.stored) == 1
+    key = next(iter(cache.stored))
+    cache.stored[key] = replace(first, symbol_id=SymbolId(UUID(int=7)))
+
+    again = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert again.symbol_id == SymbolId(UUID(int=7))
+
+
+async def test_a_custom_period_ending_after_the_last_price_date_is_invalid() -> None:
+    use_case, _ = _project()
+    period = AnalysisPeriod.custom(DateRange(date(2026, 1, 6), date(2026, 1, 9)))
+
+    with pytest.raises(InvalidValueError):
+        await use_case.execute(SYMBOL, period, ONE_WEEK)
+
+
+async def test_a_custom_period_without_closes_is_invalid() -> None:
+    use_case, _ = _project(series=PriceSeries.of([date(2026, 1, 5), date(2026, 1, 8)], [1.0, 2.0]))
+    period = AnalysisPeriod.custom(DateRange(date(2026, 1, 6), date(2026, 1, 7)))
+
+    with pytest.raises(InvalidValueError):
+        await use_case.execute(SYMBOL, period, ONE_WEEK)
+
+
+async def test_a_source_error_passes_through() -> None:
+    class Missing(FakeSource):
+        async def full_series(self, symbol_id: SymbolId) -> PriceSeries:
+            raise SymbolNotFoundError
+
+    use_case = ProjectSymbol(Missing(None), FakeSettings(ValuationSettings()), FakeCache(), CLOCK)
+
+    with pytest.raises(SymbolNotFoundError):
+        await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+
+async def test_suggest_period_follows_the_rule() -> None:
+    suggest = SuggestPeriod(FakeSettings(ValuationSettings()))
+
+    assert await suggest.execute(SellWindow.months(3)) is PeriodPreset.THREE_YEARS
+    assert await suggest.execute(SellWindow.months(1)) is PeriodPreset.ONE_YEAR
+    assert await suggest.execute(SellWindow.years(5)) is PeriodPreset.MAX

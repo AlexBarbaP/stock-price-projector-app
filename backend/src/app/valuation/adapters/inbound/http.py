@@ -1,0 +1,314 @@
+"""HTTP adapter of the valuation module: the projection and the suggested period."""
+
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+from enum import StrEnum
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel
+
+from app.platform.problems import ProblemDetails, ProblemError, ValidationProblem
+from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.adapters.outbound.defaults import DefaultValuationSettings, NoProjectionCache
+from app.valuation.adapters.outbound.marketdata_prices import MarketdataPriceSeries
+from app.valuation.application.errors import NoPricesError, SymbolNotFoundError
+from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
+from app.valuation.application.results import (
+    Band,
+    ConsensusProjection,
+    ModelProjection,
+    NoticeView,
+    Projection,
+    TargetsView,
+    WarningView,
+)
+from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
+from app.valuation.domain.model_result import ModelId
+from app.valuation.domain.sell_window import SellWindow, WindowUnit
+from app.valuation.domain.valuation import ValuationLabel
+
+# Needs a session: mounted on `api_v1`, which carries `require_session`.
+router = APIRouter(prefix="/valuation", tags=["valuation"])
+
+
+class WindowUnitParam(StrEnum):
+    WEEKS = "weeks"
+    MONTHS = "months"
+    YEARS = "years"
+
+
+_UNITS = {
+    WindowUnitParam.WEEKS: WindowUnit.WEEKS,
+    WindowUnitParam.MONTHS: WindowUnit.MONTHS,
+    WindowUnitParam.YEARS: WindowUnit.YEARS,
+}
+_UNIT_PARAMS = {unit: param for param, unit in _UNITS.items()}
+
+
+class SellWindowResponse(BaseModel):
+    amount: int
+    unit: WindowUnitParam
+
+
+class TargetsResponse(BaseModel):
+    """Low / fair / high price at the window end, euro, 4 dp."""
+
+    low: Decimal
+    fair: Decimal
+    high: Decimal
+
+    @classmethod
+    def of(cls, view: TargetsView | None) -> TargetsResponse | None:
+        return None if view is None else cls(low=view.low, fair=view.fair, high=view.high)
+
+
+class WarningResponse(BaseModel):
+    kind: str
+    have: int
+    need: int
+    text: str
+
+    @classmethod
+    def of(cls, view: WarningView) -> WarningResponse:
+        return cls(kind=view.kind, have=view.have, need=view.need, text=view.text)
+
+
+class ModelProjectionResponse(BaseModel):
+    model: ModelId
+    model_name: str
+    targets: TargetsResponse | None
+    """Null when the model gives no value; `no_value_reason` says why."""
+    score: int | None
+    """-100 (underpriced) to +100 (overpriced)."""
+    no_value_reason: str | None
+    warnings: list[WarningResponse]
+    touch_probability: Decimal | None
+    """Monte Carlo only: chance of touching the high target, 4 dp."""
+
+    @classmethod
+    def of(cls, view: ModelProjection) -> ModelProjectionResponse:
+        return cls(
+            model=view.model,
+            model_name=view.model.display_name,
+            targets=TargetsResponse.of(view.targets),
+            score=view.score,
+            no_value_reason=view.no_value_reason,
+            warnings=[WarningResponse.of(w) for w in view.warnings],
+            touch_probability=view.touch_probability,
+        )
+
+
+class ConsensusResponse(BaseModel):
+    targets: TargetsResponse | None
+    score: int | None
+    models_used: list[ModelId]
+
+    @classmethod
+    def of(cls, view: ConsensusProjection) -> ConsensusResponse:
+        return cls(
+            targets=TargetsResponse.of(view.targets),
+            score=view.score,
+            models_used=list(view.models_used),
+        )
+
+
+class NoticeResponse(BaseModel):
+    kind: str
+    model: ModelId
+    text: str
+
+    @classmethod
+    def of(cls, view: NoticeView) -> NoticeResponse:
+        return cls(kind=view.kind, model=view.model, text=view.text)
+
+
+class TargetSourceResponse(BaseModel):
+    default_model: ModelId | None
+    """Null when the target source is the consensus."""
+    targets: TargetsResponse | None
+    score: int | None
+    label: ValuationLabel | None
+    notices: list[NoticeResponse]
+
+
+class BandResponse(BaseModel):
+    """Low / fair / high lines from the last price date (at the last close) to the window end."""
+
+    model: ModelId | None
+    """Null for the target source's band."""
+    start_date: dt.date
+    end_date: dt.date
+    start_price: Decimal
+    low: Decimal
+    fair: Decimal
+    high: Decimal
+
+    @classmethod
+    def of(cls, band: Band) -> BandResponse:
+        return cls(
+            model=band.model,
+            start_date=band.start_date,
+            end_date=band.end_date,
+            start_price=band.start_price,
+            low=band.low,
+            fair=band.fair,
+            high=band.high,
+        )
+
+
+class HistoryPointResponse(BaseModel):
+    date: dt.date
+    close: Decimal
+
+
+class PeriodResponse(BaseModel):
+    start: dt.date
+    end: dt.date
+
+
+class ProjectionResponse(BaseModel):
+    symbol_id: UUID
+    last_price_date: dt.date
+    data_age_days: int
+    period: PeriodResponse
+    """The resolved analysis period; `history` covers exactly these dates."""
+    period_preset: PeriodPreset | None
+    """Null for a custom period."""
+    window: SellWindowResponse
+    window_end: dt.date
+    suggested_period: PeriodPreset
+    models: list[ModelProjectionResponse]
+    consensus: ConsensusResponse
+    target_source: TargetSourceResponse
+    history: list[HistoryPointResponse]
+    bands: list[BandResponse]
+
+    @classmethod
+    def of(cls, projection: Projection) -> ProjectionResponse:
+        source = projection.target_source
+        return cls(
+            symbol_id=projection.symbol_id.value,
+            last_price_date=projection.last_price_date,
+            data_age_days=projection.data_age.days,
+            period=PeriodResponse(start=projection.period.start, end=projection.period.end),
+            period_preset=projection.period_preset,
+            window=SellWindowResponse(
+                amount=projection.window.amount, unit=_UNIT_PARAMS[projection.window.unit]
+            ),
+            window_end=projection.window_end,
+            suggested_period=projection.suggested_period,
+            models=[ModelProjectionResponse.of(m) for m in projection.models],
+            consensus=ConsensusResponse.of(projection.consensus),
+            target_source=TargetSourceResponse(
+                default_model=source.default_model,
+                targets=TargetsResponse.of(source.targets),
+                score=source.score,
+                label=source.label,
+                notices=[NoticeResponse.of(n) for n in source.notices],
+            ),
+            history=[HistoryPointResponse(date=d, close=c) for d, c in projection.history],
+            bands=[BandResponse.of(b) for b in projection.bands],
+        )
+
+
+class SuggestedPeriodResponse(BaseModel):
+    period: PeriodPreset
+
+
+def _project(request: Request) -> ProjectSymbol:
+    return ProjectSymbol(
+        MarketdataPriceSeries(request.app.state.marketdata_api),
+        DefaultValuationSettings(),
+        NoProjectionCache(),
+        request.app.state.clock,
+    )
+
+
+def _suggest(request: Request) -> SuggestPeriod:
+    return SuggestPeriod(DefaultValuationSettings())
+
+
+def _invalid(field: str, msg: str) -> ProblemError:
+    return ProblemError(
+        422,
+        "Request validation failed.",
+        errors=[{"loc": ["query", field], "msg": msg, "type": "value_error"}],
+    )
+
+
+def _window(amount: int, unit: WindowUnitParam) -> SellWindow:
+    try:
+        return SellWindow(amount, _UNITS[unit])
+    except InvalidValueError as e:
+        raise _invalid("window", str(e)) from e
+
+
+def _period(
+    preset: PeriodPreset | None, start: dt.date | None, end: dt.date | None
+) -> AnalysisPeriod | None:
+    """None when the caller gave neither: the settings' suggestion applies."""
+    if preset is not None and (start is not None or end is not None):
+        raise _invalid("period", "Give a period preset or from and to, not both.")
+    if preset is not None:
+        return AnalysisPeriod.of(preset)
+    if start is None and end is None:
+        return None
+    if start is None or end is None:
+        raise _invalid("from" if start is None else "to", "from and to go together.")
+    try:
+        return AnalysisPeriod.custom(DateRange(start, end))
+    except InvalidValueError as e:
+        raise _invalid("from", str(e)) from e
+
+
+@router.get(
+    "/symbols/{symbol_id}/projection",
+    responses={
+        404: {"model": ProblemDetails, "description": "Unknown Symbol or no prices stored yet"},
+        422: {"model": ValidationProblem, "description": "Invalid window or period"},
+    },
+)
+async def get_projection(
+    symbol_id: UUID,
+    use_case: Annotated[ProjectSymbol, Depends(_project)],
+    suggest: Annotated[SuggestPeriod, Depends(_suggest)],
+    window: Annotated[int, Query(description="Sell window length")] = 1,
+    window_unit: WindowUnitParam = WindowUnitParam.MONTHS,
+    period: PeriodPreset | None = None,
+    from_: Annotated[dt.date | None, Query(alias="from")] = None,
+    to: dt.date | None = None,
+) -> ProjectionResponse:
+    """All four models, the consensus and the target source for a period and a sell window.
+
+    Without `period`, `from` and `to` the period suggested for the window applies.
+    """
+    sell_window = _window(window, window_unit)
+    analysis = _period(period, from_, to) or AnalysisPeriod.of(await suggest.execute(sell_window))
+    try:
+        projection = await use_case.execute(SymbolId(symbol_id), analysis, sell_window)
+    except SymbolNotFoundError as e:
+        raise ProblemError(404, "Symbol not found.") from e
+    except NoPricesError as e:
+        raise ProblemError(404, "This Symbol has no prices yet.") from e
+    except InvalidValueError as e:
+        raise _invalid("period", str(e)) from e
+    return ProjectionResponse.of(projection)
+
+
+@router.get(
+    "/suggested-period",
+    responses={422: {"model": ValidationProblem, "description": "Invalid window"}},
+)
+async def get_suggested_period(
+    suggest: Annotated[SuggestPeriod, Depends(_suggest)],
+    window: Annotated[int, Query(description="Sell window length")] = 1,
+    window_unit: WindowUnitParam = WindowUnitParam.MONTHS,
+) -> SuggestedPeriodResponse:
+    """The analysis period the rule suggests for a sell window."""
+    return SuggestedPeriodResponse(period=await suggest.execute(_window(window, window_unit)))

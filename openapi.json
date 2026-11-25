@@ -37,6 +37,58 @@
         "title": "BackfillState",
         "type": "string"
       },
+      "BandResponse": {
+        "description": "Low / fair / high lines from the last price date (at the last close) to the window end.",
+        "properties": {
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "fair": {
+            "title": "Fair",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "start_price": {
+            "title": "Start Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "start_date",
+          "end_date",
+          "start_price",
+          "low",
+          "fair",
+          "high"
+        ],
+        "title": "BandResponse",
+        "type": "object"
+      },
       "Box3EstimateLineResponse": {
         "description": "One Symbol held at the start of 1 January. Price, its date and value are null when the\nprice is missing. Shares 6 dp, price 4 dp (euro per share), value 2 dp.",
         "properties": {
@@ -484,6 +536,45 @@
         "title": "ChangePasswordRequest",
         "type": "object"
       },
+      "ConsensusResponse": {
+        "properties": {
+          "models_used": {
+            "items": {
+              "$ref": "#/components/schemas/ModelId"
+            },
+            "title": "Models Used",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "targets",
+          "score",
+          "models_used"
+        ],
+        "title": "ConsensusResponse",
+        "type": "object"
+      },
       "CreateImportRequest": {
         "additionalProperties": false,
         "properties": {
@@ -727,6 +818,25 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistoryPointResponse": {
+        "properties": {
+          "close": {
+            "title": "Close",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "close"
+        ],
+        "title": "HistoryPointResponse",
         "type": "object"
       },
       "HoldingResponse": {
@@ -1437,6 +1547,88 @@
         "title": "MatchState",
         "type": "string"
       },
+      "ModelId": {
+        "enum": [
+          "trend_channel",
+          "monte_carlo",
+          "record_high",
+          "technical"
+        ],
+        "title": "ModelId",
+        "type": "string"
+      },
+      "ModelProjectionResponse": {
+        "properties": {
+          "model": {
+            "$ref": "#/components/schemas/ModelId"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "no_value_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Value Reason"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "touch_probability": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touch Probability"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WarningResponse"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model",
+          "model_name",
+          "targets",
+          "score",
+          "no_value_reason",
+          "warnings",
+          "touch_probability"
+        ],
+        "title": "ModelProjectionResponse",
+        "type": "object"
+      },
       "NegativeHoldingProblem": {
         "description": "A sell or edit that would take a Symbol's shares below zero on `trade_date`.",
         "properties": {
@@ -1494,6 +1686,28 @@
         ],
         "title": "NoTaxReason",
         "type": "string"
+      },
+      "NoticeResponse": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelId"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "model",
+          "text"
+        ],
+        "title": "NoticeResponse",
+        "type": "object"
       },
       "NotificationKind": {
         "description": "Closed set; a spec that raises a new kind adds it here.",
@@ -1816,6 +2030,38 @@
         "title": "PerformanceResponse",
         "type": "object"
       },
+      "PeriodPreset": {
+        "enum": [
+          "6M",
+          "1Y",
+          "3Y",
+          "5Y",
+          "10Y",
+          "MAX"
+        ],
+        "title": "PeriodPreset",
+        "type": "string"
+      },
+      "PeriodResponse": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "PeriodResponse",
+        "type": "object"
+      },
       "PriceSeriesView": {
         "description": "Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places).",
         "properties": {
@@ -1944,6 +2190,92 @@
           "reason"
         ],
         "title": "ProductMatchResponse",
+        "type": "object"
+      },
+      "ProjectionResponse": {
+        "properties": {
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/BandResponse"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "consensus": {
+            "$ref": "#/components/schemas/ConsensusResponse"
+          },
+          "data_age_days": {
+            "title": "Data Age Days",
+            "type": "integer"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPointResponse"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "last_price_date": {
+            "format": "date",
+            "title": "Last Price Date",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelProjectionResponse"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodResponse"
+          },
+          "period_preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_period": {
+            "$ref": "#/components/schemas/PeriodPreset"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "target_source": {
+            "$ref": "#/components/schemas/TargetSourceResponse"
+          },
+          "window": {
+            "$ref": "#/components/schemas/SellWindowResponse"
+          },
+          "window_end": {
+            "format": "date",
+            "title": "Window End",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "last_price_date",
+          "data_age_days",
+          "period",
+          "period_preset",
+          "window",
+          "window_end",
+          "suggested_period",
+          "models",
+          "consensus",
+          "target_source",
+          "history",
+          "bands"
+        ],
+        "title": "ProjectionResponse",
         "type": "object"
       },
       "QuoteRefreshView": {
@@ -2117,6 +2449,23 @@
         "title": "SellRequest",
         "type": "object"
       },
+      "SellWindowResponse": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/WindowUnitParam"
+          }
+        },
+        "required": [
+          "amount",
+          "unit"
+        ],
+        "title": "SellWindowResponse",
+        "type": "object"
+      },
       "SessionResponse": {
         "properties": {
           "identifier": {
@@ -2153,6 +2502,18 @@
         ],
         "title": "Severity",
         "type": "string"
+      },
+      "SuggestedPeriodResponse": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PeriodPreset"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "title": "SuggestedPeriodResponse",
+        "type": "object"
       },
       "SymbolView": {
         "properties": {
@@ -2254,6 +2615,91 @@
           "database"
         ],
         "title": "SystemStatus",
+        "type": "object"
+      },
+      "TargetSourceResponse": {
+        "properties": {
+          "default_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeResponse"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "default_model",
+          "targets",
+          "score",
+          "label",
+          "notices"
+        ],
+        "title": "TargetSourceResponse",
+        "type": "object"
+      },
+      "TargetsResponse": {
+        "description": "Low / fair / high price at the window end, euro, 4 dp.",
+        "properties": {
+          "fair": {
+            "title": "Fair",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "string"
+          }
+        },
+        "required": [
+          "low",
+          "fair",
+          "high"
+        ],
+        "title": "TargetsResponse",
         "type": "object"
       },
       "TransactionListItem": {
@@ -2583,6 +3029,52 @@
         ],
         "title": "ValidationProblem",
         "type": "object"
+      },
+      "ValuationLabel": {
+        "enum": [
+          "overpriced",
+          "on_price",
+          "underpriced"
+        ],
+        "title": "ValuationLabel",
+        "type": "string"
+      },
+      "WarningResponse": {
+        "properties": {
+          "have": {
+            "title": "Have",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "need": {
+            "title": "Need",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "have",
+          "need",
+          "text"
+        ],
+        "title": "WarningResponse",
+        "type": "object"
+      },
+      "WindowUnitParam": {
+        "enum": [
+          "weeks",
+          "months",
+          "years"
+        ],
+        "title": "WindowUnitParam",
+        "type": "string"
       }
     }
   },
@@ -4949,6 +5441,206 @@
         "summary": "Edit Transaction",
         "tags": [
           "transactions"
+        ]
+      }
+    },
+    "/api/v1/valuation/suggested-period": {
+      "get": {
+        "description": "The analysis period the rule suggests for a sell window.",
+        "operationId": "getSuggestedPeriod",
+        "parameters": [
+          {
+            "description": "Sell window length",
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Sell window length",
+              "title": "Window",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "window_unit",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WindowUnitParam",
+              "default": "months"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedPeriodResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid window"
+          }
+        },
+        "summary": "Get Suggested Period",
+        "tags": [
+          "valuation"
+        ]
+      }
+    },
+    "/api/v1/valuation/symbols/{symbol_id}/projection": {
+      "get": {
+        "description": "All four models, the consensus and the target source for a period and a sell window.\n\nWithout `period`, `from` and `to` the period suggested for the window applies.",
+        "operationId": "getProjection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Symbol Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sell window length",
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Sell window length",
+              "title": "Window",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "window_unit",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/WindowUnitParam",
+              "default": "months"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PeriodPreset"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unknown Symbol or no prices stored yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid window or period"
+          }
+        },
+        "summary": "Get Projection",
+        "tags": [
+          "valuation"
         ]
       }
     }
