@@ -40,3 +40,6 @@ backend/.coverage
 backend/htmlcov/
 backend/.guard-tmp/
 .coverage
+
+# ISIN probe input (spec 03, ticket 04)
+backend/tools/probe/isins.local.txt
