@@ -2,6 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-25
+- **Amended by:** [0042](0042-isin-search-follows-up-with-a-name-search.md): an ISIN search now also returns the fund's other listings, so the "one listing per ISIN" finding below no longer holds for the app's search.
 
 ## Context
 

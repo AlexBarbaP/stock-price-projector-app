@@ -45,3 +45,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0039](0039-holding-movements-ordered-by-event-id-with-tombstones.md) | Holding movements are ordered by event ID, deleted ones leave a tombstone | accepted |
 | [0040](0040-box3-estimate-rule-and-fiscal-partner-split.md) | Box 3 estimate rule and the fiscal partner split | accepted |
 | [0041](0041-opt-in-catch-up-for-new-subscriptions.md) | Opt-in catch-up for new subscriptions | accepted |
+| [0042](0042-isin-search-follows-up-with-a-name-search.md) | An ISIN search follows up with a name search for the fund's other listings | accepted |
