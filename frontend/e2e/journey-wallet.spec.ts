@@ -10,8 +10,8 @@ test.skip(
 );
 
 const FUND = "Fake World Fund";
-// Dated in the current year, so none of it counts on 1 January of that year (keeps the Box 3 journey isolated).
-const YEAR = new Date().getFullYear();
+// Fixed past dates: never in the future on any calendar day. The journey deletes what it records at
+// the end, so nothing is left for the Box 3 journey whatever year it runs in.
 
 async function recordTrade(
   page: Page,
@@ -46,9 +46,9 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
   await expect(page.getByRole("heading", { name: "Wallet", level: 1 })).toBeVisible();
 
   // Buy 10 at 100, sell 4 at 110: 6 shares held, cost basis 600.
-  await recordTrade(page, { type: "Buy", date: `${YEAR}-01-05`, quantity: "10", price: "100" });
+  await recordTrade(page, { type: "Buy", date: "2025-01-05", quantity: "10", price: "100" });
   await expect(page.getByRole("dialog")).toBeHidden();
-  await recordTrade(page, { type: "Sell", date: `${YEAR}-02-02`, quantity: "4", price: "110" });
+  await recordTrade(page, { type: "Sell", date: "2025-02-02", quantity: "4", price: "110" });
   await expect(page.getByRole("dialog")).toBeHidden();
 
   const holdings = page.getByRole("table", { name: "Holdings per Symbol" });
@@ -66,7 +66,7 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
   await expect(row).toContainText(/800,00/);
 
   // Oversell: 8 held on the date, 50 refused, and the form stays open with D05's sentence.
-  await recordTrade(page, { type: "Sell", date: `${YEAR}-03-02`, quantity: "50", price: "100" });
+  await recordTrade(page, { type: "Sell", date: "2025-03-02", quantity: "50", price: "100" });
   await expect(page.getByRole("alert")).toContainText(
     /You hold 8 shares on .*; you can't sell 50\./,
   );
@@ -86,4 +86,11 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
     .click();
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   await expect(page.getByText(/€\s1\.200,00/).first()).toBeVisible();
+
+  // Clean up: delete the buy so the holdings are empty again.
+  await page.goto("/wallet");
+  await page.getByRole("button", { name: new RegExp(`^Delete buy of ${FUND}`) }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  await expect(row).toBeHidden();
 });
