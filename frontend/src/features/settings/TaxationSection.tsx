@@ -83,6 +83,17 @@ function RatesRow({
     ...putBox3RatesMutation(),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: listBox3RatesQueryKey() });
+      await queryClient.invalidateQueries({
+        predicate: ({ queryKey }) => {
+          const head = queryKey[0];
+          return (
+            typeof head === "object" &&
+            head !== null &&
+            "_id" in head &&
+            head._id === "getBox3Estimate"
+          );
+        },
+      });
       onSaved();
     },
   });

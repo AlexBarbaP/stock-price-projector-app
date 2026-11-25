@@ -11,6 +11,7 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { registrationOpen } from "@/features/auth/registration";
 import { createQueryClient, requireSession } from "@/features/auth/session";
+import { Box3Page } from "@/features/box3/Box3Page";
 import { ImportPage } from "@/features/import/ImportPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import type { PlaceholderPath } from "@/features/shell/paths";
@@ -60,6 +61,22 @@ const walletRoute = createRoute({
     const navigate = walletRoute.useNavigate();
     return (
       <WalletPage search={search} onSearchChange={(update) => void navigate({ search: update })} />
+    );
+  },
+});
+
+const box3Route = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: "/box3",
+  validateSearch: (search: Record<string, unknown>): { year: number } => {
+    const year = Number(search.year);
+    return { year: Number.isInteger(year) && year >= 2000 ? year : new Date().getFullYear() };
+  },
+  component: function Box3Route() {
+    const { year } = box3Route.useSearch();
+    const navigate = box3Route.useNavigate();
+    return (
+      <Box3Page year={year} onYearChange={(next) => void navigate({ search: { year: next } })} />
     );
   },
 });
@@ -131,6 +148,7 @@ const routeTree = rootRoute.addChildren([
   authenticatedRoute.addChildren([
     indexRoute,
     walletRoute,
+    box3Route,
     placeholderRoute("/withdrawal-plan", "Withdrawal plan"),
     importRoute,
     notificationsRoute,

@@ -1,0 +1,204 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import type { Box3EstimateResponse } from "@/api/generated";
+import { getBox3EstimateOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/features/shell/PageHeader";
+import { formatDate, formatFraction, formatMoney, formatPrice, formatShares } from "@/lib/format";
+
+const SETTINGS = { to: "/settings", search: { section: "taxation" } } as const;
+
+function EstimateBadge() {
+  return (
+    <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+      Estimate
+    </span>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-4 py-1 ${strong ? "font-semibold" : ""}`}>
+      <dt>{label}</dt>
+      <dd className="tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Calculation({ data }: { data: Box3EstimateResponse }) {
+  const { rates } = data;
+  if (!rates || data.base === null || data.household_tax === null || data.owners_share === null)
+    return null;
+  const partner = rates.fiscal_partner;
+  return (
+    <section aria-labelledby="calculation-heading" className="mt-6">
+      <Card>
+        <CardContent>
+          <h2
+            id="calculation-heading"
+            className="mb-2 flex items-center gap-2 text-lg font-semibold"
+          >
+            Calculation <EstimateBadge />
+          </h2>
+          <dl className="text-sm">
+            <Row label="Value on 1 January" value={formatMoney(data.value_on_1_january)} />
+            <Row
+              label={partner ? "Allowance × 2 (fiscal partner)" : "Allowance"}
+              value={formatMoney(data.household_allowance ?? "0")}
+            />
+            <Row label="Box 3 base" value={formatMoney(data.base)} strong />
+            <Row label="Deemed return" value={formatFraction(rates.deemed_return)} />
+            <Row label="Rate" value={formatFraction(rates.rate)} />
+            <Row
+              label={partner ? "Household tax" : "Estimated tax"}
+              value={formatMoney(data.household_tax)}
+              strong
+            />
+            {partner && (
+              <Row
+                label={`Your share (${formatFraction(rates.owners_allocation)})`}
+                value={formatMoney(data.owners_share)}
+                strong
+              />
+            )}
+          </dl>
+          <p className="mt-3 text-sm">
+            <Link {...SETTINGS} className="text-primary underline">
+              Edit rates for {data.year} in Settings
+            </Link>
+          </p>
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+function Holdings({ data }: { data: Box3EstimateResponse }) {
+  return (
+    <table className="w-full text-sm" aria-label={`Holdings on 1 January ${data.year}`}>
+      <thead>
+        <tr className="border-b text-left">
+          <th className="py-1">Symbol</th>
+          <th className="py-1 text-right">Shares</th>
+          <th className="py-1 text-right">Last close on or before 1 Jan</th>
+          <th className="py-1 text-right">Value</th>
+        </tr>
+      </thead>
+      <tbody>
+        {data.lines.map((l) => (
+          <tr key={l.symbol_id} className="border-b">
+            <td className="py-1">
+              <div>{l.ticker ?? l.name ?? l.symbol_id}</div>
+              {l.ticker && l.name && <div className="text-muted-foreground">{l.name}</div>}
+            </td>
+            <td className="py-1 text-right tabular-nums">{formatShares(l.shares)}</td>
+            <td className="py-1 text-right tabular-nums">
+              {l.price !== null && l.price_date !== null ? (
+                <>
+                  {formatPrice(l.price)}
+                  <div className="text-muted-foreground">{formatDate(l.price_date)}</div>
+                </>
+              ) : (
+                <span className="text-amber-900">No price</span>
+              )}
+            </td>
+            <td className="py-1 text-right tabular-nums">
+              {l.value !== null ? formatMoney(l.value) : "—"}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr className="font-semibold">
+          <td className="py-1" colSpan={3}>
+            Total on 1 January
+          </td>
+          <td className="py-1 text-right tabular-nums">{formatMoney(data.value_on_1_january)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
+}
+
+function yearsFor(first: number | null, current: number, selected: number) {
+  const start = Math.min(first ?? current, selected);
+  const end = Math.max(current, selected);
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+}
+
+/** D07: the Box 3 estimate for a year. Every figure comes from the API. */
+export function Box3Page({
+  year,
+  onYearChange,
+}: {
+  year: number;
+  onYearChange: (year: number) => void;
+}) {
+  const query = useQuery({
+    ...getBox3EstimateOptions({ path: { year } }),
+    placeholderData: (p) => p,
+  });
+  const data = query.data;
+  const unpriced = data?.lines.filter((l) => l.price === null) ?? [];
+  const years = yearsFor(data?.first_year ?? null, new Date().getFullYear(), year);
+
+  return (
+    <>
+      <PageHeader
+        title="Box 3 estimate"
+        description="What your Box 3 tax would be, from your holdings on 1 January."
+        actions={
+          <div className="flex items-center gap-3">
+            <EstimateBadge />
+            <label className="flex items-center gap-2 text-sm">
+              Year
+              <select
+                className="rounded-md border bg-background px-2 py-1"
+                value={year}
+                onChange={(e) => onYearChange(Number(e.target.value))}
+              >
+                {years.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        }
+      />
+      <p className="mb-4 text-sm">
+        <Link to="/wallet" className="text-primary underline">
+          Back to the Wallet
+        </Link>
+      </p>
+      {query.isPending && <p className="text-sm text-muted-foreground">Loading estimate…</p>}
+      {query.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Could not load the estimate.
+        </p>
+      )}
+      {data && (
+        <>
+          {data.no_tax_reason === "no_rates" && (
+            <p className="mb-3 text-sm text-amber-900">
+              No Box 3 rates for {data.year} yet —{" "}
+              <Link {...SETTINGS} className="text-primary underline">
+                add them in Settings
+              </Link>
+              . No tax is shown.
+            </p>
+          )}
+          {data.no_tax_reason === "price_missing" && (
+            <p role="alert" className="mb-3 text-sm text-amber-900">
+              No price for {unpriced.map((l) => l.ticker ?? l.name ?? l.symbol_id).join(", ")} on or
+              before 1 January, so the total on 1 January is incomplete and no tax is shown.
+            </p>
+          )}
+          <Holdings data={data} />
+          <Calculation data={data} />
+        </>
+      )}
+    </>
+  );
+}

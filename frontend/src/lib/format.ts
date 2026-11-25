@@ -117,3 +117,12 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, {
 
 /** An ISO 8601 instant as Amsterdam date and time ("21 nov 2026, 18:35"). */
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
+
+const fraction = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+  roundingMode: "halfEven",
+});
+
+/** Display only: a fraction the API sent ("0.0604") shown as a percentage ("6,04%"). */
+export const formatFraction = (value: string) => `${fraction.format(Number(value) * 100)}%`;

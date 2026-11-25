@@ -100,6 +100,9 @@ export function WalletPage({
         description="What you hold, what it cost and what it is worth."
         actions={
           <div className="flex items-center gap-4">
+            <Link to="/box3" className="text-sm text-primary underline-offset-4 hover:underline">
+              Box 3 estimate
+            </Link>
             <Link to="/symbols" className="text-sm text-primary underline-offset-4 hover:underline">
               Manage symbols
             </Link>
@@ -112,8 +115,6 @@ export function WalletPage({
         holdings={holdings.data}
         refreshed={refreshed}
       />
-      {/* Empty slot for the Box 3 link (ticket 07). */}
-      <div data-slot="wallet-extras" />
       {holdings.isPending && <p className="text-sm text-muted-foreground">Loading holdings…</p>}
       {holdings.isError && (
         <p role="alert" className="text-sm text-destructive">
