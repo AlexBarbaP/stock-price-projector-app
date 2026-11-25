@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, CancelImportData, CancelImportErrors, CancelImportResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, ConfirmImportData, ConfirmImportErrors, ConfirmImportResponses, CreateImportData, CreateImportErrors, CreateImportResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, EditTransactionData, EditTransactionErrors, EditTransactionResponses, GetHoldingData, GetHoldingErrors, GetHoldingResponses, GetImportData, GetImportErrors, GetImportResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetPerformanceData, GetPerformanceErrors, GetPerformanceResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, PreviewTransactionData, PreviewTransactionErrors, PreviewTransactionResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, SetProductMatchData, SetProductMatchErrors, SetProductMatchResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
+import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, CancelImportData, CancelImportErrors, CancelImportResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, ConfirmImportData, ConfirmImportErrors, ConfirmImportResponses, CreateImportData, CreateImportErrors, CreateImportResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, EditTransactionData, EditTransactionErrors, EditTransactionResponses, GetHoldingData, GetHoldingErrors, GetHoldingResponses, GetImportData, GetImportErrors, GetImportResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetPerformanceData, GetPerformanceErrors, GetPerformanceResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListBox3RatesData, ListBox3RatesErrors, ListBox3RatesResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, PreviewTransactionData, PreviewTransactionErrors, PreviewTransactionResponses, PutBox3RatesData, PutBox3RatesErrors, PutBox3RatesResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, SetProductMatchData, SetProductMatchErrors, SetProductMatchResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -74,6 +74,25 @@ export const getRegistrationStatus = <ThrowOnError extends boolean = false>(opti
  * The identifier of the logged-in account (`require_session` has touched the session).
  */
 export const getSession = <ThrowOnError extends boolean = false>(options?: Options<GetSessionData, ThrowOnError>): RequestResult<GetSessionResponses, GetSessionErrors, ThrowOnError> => (options?.client ?? client).get<GetSessionResponses, GetSessionErrors, ThrowOnError>({ url: '/api/v1/auth/session', ...options });
+
+/**
+ * List Box3 Rates
+ */
+export const listBox3Rates = <ThrowOnError extends boolean = false>(options?: Options<ListBox3RatesData, ThrowOnError>): RequestResult<ListBox3RatesResponses, ListBox3RatesErrors, ThrowOnError> => (options?.client ?? client).get<ListBox3RatesResponses, ListBox3RatesErrors, ThrowOnError>({ url: '/api/v1/box3/rates', ...options });
+
+/**
+ * Put Box3 Rates
+ *
+ * Create or replace the rates of `year`.
+ */
+export const putBox3Rates = <ThrowOnError extends boolean = false>(options: Options<PutBox3RatesData, ThrowOnError>): RequestResult<PutBox3RatesResponses, PutBox3RatesErrors, ThrowOnError> => (options.client ?? client).put<PutBox3RatesResponses, PutBox3RatesErrors, ThrowOnError>({
+    url: '/api/v1/box3/rates/{year}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * List Holdings

@@ -37,6 +37,132 @@
         "title": "BackfillState",
         "type": "string"
       },
+      "Box3RatesBody": {
+        "description": "The year's rates as the owner enters them. Fractions are 0 to 1 (0.36 is 36 %).",
+        "properties": {
+          "allowance_per_person": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Allowance Per Person"
+          },
+          "deemed_return": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Deemed Return"
+          },
+          "fiscal_partner": {
+            "title": "Fiscal Partner",
+            "type": "boolean"
+          },
+          "owners_allocation": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owners Allocation"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "deemed_return",
+          "allowance_per_person",
+          "rate",
+          "fiscal_partner"
+        ],
+        "title": "Box3RatesBody",
+        "type": "object"
+      },
+      "Box3RatesListResponse": {
+        "description": "Every year with rates, ordered by year: one bounded result, at most one row per year.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Box3RatesResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Box3RatesListResponse",
+        "type": "object"
+      },
+      "Box3RatesResponse": {
+        "properties": {
+          "allowance_per_person": {
+            "title": "Allowance Per Person",
+            "type": "string"
+          },
+          "deemed_return": {
+            "title": "Deemed Return",
+            "type": "string"
+          },
+          "fiscal_partner": {
+            "title": "Fiscal Partner",
+            "type": "boolean"
+          },
+          "owners_allocation": {
+            "title": "Owners Allocation",
+            "type": "string"
+          },
+          "rate": {
+            "title": "Rate",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "deemed_return",
+          "allowance_per_person",
+          "rate",
+          "fiscal_partner",
+          "owners_allocation"
+        ],
+        "title": "Box3RatesResponse",
+        "type": "object"
+      },
       "BuyRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2388,6 +2514,100 @@
         "summary": "Get Session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/box3/rates": {
+      "get": {
+        "operationId": "listBox3Rates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Box3RatesListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "List Box3 Rates",
+        "tags": [
+          "box3"
+        ]
+      }
+    },
+    "/api/v1/box3/rates/{year}": {
+      "put": {
+        "description": "Create or replace the rates of `year`.",
+        "operationId": "putBox3Rates",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Box3RatesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Box3RatesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid year or rates"
+          }
+        },
+        "summary": "Put Box3 Rates",
+        "tags": [
+          "box3"
         ]
       }
     },

@@ -51,6 +51,7 @@ from app.ports.events import Subscription
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 from app.taxation.adapters.inbound.events import subscriptions as taxation_subscriptions
+from app.taxation.adapters.inbound.http import router as box3_router
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -209,6 +210,7 @@ def create_app(
             holdings_router,
             imports_router,
             performance_router,
+            box3_router,
         )
     )
     app.add_middleware(CorrelationIdMiddleware)

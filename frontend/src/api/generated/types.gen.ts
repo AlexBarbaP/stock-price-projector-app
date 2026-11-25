@@ -28,6 +28,76 @@ export type AddSymbolRequest = {
 export type BackfillState = 'pending' | 'backfilling' | 'complete' | 'failed';
 
 /**
+ * Box3RatesBody
+ *
+ * The year's rates as the owner enters them. Fractions are 0 to 1 (0.36 is 36 %).
+ */
+export type Box3RatesBody = {
+    /**
+     * Allowance Per Person
+     */
+    allowance_per_person: number | string;
+    /**
+     * Deemed Return
+     */
+    deemed_return: number | string;
+    /**
+     * Fiscal Partner
+     */
+    fiscal_partner: boolean;
+    /**
+     * Owners Allocation
+     */
+    owners_allocation?: number | string | null;
+    /**
+     * Rate
+     */
+    rate: number | string;
+};
+
+/**
+ * Box3RatesListResponse
+ *
+ * Every year with rates, ordered by year: one bounded result, at most one row per year.
+ */
+export type Box3RatesListResponse = {
+    /**
+     * Items
+     */
+    items: Array<Box3RatesResponse>;
+};
+
+/**
+ * Box3RatesResponse
+ */
+export type Box3RatesResponse = {
+    /**
+     * Allowance Per Person
+     */
+    allowance_per_person: string;
+    /**
+     * Deemed Return
+     */
+    deemed_return: string;
+    /**
+     * Fiscal Partner
+     */
+    fiscal_partner: boolean;
+    /**
+     * Owners Allocation
+     */
+    owners_allocation: string;
+    /**
+     * Rate
+     */
+    rate: string;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
  * BuyRequest
  */
 export type BuyRequest = {
@@ -1431,6 +1501,65 @@ export type GetSessionResponses = {
 };
 
 export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type ListBox3RatesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/box3/rates';
+};
+
+export type ListBox3RatesErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type ListBox3RatesError = ListBox3RatesErrors[keyof ListBox3RatesErrors];
+
+export type ListBox3RatesResponses = {
+    /**
+     * Successful Response
+     */
+    200: Box3RatesListResponse;
+};
+
+export type ListBox3RatesResponse = ListBox3RatesResponses[keyof ListBox3RatesResponses];
+
+export type PutBox3RatesData = {
+    body: Box3RatesBody;
+    path: {
+        /**
+         * Year
+         */
+        year: number;
+    };
+    query?: never;
+    url: '/api/v1/box3/rates/{year}';
+};
+
+export type PutBox3RatesErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid year or rates
+     */
+    422: ValidationProblem;
+};
+
+export type PutBox3RatesError = PutBox3RatesErrors[keyof PutBox3RatesErrors];
+
+export type PutBox3RatesResponses = {
+    /**
+     * Successful Response
+     */
+    200: Box3RatesResponse;
+};
+
+export type PutBox3RatesResponse = PutBox3RatesResponses[keyof PutBox3RatesResponses];
 
 export type ListHoldingsData = {
     body?: never;
