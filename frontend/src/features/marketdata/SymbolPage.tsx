@@ -10,6 +10,7 @@ import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatInstantDate, formatPrice } from "@/lib/format";
 import { problemDetail } from "@/lib/problem";
+import { ValuationSection } from "@/features/valuation/ValuationSection";
 
 import { POLL_MS } from "./poll";
 
@@ -35,7 +36,7 @@ function HeaderSkeleton() {
   );
 }
 
-/** D04 basic Symbol screen. Spec 08 adds valuation in the space below the chart. */
+/** D04 Symbol screen with the D08 valuation section below the price chart. */
 export function SymbolPage() {
   const { symbolId } = useParams({ from: "/authenticated/symbols/$symbolId" });
   const path = { symbol_id: symbolId };
@@ -142,8 +143,7 @@ export function SymbolPage() {
         </Suspense>
       )}
 
-      {/* Clear space for spec 08: period/window controls, comparison table, gauge. */}
-      <div aria-hidden className="min-h-64" />
+      {complete && <ValuationSection symbolId={symbolId} />}
     </div>
   );
 }

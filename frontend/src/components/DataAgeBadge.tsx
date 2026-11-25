@@ -13,7 +13,7 @@ export type DataAgeBadgeProps = {
 };
 
 /** Presentation only: the API decides the age and whether the data is stale. */
-function ageLabel(seconds: number): string {
+export function ageLabel(seconds: number): string {
   if (seconds < 60) return "just now";
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min old`;
   if (seconds < 86_400) return `${Math.floor(seconds / 3600)} h old`;

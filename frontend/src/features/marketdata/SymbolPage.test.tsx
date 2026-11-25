@@ -5,6 +5,9 @@ import { App } from "@/App";
 import { createAppRouter } from "@/router";
 
 vi.mock("./poll", () => ({ POLL_MS: 20 }));
+vi.mock("@/features/valuation/ValuationSection", () => ({
+  ValuationSection: () => <div data-testid="valuation" />,
+}));
 vi.mock("./PriceChart", () => ({
   default: ({ dates }: { dates: string[] }) => <div data-testid="chart">{dates.length} points</div>,
 }));

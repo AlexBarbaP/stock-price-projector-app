@@ -1,0 +1,47 @@
+import type { ModelId, PeriodPreset, ValuationLabel, WindowUnitParam } from "@/api/generated";
+
+/** D08: window presets the owner can pick; the API takes the amount and unit. */
+export const WINDOW_PRESETS: { label: string; amount: number; unit: WindowUnitParam }[] = [
+  { label: "1M", amount: 1, unit: "months" },
+  { label: "3M", amount: 3, unit: "months" },
+  { label: "6M", amount: 6, unit: "months" },
+  { label: "1Y", amount: 1, unit: "years" },
+  { label: "2Y", amount: 2, unit: "years" },
+  { label: "5Y", amount: 5, unit: "years" },
+];
+
+export const WINDOW_UNITS: { value: WindowUnitParam; label: string }[] = [
+  { value: "weeks", label: "weeks" },
+  { value: "months", label: "months" },
+  { value: "years", label: "years" },
+];
+
+export const PERIOD_PRESETS: { value: PeriodPreset; label: string }[] = [
+  { value: "6M", label: "6M" },
+  { value: "1Y", label: "1Y" },
+  { value: "3Y", label: "3Y" },
+  { value: "5Y", label: "5Y" },
+  { value: "10Y", label: "10Y" },
+  { value: "MAX", label: "Max" },
+];
+
+export const LABEL_TEXT: Record<ValuationLabel, string> = {
+  overpriced: "Overpriced",
+  on_price: "On price",
+  underpriced: "Underpriced",
+};
+
+/** One colour per model (D08); the target source band is drawn in the foreground colour. */
+export const MODEL_COLOURS: Record<ModelId, string> = {
+  trend_channel: "#2563eb",
+  monte_carlo: "#d97706",
+  record_high: "#059669",
+  technical: "#9333ea",
+};
+
+/** D00: a negative number shows the true minus sign (U+2212). */
+export const formatScore = (score: number) =>
+  score > 0 ? `+${score}` : String(score).replace("-", "−");
+
+/** Show the Valuation data as stale after this many seconds (covers a long weekend). */
+export const STALE_AFTER_SECONDS = 4 * 86_400;
