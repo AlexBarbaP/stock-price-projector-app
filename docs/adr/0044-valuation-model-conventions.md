@@ -18,3 +18,14 @@ Spec 08 adds four valuation models (trend channel, Monte Carlo, record high, tec
 ## Consequences
 
 Model functions are pure and repeatable: same series, horizon, parameters and seed give the same result, which makes the projection cache and spec 09's backtests sound. Models cannot be given Decimals, and any new boundary must convert once. Changing the seed text or the numpy version changes every Monte Carlo number, so it needs a cache result-version bump. Counting weekdays only is an approximation of trading days, accepted for projection steps.
+
+## Update 2026-11-26
+
+Task 08-15 (today's price anchor) and the milestone review add these conventions.
+
+- **Today's price travels on `Horizon.last_close`.** `Horizon.of(window, last_date, last_close)` carries the last close of the whole series, dated `last_date`; it must be finite and above 0. Models read today's price from `horizon.last_close`, never from the last close of the period slice they are given.
+- **The period is what models learn from; projection and score start from the last close** (spec 08, Grill Decisions 1 and 11). With a Custom period that ends before the last price date, the fit uses only the period's closes, but bands start at today's price and the score compares today's price with the model. The trend channel scores today's close against the trend extrapolated to the last price date, in sigmas times 50, capped at +/-100.
+- **Nominal days.** Time in model maths is calendar days (`date` differences, weekends included), also for the trend channel's x axis. Horizon years are calendar days / 365.25; projection steps are weekdays (see above). Neither removes public holidays.
+- **Population sigma.** Standard deviations of log residuals use the population form (`ddof=0`, numpy's default), not the sample form. A residual spread below 1e-9 counts as an exact fit: the channel has no width and the score is 0.
+- **Rounding at the boundary.** Models keep unrounded floats. `ProjectSymbol` rounds target prices and the touch probability to 4 dp (`round_price`, half-even, via `Decimal`), and scores to whole numbers with Python's `round()`, which is half-even. The target source rounds its own score the same way before choosing its label. Rounding happens once, when a result becomes a view.
+- **`window` is bounded 1..260** on the HTTP adapter (weeks, months or years; outside the range is a 422). The sell window itself stays capped at 5 years.

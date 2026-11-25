@@ -19,7 +19,7 @@ Parameters:
 
 | Parameter | Meaning |
 | --- | --- |
-| `window`, `window_unit` | Sell window: a whole number and `weeks`, `months` or `years`. Default 1 month. From 1 week to 5 years. |
+| `window`, `window_unit` | Sell window: a whole number and `weeks`, `months` or `years`. Default 1 month. From 1 week to 5 years. The number must be from 1 to 260 and the window at most 5 years; otherwise the API answers 422. |
 | `period` | Analysis period preset: 6M, 1Y, 3Y, 5Y, 10Y or Max. |
 | `from`, `to` | A custom analysis period instead of a preset. Give both. |
 
@@ -43,9 +43,9 @@ Open a Symbol from the Symbols list. The valuation sits under the price chart. E
 
 ### Sell within and analysis period
 
-- **Sell within**: type a whole number, pick weeks, months or years, or press a preset (1M, 3M, 6M, 1Y, 2Y, 5Y). The default is 1 month. The window runs from 1 week to 5 years.
+- **Sell within**: type a whole number, pick weeks, months or years, or press a preset (1M, 3M, 6M, 1Y, 2Y, 5Y). The default is 1 month. The window runs from 1 week to 5 years (the number is from 1 to 260).
 - **Analysis period**: presets 6M, 1Y, 3Y, 5Y, 10Y and Max. A hint under the buttons says which period is suggested for the window (for example "Suggested for a 1-month window: 1Y"). Until you pick one yourself, the suggested period applies and its button is pressed. Changing the window drops your choice and goes back to the suggestion.
-- **Custom**: opens From and To dates; press Apply. Both dates are needed. If the period ends after the last price date or holds no closes, the screen shows the error from the API.
+- **Custom**: opens From and To dates; press Apply. Both dates are needed. If the period ends after the last price date or holds no closes, the screen shows the error from the API. With a Custom period that ends before the last price date, the score still compares today's price (the last close) with the trend, and the bands start at today's price.
 
 While new numbers load, the previous ones stay in place and the summary, chart and table show a placeholder.
 
