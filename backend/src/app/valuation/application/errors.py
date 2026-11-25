@@ -7,3 +7,7 @@ class SymbolNotFoundError(Exception):
 
 class NoPricesError(Exception):
     """The Symbol has no stored prices, so nothing can be projected."""
+
+
+class InvalidPeriodError(Exception):
+    """The analysis period ends after the last price date or holds no closes."""

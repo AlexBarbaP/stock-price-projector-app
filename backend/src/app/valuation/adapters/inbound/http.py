@@ -17,7 +17,11 @@ from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.outbound.defaults import DefaultValuationSettings, NoProjectionCache
 from app.valuation.adapters.outbound.marketdata_prices import MarketdataPriceSeries
-from app.valuation.application.errors import NoPricesError, SymbolNotFoundError
+from app.valuation.application.errors import (
+    InvalidPeriodError,
+    NoPricesError,
+    SymbolNotFoundError,
+)
 from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
 from app.valuation.application.results import (
     Band,
@@ -175,7 +179,7 @@ class PeriodResponse(BaseModel):
 class ProjectionResponse(BaseModel):
     symbol_id: UUID
     last_price_date: dt.date
-    data_age_days: int
+    data_age_seconds: int
     period: PeriodResponse
     """The resolved analysis period; `history` covers exactly these dates."""
     period_preset: PeriodPreset | None
@@ -195,7 +199,7 @@ class ProjectionResponse(BaseModel):
         return cls(
             symbol_id=projection.symbol_id.value,
             last_price_date=projection.last_price_date,
-            data_age_days=projection.data_age.days,
+            data_age_seconds=int(projection.data_age.total_seconds()),
             period=PeriodResponse(start=projection.period.start, end=projection.period.end),
             period_preset=projection.period_preset,
             window=SellWindowResponse(
@@ -296,7 +300,7 @@ async def get_projection(
         raise ProblemError(404, "Symbol not found.") from e
     except NoPricesError as e:
         raise ProblemError(404, "This Symbol has no prices yet.") from e
-    except InvalidValueError as e:
+    except InvalidPeriodError as e:
         raise _invalid("period", str(e)) from e
     return ProjectionResponse.of(projection)
 

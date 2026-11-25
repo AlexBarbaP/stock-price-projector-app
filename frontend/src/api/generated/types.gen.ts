@@ -1270,9 +1270,9 @@ export type ProjectionResponse = {
     bands: Array<BandResponse>;
     consensus: ConsensusResponse;
     /**
-     * Data Age Days
+     * Data Age Seconds
      */
-    data_age_days: number;
+    data_age_seconds: number;
     /**
      * History
      */

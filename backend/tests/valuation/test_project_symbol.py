@@ -10,9 +10,12 @@ import pytest
 
 from app.platform.clock import FixedClock
 from app.shared_kernel.date_range import DateRange
-from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.symbol_id import SymbolId
-from app.valuation.application.errors import NoPricesError, SymbolNotFoundError
+from app.valuation.application.errors import (
+    InvalidPeriodError,
+    NoPricesError,
+    SymbolNotFoundError,
+)
 from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
 from app.valuation.application.results import Projection
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
@@ -200,7 +203,19 @@ async def test_the_series_is_loaded_once_and_the_data_age_counts_from_the_last_p
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
     assert source.calls == 1
-    assert projection.data_age == timedelta(days=0)
+    assert projection.data_age == timedelta(0)  # the 17:30 close is still ahead at 13:00
+
+
+async def test_the_data_age_counts_from_the_amsterdam_session_close_in_whole_seconds() -> None:
+    # 2026-01-08T23:30Z is 00:30 on the 9th in Amsterdam: 7 hours after the 17:30 close.
+    clock = FixedClock(datetime(2026, 1, 8, 23, 30, tzinfo=UTC))
+    use_case = ProjectSymbol(
+        FakeSource(_daily(RESIDUAL_CLOSES)), FakeSettings(ValuationSettings()), FakeCache(), clock
+    )
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert projection.data_age == timedelta(hours=7)
 
 
 async def test_the_same_inputs_twice_give_equal_results() -> None:
@@ -229,7 +244,7 @@ async def test_a_custom_period_ending_after_the_last_price_date_is_invalid() -> 
     use_case, _ = _project()
     period = AnalysisPeriod.custom(DateRange(date(2026, 1, 6), date(2026, 1, 9)))
 
-    with pytest.raises(InvalidValueError):
+    with pytest.raises(InvalidPeriodError):
         await use_case.execute(SYMBOL, period, ONE_WEEK)
 
 
@@ -237,7 +252,7 @@ async def test_a_custom_period_without_closes_is_invalid() -> None:
     use_case, _ = _project(series=PriceSeries.of([date(2026, 1, 5), date(2026, 1, 8)], [1.0, 2.0]))
     period = AnalysisPeriod.custom(DateRange(date(2026, 1, 6), date(2026, 1, 7)))
 
-    with pytest.raises(InvalidValueError):
+    with pytest.raises(InvalidPeriodError):
         await use_case.execute(SYMBOL, period, ONE_WEEK)
 
 

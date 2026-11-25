@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
@@ -12,6 +13,7 @@ from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.rounding import from_model_float, round_price
 from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.application.errors import InvalidPeriodError
 from app.valuation.application.ports.outbound.price_series_source import PriceSeriesSource
 from app.valuation.application.ports.outbound.projection_cache import ProjectionCache
 from app.valuation.application.ports.outbound.valuation_settings_repository import (
@@ -86,6 +88,12 @@ def _source_view(result: TargetSourceResult) -> TargetSourceProjection:
     )
 
 
+# A stored close counts as of the Session close (glossary), Europe/Amsterdam; marketdata's
+# domain is off limits, so the rule is repeated here.
+_OWNER_ZONE = ZoneInfo("Europe/Amsterdam")
+_SESSION_CLOSE = time(17, 30)
+
+
 class ProjectSymbol:
     """Live projection of a Symbol for a period and a sell window."""
 
@@ -104,20 +112,29 @@ class ProjectSymbol:
     async def execute(
         self, symbol_id: SymbolId, period: AnalysisPeriod, window: SellWindow
     ) -> Projection:
-        """Raises `SymbolNotFoundError`, `NoPricesError` and `InvalidValueError` (a period
+        """Raises `SymbolNotFoundError`, `NoPricesError` and `InvalidPeriodError` (a period
         ending after the last price date or holding no closes)."""
         settings = await self._settings.get()
         series = await self._prices.full_series(symbol_id)
-        resolved = period.resolve(series.dates[0], series.last_date)
+        try:
+            resolved = period.resolve(series.dates[0], series.last_date)
+        except InvalidValueError as e:
+            raise InvalidPeriodError(str(e)) from e
         in_period = series.slice(resolved)
         if in_period is None:
-            raise InvalidValueError("the analysis period holds no closes")
+            raise InvalidPeriodError("the analysis period holds no closes")
         key = f"{symbol_id}|{period}|{window}|{series.last_date.isoformat()}|{settings!r}"
         if (cached := await self._cache.get(key)) is not None:
             return cached
         projection = self._project(symbol_id, period, window, settings, series, resolved, in_period)
         await self._cache.put(key, projection)
         return projection
+
+    def _data_age(self, last_date: date) -> timedelta:
+        """Glossary Data age: now minus the last close counted as of its Session close."""
+        as_of = datetime.combine(last_date, _SESSION_CLOSE, tzinfo=_OWNER_ZONE)
+        age = self._clock.now() - as_of
+        return timedelta(seconds=max(int(age.total_seconds()), 0))
 
     def _project(
         self,
@@ -142,7 +159,7 @@ class ProjectSymbol:
         return Projection(
             symbol_id=symbol_id,
             last_price_date=series.last_date,
-            data_age=timedelta(days=(self._clock.today() - series.last_date).days),
+            data_age=self._data_age(series.last_date),
             period=resolved,
             period_preset=period.preset,
             window=window,

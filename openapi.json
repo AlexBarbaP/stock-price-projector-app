@@ -2204,8 +2204,8 @@
           "consensus": {
             "$ref": "#/components/schemas/ConsensusResponse"
           },
-          "data_age_days": {
-            "title": "Data Age Days",
+          "data_age_seconds": {
+            "title": "Data Age Seconds",
             "type": "integer"
           },
           "history": {
@@ -2263,7 +2263,7 @@
         "required": [
           "symbol_id",
           "last_price_date",
-          "data_age_days",
+          "data_age_seconds",
           "period",
           "period_preset",
           "window",
