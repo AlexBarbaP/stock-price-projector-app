@@ -1,8 +1,9 @@
 """Log-linear trend channel: log(close) fitted against calendar days by least squares.
 
 Fair is the trend at the window's end date; low / high are fair x e^(-/+ k sigma), where sigma
-is the population standard deviation of the log residuals. The score is the last close's
-residual in sigmas, times 50, capped at +/-100.
+is the population standard deviation of the log residuals. The score is today's close (the
+horizon's last close) against the trend at the last price date, extrapolated when the period
+ends earlier, in sigmas, times 50, capped at +/-100.
 """
 
 from __future__ import annotations
@@ -43,7 +44,10 @@ class _Fit:
     intercept: float
     slope: float
     sigma: float
-    last_residual: float
+
+    def log_trend(self, days: int) -> float:
+        """The fitted log price `days` calendar days after the period's first date."""
+        return self.intercept + self.slope * days
 
 
 def _fit(series: PriceSeries) -> _Fit:
@@ -55,12 +59,17 @@ def _fit(series: PriceSeries) -> _Fit:
     intercept = float(logs.mean() - slope * days.mean())
     residuals = logs - (intercept + slope * days)
     sigma = float(residuals.std())
-    return _Fit(intercept, slope, 0.0 if sigma < SIGMA_TOLERANCE else sigma, float(residuals[-1]))
+    return _Fit(intercept, slope, 0.0 if sigma < SIGMA_TOLERANCE else sigma)
 
 
-def _score(fit: _Fit) -> float:
-    z = fit.last_residual / fit.sigma if fit.sigma > 0 else 0.0
-    return ValuationScore.clamp(z * SCORE_PER_SIGMA).value
+def _score(fit: _Fit, series: PriceSeries, horizon: Horizon) -> float:
+    """Today's close against the trend at the last price date, in sigmas."""
+    if fit.sigma <= 0:
+        return ValuationScore.clamp(0.0).value
+    residual = math.log(horizon.last_close) - fit.log_trend(
+        (horizon.last_date - series.dates[0]).days
+    )
+    return ValuationScore.clamp(residual / fit.sigma * SCORE_PER_SIGMA).value
 
 
 def run(
@@ -80,8 +89,8 @@ def run(
         reason = f"The trend channel needs at least {HARD_FLOOR} closes; the period holds {have}."
         return ModelResult.no_value(MODEL, reason, warnings=warnings)
     fit = _fit(series)
-    score = _score(fit)
-    log_fair = fit.intercept + fit.slope * (horizon.end_date - series.dates[0]).days
+    score = _score(fit, series, horizon)
+    log_fair = fit.log_trend((horizon.end_date - series.dates[0]).days)
     half_width = params.k * fit.sigma
     if not -_LOG_LIMIT < log_fair - half_width <= log_fair + half_width < _LOG_LIMIT:
         reason = "The trend runs out of range by the end of the sell window."

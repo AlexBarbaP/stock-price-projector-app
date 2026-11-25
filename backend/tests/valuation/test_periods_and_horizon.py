@@ -94,8 +94,9 @@ def test_suggestion_rule_steps_must_strictly_increase(
 
 
 def test_horizon_from_a_friday_and_two_weeks() -> None:
-    horizon = Horizon.of(SellWindow.weeks(2), date(2026, 11, 20))
+    horizon = Horizon.of(SellWindow.weeks(2), date(2026, 11, 20), 101.5)
     assert horizon.last_date == date(2026, 11, 20)
+    assert horizon.last_close == 101.5
     assert horizon.end_date == date(2026, 12, 4)
     assert horizon.steps == 10
     assert horizon.years == 14 / 365.25
@@ -103,7 +104,7 @@ def test_horizon_from_a_friday_and_two_weeks() -> None:
 
 
 def test_horizon_steps_skip_the_weekend_after_a_wednesday() -> None:
-    horizon = Horizon.of(SellWindow.years(1), date(2025, 1, 1))
+    horizon = Horizon.of(SellWindow.years(1), date(2025, 1, 1), 50.0)
     assert horizon.end_date == date(2026, 1, 1)
     assert horizon.steps == 261
     assert horizon.short is False

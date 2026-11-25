@@ -246,6 +246,15 @@ def _invalid(field: str, msg: str) -> ProblemError:
     )
 
 
+# 1 week to 5 years: 260 is the longest window in weeks. Bounding the integer here keeps a huge
+# value a 422 instead of overflowing SellWindow's nominal-days check; months and years over 5
+# years still fail there.
+_MAX_WINDOW_AMOUNT = 260
+type WindowAmountParam = Annotated[
+    int, Query(description="Sell window length", ge=1, le=_MAX_WINDOW_AMOUNT)
+]
+
+
 def _window(amount: int, unit: WindowUnitParam) -> SellWindow:
     try:
         return SellWindow(amount, _UNITS[unit])
@@ -282,7 +291,7 @@ async def get_projection(
     symbol_id: UUID,
     use_case: Annotated[ProjectSymbol, Depends(_project)],
     suggest: Annotated[SuggestPeriod, Depends(_suggest)],
-    window: Annotated[int, Query(description="Sell window length")] = 1,
+    window: WindowAmountParam = 1,
     window_unit: WindowUnitParam = WindowUnitParam.MONTHS,
     period: PeriodPreset | None = None,
     from_: Annotated[dt.date | None, Query(alias="from")] = None,
@@ -311,7 +320,7 @@ async def get_projection(
 )
 async def get_suggested_period(
     suggest: Annotated[SuggestPeriod, Depends(_suggest)],
-    window: Annotated[int, Query(description="Sell window length")] = 1,
+    window: WindowAmountParam = 1,
     window_unit: WindowUnitParam = WindowUnitParam.MONTHS,
 ) -> SuggestedPeriodResponse:
     """The analysis period the rule suggests for a sell window."""

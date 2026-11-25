@@ -5457,6 +5457,8 @@
             "schema": {
               "default": 1,
               "description": "Sell window length",
+              "maximum": 260,
+              "minimum": 1,
               "title": "Window",
               "type": "integer"
             }
@@ -5532,6 +5534,8 @@
             "schema": {
               "default": 1,
               "description": "Sell window length",
+              "maximum": 260,
+              "minimum": 1,
               "title": "Window",
               "type": "integer"
             }

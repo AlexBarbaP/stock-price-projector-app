@@ -185,6 +185,23 @@ async def test_history_covers_exactly_the_resolved_period() -> None:
     assert projection.period_preset is None
 
 
+async def test_a_custom_period_ending_early_scores_and_labels_the_last_close() -> None:
+    # Closes 100..108 on Jan 5-13, today's close 200 on Jan 14; the period ends on the 13th.
+    # Scored against its own last close (108) it would read underpriced.
+    closes = [100.0 + d for d in range(9)] + [200.0]
+    use_case, _ = _project(series=_daily(closes))
+    period = AnalysisPeriod.custom(DateRange(START, date(2026, 1, 13)))
+
+    projection = await use_case.execute(SYMBOL, period, ONE_WEEK)
+
+    trend = projection.models[0]
+    assert trend.score == 100
+    assert projection.target_source.score == 100
+    assert projection.target_source.label == "overpriced"
+    assert projection.bands[0].start_price == Decimal("200.0000")
+    assert projection.bands[0].start_date == date(2026, 1, 14)
+
+
 async def test_a_preset_period_is_clamped_and_reported() -> None:
     use_case, source = _project()
 

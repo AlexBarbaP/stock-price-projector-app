@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 
+import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -113,6 +114,23 @@ async def test_a_window_over_five_years_is_a_422_naming_the_window(
     assert r.status_code == 422
     assert r.headers["content-type"].startswith(PROBLEM)
     assert r.json()["errors"][0]["loc"] == ["query", "window"]
+
+
+# 10**400 years overflows a float in the nominal-days check before the 5-year limit applies.
+@pytest.mark.parametrize("window", ["999999999999", "1" + "0" * 400])
+async def test_a_huge_window_is_a_422_naming_the_window_not_a_500(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine, window: str
+):
+    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+    params = {"window": window, "window_unit": "years"}
+
+    projection = await symbols_client.get(PROJECTION.format(symbol_id), params=params)
+    suggested = await symbols_client.get(SUGGESTED, params=params)
+
+    for r in (projection, suggested):
+        assert r.status_code == 422
+        assert r.headers["content-type"].startswith(PROBLEM)
+        assert r.json()["errors"][0]["loc"] == ["query", "window"]
 
 
 async def test_a_custom_period_ending_after_the_last_price_date_is_a_422(

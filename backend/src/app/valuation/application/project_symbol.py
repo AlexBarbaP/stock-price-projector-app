@@ -146,7 +146,8 @@ class ProjectSymbol:
         resolved: DateRange,
         in_period: PriceSeries,
     ) -> Projection:
-        horizon = Horizon.of(window, series.last_date)
+        # Models learn from the period but score and project from today's close.
+        horizon = Horizon.of(window, series.last_date, series.last_close)
         rng = np.random.default_rng(derive_seed(symbol_id, period, window, series.last_date))
         results = tuple(
             run(in_period, horizon, settings.min_points[model], rng)
@@ -172,17 +173,16 @@ class ProjectSymbol:
                 (day, _price(float(close)))
                 for day, close in zip(in_period.dates, in_period.closes, strict=True)
             ),
-            bands=_bands(series, horizon, results, resolved_source),
+            bands=_bands(horizon, results, resolved_source),
         )
 
 
 def _bands(
-    series: PriceSeries,
     horizon: Horizon,
     results: tuple[ModelResult, ...],
     source: TargetSourceResult,
 ) -> tuple[Band, ...]:
-    start_price = _price(series.last_close)
+    start_price = _price(horizon.last_close)
     owners = [(r.model, r.targets) for r in results] + [(None, source.targets)]
     bands: list[Band] = []
     for model, targets in owners:

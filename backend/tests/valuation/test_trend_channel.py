@@ -25,7 +25,7 @@ def _daily(start: date, closes: list[float]) -> PriceSeries:
 def _run(
     series: PriceSeries, window: SellWindow, *, k: float = 1.0, min_points: int = 250
 ) -> ModelResult:
-    horizon = Horizon.of(window, series.last_date)
+    horizon = Horizon.of(window, series.last_date, series.last_close)
     return run(series, horizon, TrendChannelParams(k=k), min_points, RNG)
 
 
@@ -69,6 +69,28 @@ def test_a_wider_k_widens_the_channel_but_keeps_fair_and_score() -> None:
     assert round(result.targets.low, 4) == 81.8731
     assert round(result.targets.high, 4) == 122.1403
     assert result.score == pytest.approx(50, abs=1e-3)
+
+
+def test_a_period_ending_early_scores_todays_close_not_the_periods_last_close() -> None:
+    # The period holds 100..108 (Jan 1-9); today's close is 200 on Jan 10, far above the trend.
+    period = _daily(date(2026, 1, 1), [100.0 + d for d in range(9)])
+    horizon = Horizon.of(SellWindow.weeks(1), date(2026, 1, 10), 200.0)
+
+    result = run(period, horizon, TrendChannelParams(), 250, RNG)
+
+    assert result.score == 100
+
+
+def test_todays_close_on_the_extrapolated_trend_scores_zero() -> None:
+    # Flat 100 trend fitted on Jan 5-8 (last close +0.1 sigma above it); today's close sits on it.
+    period = _daily(date(2026, 1, 5), RESIDUAL_CLOSES)
+    horizon = Horizon.of(SellWindow.weeks(1), date(2026, 1, 12), 100.0)
+
+    result = run(period, horizon, TrendChannelParams(), 250, RNG)
+
+    assert result.score == pytest.approx(0, abs=1e-6)
+    assert result.targets is not None
+    assert round(result.targets.fair, 4) == 100.0
 
 
 def test_fewer_closes_than_the_minimum_still_give_targets_with_a_warning() -> None:

@@ -16,7 +16,12 @@ from app.valuation.domain.models import monte_carlo, record_high, technical, tre
 from app.valuation.domain.price_series import PriceSeries
 
 type ModelRunner = Callable[[PriceSeries, Horizon, int, np.random.Generator], ModelResult]
-"""`(series, horizon, min_points, rng) -> ModelResult`, parameters bound."""
+"""`(series, horizon, min_points, rng) -> ModelResult`, parameters bound.
+
+`series` is the analysis period's closes, the data a model learns from. Today's price is
+`horizon.last_close` (on `horizon.last_date`), never `series.last_close`: a custom period may
+end before the last price date.
+"""
 
 DEFAULT_MIN_POINTS: Mapping[ModelId, int] = {
     ModelId.TREND_CHANNEL: 250,
