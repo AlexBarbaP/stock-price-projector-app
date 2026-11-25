@@ -1,10 +1,12 @@
 """Fakes of the portfolio outbound ports (use-case seam). Fake data only."""
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from uuid import UUID
 
 from app.portfolio.application.errors import ConcurrentChangeError
 from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol
+from app.portfolio.domain.imports import Import, ImportFormat, ParseResult
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
 from app.portfolio.domain.transaction import Transaction
 from app.ports.events import DomainEvent
@@ -71,3 +73,51 @@ class RecordingPublisher:
 
     async def publish_all(self, events: Sequence[DomainEvent]) -> None:
         self.events.extend(events)
+
+
+class FakeParser:
+    """Fake `BrokerStatementParser`: claims a file that starts with `marker`."""
+
+    def __init__(self, format: ImportFormat, marker: str, result: ParseResult) -> None:
+        self._format = format
+        self._marker = marker
+        self._result = result
+
+    @property
+    def format(self) -> ImportFormat:
+        return self._format
+
+    def detect(self, content: str) -> bool:
+        return content.startswith(self._marker)
+
+    def parse(self, content: str) -> ParseResult:
+        return self._result
+
+
+class InMemoryImports:
+    """Fake `ImportRepository`."""
+
+    def __init__(self) -> None:
+        self._stored: dict[UUID, Import] = {}
+
+    @property
+    def count(self) -> int:
+        return len(self._stored)
+
+    def ids(self) -> list[UUID]:
+        return list(self._stored)
+
+    def stored(self) -> list[Import]:
+        return list(self._stored.values())
+
+    async def add(self, imp: Import) -> None:
+        self._stored[imp.import_id] = imp
+
+    async def get(self, import_id: UUID) -> Import | None:
+        return self._stored.get(import_id)
+
+    async def delete(self, import_id: UUID) -> None:
+        self._stored.pop(import_id, None)
+
+    async def delete_expired(self, now: datetime) -> None:
+        self._stored = {k: v for k, v in self._stored.items() if not v.is_expired(now)}

@@ -1,0 +1,162 @@
+"""Import session use cases with in-memory fakes (seam b): upload, preview, cancel, expiry."""
+
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from uuid import UUID
+
+import pytest
+
+from app.platform.clock import FixedClock
+from app.platform.ids import SequentialIdGenerator
+from app.portfolio.application.commands.import_session import (
+    CancelImport,
+    CreateImport,
+    ShowImport,
+)
+from app.portfolio.application.errors import ImportNotFoundError, UnrecognisedFormatError
+from app.portfolio.domain.errors import ImportExpiredError
+from app.portfolio.domain.imports import (
+    IgnoredRow,
+    ImportFormat,
+    ParsedProduct,
+    ParsedRow,
+    ParseResult,
+    RowError,
+    RowKind,
+)
+from app.portfolio.domain.transaction import TransactionSource
+from app.shared_kernel import Currency, Money
+from tests.portfolio.fakes import FakeParser, InMemoryImports
+
+START = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
+EUR = Currency("EUR")
+
+
+def a_buy(fingerprint: str = "fp-1") -> ParsedRow:
+    return ParsedRow(
+        kind=RowKind.BUY,
+        trade_date=date(2026, 11, 20),
+        product=ParsedProduct("Fake World Fund", "ZZTEST000004", "XET", EUR),
+        quantity=Decimal("3.5"),
+        price=Money(Decimal("100.1234"), EUR),
+        amount=Money(Decimal("350.43"), EUR),
+        fees=Money(Decimal("1.00"), EUR),
+        fingerprint=fingerprint,
+        source=TransactionSource.DEGIRO_IMPORT,
+    )
+
+
+CLEAN = ParseResult(rows=(a_buy(),), ignored=(IgnoredRow(3, "A cash sweep."),), errors=())
+BROKEN = ParseResult(rows=(a_buy(),), ignored=(), errors=(RowError(7, "Bad number."),))
+
+
+class Rig:
+    def __init__(self, *parsers: FakeParser) -> None:
+        self.clock = FixedClock(START)
+        self.imports = InMemoryImports()
+        self.create = CreateImport(parsers, self.imports, self.clock, SequentialIdGenerator())
+        self.show = ShowImport(self.imports, self.clock)
+        self.cancel = CancelImport(self.imports, self.clock)
+
+
+def rig(result: ParseResult = CLEAN) -> Rig:
+    return Rig(FakeParser(ImportFormat.DEGIRO_TRANSACTIONS, "FAKE-A", result))
+
+
+async def test_rows_ignored_rows_and_counts_are_carried_into_the_preview():
+    r = rig()
+
+    preview = await r.create("a.csv", "FAKE-A body")
+
+    assert preview.format is ImportFormat.DEGIRO_TRANSACTIONS
+    assert preview.rows == CLEAN.rows
+    assert preview.ignored == CLEAN.ignored
+    assert (preview.row_count, preview.ignored_count, preview.error_count) == (1, 1, 0)
+    assert preview.expires_at == START + timedelta(hours=24)
+    assert preview.can_confirm is True
+    assert await r.show(preview.import_id) == preview
+
+
+async def test_row_errors_are_listed_and_block_confirm_with_a_reason():
+    preview = await rig(BROKEN).create("a.csv", "FAKE-A body")
+
+    assert preview.errors == BROKEN.errors
+    assert preview.error_count == 1
+    assert preview.can_confirm is False
+    assert len(preview.reasons) == 1
+    assert "1" in preview.reasons[0]
+
+
+async def test_a_file_no_parser_claims_is_unrecognised_and_stores_nothing():
+    r = rig()
+
+    with pytest.raises(UnrecognisedFormatError):
+        await r.create("a.csv", "something else")
+
+    assert r.imports.count == 0
+
+
+async def test_a_file_two_parsers_claim_is_unrecognised_and_stores_nothing():
+    r = Rig(
+        FakeParser(ImportFormat.DEGIRO_TRANSACTIONS, "FAKE", CLEAN),
+        FakeParser(ImportFormat.IBKR_FLEX, "FAKE", CLEAN),
+    )
+
+    with pytest.raises(UnrecognisedFormatError):
+        await r.create("a.csv", "FAKE body")
+
+    assert r.imports.count == 0
+
+
+async def test_the_raw_content_is_not_kept_with_the_import():
+    r = rig()
+
+    await r.create("a.csv", "FAKE-A secret-looking body")
+
+    assert "secret-looking" not in repr(r.imports.stored())
+
+
+async def test_cancel_removes_the_import():
+    r = rig()
+    preview = await r.create("a.csv", "FAKE-A body")
+
+    await r.cancel(preview.import_id)
+
+    assert r.imports.count == 0
+    with pytest.raises(ImportNotFoundError):
+        await r.show(preview.import_id)
+
+
+async def test_an_unknown_import_is_not_found():
+    with pytest.raises(ImportNotFoundError):
+        await rig().show(UUID(int=99))
+
+
+async def test_an_expired_import_refuses_show_and_cancel():
+    r = rig()
+    preview = await r.create("a.csv", "FAKE-A body")
+    r.clock.advance(timedelta(hours=24))
+
+    with pytest.raises(ImportExpiredError):
+        await r.show(preview.import_id)
+    with pytest.raises(ImportExpiredError):
+        await r.cancel(preview.import_id)
+
+
+async def test_an_import_is_live_just_before_its_expiry():
+    r = rig()
+    preview = await r.create("a.csv", "FAKE-A body")
+    r.clock.advance(timedelta(hours=24) - timedelta(seconds=1))
+
+    assert (await r.show(preview.import_id)).import_id == preview.import_id
+
+
+async def test_creating_an_import_purges_the_expired_ones():
+    r = rig()
+    old = await r.create("a.csv", "FAKE-A body")
+    r.clock.advance(timedelta(hours=25))
+
+    fresh = await r.create("b.csv", "FAKE-A body")
+
+    assert r.imports.ids() == [fresh.import_id]
+    assert old.import_id not in r.imports.ids()

@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addSymbol, changePassword, deleteTransaction, editTransaction, getHolding, getMarketDataSettings, getRegistrationStatus, getSession, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, listHoldings, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, previewTransaction, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, updateMarketDataSettings } from '../sdk.gen';
-import type { AddSymbolData, AddSymbolError, AddSymbolResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, PreviewTransactionData, PreviewTransactionError, PreviewTransactionResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse } from '../types.gen';
+import { addSymbol, cancelImport, changePassword, createImport, deleteTransaction, editTransaction, getHolding, getImport, getMarketDataSettings, getRegistrationStatus, getSession, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, listHoldings, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, previewTransaction, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, updateMarketDataSettings } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CreateImportData, CreateImportError, CreateImportResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetImportData, GetImportError, GetImportResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, PreviewTransactionData, PreviewTransactionError, PreviewTransactionResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse } from '../types.gen';
 
 /**
  * Log In
@@ -187,6 +187,65 @@ export const getHoldingOptions = (options: Options<GetHoldingData>) => queryOpti
         return data;
     },
     queryKey: getHoldingQueryKey(options)
+});
+
+/**
+ * Create Import
+ *
+ * Detect the format of an uploaded file, parse it and answer the preview. Stores the parsed
+ * rows only.
+ */
+export const createImportMutation = (options?: Partial<Options<CreateImportData>>): UseMutationOptions<CreateImportResponse, CreateImportError, Options<CreateImportData>> => {
+    const mutationOptions: UseMutationOptions<CreateImportResponse, CreateImportError, Options<CreateImportData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createImport({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Cancel Import
+ *
+ * Cancel: delete the import; nothing else changes.
+ */
+export const cancelImportMutation = (options?: Partial<Options<CancelImportData>>): UseMutationOptions<CancelImportResponse, CancelImportError, Options<CancelImportData>> => {
+    const mutationOptions: UseMutationOptions<CancelImportResponse, CancelImportError, Options<CancelImportData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await cancelImport({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getImportQueryKey = (options: Options<GetImportData>) => createQueryKey('getImport', options);
+
+/**
+ * Get Import
+ *
+ * The preview of an import.
+ */
+export const getImportOptions = (options: Options<GetImportData>) => queryOptions<GetImportResponse, GetImportError, GetImportResponse, ReturnType<typeof getImportQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getImport({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getImportQueryKey(options)
 });
 
 export const listNotificationsQueryKey = (options?: Options<ListNotificationsData>) => createQueryKey('listNotifications', options);

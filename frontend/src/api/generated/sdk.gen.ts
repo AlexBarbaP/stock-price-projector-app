@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, EditTransactionData, EditTransactionErrors, EditTransactionResponses, GetHoldingData, GetHoldingErrors, GetHoldingResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, PreviewTransactionData, PreviewTransactionErrors, PreviewTransactionResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
+import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, CancelImportData, CancelImportErrors, CancelImportResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CreateImportData, CreateImportErrors, CreateImportResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, EditTransactionData, EditTransactionErrors, EditTransactionResponses, GetHoldingData, GetHoldingErrors, GetHoldingResponses, GetImportData, GetImportErrors, GetImportResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, PreviewTransactionData, PreviewTransactionErrors, PreviewTransactionResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -88,6 +88,35 @@ export const listHoldings = <ThrowOnError extends boolean = false>(options?: Opt
  * One Symbol's Holding at its Latest price, with data age.
  */
 export const getHolding = <ThrowOnError extends boolean = false>(options: Options<GetHoldingData, ThrowOnError>): RequestResult<GetHoldingResponses, GetHoldingErrors, ThrowOnError> => (options.client ?? client).get<GetHoldingResponses, GetHoldingErrors, ThrowOnError>({ url: '/api/v1/holdings/{symbol_id}', ...options });
+
+/**
+ * Create Import
+ *
+ * Detect the format of an uploaded file, parse it and answer the preview. Stores the parsed
+ * rows only.
+ */
+export const createImport = <ThrowOnError extends boolean = false>(options: Options<CreateImportData, ThrowOnError>): RequestResult<CreateImportResponses, CreateImportErrors, ThrowOnError> => (options.client ?? client).post<CreateImportResponses, CreateImportErrors, ThrowOnError>({
+    url: '/api/v1/imports',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Cancel Import
+ *
+ * Cancel: delete the import; nothing else changes.
+ */
+export const cancelImport = <ThrowOnError extends boolean = false>(options: Options<CancelImportData, ThrowOnError>): RequestResult<CancelImportResponses, CancelImportErrors, ThrowOnError> => (options.client ?? client).delete<CancelImportResponses, CancelImportErrors, ThrowOnError>({ url: '/api/v1/imports/{import_id}', ...options });
+
+/**
+ * Get Import
+ *
+ * The preview of an import.
+ */
+export const getImport = <ThrowOnError extends boolean = false>(options: Options<GetImportData, ThrowOnError>): RequestResult<GetImportResponses, GetImportErrors, ThrowOnError> => (options.client ?? client).get<GetImportResponses, GetImportErrors, ThrowOnError>({ url: '/api/v1/imports/{import_id}', ...options });
 
 /**
  * List Notifications

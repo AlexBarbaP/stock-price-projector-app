@@ -76,6 +76,20 @@ export type ChangePasswordRequest = {
 };
 
 /**
+ * CreateImportRequest
+ */
+export type CreateImportRequest = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Filename
+     */
+    filename: string;
+};
+
+/**
  * CursorPage[NotificationView]
  */
 export type CursorPageNotificationView = {
@@ -330,6 +344,83 @@ export type HoldingsTotalsResponse = {
 };
 
 /**
+ * IgnoredRowResponse
+ */
+export type IgnoredRowResponse = {
+    /**
+     * Line
+     */
+    line: number;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
+ * ImportCounts
+ */
+export type ImportCounts = {
+    /**
+     * Errors
+     */
+    errors: number;
+    /**
+     * Ignored
+     */
+    ignored: number;
+    /**
+     * Rows
+     */
+    rows: number;
+};
+
+/**
+ * ImportFormat
+ */
+export type ImportFormat = 'degiro-transactions' | 'degiro-account' | 'ibkr-flex';
+
+/**
+ * ImportPreviewResponse
+ */
+export type ImportPreviewResponse = {
+    /**
+     * Can Confirm
+     */
+    can_confirm: boolean;
+    counts: ImportCounts;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Errors
+     */
+    errors: Array<RowErrorResponse>;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    format: ImportFormat;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Ignored
+     */
+    ignored: Array<IgnoredRowResponse>;
+    /**
+     * Reasons
+     */
+    reasons: Array<string>;
+    /**
+     * Rows
+     */
+    rows: Array<ParsedRowResponse>;
+};
+
+/**
  * LatestPriceView
  *
  * The newer of the stored quote and the last adjusted close, with its age.
@@ -530,6 +621,65 @@ export type NotificationView = {
 };
 
 /**
+ * ParsedProductResponse
+ */
+export type ParsedProductResponse = {
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Exchange Code
+     */
+    exchange_code: string;
+    /**
+     * Isin
+     */
+    isin: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * ParsedRowResponse
+ */
+export type ParsedRowResponse = {
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Fees
+     */
+    fees: string;
+    /**
+     * Fingerprint
+     */
+    fingerprint: string;
+    kind: RowKind;
+    /**
+     * Price
+     */
+    price: string | null;
+    product: ParsedProductResponse | null;
+    /**
+     * Quantity
+     */
+    quantity: string | null;
+    source: TransactionSource;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+};
+
+/**
  * PriceSeriesView
  *
  * Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places).
@@ -613,6 +763,25 @@ export type RegistrationStatusResponse = {
      */
     open: boolean;
 };
+
+/**
+ * RowErrorResponse
+ */
+export type RowErrorResponse = {
+    /**
+     * Line
+     */
+    line: number;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
+ * RowKind
+ */
+export type RowKind = 'buy' | 'sell' | 'fee' | 'dividend';
 
 /**
  * SellRequest
@@ -1118,6 +1287,123 @@ export type GetHoldingResponses = {
 };
 
 export type GetHoldingResponse = GetHoldingResponses[keyof GetHoldingResponses];
+
+export type CreateImportData = {
+    body: CreateImportRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports';
+};
+
+export type CreateImportErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * The file is over 5 MB
+     */
+    413: ProblemDetails;
+    /**
+     * Invalid body or unrecognised format
+     */
+    422: ProblemDetails;
+};
+
+export type CreateImportError = CreateImportErrors[keyof CreateImportErrors];
+
+export type CreateImportResponses = {
+    /**
+     * Successful Response
+     */
+    201: ImportPreviewResponse;
+};
+
+export type CreateImportResponse = CreateImportResponses[keyof CreateImportResponses];
+
+export type CancelImportData = {
+    body?: never;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: never;
+    url: '/api/v1/imports/{import_id}';
+};
+
+export type CancelImportErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such import
+     */
+    404: ProblemDetails;
+    /**
+     * The import has expired
+     */
+    410: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CancelImportError = CancelImportErrors[keyof CancelImportErrors];
+
+export type CancelImportResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type CancelImportResponse = CancelImportResponses[keyof CancelImportResponses];
+
+export type GetImportData = {
+    body?: never;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: never;
+    url: '/api/v1/imports/{import_id}';
+};
+
+export type GetImportErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such import
+     */
+    404: ProblemDetails;
+    /**
+     * The import has expired
+     */
+    410: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetImportError = GetImportErrors[keyof GetImportErrors];
+
+export type GetImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportPreviewResponse;
+};
+
+export type GetImportResponse = GetImportResponses[keyof GetImportResponses];
 
 export type ListNotificationsData = {
     body?: never;

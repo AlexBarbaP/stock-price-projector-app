@@ -37,3 +37,11 @@ class NegativeHoldingError(DomainError):
         self.trade_date = trade_date
         self.held = held
         self.requested = requested
+
+
+class ImportExpiredError(DomainError):
+    """The Import's expiry has passed; it refuses every action."""
+
+    def __init__(self, import_id: UUID) -> None:
+        super().__init__(f"Import {import_id} has expired.")
+        self.import_id = import_id

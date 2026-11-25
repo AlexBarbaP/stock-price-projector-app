@@ -1,10 +1,22 @@
 """SQLAlchemy tables of the portfolio module (schema `portfolio`)."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, Date, Identity, Index, Integer, Numeric, Text, text
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    Identity,
+    Index,
+    Integer,
+    Numeric,
+    Text,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.portfolio.adapters.outbound.database import Base
@@ -59,3 +71,19 @@ class TransactionTable(Base):
     fees: Mapped[Decimal] = mapped_column(Numeric(30, 2))
     source: Mapped[str] = mapped_column(Text)
     external_reference: Mapped[str | None] = mapped_column(Text)
+
+
+class ImportTable(Base):
+    """One Import between preview and confirm. The parsed rows are JSONB with every decimal as a
+    string; the uploaded file is never stored."""
+
+    __tablename__ = "import"
+    __table_args__ = (Index("import_expires_at_idx", "expires_at"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    format: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    rows: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    ignored: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    errors: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)

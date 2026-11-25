@@ -19,3 +19,11 @@ class HoldingNotFoundError(Exception):
 
 class DuplicateTransactionError(Exception):
     """A Transaction with the same source and external reference is already stored."""
+
+
+class UnrecognisedFormatError(Exception):
+    """No registered parser, or more than one, claims the uploaded file."""
+
+
+class ImportNotFoundError(Exception):
+    """No Import with this ID is stored."""
