@@ -14,6 +14,7 @@ from app.portfolio.application.commands.import_session import (
     ShowImport,
 )
 from app.portfolio.application.errors import ImportNotFoundError, UnrecognisedFormatError
+from app.portfolio.application.import_review import ImportReviewer
 from app.portfolio.application.product_matcher import ProductMatcher
 from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.imports import (
@@ -31,7 +32,9 @@ from tests.portfolio.fakes import (
     FAKE_ISIN,
     FakeLookup,
     FakeParser,
+    InMemoryImportedReferences,
     InMemoryImports,
+    InMemoryLedgers,
     InMemoryMappings,
     tracked,
 )
@@ -63,7 +66,10 @@ class Rig:
         self.clock = FixedClock(START)
         self.imports = InMemoryImports()
         self.lookup = FakeLookup(tracked(FAKE_ISIN, "XETR"))
-        matcher = ProductMatcher(parsers, self.lookup, InMemoryMappings())
+        matcher = ImportReviewer(
+            ProductMatcher(parsers, self.lookup, InMemoryMappings()),
+            InMemoryImportedReferences(InMemoryLedgers()),
+        )
         self.create = CreateImport(
             parsers, self.imports, self.clock, SequentialIdGenerator(), matcher
         )

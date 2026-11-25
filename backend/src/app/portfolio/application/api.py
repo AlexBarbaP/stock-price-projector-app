@@ -35,6 +35,7 @@ __all__ = [
     "HoldingRow",
     "HoldingsTotals",
     "HoldingsView",
+    "ImportedTransaction",
     "InvalidTransactionError",
     "NegativeHoldingError",
     "PortfolioApi",
@@ -46,6 +47,7 @@ __all__ = [
     "TransactionRecordedResult",
     "TransactionSnapshot",
     "TransactionType",
+    "TransactionsImported",
 ]
 
 
@@ -155,3 +157,38 @@ class TransactionDeleted(DomainEvent):
 
     event_type: ClassVar[str] = "portfolio.TransactionDeleted"
     transaction: TransactionSnapshot
+
+
+class ImportedTransaction(BaseModel):
+    """One Transaction an Import wrote: what a subscriber needs to keep its own projection
+    without reading the `portfolio` schema (Grill Decision 7 of spec 05)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    transaction_id: UUID
+    type: TransactionType
+    symbol_id: UUID | None
+    """None for a fee without a Symbol."""
+    trade_date: date
+    quantity: Decimal | None
+    """Shares of a buy or sell; None for a dividend or fee."""
+
+    @classmethod
+    def of(cls, tx: Transaction) -> ImportedTransaction:
+        return cls(
+            transaction_id=tx.transaction_id,
+            type=tx.type,
+            symbol_id=None if tx.symbol_id is None else tx.symbol_id.value,
+            trade_date=tx.trade_date,
+            quantity=tx.quantity,
+        )
+
+
+class TransactionsImported(DomainEvent):
+    """A confirmed Import wrote these Transactions, in one unit of work; one event per confirm
+    that wrote anything, instead of one `TransactionRecorded` per row. Never logged."""
+
+    event_type: ClassVar[str] = "portfolio.TransactionsImported"
+    import_id: UUID
+    source: TransactionSource
+    transactions: tuple[ImportedTransaction, ...]

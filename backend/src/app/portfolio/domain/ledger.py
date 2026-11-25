@@ -121,9 +121,17 @@ class _Ledger(ABC):
         return tuple(self._transactions)
 
     def record(self, tx: Transaction) -> None:
-        self._require_fits(tx)
-        self._require_new_id(tx.transaction_id, self._transactions)
-        self._commit([*self._transactions, tx])
+        self.record_all([tx])
+
+    def record_all(self, transactions: Sequence[Transaction]) -> None:
+        """Record several Transactions as one change, checked as a whole: their order among
+        themselves does not matter, only the replay order does (an import, spec 05)."""
+        changed = list(self._transactions)
+        for tx in transactions:
+            self._require_fits(tx)
+            self._require_new_id(tx.transaction_id, changed)
+            changed.append(tx)
+        self._commit(changed)
 
     def replace(self, transaction_id: UUID, tx: Transaction) -> None:
         """Grill Decision 8: an edit keeps the ID, the type and the Symbol."""

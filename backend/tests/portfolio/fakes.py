@@ -45,8 +45,46 @@ class InMemoryLedgers:
         self._stored[key] = (list(ledger.transactions), ledger.version + 1)
         self.saves += 1
 
+    async def get_many(
+        self, symbol_ids: Sequence[SymbolId | None]
+    ) -> Mapping[SymbolId | None, SymbolLedger | AccountLedger]:
+        return {s: await self.get(s) for s in dict.fromkeys(symbol_ids)}
+
+    async def save_all(self, ledgers: Sequence[SymbolLedger | AccountLedger]) -> None:
+        for ledger in ledgers:
+            key = ledger.symbol_id if isinstance(ledger, SymbolLedger) else None
+            if self._stored.get(key, ([], 0))[1] != ledger.version:
+                raise ConcurrentChangeError
+        for ledger in ledgers:
+            await self.save(ledger)
+
     def transactions(self, symbol_id: SymbolId | None) -> list[Transaction]:
         return list(self._stored.get(symbol_id, ([], 0))[0])
+
+    def all_transactions(self) -> list[Transaction]:
+        return [tx for transactions, _ in self._stored.values() for tx in transactions]
+
+    def symbol_ids(self) -> list[SymbolId | None]:
+        return list(self._stored)
+
+
+class InMemoryImportedReferences:
+    """Fake `ImportedReferences` over what `InMemoryLedgers` holds; counts its calls."""
+
+    def __init__(self, ledgers: InMemoryLedgers) -> None:
+        self._ledgers = ledgers
+        self.calls = 0
+
+    async def existing(
+        self, references: Sequence[tuple[TransactionSource, str]]
+    ) -> frozenset[tuple[TransactionSource, str]]:
+        self.calls += 1
+        stored = {
+            (tx.source, tx.external_reference)
+            for tx in self._ledgers.all_transactions()
+            if tx.external_reference is not None
+        }
+        return frozenset(r for r in references if r in stored)
 
 
 class FakeCatalog:
@@ -54,6 +92,9 @@ class FakeCatalog:
 
     def __init__(self, *tracked: SymbolId) -> None:
         self._tracked = set(tracked)
+
+    def untrack(self, symbol_id: SymbolId) -> None:
+        self._tracked.discard(symbol_id)
 
     async def summaries(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, CatalogSymbol]:
         return {
@@ -96,6 +137,17 @@ class FakeParser:
 
     def parse(self, content: str) -> ParseResult:
         return self._result
+
+
+class SwappableParser(FakeParser):
+    """A fake parser whose result each upload sets."""
+
+    def __init__(self) -> None:
+        super().__init__(ImportFormat.DEGIRO_TRANSACTIONS, "FAKE", ParseResult((), (), ()))
+        self.result = ParseResult((), (), ())
+
+    def parse(self, content: str) -> ParseResult:
+        return self.result
 
 
 class InMemoryImports:

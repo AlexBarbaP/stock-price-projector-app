@@ -47,7 +47,7 @@ async def test_create_answers_201_with_the_preview(client: AsyncClient):
     body = r.json()
     UUID(body["id"])
     assert body["format"] == "degiro-transactions"
-    assert body["counts"] == {"rows": 1, "ignored": 1, "errors": 0}
+    assert body["counts"] == {"rows": 1, "new": 1, "duplicate": 0, "ignored": 1, "errors": 0}
     assert body["can_confirm"] is True
     assert body["reasons"] == []
     assert body["ignored"] == [{"line": 3, "reason": "A cash sweep."}]
@@ -67,6 +67,7 @@ async def test_create_answers_201_with_the_preview(client: AsyncClient):
         "currency": "EUR",
         "fingerprint": "x",
         "source": "degiro_import",
+        "status": "new",
     }
 
 

@@ -1,10 +1,11 @@
 """SQLAlchemy `LedgerRepository` on the caller's session. Never commits."""
 
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, Table, delete, insert, select, update
+from sqlalchemy import CursorResult, Table, delete, insert, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,23 +60,39 @@ class SqlLedgerRepository:
         self._versions: dict[UUID, int] = {}
 
     async def get(self, symbol_id: SymbolId | None) -> SymbolLedger | AccountLedger:
-        key = _key(symbol_id)
+        return (await self.get_many([symbol_id]))[symbol_id]
+
+    async def get_many(
+        self, symbol_ids: Sequence[SymbolId | None]
+    ) -> Mapping[SymbolId | None, SymbolLedger | AccountLedger]:
+        wanted = list(dict.fromkeys(symbol_ids))
+        keys = [_key(s) for s in wanted]
         rows = (
             await self._session.execute(
-                select(LedgerRow.version, _TRANSACTIONS)
+                select(LedgerRow.ledger_key, LedgerRow.version, _TRANSACTIONS)
                 .select_from(LedgerRow)
                 .outerjoin(_TRANSACTIONS, _TRANSACTIONS.c.ledger_key == LedgerRow.ledger_key)
-                .where(LedgerRow.ledger_key == key)
+                .where(LedgerRow.ledger_key.in_(keys))
                 .order_by(_TRANSACTIONS.c.recorded_seq)
             )
         ).all()
-        version = rows[0].version if rows else 0
-        transactions = [_transaction(row) for row in rows if row.id is not None]
-        self._loaded[key] = {tx.transaction_id: tx for tx in transactions}
-        self._versions[key] = version
-        if symbol_id is None:
-            return AccountLedger(transactions, version)
-        return SymbolLedger(symbol_id, transactions, version)
+        versions: dict[UUID, int] = {}
+        loaded: dict[UUID, list[Transaction]] = {key: [] for key in keys}
+        for row in rows:
+            versions[row.ledger_key] = row.version
+            if row.id is not None:
+                loaded[row.ledger_key].append(_transaction(row))
+        found: dict[SymbolId | None, SymbolLedger | AccountLedger] = {}
+        for symbol_id, key in zip(wanted, keys, strict=True):
+            transactions, version = loaded[key], versions.get(key, 0)
+            self._loaded[key] = {tx.transaction_id: tx for tx in transactions}
+            self._versions[key] = version
+            found[symbol_id] = (
+                AccountLedger(transactions, version)
+                if symbol_id is None
+                else SymbolLedger(symbol_id, transactions, version)
+            )
+        return found
 
     async def find_by_transaction(
         self, transaction_id: UUID
@@ -88,61 +105,89 @@ class SqlLedgerRepository:
         return await self.get(None if key == ACCOUNT_LEDGER_KEY else SymbolId(key))
 
     async def save(self, ledger: SymbolLedger | AccountLedger) -> None:
-        symbol_id = ledger.symbol_id if isinstance(ledger, SymbolLedger) else None
-        key = _key(symbol_id)
-        if key not in self._loaded:
-            # Saving a ledger this instance did not load: read what is stored to diff against.
-            await self.get(symbol_id)
-            self._versions[key] = ledger.version  # the caller's loaded version decides staleness
-        loaded = self._loaded[key]
-        current = {tx.transaction_id: tx for tx in ledger.transactions}
-        if current == loaded:  # nothing to write: no version bump either
+        await self.save_all([ledger])
+
+    async def save_all(self, ledgers: Sequence[SymbolLedger | AccountLedger]) -> None:
+        """A bounded number of statements however many ledgers: one version bump per kind
+        (first save, later save), one delete, one insert, and an update per edited row."""
+        await self._load_unseen(ledgers)
+        changed: dict[UUID, dict[UUID, Transaction]] = {}
+        for ledger in ledgers:
+            key = _key(_symbol_of(ledger))
+            current = {tx.transaction_id: tx for tx in ledger.transactions}
+            if current != self._loaded[key]:  # nothing to write: no version bump either
+                changed[key] = current
+        if not changed:
             return
-        version = self._versions[key]  # the stored version, advanced by this instance's saves
-        await self._bump_version(key, version)
+        # The stored versions, advanced by this instance's saves.
+        await self._bump_versions({key: self._versions[key] for key in changed})
         try:
-            await self._write_difference(key, loaded, current)
+            await self._write_differences(changed)
         except IntegrityError as e:
             if _REFERENCE_INDEX in str(e.orig):
                 raise DuplicateTransactionError from e
             raise
-        self._loaded[key] = current
-        self._versions[key] = version + 1
+        for key, current in changed.items():
+            self._loaded[key] = current
+            self._versions[key] += 1
 
-    async def _write_difference(
-        self, key: UUID, loaded: dict[UUID, Transaction], current: dict[UUID, Transaction]
-    ) -> None:
-        removed = [tx_id for tx_id in loaded if tx_id not in current]
+    async def _load_unseen(self, ledgers: Sequence[SymbolLedger | AccountLedger]) -> None:
+        """Saving a ledger this instance did not load: read what is stored to diff against;
+        the caller's loaded version decides staleness."""
+        unseen = [ledger for ledger in ledgers if _key(_symbol_of(ledger)) not in self._loaded]
+        if not unseen:
+            return
+        await self.get_many([_symbol_of(ledger) for ledger in unseen])
+        for ledger in unseen:
+            self._versions[_key(_symbol_of(ledger))] = ledger.version
+
+    async def _write_differences(self, changed: dict[UUID, dict[UUID, Transaction]]) -> None:
+        removed: list[UUID] = []
+        added: list[dict[str, Any]] = []
+        for key, current in changed.items():
+            loaded = self._loaded[key]
+            removed.extend(tx_id for tx_id in loaded if tx_id not in current)
+            for tx_id, tx in current.items():
+                if tx_id not in loaded:
+                    added.append(_values(tx, key))
+                elif loaded[tx_id] != tx:
+                    await self._session.execute(
+                        update(_TRANSACTIONS)
+                        .where(_TRANSACTIONS.c.id == tx_id)
+                        .values(**{k: v for k, v in _values(tx, key).items() if k != "id"})
+                    )
         if removed:
             await self._session.execute(
                 delete(_TRANSACTIONS).where(_TRANSACTIONS.c.id.in_(removed))
             )
-        for tx_id, tx in current.items():
-            if tx_id in loaded and loaded[tx_id] != tx:
-                await self._session.execute(
-                    update(_TRANSACTIONS)
-                    .where(_TRANSACTIONS.c.id == tx_id)
-                    .values(**{k: v for k, v in _values(tx, key).items() if k != "id"})
-                )
-        added = [_values(tx, key) for tx_id, tx in current.items() if tx_id not in loaded]
         if added:
             await self._session.execute(insert(_TRANSACTIONS).values(added))
 
-    async def _bump_version(self, key: UUID, loaded_version: int) -> None:
+    async def _bump_versions(self, loaded_versions: dict[UUID, int]) -> None:
         """A first save inserts the ledger row (a racing first save inserts nothing); a later
-        one updates it only from the loaded version. Either way no row means a lost race."""
-        if loaded_version == 0:
+        one updates it only from the loaded version. Any row missing means a lost race."""
+        first = [key for key, version in loaded_versions.items() if version == 0]
+        later = [(key, version) for key, version in loaded_versions.items() if version > 0]
+        if first:
             result = await self._session.execute(
-                pg_insert(LedgerRow).values(ledger_key=key, version=1).on_conflict_do_nothing()
+                pg_insert(LedgerRow)
+                .values([{"ledger_key": key, "version": 1} for key in first])
+                .on_conflict_do_nothing()
             )
-        else:
+            if cast("CursorResult[Any]", result).rowcount != len(first):
+                raise ConcurrentChangeError
+        if later:
             result = await self._session.execute(
                 update(LedgerRow)
-                .where(LedgerRow.ledger_key == key, LedgerRow.version == loaded_version)
-                .values(version=loaded_version + 1)
+                .where(tuple_(LedgerRow.ledger_key, LedgerRow.version).in_(later))
+                .values(version=LedgerRow.version + 1)
             )
-        if cast("CursorResult[Any]", result).rowcount == 0:
-            raise ConcurrentChangeError
+            if cast("CursorResult[Any]", result).rowcount != len(later):
+                raise ConcurrentChangeError
+
+
+def _symbol_of(ledger: SymbolLedger | AccountLedger) -> SymbolId | None:
+    return ledger.symbol_id if isinstance(ledger, SymbolLedger) else None
 
 
 def _transaction(row: Any) -> Transaction:

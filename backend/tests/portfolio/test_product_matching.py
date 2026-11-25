@@ -19,6 +19,7 @@ from app.portfolio.application.errors import (
     ProductNotFoundError,
     SymbolNotTrackedError,
 )
+from app.portfolio.application.import_review import ImportReviewer
 from app.portfolio.application.product_matcher import ProductMatcher
 from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.imports import (
@@ -34,7 +35,9 @@ from app.shared_kernel import Currency, Money, SymbolId
 from tests.portfolio.fakes import (
     FakeLookup,
     FakeParser,
+    InMemoryImportedReferences,
     InMemoryImports,
+    InMemoryLedgers,
     InMemoryMappings,
     tracked,
 )
@@ -68,7 +71,10 @@ class Rig:
         self.imports = InMemoryImports()
         self.mappings = InMemoryMappings()
         self.lookup = lookup
-        matcher = ProductMatcher([parser], lookup, self.mappings)
+        matcher = ImportReviewer(
+            ProductMatcher([parser], lookup, self.mappings),
+            InMemoryImportedReferences(InMemoryLedgers()),
+        )
         self.create = CreateImport(
             [parser], self.imports, self.clock, SequentialIdGenerator(), matcher
         )

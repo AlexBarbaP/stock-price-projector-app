@@ -1,6 +1,6 @@
 # Import session
 
-An **Import** is the first step of bringing a broker CSV export (DEGIRO or Interactive Brokers) into your [wallet](wallet.md). You upload the file, look at the preview, and either carry on or cancel. The Import screen arrives in ticket 05-05, so for now this is the API. Skipping duplicates and confirming come in later tickets, and nothing is written to your wallet by this step. Every call needs a logged-in session (401 without one).
+An **Import** is the first step of bringing a broker CSV export (DEGIRO or Interactive Brokers) into your [wallet](wallet.md). You upload the file, look at the preview, and either carry on or cancel. The Import screen arrives in ticket 05-05, so for now this is the API. Upload and preview write nothing to your wallet; confirming (below) does. Every call needs a logged-in session (401 without one).
 
 ## Upload
 
@@ -15,10 +15,10 @@ An **Import** is the first step of bringing a broker CSV export (DEGIRO or Inter
 
 `GET /api/v1/imports/{id}` returns the same preview, also after a page reload:
 
-- `rows`: every line turned into a transaction (kind, trade date, product, quantity, price, amount, fees);
+- `rows`: every line turned into a transaction (kind, trade date, product, quantity, price, amount, fees) with a `status`, `new` or `duplicate` (see below);
 - `ignored`: lines that are not wallet transactions (deposits, interest, and so on), each with its reason; they do not block;
 - `errors`: lines that could not be read, each with line number and reason;
-- `counts` of rows, ignored and errors, `created_at` and `expires_at`;
+- `counts` of `rows` (all readable rows), `new`, `duplicate`, `ignored` and `errors`, `created_at` and `expires_at`;
 - `products`: the securities in the file, each with its match (see below);
 - `can_confirm` and `reasons`: false, with the reasons, while any row error exists, while a product is unmatched (`ambiguous` or `missing`) or while a product is non-EUR.
 
@@ -50,6 +50,24 @@ A remembered mapping applies only while its Symbol is still tracked with that IS
 | 422 | `product-match-refused` | The product is non-EUR, the Symbol has a different ISIN, or the Symbol is not listed in EUR. The detail says which. |
 
 Expired and unknown imports answer `410` and `404` as before.
+
+## Duplicates
+
+Each row has a fingerprint. A row whose fingerprint is already stored on a transaction of the same broker format is a **duplicate**: it was imported before, so confirm skips it. The preview shows it as `duplicate`, all others as `new`. A row repeated inside one file counts as a duplicate of its first occurrence. Duplicates never block confirming. Statuses are worked out again on every read.
+
+## Confirm
+
+`POST /api/v1/imports/{id}/confirm` (no body) writes every `new` row as a transaction, with source `DEGIRO import` or `IBKR import` and its fingerprint, and then deletes the import. It is all or nothing: if any row is refused, nothing is written and the import stays. The same rules as adding a transaction by hand apply (for example a sale cannot take a holding below zero). Fees without a product are written with no Symbol. Answers `200` with `{"written": n, "skipped": m}` (`skipped` is the duplicates). If every row was a duplicate, `written` is 0 and the import is still deleted.
+
+### Refusals
+
+| Status | Type | Meaning |
+| --- | --- | --- |
+| 409 | `import-not-confirmable` | Nothing was written and the import is kept. `reasons` lists why: the preview's reasons while `can_confirm` is false, or a transaction or holding rule refused rows (for example a sale below zero, or a matched Symbol no longer tracked). `rows` gives the positions, from 1, of those rows in the preview's `rows`; it is empty for preview-level reasons. |
+| 409 | | "The wallet changed meanwhile; nothing was written. Try again." Another change touched the same Symbol or wallet at the same time. Confirm again; rows written by the other change are then skipped as duplicates. |
+| 410 / 404 | | Expired or unknown import, as above. |
+
+Problems are reported in two stages. Rows a transaction rule refuses (for example an amount not in EUR) are named first; only when there are none are the holding rules checked, so fixing the first batch can reveal a second. Confirming also publishes one `TransactionsImported` event (none when nothing was written).
 
 ## Cancel
 

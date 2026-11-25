@@ -380,9 +380,27 @@ export type IgnoredRowResponse = {
 };
 
 /**
+ * ImportConfirmed
+ */
+export type ImportConfirmed = {
+    /**
+     * Skipped
+     */
+    skipped: number;
+    /**
+     * Written
+     */
+    written: number;
+};
+
+/**
  * ImportCounts
  */
 export type ImportCounts = {
+    /**
+     * Duplicate
+     */
+    duplicate: number;
     /**
      * Errors
      */
@@ -391,6 +409,10 @@ export type ImportCounts = {
      * Ignored
      */
     ignored: number;
+    /**
+     * New
+     */
+    new: number;
     /**
      * Rows
      */
@@ -401,6 +423,42 @@ export type ImportCounts = {
  * ImportFormat
  */
 export type ImportFormat = 'degiro-transactions' | 'degiro-account' | 'ibkr-flex';
+
+/**
+ * ImportNotConfirmableProblem
+ *
+ * Confirm refused; nothing was written.
+ */
+export type ImportNotConfirmableProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Reasons
+     */
+    reasons: Array<string>;
+    /**
+     * Rows
+     */
+    rows: Array<number>;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: string;
+};
 
 /**
  * ImportPreviewResponse
@@ -704,6 +762,7 @@ export type ParsedRowResponse = {
      */
     quantity: string | null;
     source: TransactionSource;
+    status: RowStatus;
     /**
      * Trade Date
      */
@@ -852,6 +911,13 @@ export type RowErrorResponse = {
  * RowKind
  */
 export type RowKind = 'buy' | 'sell' | 'fee' | 'dividend';
+
+/**
+ * RowStatus
+ *
+ * Whether confirm writes a Parsed row (`new`) or skips it (`duplicate`).
+ */
+export type RowStatus = 'new' | 'duplicate';
 
 /**
  * SellRequest
@@ -1484,6 +1550,54 @@ export type GetImportResponses = {
 };
 
 export type GetImportResponse = GetImportResponses[keyof GetImportResponses];
+
+export type ConfirmImportData = {
+    body?: never;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: never;
+    url: '/api/v1/imports/{import_id}/confirm';
+};
+
+export type ConfirmImportErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such import
+     */
+    404: ProblemDetails;
+    /**
+     * Response 409 Confirmimport
+     *
+     * Not confirmable (with the reasons and rows), or a racing change
+     */
+    409: ImportNotConfirmableProblem | ProblemDetails;
+    /**
+     * The import has expired
+     */
+    410: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConfirmImportError = ConfirmImportErrors[keyof ConfirmImportErrors];
+
+export type ConfirmImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportConfirmed;
+};
+
+export type ConfirmImportResponse = ConfirmImportResponses[keyof ConfirmImportResponses];
 
 export type SetProductMatchData = {
     body: SetProductMatchRequest;

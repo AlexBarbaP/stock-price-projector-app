@@ -5,7 +5,7 @@ It keeps what the parser made of the file (Parsed rows, Ignored rows, Row errors
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -33,12 +33,26 @@ class ImportFormat(StrEnum):
     DEGIRO_ACCOUNT = "degiro-account"
     IBKR_FLEX = "ibkr-flex"
 
+    @property
+    def source(self) -> TransactionSource:
+        """The source every Transaction imported from this format carries."""
+        if self is ImportFormat.IBKR_FLEX:
+            return TransactionSource.IBKR_IMPORT
+        return TransactionSource.DEGIRO_IMPORT
+
 
 class RowKind(StrEnum):
     BUY = "buy"
     SELL = "sell"
     FEE = "fee"
     DIVIDEND = "dividend"
+
+
+class RowStatus(StrEnum):
+    """Whether confirm writes a Parsed row (`new`) or skips it (`duplicate`)."""
+
+    NEW = "new"
+    DUPLICATE = "duplicate"
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,7 +166,24 @@ class Import:
                 seen.setdefault(item.product_key, item)
         return tuple(seen.values())
 
-    def confirmability(self, now: datetime, matches: Sequence[ProductMatch] = ()) -> Confirmability:
+    def references(self) -> tuple[tuple[TransactionSource, str], ...]:
+        """(source, fingerprint) of every row: the external references confirm would store."""
+        return tuple(dict.fromkeys((row.source, row.fingerprint) for row in self.rows))
+
+    def row_statuses(
+        self, stored: Collection[tuple[TransactionSource, str]]
+    ) -> tuple[RowStatus, ...]:
+        """Per row, in order: a duplicate when a Transaction already carries its source and
+        fingerprint, or when an earlier row of this file has the same ones (Grill Decision 6)."""
+        seen = set(stored)
+        statuses: list[RowStatus] = []
+        for row in self.rows:
+            key = (row.source, row.fingerprint)
+            statuses.append(RowStatus.DUPLICATE if key in seen else RowStatus.NEW)
+            seen.add(key)
+        return tuple(statuses)
+
+    def confirmability(self, now: datetime, matches: Sequence[ProductMatch]) -> Confirmability:
         """Whether confirm is allowed, and the reasons when it is not."""
         self.ensure_live(now)
         reasons: list[str] = []

@@ -39,3 +39,13 @@ class ProductMatchRefusedError(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
+
+
+class ImportNotConfirmableError(Exception):
+    """Confirm refused; nothing was written. `reasons` say why; `rows` are the positions in the
+    preview's rows (from 1) a ledger or Transaction rule refused, empty when none is at fault."""
+
+    def __init__(self, reasons: tuple[str, ...], rows: tuple[int, ...] = ()) -> None:
+        super().__init__(" ".join(reasons))
+        self.reasons = reasons
+        self.rows = rows

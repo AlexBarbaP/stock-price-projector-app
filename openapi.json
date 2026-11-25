@@ -662,14 +662,40 @@
         "title": "IgnoredRowResponse",
         "type": "object"
       },
+      "ImportConfirmed": {
+        "properties": {
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "written",
+          "skipped"
+        ],
+        "title": "ImportConfirmed",
+        "type": "object"
+      },
       "ImportCounts": {
         "properties": {
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "integer"
+          },
           "errors": {
             "title": "Errors",
             "type": "integer"
           },
           "ignored": {
             "title": "Ignored",
+            "type": "integer"
+          },
+          "new": {
+            "title": "New",
             "type": "integer"
           },
           "rows": {
@@ -679,6 +705,8 @@
         },
         "required": [
           "rows",
+          "new",
+          "duplicate",
           "ignored",
           "errors"
         ],
@@ -693,6 +721,56 @@
         ],
         "title": "ImportFormat",
         "type": "string"
+      },
+      "ImportNotConfirmableProblem": {
+        "description": "Confirm refused; nothing was written.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "reasons",
+          "rows"
+        ],
+        "title": "ImportNotConfirmableProblem",
+        "type": "object"
       },
       "ImportPreviewResponse": {
         "properties": {
@@ -1180,6 +1258,9 @@
           "source": {
             "$ref": "#/components/schemas/TransactionSource"
           },
+          "status": {
+            "$ref": "#/components/schemas/RowStatus"
+          },
           "trade_date": {
             "format": "date",
             "title": "Trade Date",
@@ -1196,7 +1277,8 @@
           "fees",
           "currency",
           "fingerprint",
-          "source"
+          "source",
+          "status"
         ],
         "title": "ParsedRowResponse",
         "type": "object"
@@ -1419,6 +1501,15 @@
           "dividend"
         ],
         "title": "RowKind",
+        "type": "string"
+      },
+      "RowStatus": {
+        "description": "Whether confirm writes a Parsed row (`new`) or skips it (`duplicate`).",
+        "enum": [
+          "new",
+          "duplicate"
+        ],
+        "title": "RowStatus",
         "type": "string"
       },
       "SellRequest": {
@@ -2481,6 +2572,98 @@
           }
         },
         "summary": "Get Import",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{import_id}/confirm": {
+      "post": {
+        "description": "Write every new row as a Transaction in one unit of work, publish one\n`TransactionsImported` event and delete the import; or write nothing.",
+        "operationId": "confirmImport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportConfirmed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such import"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ImportNotConfirmableProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    }
+                  ],
+                  "title": "Response 409 Confirmimport"
+                }
+              }
+            },
+            "description": "Not confirmable (with the reasons and rows), or a racing change"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The import has expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Import",
         "tags": [
           "imports"
         ]

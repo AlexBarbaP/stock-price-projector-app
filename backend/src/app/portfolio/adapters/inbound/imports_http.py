@@ -1,4 +1,5 @@
-"""HTTP adapter of the portfolio module: the import session (upload, preview, cancel)."""
+"""HTTP adapter of the portfolio module: the import session (upload, preview, match, confirm,
+cancel)."""
 
 from __future__ import annotations
 
@@ -11,10 +12,16 @@ from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, ConfigDict
 
 from app.platform.database import DbSession
+from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.problems import ProblemDetails, ProblemError
+from app.platform.symbol_lock import SqlSymbolLock
+from app.portfolio.adapters.outbound.imported_references import SqlImportedReferences
 from app.portfolio.adapters.outbound.imports import SqlImportRepository
+from app.portfolio.adapters.outbound.ledgers import SqlLedgerRepository
 from app.portfolio.adapters.outbound.product_mappings import SqlProductMappingRepository
+from app.portfolio.adapters.outbound.symbol_catalog import MarketdataSymbolCatalog
 from app.portfolio.adapters.outbound.symbol_lookup import MarketdataSymbolLookup
+from app.portfolio.application.commands.confirm_import import ConfirmImport, ConfirmResult
 from app.portfolio.application.commands.import_session import (
     CancelImport,
     CreateImport,
@@ -23,15 +30,19 @@ from app.portfolio.application.commands.import_session import (
 )
 from app.portfolio.application.commands.match_product import SetProductMatch
 from app.portfolio.application.errors import (
+    ConcurrentChangeError,
+    DuplicateTransactionError,
+    ImportNotConfirmableError,
     ImportNotFoundError,
     ProductMatchRefusedError,
     ProductNotFoundError,
     SymbolNotTrackedError,
     UnrecognisedFormatError,
 )
+from app.portfolio.application.import_review import ImportReviewer
 from app.portfolio.application.product_matcher import ProductMatcher
 from app.portfolio.domain.errors import ImportExpiredError
-from app.portfolio.domain.imports import ImportFormat, ParsedRow, RowKind
+from app.portfolio.domain.imports import ImportFormat, ParsedRow, RowKind, RowStatus
 from app.portfolio.domain.product_matching import MatchState, ProductMatch
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.symbol_id import SymbolId
@@ -69,9 +80,11 @@ class ParsedRowResponse(BaseModel):
     """The currency of price, amount and fees."""
     fingerprint: str
     source: TransactionSource
+    status: RowStatus
+    """`new` rows are written by confirm; `duplicate` rows are already stored and skipped."""
 
     @classmethod
-    def of(cls, r: ParsedRow) -> ParsedRowResponse:
+    def of(cls, r: ParsedRow, status: RowStatus) -> ParsedRowResponse:
         product = None
         if r.product is not None:
             p = r.product
@@ -89,6 +102,7 @@ class ParsedRowResponse(BaseModel):
             currency=r.amount.currency.code,
             fingerprint=r.fingerprint,
             source=r.source,
+            status=status,
         )
 
 
@@ -151,8 +165,12 @@ class SetProductMatchRequest(BaseModel):
 
 class ImportCounts(BaseModel):
     rows: int
+    """Every parsed row: `new` + `duplicate`."""
+    new: int
+    duplicate: int
     ignored: int
     errors: int
+    """Unreadable rows."""
 
 
 class ImportPreviewResponse(BaseModel):
@@ -174,11 +192,20 @@ class ImportPreviewResponse(BaseModel):
         return cls(
             id=p.import_id,
             format=p.format,
-            rows=[ParsedRowResponse.of(r) for r in p.rows],
+            rows=[
+                ParsedRowResponse.of(r, status)
+                for r, status in zip(p.rows, p.statuses, strict=True)
+            ],
             ignored=[IgnoredRowResponse(line=i.line, reason=i.reason) for i in p.ignored],
             errors=[RowErrorResponse(line=e.line, reason=e.reason) for e in p.errors],
             products=[ProductMatchResponse.of(m) for m in p.products],
-            counts=ImportCounts(rows=p.row_count, ignored=p.ignored_count, errors=p.error_count),
+            counts=ImportCounts(
+                rows=p.row_count,
+                new=p.new_count,
+                duplicate=p.duplicate_count,
+                ignored=p.ignored_count,
+                errors=p.error_count,
+            ),
             can_confirm=p.can_confirm,
             reasons=list(p.reasons),
             created_at=p.created_at,
@@ -186,11 +213,33 @@ class ImportPreviewResponse(BaseModel):
         )
 
 
-def _matcher(request: Request, session: DbSession) -> ProductMatcher:
-    return ProductMatcher(
-        request.app.state.statement_parsers,
-        MarketdataSymbolLookup(request.app.state.marketdata_api),
-        SqlProductMappingRepository(session),
+class ImportConfirmed(BaseModel):
+    written: int
+    """New rows written as Transactions."""
+    skipped: int
+    """Duplicate rows, already stored."""
+
+    @classmethod
+    def of(cls, r: ConfirmResult) -> ImportConfirmed:
+        return cls(written=r.written, skipped=r.skipped)
+
+
+class ImportNotConfirmableProblem(ProblemDetails):
+    """Confirm refused; nothing was written."""
+
+    reasons: list[str]
+    rows: list[int]
+    """Positions in the preview's `rows` (from 1) a ledger or transaction rule refused."""
+
+
+def _reviewer(request: Request, session: DbSession) -> ImportReviewer:
+    return ImportReviewer(
+        ProductMatcher(
+            request.app.state.statement_parsers,
+            MarketdataSymbolLookup(request.app.state.marketdata_api),
+            SqlProductMappingRepository(session),
+        ),
+        SqlImportedReferences(session),
     )
 
 
@@ -200,13 +249,13 @@ def _create(request: Request, session: DbSession) -> CreateImport:
         SqlImportRepository(session),
         request.app.state.clock,
         request.app.state.ids,
-        _matcher(request, session),
+        _reviewer(request, session),
     )
 
 
 def _show(request: Request, session: DbSession) -> ShowImport:
     return ShowImport(
-        SqlImportRepository(session), request.app.state.clock, _matcher(request, session)
+        SqlImportRepository(session), request.app.state.clock, _reviewer(request, session)
     )
 
 
@@ -215,8 +264,21 @@ def _set_match(request: Request, session: DbSession) -> SetProductMatch:
         SqlImportRepository(session),
         MarketdataSymbolLookup(request.app.state.marketdata_api),
         SqlProductMappingRepository(session),
-        _matcher(request, session),
+        _reviewer(request, session),
         request.app.state.clock,
+    )
+
+
+def _confirm(request: Request, session: DbSession) -> ConfirmImport:
+    return ConfirmImport(
+        SqlImportRepository(session),
+        _reviewer(request, session),
+        SqlLedgerRepository(session),
+        MarketdataSymbolCatalog(request.app.state.marketdata_api),
+        OutboxEventPublisher(session, "portfolio", request.app.state.dispatcher.wake),
+        request.app.state.clock,
+        request.app.state.ids,
+        SqlSymbolLock(session),
     )
 
 
@@ -243,6 +305,16 @@ def _refusal(e: Exception) -> ProblemError:
         return ProblemError(422, "That Symbol is not tracked.", type="symbol-not-tracked")
     if isinstance(e, ProductMatchRefusedError):
         return ProblemError(422, e.reason, type="product-match-refused")
+    if isinstance(e, ImportNotConfirmableError):
+        return ProblemError(
+            409,
+            "This import can't be confirmed; nothing was written.",
+            type="import-not-confirmable",
+            reasons=list(e.reasons),
+            rows=list(e.rows),
+        )
+    if isinstance(e, ConcurrentChangeError | DuplicateTransactionError):
+        return ProblemError(409, "The wallet changed meanwhile; nothing was written. Try again.")
     raise e
 
 
@@ -253,6 +325,9 @@ _REFUSALS = (
     ProductNotFoundError,
     SymbolNotTrackedError,
     ProductMatchRefusedError,
+    ImportNotConfirmableError,
+    ConcurrentChangeError,
+    DuplicateTransactionError,
 )
 
 _RESPONSES: dict[int | str, dict[str, object]] = {
@@ -311,6 +386,27 @@ async def set_product_match(
         return ImportPreviewResponse.of(
             await command(import_id, product_key, SymbolId(body.symbol_id))
         )
+    except _REFUSALS as e:
+        raise _refusal(e) from e
+
+
+@router.post(
+    "/{import_id}/confirm",
+    responses={
+        **_RESPONSES,
+        409: {
+            "model": ImportNotConfirmableProblem | ProblemDetails,
+            "description": "Not confirmable (with the reasons and rows), or a racing change",
+        },
+    },
+)
+async def confirm_import(
+    import_id: UUID, command: Annotated[ConfirmImport, Depends(_confirm)]
+) -> ImportConfirmed:
+    """Write every new row as a Transaction in one unit of work, publish one
+    `TransactionsImported` event and delete the import; or write nothing."""
+    try:
+        return ImportConfirmed.of(await command(import_id))
     except _REFUSALS as e:
         raise _refusal(e) from e
 

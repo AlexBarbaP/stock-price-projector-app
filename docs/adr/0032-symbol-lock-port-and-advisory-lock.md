@@ -20,3 +20,7 @@ Three commands take it, before they read or check anything that depends on the S
 - The advisory key space is shared with Notifications, which locks on `hashtextextended(fingerprint, 0)` (`notifications` adapter). A collision between a Symbol key and a fingerprint hash is practically impossible and would only cause a short wait, never a wrong result. Giving each user the two-key form of the lock (a namespace as the first key) is logged as a leftover.
 - Any future command that must not interleave with a Symbol's removal takes the same lock. A new cross-module lock needs this port, not a direct SQL call.
 - Tests use a no-op lock from `tests/support/symbol_lock.py` outside the concurrency test.
+
+## Update (spec 05, ticket 04)
+
+`SymbolLock` gained `acquire_all(symbol_ids)` for the import confirm (ADR 0038). It takes the locks of several Symbols in one statement, in ascending key order (the keys are sorted and `WITH ORDINALITY` keeps the order), so two multi-Symbol callers cannot deadlock. `ConfirmImport` is a fourth command that takes the lock, for every Symbol of its new rows, before it checks they are still tracked.
