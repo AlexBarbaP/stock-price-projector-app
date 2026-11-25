@@ -14,11 +14,11 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 - [Symbol screen](symbol-screen.md): the header and delayed quote, the data-age badge, stale data, the backfilling state, the price chart with zoom, 1Y/5Y/Max and "Show as table".
 - [Wallet: transactions](wallet-transactions.md): recording a buy, sell, dividend or fee, EUR only, rounding, the tracked-Symbol rule, why a sell beyond your holding is refused, the 409 on a race (API only for now).
 - [Import screen](import.md): the five steps (Upload, Preview, Match, Duplicates, Confirm), unreadable and ignored rows, matching products to Symbols, "Check again", refusals at confirm, Cancel and "Start again".
-- [Import session](import-session.md): uploading a broker CSV, the 5 MB limit, format detection, preview, cancel, the 24-hour expiry and the problems you can get (API only for now).
+- [Import session](import-session.md): uploading a broker CSV, the 5 MB limit, format detection, preview, cancel, the 24-hour expiry and the problems you can get, and "On the Symbol page": sell window, analysis period, gauge and label, limit price, comparison table, projection chart.
 - [Wallet](wallet.md): the Wallet screen, quotes refreshed on open, the holdings table and totals row, "Prices as of", missing prices and "–", the empty wallet, Manage symbols.
 - [Performance series](performance.md): `GET /api/v1/performance`, one Portfolio value and Net invested point per day, how a day is priced, missing prices, the empty difference % (API only for now; the chart arrives with ticket 06-02).
 - [Holdings](holdings.md): per-Symbol shares, cost, current value, unrealized and realized gain, dividends, fees paid, totals, the `incomplete` flag, why the list is not paginated (API only for now).
-- [Valuation](valuation.md): the projection and suggested-period endpoints, the four models, the Consensus and Target source, data age, the problems you can get (API only for now).
+- [Valuation](valuation.md): the projection and suggested-period endpoints, the four models, the Consensus and Target source, data age, the problems you can get, and "On the Symbol page": sell window, analysis period, gauge and label, limit price, comparison table, projection chart.
 - [Market data settings](market-data-settings.md): the minimum quote interval and the daily job time (API only for now).
 - [Preparing broker samples](preparing-broker-samples.md): running the anonymiser on real DEGIRO and IBKR exports, its rules and refusals, extending its column maps, the check by eye, where the samples go.
 - [Probing ISIN coverage](probing-isin-coverage.md): developer note on running the ISIN probe against Yahoo with your own list.

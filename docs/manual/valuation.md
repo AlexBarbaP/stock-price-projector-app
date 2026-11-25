@@ -1,6 +1,6 @@
 # Valuation
 
-Two read-only endpoints project a Symbol's price to the end of a sell window. Every call needs a logged-in session. There is no screen yet; the Symbol screen gets one in a later ticket of spec 08.
+Two read-only endpoints project a Symbol's price to the end of a sell window. Every call needs a logged-in session. The Symbol page shows the same numbers on screen (see [On the Symbol page](#on-the-symbol-page)).
 
 ## Projection
 
@@ -36,6 +36,45 @@ A model with too few closes for the period gives no value and a warning such as 
 ## Suggested period
 
 `GET /api/v1/valuation/suggested-period?window=&window_unit=` returns `{ "period": "3Y" }`, the analysis period the Period suggestion rule gives for the window. By default up to 1 month gives 1Y, up to 6 months 3Y, up to 2 years 5Y, longer gives Max. An invalid window is a 422.
+
+## On the Symbol page
+
+Open a Symbol from the Symbols list. The valuation sits under the price chart. Every figure comes from the projection endpoint above; the screen computes nothing itself. Only the trend channel model has a value today. Monte Carlo, record high and technical show "not built yet" until later tickets of spec 08 add them, so the Consensus is the trend channel alone for now.
+
+### Sell within and analysis period
+
+- **Sell within**: type a whole number, pick weeks, months or years, or press a preset (1M, 3M, 6M, 1Y, 2Y, 5Y). The default is 1 month. The window runs from 1 week to 5 years.
+- **Analysis period**: presets 6M, 1Y, 3Y, 5Y, 10Y and Max. A hint under the buttons says which period is suggested for the window (for example "Suggested for a 1-month window: 1Y"). Until you pick one yourself, the suggested period applies and its button is pressed. Changing the window drops your choice and goes back to the suggestion.
+- **Custom**: opens From and To dates; press Apply. Both dates are needed. If the period ends after the last price date or holds no closes, the screen shows the error from the API.
+
+While new numbers load, the previous ones stay in place and the summary, chart and table show a placeholder.
+
+### Summary
+
+- A **label** (Overpriced, On price or Underpriced) with the Valuation score (a minus sign for negative values) and a gauge from -100 (cheap) to +100 (expensive). The two ticks mark the Label thresholds at -33 and +33. With no score the label reads "No label".
+- **Suggested limit sell price**: the High target, with "by" the end of the sell window, then the Fair and Low targets. If the targets have no value you see "No targets for this window".
+- **Source line** under it: "Default model: <name>" when the Default model gave the targets, or "Consensus of N models" when they come from the Consensus. When the Default model had no value the line reads "Consensus of N models (fallback from <model>)", and a warning explains why.
+
+### Comparison table
+
+One row per model with Low, Fair, High and Score, and a final highlighted row for the source of the targets.
+
+- A model with no value shows "No value" and the reason, for example "not built yet" or "have 4, need 250".
+- "adds targets only" under a model name means it gives targets to the Consensus but no score.
+- Monte Carlo also shows "Chance to touch high", the chance the price reaches the High target within the window.
+
+### Chart
+
+The price history of the analysis period, then from "Today" (a vertical marker at the last price date) projected bands to the end of the window: a shaded low-to-high range and a dashed fair line per model. The Target source band is drawn in the foreground colour. The legend above the chart has one checkbox per model, each with its colour; untick one to hide its band (it also leaves the table below). **Show as table** swaps the chart for a table of the same bands (band, from, to, start price, low, fair, high); press it again to go back.
+
+### Warnings and data age
+
+- Amber boxes above the summary list warnings: notices about the Target source (such as the fallback) and each model's own warnings.
+- A badge shows "Last close" with its age. It also shows **Stale** when the price data is stale, the same flag the Symbol header uses (see [Symbol screen](symbol-screen.md)); the screen applies no rule of its own.
+
+### Not investment advice
+
+The page always ends with: "Estimates based on historical prices, not investment advice." The bands are model output from past prices, not a promise.
 
 ## Settings
 
