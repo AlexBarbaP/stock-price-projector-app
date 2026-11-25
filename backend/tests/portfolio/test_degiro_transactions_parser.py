@@ -1,0 +1,341 @@
+# ruff: noqa: E501
+"""The DEGIRO Transactions parser behind the `BrokerStatementParser` port (spec 05 ticket 06).
+
+Seam (a): file text in, rows, ignored rows and row errors out. Expected values are typed by hand
+from the synthetic fixtures in `fixtures/broker_exports/synthetic/degiro/transactions/` (no real
+sample exists yet; ticket 09 validates the parser on real ones).
+"""
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from app.portfolio.adapters.outbound.degiro_transactions import DegiroTransactionsParser
+from app.portfolio.domain.imports import ImportFormat, ParsedProduct, RowKind
+from app.portfolio.domain.transaction import TransactionSource
+from app.shared_kernel.currency import Currency
+from app.shared_kernel.money import Money
+
+FIXTURES = Path(__file__).parent / "fixtures/broker_exports/synthetic/degiro/transactions"
+HEADER = (
+    "Date,Time,Product,ISIN,Reference exchange,Venue,Quantity,Price,,Local value,,Value EUR,"
+    "Exchange rate,Transaction and/or third party fees EUR,Total EUR,Order ID"
+)
+EUR = Currency("EUR")
+USD = Currency("USD")
+SRC = TransactionSource.DEGIRO_IMPORT
+parser = DegiroTransactionsParser()
+
+
+def read(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def eur(text: str) -> Money:
+    return Money(Decimal(text), EUR)
+
+
+def row(fields: str) -> str:
+    """A one-row file on the English header; `fields` replaces the row's values."""
+    return f"{HEADER}\n{fields}\n"
+
+
+GOOD = '02-01-2023,09:05,SAMPLE WORLD ETF,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1'
+
+
+def test_the_format_is_degiro_transactions() -> None:
+    assert parser.format is ImportFormat.DEGIRO_TRANSACTIONS
+
+
+def test_english_sample_rows_equal_hand_typed_values() -> None:
+    result = parser.parse(read("english.csv"))
+
+    world = ParsedProduct("SAMPLE WORLD ETF", "IE00BK5BQT80", "XAM", EUR)
+    developed = ParsedProduct("SAMPLE DEVELOPED ETF", "IE00B4L5Y983", "EAM", EUR)
+    emerging = ParsedProduct("SAMPLE EMERGING ETF", "IE00BKM4GZ66", "XET", EUR)
+    us = ParsedProduct("SAMPLE US ETF", "US0378331005", "NSY", USD)
+    assert result.errors == ()
+    assert result.ignored == ()
+    got = [
+        (r.line, r.kind, r.trade_date, r.product, r.quantity, r.price, r.amount, r.fees, r.source)
+        for r in result.rows
+    ]
+    assert got == [
+        (
+            2,
+            RowKind.BUY,
+            date(2023, 1, 2),
+            world,
+            Decimal("10"),
+            eur("103.54"),
+            eur("1035.40"),
+            eur("1.00"),
+            SRC,
+        ),
+        (
+            3,
+            RowKind.BUY,
+            date(2023, 1, 3),
+            developed,
+            Decimal("3"),
+            eur("80"),
+            eur("240"),
+            eur("1"),
+            SRC,
+        ),
+        (
+            4,
+            RowKind.BUY,
+            date(2023, 1, 3),
+            developed,
+            Decimal("7"),
+            eur("80"),
+            eur("560"),
+            eur("0"),
+            SRC,
+        ),
+        (
+            5,
+            RowKind.SELL,
+            date(2023, 2, 10),
+            world,
+            Decimal("4"),
+            eur("110.25"),
+            eur("441"),
+            eur("1"),
+            SRC,
+        ),
+        (
+            6,
+            RowKind.BUY,
+            date(2023, 2, 11),
+            emerging,
+            Decimal("1250"),
+            eur("12.5"),
+            eur("15625"),
+            eur("2.5"),
+            SRC,
+        ),
+        (
+            7,
+            RowKind.BUY,
+            date(2023, 2, 12),
+            us,
+            Decimal("2"),
+            Money(Decimal("150"), USD),
+            Money(Decimal("300"), USD),
+            eur("1"),
+            SRC,
+        ),
+    ]
+
+
+def test_fingerprints_are_source_date_isin_kind_quantity_amount_and_ordinal() -> None:
+    result = parser.parse(read("english.csv"))
+
+    assert [r.fingerprint for r in result.rows] == [
+        "degiro_import|2023-01-02|IE00BK5BQT80|buy|10|1035.4|1",
+        "degiro_import|2023-01-03|IE00B4L5Y983|buy|3|240|1",
+        "degiro_import|2023-01-03|IE00B4L5Y983|buy|7|560|1",
+        "degiro_import|2023-02-10|IE00BK5BQT80|sell|4|441|1",
+        "degiro_import|2023-02-11|IE00BKM4GZ66|buy|1250|15625|1",
+        "degiro_import|2023-02-12|US0378331005|buy|2|300|1",
+    ]
+
+
+def test_identical_rows_on_one_day_get_the_next_ordinal() -> None:
+    result = parser.parse(read("identical_rows.csv"))
+
+    assert [r.fingerprint for r in result.rows] == [
+        "degiro_import|2023-03-07|IE00BK5BQT80|buy|1|100|1",
+        "degiro_import|2023-03-07|IE00BK5BQT80|buy|1|100|2",
+    ]
+
+
+def test_two_parses_of_one_file_agree() -> None:
+    text = read("english.csv")
+    assert parser.parse(text) == parser.parse(text)
+
+
+def test_dutch_sample_rows_equal_hand_typed_values() -> None:
+    result = parser.parse(read("dutch.csv"))
+
+    world = ParsedProduct("SAMPLE WERELD ETF", "IE00BK5BQT80", "XAM", EUR)
+    assert result.errors == ()
+    got = [
+        (r.line, r.kind, r.trade_date, r.product, r.quantity, r.price, r.fees) for r in result.rows
+    ]
+    assert got == [
+        (2, RowKind.BUY, date(2023, 3, 5), world, Decimal("5"), eur("101.2"), eur("1")),
+        (3, RowKind.SELL, date(2023, 3, 6), world, Decimal("2"), eur("102.5"), eur("1")),
+    ]
+
+
+def test_a_byte_order_mark_and_crlf_line_endings_are_tolerated() -> None:
+    text = "﻿" + read("dutch.csv").replace("\n", "\r\n")
+
+    assert parser.detect(text)
+    result = parser.parse(text)
+    assert result.errors == ()
+    assert [r.line for r in result.rows] == [2, 3]
+
+
+def test_detect_claims_both_header_languages() -> None:
+    assert parser.detect(read("english.csv"))
+    assert parser.detect(read("dutch.csv"))
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "",
+        "   \n",
+        "just some text",
+        "\x00\x01\x02",
+        # The DEGIRO Account statement.
+        "Date,Time,Value date,Product,ISIN,Description,FX,Change,,Balance,,Order Id\n",
+        # An IBKR Flex Query.
+        "ClientAccountID,TransactionID,Symbol,ISIN,Quantity,TradePrice\n",
+        # An IBKR Activity statement.
+        "Statement,Header,Field Name,Field Value\nStatement,Data,BrokerName,Interactive Brokers\n",
+    ],
+)
+def test_detect_refuses_other_formats_and_garbage(content: str) -> None:
+    assert not parser.detect(content)
+
+
+def test_an_empty_file_is_one_row_error() -> None:
+    result = parser.parse("")
+
+    assert result.rows == ()
+    assert [e.line for e in result.errors] == [1]
+
+
+def test_a_header_only_file_has_no_rows_and_no_errors() -> None:
+    result = parser.parse(HEADER + "\n")
+
+    assert (result.rows, result.ignored, result.errors) == ((), (), ())
+
+
+def test_blank_lines_are_skipped_but_still_count() -> None:
+    result = parser.parse(f"{HEADER}\n\n{GOOD}\n\n")
+
+    assert result.errors == ()
+    assert [r.line for r in result.rows] == [3]
+
+
+def test_an_unknown_column_is_a_row_error_on_the_header_line() -> None:
+    result = parser.parse(HEADER + ",Surprise\n" + GOOD + ",x\n")
+
+    assert [e.line for e in result.errors] == [1]
+    assert "Surprise" in result.errors[0].reason
+
+
+def test_a_missing_required_column_is_a_row_error_and_no_rows() -> None:
+    header = HEADER.replace("Quantity,", "")
+    result = parser.parse(header + "\n" + GOOD + "\n")
+
+    assert result.rows == ()
+    assert [e.line for e in result.errors] == [1]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"abc",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103.54",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,NaN,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"Infinity",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"1E+5",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        "02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,"
+        + "9" * 40
+        + ',"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40"',
+        '2023-01-02,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '31-02-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT81,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,0,"103,5400",EUR,"0,00",EUR,"0,00",,"-1,00","-1,00",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"0,0000",EUR,"0,00",EUR,"0,00",,"-1,00","-1,00",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",XXQ,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"1,00","-1.034,40",ID1',
+    ],
+    ids=[
+        "bad-decimal",
+        "dot-decimal",
+        "nan",
+        "infinity",
+        "exponent",
+        "overflow",
+        "too-few-fields",
+        "iso-date",
+        "impossible-date",
+        "missing-product",
+        "bad-isin-check-digit",
+        "missing-exchange",
+        "zero-quantity",
+        "zero-price",
+        "missing-currency",
+        "unknown-currency",
+        "positive-fee-refund",
+    ],
+)
+def test_a_bad_row_is_a_row_error_with_its_line_and_no_row(fields: str) -> None:
+    result = parser.parse(row(fields))
+
+    assert result.rows == ()
+    assert len(result.errors) == 1
+    assert result.errors[0].line == 2
+    assert result.errors[0].reason.startswith("Line 2:")
+
+
+def test_a_bad_row_does_not_stop_the_good_rows_around_it() -> None:
+    bad = GOOD.replace('"103,5400"', '"abc"')
+    result = parser.parse(f"{HEADER}\n{GOOD}\n{bad}\n{GOOD}\n")
+
+    assert [r.line for r in result.rows] == [2, 4]
+    assert [e.line for e in result.errors] == [3]
+    assert [r.fingerprint[-1] for r in result.rows] == ["1", "2"]
+
+
+def test_a_quoted_field_spanning_lines_keeps_the_next_rows_line_right() -> None:
+    first = GOOD.replace("SAMPLE WORLD ETF", '"SAMPLE\nWORLD ETF"')
+    result = parser.parse(f"{HEADER}\n{first}\n{GOOD}\n")
+
+    assert [r.line for r in result.rows] == [2, 4]
+
+
+def test_a_missing_order_id_value_is_allowed() -> None:
+    result = parser.parse(row(GOOD.removesuffix("ID1")))
+
+    assert result.errors == ()
+    assert len(result.rows) == 1
+
+
+def test_a_fee_of_zero_and_an_empty_fee_both_read_as_zero_euro() -> None:
+    zero = GOOD.replace('"-1,00"', '"0,00"')
+    empty = GOOD.replace('"-1,00"', "")
+    result = parser.parse(f"{HEADER}\n{zero}\n{empty}\n")
+
+    assert [r.fees for r in result.rows] == [eur("0"), eur("0")]
+
+
+@pytest.mark.parametrize(("code", "expected"), [("XAM", "XAMS"), ("EAM", "XAMS"), ("XET", "XETR")])
+def test_market_exchange_maps_degiro_codes(code: str, expected: str) -> None:
+    assert parser.market_exchange(code) == expected
+
+
+@pytest.mark.parametrize("code", ["", "  ", "QQQ"])
+def test_market_exchange_is_none_for_an_empty_or_unknown_code(code: str) -> None:
+    assert parser.market_exchange(code) is None
+
+
+def test_parse_never_raises_on_binary_garbage() -> None:
+    result = parser.parse('\x00\x01,"unterminated\n\x02')
+
+    assert result.rows == ()
+    assert result.errors
