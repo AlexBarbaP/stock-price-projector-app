@@ -67,6 +67,21 @@ The DEGIRO Transactions export (one line per buy or sell) is read by its own par
 - **Refunds are Row errors.** A positive fee is a refund. A Parsed row holds only fees of zero or more, and dropping the refund silently would misstate your cost. The row is a Row error, which blocks confirm until you look at the file.
 - **Duplicates.** Each row's fingerprint is `degiro_import|date|ISIN|kind|quantity|amount|n`. Identical rows on the same day get 1, 2, ... as `n`, so two real identical fills are kept and re-uploading the same file is skipped as duplicates. The order ID is not part of it.
 
+## DEGIRO Account statement
+
+The DEGIRO Account statement (all cash movements) is read by its own parser, to pick up the fees and dividends that the Transactions export does not carry. It was built on synthetic data, not on a real export. Ticket 05-09 checks it against real anonymised samples, and the columns and descriptions below may need adjusting then.
+
+- **Headers.** English or Dutch, matched by name, in any order. English: Date, Time, Value date, Product, ISIN, Description, FX, Change, Balance, Order Id. Dutch: Datum, Tijd, Valutadatum, Product, ISIN, Omschrijving, FX, Mutatie, Saldo, Order-ID. DEGIRO leaves the header of the currency column empty; it follows Change (the amount and currency may come in either order). Required: date, description, change, ISIN, product and **Order Id**. A file without an Order Id column is refused with a header error, because the parser could not tell which fees the Transactions export already counts.
+- **Rows kept.** Fees (descriptions with fee, costs, stamp duty, or their Dutch forms such as kosten and zegelrecht), including currency-conversion fees in both languages (for example "Currency Conversion Fee" and "Valutakosten"). Dividends are kept at the gross amount. A fee is stored as a positive amount; a fee without an ISIN is an account-level fee.
+- **Rows ignored, each with its reason.**
+  - Any row with an Order Id: the trade and its fees come from the Transactions export, so keeping them here would count a fee twice.
+  - Withholding tax (Dividend Tax / Dividendbelasting): it is not modelled, so dividends are gross.
+  - Deposits, withdrawals, cash sweeps, currency conversions (debit and credit lines) and interest: none is a transaction.
+- **Row errors.** A description the parser does not know; a positive fee (a refund, as in the Transactions export); a zero fee; a missing or invalid date, amount, currency or ISIN; a dividend without a product; a row with the wrong number of fields or a NUL character; an unknown column. A Row error blocks confirm.
+- **No exchange.** The statement has no exchange column, so each product has an empty exchange code and the preview asks you to choose its Symbol ([Products and matching](#products-and-matching)). You match each product once; the mapping is remembered under the empty code. A product's currency is taken from the cash movement, since the statement shows no trade currency.
+- **Importing both files.** Import the Transactions file and the Account file one after the other, in either order, as two import sessions. The Transactions file carries each trade with its fee; the Account file adds only rows without an Order Id, so no fee is counted twice. The two files use different row kinds, so one never marks the other's rows as duplicates.
+- **Duplicates.** Each row's fingerprint is `degiro_import|date|ISIN|kind||amount|n` (empty ISIN for an account-level fee, empty quantity). Identical rows on the same day get 1, 2, ... as `n`, so re-uploading the same file is skipped as duplicates.
+
 ## IBKR Flex Query
 
 The Interactive Brokers Flex Query CSV is read by its own parser (`ibkr-flex`). It was built on synthetic data written from IBKR's documented layout, not on a real export. Ticket 05-09 checks it against real anonymised samples, and the columns below may need adjusting then.
