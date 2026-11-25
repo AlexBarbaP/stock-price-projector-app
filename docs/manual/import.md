@@ -30,7 +30,10 @@ Each product in the file is matched to a [Symbol](symbols.md) you track. Each pr
 
 - **Matched.** One Symbol fits. The exchange is shown. Nothing to do.
 - **Ambiguous.** Several of your Symbols fit. Choose the right listing with the radio buttons. The match is saved when you pick it.
-- **Missing.** No tracked Symbol has this ISIN. Press **Search and add symbol**. The [Symbols page](symbols.md) opens in a new tab, so your import stays where it is. Add the listing there, return to the Import tab and press **Check again**. The product is matched again.
+- **Missing.** No tracked Symbol has this ISIN. When the app can tell which listing it is, the product shows "Found: <name>, <exchange>, <ticker>, EUR" and an **Add and match** button. One click adds that listing as a Symbol and reads the preview again, so the product becomes Matched. When two or more products are missing, **Add all** does the same for every product with a suggestion; if one fails, the error shows under that product and the others still go through.
+  - The app suggests a listing only when the provider has exactly one EUR listing of the ISIN on the exchange your broker used. Nothing is added until you press the button.
+  - With no suggestion, the product says why: "No EUR listing found on <exchange>", "Several EUR listings found on <exchange>", "The broker exchange <code> is not known", or "Market data is unavailable right now". It then falls back to **Search and add symbol**: the [Symbols page](symbols.md) opens in a new tab, so your import stays where it is. Add the listing there, return to the Import tab and press **Check again**. The product is matched again.
+  - If the suggestions cannot be read at all, the product just shows **Search and add symbol**, without a reason.
 - **Non-EUR.** The product trades in another currency. The app only handles EUR, so this product blocks the import. The reason is shown under it. Remove its rows from the file and upload it again.
 
 **Continue** turns on when every product is matched. Until then, the reasons are listed under the products.

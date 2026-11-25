@@ -30,7 +30,7 @@ The preview lists each security in the file once, as a **product**: name, ISIN, 
 | --- | --- |
 | `matched` | A remembered choice applies, or exactly one tracked Symbol has the ISIN and sits on the exchange the broker code maps to. |
 | `ambiguous` | You must choose: several tracked Symbols have the ISIN, or there is one but on another exchange, or the broker's exchange code is not known to the app. |
-| `missing` | No tracked Symbol has the ISIN. Add one on the Symbols page, then read the preview again. |
+| `missing` | No tracked Symbol has the ISIN. Ask for a [listing suggestion](#listing-suggestions), or add one on the Symbols page, then read the preview again. |
 | `non-eur` | The product trades in another currency. It cannot be imported. |
 
 An unmatched (`ambiguous` or `missing`) or `non-eur` product keeps `can_confirm` false, with one reason per product.
@@ -40,6 +40,14 @@ An unmatched (`ambiguous` or `missing`) or `non-eur` product keeps `can_confirm`
 `PUT /api/v1/imports/{id}/products/{product_key}` with `{"symbol_id": "..."}` sets the product's Symbol and answers `200` with the updated preview. Unknown fields are refused. The choice is saved at once as a **remembered mapping** for this broker format, ISIN and exchange code, so later imports of the same product match without asking. Cancelling the import keeps it.
 
 A remembered mapping applies only while its Symbol is still tracked with that ISIN. If you remove the Symbol, the mapping stops applying and the automatic rule runs again; choose a Symbol again if needed.
+
+### Listing suggestions
+
+`GET /api/v1/imports/{id}/suggestions` answers `200` with `{"products": [...]}`: one entry per `missing` product, in preview order, each with the product `key`, a `suggestion` and a `reason`. A `suggestion` is a listing (ISIN, exchange, ticker, name, currency) you can add with `POST /api/v1/symbols`; then read the preview again and the product matches. `reason` explains why there is no `suggestion` and is empty when there is one.
+
+The rule: the provider's listings of the product's ISIN are filtered to those on the Market Data exchange the broker's exchange code maps to and quoted in EUR. Exactly one is suggested. Otherwise there is no suggestion and the reason is one of "No EUR listing found on <exchange>", "Several EUR listings found on <exchange>", "The broker exchange <code> is not known" (no mapping, so the provider is not asked) or "Market data is unavailable right now". An unavailable provider is a reason, not an error: the answer is still `200`.
+
+Suggestions are separate from the preview on purpose. Reading the preview never calls the provider; this endpoint does, on demand, with one provider search per ISIN however many products share it, and only for `missing` products. Nothing is added or saved by the call. Expired and unknown imports answer `410` and `404`. See [ADR 0043](../adr/0043-missing-product-gets-a-listing-suggestion.md).
 
 ### Refusals
 
