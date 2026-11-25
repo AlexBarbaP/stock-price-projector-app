@@ -29,3 +29,11 @@ Task 08-15 (today's price anchor) and the milestone review add these conventions
 - **Population sigma.** Standard deviations of log residuals use the population form (`ddof=0`, numpy's default), not the sample form. A residual spread below 1e-9 counts as an exact fit: the channel has no width and the score is 0.
 - **Rounding at the boundary.** Models keep unrounded floats. `ProjectSymbol` rounds target prices and the touch probability to 4 dp (`round_price`, half-even, via `Decimal`), and scores to whole numbers with Python's `round()`, which is half-even. The target source rounds its own score the same way before choosing its label. Rounding happens once, when a result becomes a view.
 - **`window` is bounded 1..260** on the HTTP adapter (weeks, months or years; outside the range is a 422). The sell window itself stays capped at 5 years.
+
+### Technical model
+
+Task 08-08 adds these conventions for the technical model.
+
+- **Indicators run on the period's closes plus today's close.** Today's close (`horizon.last_close`) is appended as the newest value, or replaces the period's last close when the period ends on the last price date.
+- **A missing score with targets present is signalled by the too-few-data warning** (targets need 20 closes, the score needs 200).
+- **No targets when the lower Bollinger band is at or below 0**; the model then has no Target prices.

@@ -8,7 +8,7 @@ Two read-only endpoints project a Symbol's price to the end of a sell window. Ev
 
 It runs the four models on the Symbol's stored closes and returns, for the chosen analysis period and sell window:
 
-- One entry per model (trend channel, Monte Carlo, record high, technical) with its Target prices (low, fair, high), its Valuation score and any warning. Only the trend channel is built so far; the other three answer "not built yet" and have no value.
+- One entry per model (trend channel, Monte Carlo, record high, technical) with its Target prices (low, fair, high), its Valuation score and any warning. The trend channel and the technical model are built; the others may still answer "not built yet" and have no value.
 - The Consensus: the weighted average of the models that have a value, and which models it used.
 - The Target source: what the suggested targets and score come from, by default the Consensus. If the Default model has no value, the answer falls back and carries notices saying so.
 - `history`: the closes in the analysis period.
@@ -39,7 +39,7 @@ A model with too few closes for the period gives no value and a warning such as 
 
 ## On the Symbol page
 
-Open a Symbol from the Symbols list. The valuation sits under the price chart. Every figure comes from the projection endpoint above; the screen computes nothing itself. Only the trend channel model has a value today. Monte Carlo, record high and technical show "not built yet" until later tickets of spec 08 add them, so the Consensus is the trend channel alone for now.
+Open a Symbol from the Symbols list. The valuation sits under the price chart. Every figure comes from the projection endpoint above; the screen computes nothing itself. Models not built yet show "not built yet" and have no value.
 
 ### Sell within and analysis period
 
@@ -62,6 +62,10 @@ One row per model with Low, Fair, High and Score, and a final highlighted row fo
 - A model with no value shows "No value" and the reason, for example "not built yet" or "have 4, need 250".
 - "adds targets only" under a model name means it gives targets to the Consensus but no score.
 - Monte Carlo also shows "Chance to touch high", the chance the price reaches the High target within the window.
+
+### Technical model
+
+The technical model gives Bollinger-band targets for windows up to 3 months; for longer windows it shows "No targets for windows over 3 months". Its score combines the distance from the 200-day average, %B and RSI. It needs 20 closes for targets and 200 for the score; with 20 to 199 closes it adds targets only and warns that there is too little data for a score. Today's close counts as the newest value. If the lower Bollinger band is 0 or below, it gives no targets.
 
 ### Chart
 
