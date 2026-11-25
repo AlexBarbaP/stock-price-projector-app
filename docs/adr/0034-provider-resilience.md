@@ -32,3 +32,15 @@ Yahoo Finance has no official API and rate limits without warning ([ADR 0031](00
 - A composition root that builds `YahooMarketDataProvider` without `Resilience` notices and budget gets neither announcements nor a daily limit; `create_production_app` wires both. This is not enforced by a test (review round 2, R2-N1 and R2-N2).
 - Nothing subscribes to `ProviderUnavailable` yet; the Notifications module may later turn it into a Notification.
 - Changing the retry count, backoff, threshold or cool-down means changing `ResilienceConfig`; they are not settings.
+
+## Update (2026-11-25)
+
+Task 03-16 tightened the code; the decision above stands, with these corrections.
+
+- **One announcement per outage.** `ProviderUnavailable` is announced on the closed-to-open transition only (and once per budget day). A failed half-open trial re-opens the breaker silently, so a long outage does not raise a notification every 15 minutes. This replaces "once per breaker opening".
+- **A `ProviderError` only frees the trial slot.** The provider answered but that says nothing about its health, so a `ProviderError` neither closes a half-open breaker nor resets the failure count. It frees the trial slot so the next call may try.
+- **Typed reason.** The reason is the `UnavailableReason` enum (`CIRCUIT_OPEN = "circuit_open"`, `BUDGET_EXHAUSTED = "budget_exhausted"`) in `application/errors.py`, replacing the string constants. The event still carries the string value.
+- **Port shape.** `ProviderNotices.unavailable(reason, until)` takes the reason and the retry time. `Resilience` decides when to announce (from `ProviderUnavailableError.announce`); the port no longer inspects the error.
+- **Wiring is required.** `Resilience` requires `budget` and `notices`; they are no longer optional, so a composition root cannot build it without announcements or a daily limit. This replaces the Consequences bullet saying the wiring is not enforced. The fake provider stays a plain provider outside `Resilience`.
+- **What one budget call is.** One budget call is one provider operation through `Resilience` (one wrapped yfinance call, retries included), not literally one HTTP request. An ISIN lookup can make up to 3 HTTP requests (Yahoo quote summary, Business Insider, then a Yahoo search) and still spends one call. A name search with the cap of 20 results can spend up to 41 of the 500 daily calls (1 + 2 x 20), so about 12 such searches use a default day. The spec allows the cap of 20, so we accept this.
+- **Pence listings.** Listings quoted in pence (GBp, ZAc) are mapped to the major currency and their prices are divided by 100; mapping the currency alone would leave prices 100 times too high. `resolve` trusts a client ISIN it cannot confirm, because the lookup is unreliable for many European tickers, and refuses a confirmed mismatch with `ListingMismatchError`.

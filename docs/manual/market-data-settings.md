@@ -37,13 +37,17 @@ See [Symbols](symbols.md) for refreshing quotes.
 The app asks Yahoo Finance for prices and limits how hard it does so. Two things can make it stop asking for a while:
 
 - **Repeated failures.** A failed call is retried up to three times. After five calls in a row that fail, the app stops calling the provider for 15 minutes, then tries one call; if it works, normal service resumes.
-- **The daily budget is spent.** The app counts every request it sends to the provider, retries included, per day (Europe/Amsterdam). When the count reaches the budget, no more requests go out until the next day.
+- **The daily budget is spent.** The app counts every provider operation, retries included, per day (Europe/Amsterdam). One operation is one call to the provider library, which can be several web requests (an ISIN lookup can make up to 3). When the count reaches the budget, no more calls go out until the next day.
 
 What you see meanwhile:
 
 - Quote refreshes keep working from stored data. The price on the Symbols page is the stored quote or last close, and its data-age badge turns amber and starts with "Stale" (see [Symbols](symbols.md#the-symbols-page)).
 - The daily price job records the Symbols it could not update as failed for that day.
 - Symbol search and adding a Symbol need the provider and answer "unavailable" (503) until it is back.
-- The app records one `ProviderUnavailable` event when the pause starts (once per pause, and once per budget day). A **Market data unavailable** notification is raised for it, see [Notifications](notifications.md). After a restart the event may be recorded once more, and if the database write for it fails, it is skipped.
+- The app records one `ProviderUnavailable` event when an outage starts (once per outage, not again when a trial call fails and the pause restarts; and once per budget day). A **Market data unavailable** notification is raised for it, see [Notifications](notifications.md). After a restart the event may be recorded once more, and if the database write for it fails, it is skipped.
 
-**Daily request budget.** The environment setting `MARKETDATA_DAILY_REQUEST_BUDGET` (default 500, must be above 0) sets the number of provider requests per day. It is read at start-up, so restart the app after changing it. It is not on the settings screen or the API. The count is stored in the database, so a restart does not reset it.
+**Daily request budget.** The environment setting `MARKETDATA_DAILY_REQUEST_BUDGET` (default 500, must be above 0) sets the number of provider calls per day. A name search with the cap of 20 results can spend up to 41 of them, so about 12 such searches use the default 500. It is read at start-up, so restart the app after changing it. It is not on the settings screen or the API. The count is stored in the database, so a restart does not reset it.
+
+## Prices quoted in pence
+
+Some listings are quoted in pence (GBp, ZAc). The app shows them in pounds or rand: the currency is mapped and the prices are divided by 100. When you add a Symbol with an ISIN, the app checks it against the provider. If the provider cannot confirm it, the ISIN you gave is trusted; if the provider says the listing has another ISIN, adding is refused.
