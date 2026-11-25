@@ -1,6 +1,27 @@
 # Box 3 rates
 
-The figures the Box 3 estimate uses, one set per year. The API only for now: the Taxation section of Settings arrives in ticket 07-04. Every call needs a logged-in session. Nothing is seeded; you enter the rates yourself.
+The figures the Box 3 estimate uses, one set per year. Edit them in Settings, under Taxation (Box 3), or through the API. Every call needs a logged-in session. Nothing is seeded; you enter the rates yourself.
+
+## Taxation section in Settings
+
+Open Settings and choose Taxation (Box 3). Each year has one row:
+
+- Year.
+- Deemed return %.
+- Allowance per person €.
+- Rate %.
+- Fiscal partner (a checkbox).
+- Your allocation %, shown only when Fiscal partner is ticked.
+
+How to use it:
+
+- Type percentages, not fractions: 6.04 for 6.04 %. A decimal comma such as "6,04" is accepted.
+- Anything that is not a plain number is refused, with the reason shown under the field. Nothing is saved until every field is valid.
+- With a partner, leave Your allocation % blank and it is 50 %.
+- Each row has its own Save button. It saves that year only, and creates the year if it is new.
+- "Add year" adds an empty row for a new year.
+- With no years yet, the section says "No rates yet" and offers Add year.
+- Enter the Belastingdienst's published figures yourself. Nothing is filled in for you.
 
 ## Endpoints
 
