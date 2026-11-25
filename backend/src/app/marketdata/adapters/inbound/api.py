@@ -9,12 +9,25 @@ from app.marketdata.adapters.outbound.quotes import SqlPriceReader
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
 from app.marketdata.application.api import LatestPrice, PricePoint, PriceSeries, SymbolSummary
 from app.marketdata.application.queries.latest_prices import GetLatestPrices
+from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.symbol import EUR
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
+
+
+def _summary_of(view: SymbolView) -> SymbolSummary:
+    return SymbolSummary(
+        symbol_id=SymbolId(view.id),
+        isin=ISIN(view.isin),
+        exchange=view.exchange,
+        ticker=view.ticker,
+        name=view.name,
+        currency=Currency(view.currency),
+        backfill_state=view.backfill_state,
+    )
 
 
 class SqlMarketdataApi:
@@ -29,18 +42,14 @@ class SqlMarketdataApi:
     ) -> Mapping[SymbolId, SymbolSummary]:
         async with self._session_factory() as session, session.begin():
             views = await SqlSymbolReader(session).views(symbol_ids)
-        return {
-            symbol_id: SymbolSummary(
-                symbol_id=symbol_id,
-                isin=ISIN(view.isin),
-                exchange=view.exchange,
-                ticker=view.ticker,
-                name=view.name,
-                currency=Currency(view.currency),
-                backfill_state=view.backfill_state,
-            )
-            for symbol_id, view in views.items()
-        }
+        return {symbol_id: _summary_of(view) for symbol_id, view in views.items()}
+
+    async def find_symbols_by_isins(
+        self, isins: Sequence[ISIN]
+    ) -> Mapping[ISIN, Sequence[SymbolSummary]]:
+        async with self._session_factory() as session, session.begin():
+            by_isin = await SqlSymbolReader(session).views_by_isins(isins)
+        return {isin: [_summary_of(v) for v in views] for isin, views in by_isin.items()}
 
     async def added_symbol_ids(self) -> Sequence[SymbolId]:
         async with self._session_factory() as session, session.begin():

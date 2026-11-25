@@ -16,3 +16,7 @@ class BrokerStatementParser(Protocol):
     def parse(self, content: str) -> ParseResult:
         """Turn the file into rows, ignored rows and row errors, and nothing else."""
         ...
+
+    def market_exchange(self, broker_code: str) -> str | None:
+        """The Market Data exchange identifier of a broker exchange code; None when unknown."""
+        ...

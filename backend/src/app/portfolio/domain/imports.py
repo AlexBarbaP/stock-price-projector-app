@@ -5,10 +5,12 @@ It keeps what the parser made of the file (Parsed rows, Ignored rows, Row errors
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from app.portfolio.domain.errors import ImportExpiredError
@@ -16,6 +18,11 @@ from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.money import Money
+
+EUR = Currency("EUR")
+
+if TYPE_CHECKING:
+    from app.portfolio.domain.product_matching import ProductMatch
 
 IMPORT_EXPIRY = timedelta(hours=24)
 """How long an unconfirmed Import lives (Import expiry)."""
@@ -58,6 +65,23 @@ class ParsedRow:
     fees: Money
     fingerprint: str
     source: TransactionSource
+
+
+@dataclass(frozen=True, slots=True)
+class ImportProduct:
+    """A Product of an Import: the broker's product as one source names it."""
+
+    source: TransactionSource
+    product: ParsedProduct
+
+    @property
+    def product_key(self) -> str:
+        """Identifies the Product inside an Import (the URL key)."""
+        return f"{self.product.isin}:{self.product.exchange_code}"
+
+    @property
+    def is_eur(self) -> bool:
+        return self.product.currency == EUR
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,10 +143,20 @@ class Import:
         if self.is_expired(now):
             raise ImportExpiredError(self.import_id)
 
-    def confirmability(self, now: datetime) -> Confirmability:
+    def products(self) -> tuple[ImportProduct, ...]:
+        """Each distinct Product of the rows (source, ISIN, broker exchange code), in file order."""
+        seen: dict[str, ImportProduct] = {}
+        for row in self.rows:
+            if row.product is not None:
+                item = ImportProduct(row.source, row.product)
+                seen.setdefault(item.product_key, item)
+        return tuple(seen.values())
+
+    def confirmability(self, now: datetime, matches: Sequence[ProductMatch] = ()) -> Confirmability:
         """Whether confirm is allowed, and the reasons when it is not."""
         self.ensure_live(now)
         reasons: list[str] = []
         if self.errors:
             reasons.append(f"{len(self.errors)} row(s) in the file could not be read.")
+        reasons.extend(m.reason for m in matches if m.reason is not None)
         return Confirmability(not reasons, tuple(reasons))

@@ -299,6 +299,13 @@ class InMemorySymbolReader:
             i: self._view(self._symbols.stored[i]) for i in symbol_ids if i in self._symbols.stored
         }
 
+    async def views_by_isins(self, isins: Sequence[ISIN]) -> Mapping[ISIN, Sequence[SymbolView]]:
+        found: dict[ISIN, list[SymbolView]] = {}
+        for symbol in sorted(self._symbols.stored.values(), key=lambda s: s.symbol_id.value):
+            if symbol.isin in isins:
+                found.setdefault(symbol.isin, []).append(self._view(symbol))
+        return found
+
     async def all_ids(self) -> Sequence[SymbolId]:
         return sorted(self._symbols.stored, key=lambda i: i.value)
 

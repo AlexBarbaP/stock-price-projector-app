@@ -128,6 +128,12 @@ class MarketdataApi(Protocol):
         """One query; unknown IDs are absent."""
         ...
 
+    async def find_symbols_by_isins(
+        self, isins: Sequence[ISIN]
+    ) -> Mapping[ISIN, Sequence[SymbolSummary]]:
+        """One query (an IN-list over the ISINs); an ISIN with no tracked Symbol is absent."""
+        ...
+
     async def added_symbol_ids(self) -> Sequence[SymbolId]:
         """Every added Symbol's ID, one query."""
         ...

@@ -19,6 +19,10 @@ class SymbolReader(Protocol):
         """One query; unknown IDs are absent."""
         ...
 
+    async def views_by_isins(self, isins: Sequence[ISIN]) -> Mapping[ISIN, Sequence[SymbolView]]:
+        """One query (IN-list); in ID order per ISIN; an ISIN with no Symbol is absent."""
+        ...
+
     async def all_ids(self) -> Sequence[SymbolId]:
         """Every added Symbol's ID, one query."""
         ...

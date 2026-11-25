@@ -87,3 +87,14 @@ class ImportTable(Base):
     rows: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     ignored: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     errors: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class ProductMappingTable(Base):
+    """A remembered Product match. No foreign key: the Symbol lives in marketdata's schema."""
+
+    __tablename__ = "product_mapping"
+
+    source: Mapped[str] = mapped_column(Text, primary_key=True)
+    isin: Mapped[str] = mapped_column(Text, primary_key=True)
+    exchange_code: Mapped[str] = mapped_column(Text, primary_key=True)
+    symbol_id: Mapped[UUID] = mapped_column()

@@ -155,6 +155,30 @@ async def test_added_symbol_ids_and_summaries_are_one_query_each(
     assert summary.backfill_state is BackfillState.PENDING
 
 
+async def test_find_symbols_by_isins_is_one_query_and_groups_by_isin(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    async with factory() as session, session.begin():
+        repo = SqlSymbolRepository(session)
+        await repo.add(_symbol(1))
+        await repo.add(_symbol(2, FAKE_ISIN, "SECOND.DE"))
+        await repo.add(_symbol(3, OTHER_FAKE_ISIN, "OTHER.DE"))
+    api = SqlMarketdataApi(factory, FixedClock(AT))
+    unknown = ISIN("ZZTEST000012")
+
+    with _counting_statements(marketdata_engine) as statements:
+        found = await api.find_symbols_by_isins([ISIN(FAKE_ISIN), unknown, ISIN(OTHER_FAKE_ISIN)])
+
+    assert len(statements) == 1
+    assert set(found) == {ISIN(FAKE_ISIN), ISIN(OTHER_FAKE_ISIN)}
+    assert [s.symbol_id for s in found[ISIN(FAKE_ISIN)]] == [
+        SymbolId(UUID(int=1)),
+        SymbolId(UUID(int=2)),
+    ]
+    assert found[ISIN(OTHER_FAKE_ISIN)][0].ticker == "OTHER.DE"
+    assert dict(await api.find_symbols_by_isins([])) == {}
+
+
 async def test_summaries_of_no_ids_is_empty(factory: async_sessionmaker[AsyncSession]):
     assert dict(await SqlMarketdataApi(factory, FixedClock(AT)).symbol_summaries([])) == {}
 

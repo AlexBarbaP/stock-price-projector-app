@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, CancelImportData, CancelImportErrors, CancelImportResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CreateImportData, CreateImportErrors, CreateImportResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, EditTransactionData, EditTransactionErrors, EditTransactionResponses, GetHoldingData, GetHoldingErrors, GetHoldingResponses, GetImportData, GetImportErrors, GetImportResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, PreviewTransactionData, PreviewTransactionErrors, PreviewTransactionResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
+import type { AddSymbolData, AddSymbolErrors, AddSymbolResponses, CancelImportData, CancelImportErrors, CancelImportResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CreateImportData, CreateImportErrors, CreateImportResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, EditTransactionData, EditTransactionErrors, EditTransactionResponses, GetHoldingData, GetHoldingErrors, GetHoldingResponses, GetImportData, GetImportErrors, GetImportResponses, GetMarketDataSettingsData, GetMarketDataSettingsErrors, GetMarketDataSettingsResponses, GetRegistrationStatusData, GetRegistrationStatusResponses, GetSessionData, GetSessionErrors, GetSessionResponses, GetSymbolData, GetSymbolErrors, GetSymbolPricesData, GetSymbolPricesErrors, GetSymbolPricesResponses, GetSymbolResponses, GetSystemStatusData, GetSystemStatusErrors, GetSystemStatusResponses, GetUnreadNotificationCountData, GetUnreadNotificationCountErrors, GetUnreadNotificationCountResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListNotificationsData, ListNotificationsErrors, ListNotificationsResponses, ListSymbolsData, ListSymbolsErrors, ListSymbolsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogInData, LogInErrors, LogInResponses, LogOutData, LogOutErrors, LogOutResponses, MarkAllNotificationsReadData, MarkAllNotificationsReadErrors, MarkAllNotificationsReadResponses, MarkNotificationReadData, MarkNotificationReadErrors, MarkNotificationReadResponses, PreviewTransactionData, PreviewTransactionErrors, PreviewTransactionResponses, RecordTransactionData, RecordTransactionErrors, RecordTransactionResponses, RefreshAllQuotesData, RefreshAllQuotesErrors, RefreshAllQuotesResponses, RefreshQuoteData, RefreshQuoteErrors, RefreshQuoteResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RemoveSymbolData, RemoveSymbolErrors, RemoveSymbolResponses, SearchSymbolsData, SearchSymbolsErrors, SearchSymbolsResponses, SetProductMatchData, SetProductMatchErrors, SetProductMatchResponses, UpdateMarketDataSettingsData, UpdateMarketDataSettingsErrors, UpdateMarketDataSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -117,6 +117,20 @@ export const cancelImport = <ThrowOnError extends boolean = false>(options: Opti
  * The preview of an import.
  */
 export const getImport = <ThrowOnError extends boolean = false>(options: Options<GetImportData, ThrowOnError>): RequestResult<GetImportResponses, GetImportErrors, ThrowOnError> => (options.client ?? client).get<GetImportResponses, GetImportErrors, ThrowOnError>({ url: '/api/v1/imports/{import_id}', ...options });
+
+/**
+ * Set Product Match
+ *
+ * Set the Symbol of a product and remember the choice for later imports.
+ */
+export const setProductMatch = <ThrowOnError extends boolean = false>(options: Options<SetProductMatchData, ThrowOnError>): RequestResult<SetProductMatchResponses, SetProductMatchErrors, ThrowOnError> => (options.client ?? client).put<SetProductMatchResponses, SetProductMatchErrors, ThrowOnError>({
+    url: '/api/v1/imports/{import_id}/products/{product_key}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * List Notifications

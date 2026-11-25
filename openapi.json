@@ -109,6 +109,35 @@
         "title": "BuyRequest",
         "type": "object"
       },
+      "CandidateResponse": {
+        "properties": {
+          "exchange": {
+            "title": "Exchange",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "ticker",
+          "name",
+          "exchange"
+        ],
+        "title": "CandidateResponse",
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -706,6 +735,13 @@
             "title": "Ignored",
             "type": "array"
           },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductMatchResponse"
+            },
+            "title": "Products",
+            "type": "array"
+          },
           "reasons": {
             "items": {
               "type": "string"
@@ -727,6 +763,7 @@
           "rows",
           "ignored",
           "errors",
+          "products",
           "counts",
           "can_confirm",
           "reasons",
@@ -898,6 +935,16 @@
         ],
         "title": "MarketDataSettingsBody",
         "type": "object"
+      },
+      "MatchState": {
+        "enum": [
+          "matched",
+          "ambiguous",
+          "missing",
+          "non-eur"
+        ],
+        "title": "MatchState",
+        "type": "string"
       },
       "NegativeHoldingProblem": {
         "description": "A sell or edit that would take a Symbol's shares below zero on `trade_date`.",
@@ -1214,6 +1261,76 @@
         "title": "ProblemDetails",
         "type": "object"
       },
+      "ProductMatchResponse": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateResponse"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "exchange_code": {
+            "title": "Exchange Code",
+            "type": "string"
+          },
+          "isin": {
+            "title": "Isin",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MatchState"
+          },
+          "symbol_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Id"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "isin",
+          "exchange_code",
+          "currency",
+          "state",
+          "symbol_id",
+          "candidates",
+          "reason"
+        ],
+        "title": "ProductMatchResponse",
+        "type": "object"
+      },
       "QuoteRefreshView": {
         "description": "The outcome of a quote refresh: the latest price and whether it is a stored fallback.",
         "properties": {
@@ -1387,6 +1504,21 @@
           "identifier"
         ],
         "title": "SessionResponse",
+        "type": "object"
+      },
+      "SetProductMatchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id"
+        ],
+        "title": "SetProductMatchRequest",
         "type": "object"
       },
       "Severity": {
@@ -2349,6 +2481,99 @@
           }
         },
         "summary": "Get Import",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/{import_id}/products/{product_key}": {
+      "put": {
+        "description": "Set the Symbol of a product and remember the choice for later imports.",
+        "operationId": "setProductMatch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product_key",
+            "required": true,
+            "schema": {
+              "title": "Product Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetProductMatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such import"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The import has expired"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The Symbol can't be this product"
+          }
+        },
+        "summary": "Set Product Match",
         "tags": [
           "imports"
         ]

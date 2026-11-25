@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.portfolio.domain.imports import IgnoredRow, ImportFormat, ParseResult, RowError
+from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import FakeParser
 from tests.portfolio.test_import_session import a_buy
 
@@ -26,6 +27,7 @@ async def client(
 ) -> AsyncClient:
     async with portfolio_engine.begin() as conn:
         await conn.execute(text("TRUNCATE portfolio.import"))
+    await add_tracked_symbol(portfolio_engine)
     migrated_app.state.statement_parsers = [
         FakeParser(ImportFormat.DEGIRO_TRANSACTIONS, "FAKE-A", CLEAN),
         FakeParser(ImportFormat.IBKR_FLEX, "FAKE-B", BROKEN),

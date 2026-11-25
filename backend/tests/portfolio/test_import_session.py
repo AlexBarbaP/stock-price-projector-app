@@ -14,6 +14,7 @@ from app.portfolio.application.commands.import_session import (
     ShowImport,
 )
 from app.portfolio.application.errors import ImportNotFoundError, UnrecognisedFormatError
+from app.portfolio.application.product_matcher import ProductMatcher
 from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.imports import (
     IgnoredRow,
@@ -26,7 +27,14 @@ from app.portfolio.domain.imports import (
 )
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel import Currency, Money
-from tests.portfolio.fakes import FakeParser, InMemoryImports
+from tests.portfolio.fakes import (
+    FAKE_ISIN,
+    FakeLookup,
+    FakeParser,
+    InMemoryImports,
+    InMemoryMappings,
+    tracked,
+)
 
 START = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
 EUR = Currency("EUR")
@@ -54,8 +62,12 @@ class Rig:
     def __init__(self, *parsers: FakeParser) -> None:
         self.clock = FixedClock(START)
         self.imports = InMemoryImports()
-        self.create = CreateImport(parsers, self.imports, self.clock, SequentialIdGenerator())
-        self.show = ShowImport(self.imports, self.clock)
+        self.lookup = FakeLookup(tracked(FAKE_ISIN, "XETR"))
+        matcher = ProductMatcher(parsers, self.lookup, InMemoryMappings())
+        self.create = CreateImport(
+            parsers, self.imports, self.clock, SequentialIdGenerator(), matcher
+        )
+        self.show = ShowImport(self.imports, self.clock, matcher)
         self.cancel = CancelImport(self.imports, self.clock)
 
 

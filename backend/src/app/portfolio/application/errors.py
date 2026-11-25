@@ -27,3 +27,15 @@ class UnrecognisedFormatError(Exception):
 
 class ImportNotFoundError(Exception):
     """No Import with this ID is stored."""
+
+
+class ProductNotFoundError(Exception):
+    """The Import has no Product with this key."""
+
+
+class ProductMatchRefusedError(Exception):
+    """The chosen Symbol or Product can't be matched; `reason` says why."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason

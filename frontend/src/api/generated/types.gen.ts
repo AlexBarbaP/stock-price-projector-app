@@ -62,6 +62,28 @@ export type BuyRequest = {
 };
 
 /**
+ * CandidateResponse
+ */
+export type CandidateResponse = {
+    /**
+     * Exchange
+     */
+    exchange: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Ticker
+     */
+    ticker: string;
+};
+
+/**
  * ChangePasswordRequest
  */
 export type ChangePasswordRequest = {
@@ -411,6 +433,10 @@ export type ImportPreviewResponse = {
      */
     ignored: Array<IgnoredRowResponse>;
     /**
+     * Products
+     */
+    products: Array<ProductMatchResponse>;
+    /**
      * Reasons
      */
     reasons: Array<string>;
@@ -528,6 +554,11 @@ export type MarketDataSettingsBody = {
      */
     min_quote_interval_minutes: number;
 };
+
+/**
+ * MatchState
+ */
+export type MatchState = 'matched' | 'ambiguous' | 'missing' | 'non-eur';
 
 /**
  * NegativeHoldingProblem
@@ -724,6 +755,45 @@ export type ProblemDetails = {
 };
 
 /**
+ * ProductMatchResponse
+ */
+export type ProductMatchResponse = {
+    /**
+     * Candidates
+     */
+    candidates: Array<CandidateResponse>;
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Exchange Code
+     */
+    exchange_code: string;
+    /**
+     * Isin
+     */
+    isin: string;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    state: MatchState;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string | null;
+};
+
+/**
  * QuoteRefreshView
  *
  * The outcome of a quote refresh: the latest price and whether it is a stored fallback.
@@ -825,6 +895,16 @@ export type SessionResponse = {
      * Identifier
      */
     identifier: string;
+};
+
+/**
+ * SetProductMatchRequest
+ */
+export type SetProductMatchRequest = {
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
 };
 
 /**
@@ -1404,6 +1484,52 @@ export type GetImportResponses = {
 };
 
 export type GetImportResponse = GetImportResponses[keyof GetImportResponses];
+
+export type SetProductMatchData = {
+    body: SetProductMatchRequest;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+        /**
+         * Product Key
+         */
+        product_key: string;
+    };
+    query?: never;
+    url: '/api/v1/imports/{import_id}/products/{product_key}';
+};
+
+export type SetProductMatchErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such import
+     */
+    404: ProblemDetails;
+    /**
+     * The import has expired
+     */
+    410: ProblemDetails;
+    /**
+     * The Symbol can't be this product
+     */
+    422: ProblemDetails;
+};
+
+export type SetProductMatchError = SetProductMatchErrors[keyof SetProductMatchErrors];
+
+export type SetProductMatchResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportPreviewResponse;
+};
+
+export type SetProductMatchResponse = SetProductMatchResponses[keyof SetProductMatchResponses];
 
 export type ListNotificationsData = {
     body?: never;

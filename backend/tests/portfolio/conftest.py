@@ -21,23 +21,33 @@ async def portfolio_engine(
         await conn.execute(
             text(
                 "TRUNCATE portfolio.ledger, portfolio.transaction, portfolio.outbox,"
-                " portfolio.outbox_delivery, marketdata.symbol"
+                " portfolio.outbox_delivery, portfolio.product_mapping, marketdata.symbol"
             )
         )
     yield eng
     await eng.dispose()
 
 
-async def add_tracked_symbol(engine: AsyncEngine, symbol_id: SymbolId = SYMBOL) -> SymbolId:
+async def add_tracked_symbol(
+    engine: AsyncEngine,
+    symbol_id: SymbolId = SYMBOL,
+    isin: str = "ZZTEST000004",
+    exchange: str = "XETR",
+) -> SymbolId:
     """Put a Symbol straight into marketdata's table (test side: no code under test)."""
     async with engine.begin() as conn:
         await conn.execute(
             text(
                 "INSERT INTO marketdata.symbol (id, isin, exchange, ticker, name, currency,"
-                " backfill_state) VALUES (:id, 'ZZTEST000004', 'XETR', :ticker, 'Fake World Fund',"
+                " backfill_state) VALUES (:id, :isin, :exchange, :ticker, 'Fake World Fund',"
                 " 'EUR', 'complete')"
             ),
-            {"id": symbol_id.value, "ticker": f"FAKE{str(symbol_id.value)[-2:]}.DE"},
+            {
+                "id": symbol_id.value,
+                "isin": isin,
+                "exchange": exchange,
+                "ticker": f"FAKE{str(symbol_id.value)[-2:]}.DE",
+            },
         )
     return symbol_id
 

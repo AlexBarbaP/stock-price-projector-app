@@ -49,6 +49,19 @@ class SqlSymbolReader:
         )
         return {SymbolId(row.id): view_of(row) for row in rows}
 
+    async def views_by_isins(self, isins: Sequence[ISIN]) -> Mapping[ISIN, Sequence[SymbolView]]:
+        if not isins:
+            return {}
+        rows = await self._session.scalars(
+            select(SymbolRow)
+            .where(SymbolRow.isin.in_({i.value for i in isins}))
+            .order_by(SymbolRow.id)
+        )
+        found: dict[ISIN, list[SymbolView]] = {}
+        for row in rows:
+            found.setdefault(ISIN(row.isin), []).append(view_of(row))
+        return found
+
     async def all_ids(self) -> Sequence[SymbolId]:
         ids = await self._session.scalars(select(SymbolRow.id).order_by(SymbolRow.id))
         return [SymbolId(i) for i in ids]
