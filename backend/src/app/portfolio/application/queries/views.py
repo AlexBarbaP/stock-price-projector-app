@@ -99,8 +99,10 @@ class PerformanceView:
     points: Sequence[PerformanceRow]
     """One per day from the first Transaction to today; empty for an empty wallet."""
     latest_price_date: date | None
-    """The date of the oldest Latest price among the Symbols held today; `None` when none is
-    held or none has a price."""
+    """The Amsterdam date of the oldest Latest price among the Symbols held today; `None` when
+    none is held or none has a price."""
+    prices_as_of: datetime | None
+    """The as-of of that price."""
     data_age: timedelta | None
     """The data age of that price."""
     missing_prices: Sequence[SymbolId]

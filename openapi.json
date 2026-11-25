@@ -1370,11 +1370,24 @@
             },
             "title": "Points",
             "type": "array"
+          },
+          "prices_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prices As Of"
           }
         },
         "required": [
           "points",
           "latest_price_date",
+          "prices_as_of",
           "data_age_seconds",
           "missing_prices"
         ],

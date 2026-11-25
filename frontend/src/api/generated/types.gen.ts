@@ -824,6 +824,10 @@ export type PerformanceResponse = {
      * Points
      */
     points: Array<PerformancePointResponse>;
+    /**
+     * Prices As Of
+     */
+    prices_as_of: string | null;
 };
 
 /**

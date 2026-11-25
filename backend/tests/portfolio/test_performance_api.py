@@ -159,6 +159,7 @@ async def test_a_buy_over_a_weekend_with_todays_quote_and_its_data_age(
             _point("2026-11-24", "985.00", "1002.00", "-17.00", "-1.70"),
         ],
         "latest_price_date": "2026-11-24",
+        "prices_as_of": "2026-11-24T10:30:00Z",
         "data_age_seconds": 90 * 60,
         "missing_prices": [],
     }
@@ -186,6 +187,7 @@ async def test_an_empty_wallet_returns_an_empty_series(
     assert r.json() == {
         "points": [],
         "latest_price_date": None,
+        "prices_as_of": None,
         "data_age_seconds": None,
         "missing_prices": [],
     }

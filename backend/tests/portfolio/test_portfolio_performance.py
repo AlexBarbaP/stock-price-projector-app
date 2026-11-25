@@ -156,6 +156,7 @@ async def test_a_buy_held_over_a_weekend_carries_fridays_close_forward():
     ]
     assert view.missing_prices == []
     assert view.latest_price_date == AS_OF.date()
+    assert view.prices_as_of == AS_OF
     assert view.data_age == AGE
 
 
@@ -263,6 +264,7 @@ async def test_an_empty_wallet_returns_an_empty_series_without_asking_for_prices
     assert view.points == []
     assert view.missing_prices == []
     assert view.latest_price_date is None
+    assert view.prices_as_of is None
     assert view.data_age is None
     assert reader.periods == [None]
     assert closes.calls == []
@@ -298,3 +300,49 @@ async def test_a_wallet_sold_out_has_no_latest_price_date_and_no_percentage():
     assert _points(view)[-1] == (TUE_17, "0.00", "-50.00", "50.00", None)
     assert view.latest_price_date is None
     assert view.data_age is None
+
+
+async def test_today_is_the_amsterdam_day_so_a_buy_dated_tomorrow_in_utc_counts():
+    """23:30Z on 24 Nov is 00:30 on 25 Nov in Amsterdam: a buy dated the 25th is today's, and
+    the series runs to the 25th. Buy 10 @ 100 on Tuesday, 1 @ 100 on Wednesday; Latest 101."""
+    wed_25 = date(2026, 11, 25)
+    query, _, closes, _ = _query(
+        [buy(TUE, "10", "100"), buy(wed_25, "1", "100")],
+        {SYMBOL: {TUE: "100"}},
+        {SYMBOL: "101"},
+        now=datetime(2026, 11, 24, 23, 30, tzinfo=UTC),
+    )
+
+    view = await query()
+
+    assert _points(view) == [
+        (TUE, "1000.00", "1000.00", "0.00", "0.00"),
+        (wed_25, "1111.00", "1100.00", "11.00", "1.00"),
+    ]
+    assert closes.calls[0][1] == DateRange(TUE, wed_25)
+
+
+async def test_the_latest_price_date_is_the_amsterdam_date_of_the_oldest_price():
+    """A price as of 23:30Z on the 24th is from the 25th in Amsterdam."""
+    late = datetime(2026, 11, 24, 23, 30, tzinfo=UTC)
+    query = PortfolioPerformance(
+        CashFlowReader(buy(TUE, "1", "100")),
+        FakeCloses({SYMBOL: {TUE: "100"}}),
+        LatePrices({SYMBOL: MarketPrice(eur("100"), late, AGE)}),
+        FixedClock(datetime(2026, 11, 25, 9, 0, tzinfo=UTC)),
+    )
+
+    view = await query()
+
+    assert view.latest_price_date == date(2026, 11, 25)
+    assert view.prices_as_of == late
+
+
+class LatePrices:
+    """Fake `LatestPrices` with given prices."""
+
+    def __init__(self, prices: Mapping[SymbolId, MarketPrice]) -> None:
+        self._prices = prices
+
+    async def latest(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, MarketPrice]:
+        return {s: self._prices[s] for s in symbol_ids if s in self._prices}

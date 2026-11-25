@@ -49,7 +49,10 @@ class PerformanceResponse(BaseModel):
     """One per day from the first Transaction to today; empty for an empty wallet. Past days use
     the last adjusted close on or before them; today uses the Latest price."""
     latest_price_date: dt.date | None
-    """The date of the oldest Latest price among the Symbols held today; null when none."""
+    """The Amsterdam date of the oldest Latest price among the Symbols held today; null when
+    none."""
+    prices_as_of: dt.datetime | None
+    """The as-of of that price; null when none."""
     data_age_seconds: int | None
     """The age of that price, in seconds."""
     missing_prices: list[UUID]
@@ -75,6 +78,7 @@ async def get_performance(
     return PerformanceResponse(
         points=[PerformancePointResponse.of(p) for p in view.points],
         latest_price_date=view.latest_price_date,
+        prices_as_of=view.prices_as_of,
         data_age_seconds=None if view.data_age is None else int(view.data_age.total_seconds()),
         missing_prices=[s.value for s in view.missing_prices],
     )
