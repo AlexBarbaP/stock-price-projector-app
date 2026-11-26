@@ -39,6 +39,19 @@ It walks spec 08 with fake data. It adds "Fake Growth Fund" itself, removes it a
 
 Like the Wallet journey it needs `MARKET_DATA_PROVIDER=fake` and is skipped otherwise.
 
+## Journey 3: withdrawal plan (`journey-3-withdrawal-plan.spec.ts`)
+
+It records a suggested sale from the plan screen (spec 10). It uses "Fake Steady Fund", which is never underpriced, so the plan suggests a sale on any day:
+
+1. Track "Fake Steady Fund" (XETR, FAKES.DE) from Symbols and wait for "Complete".
+2. Through the API, add a buy of 1000 shares and set the year's target (the year comes from the server). If the year had a target, it is read first.
+3. Open Withdrawal plan. The current month shows **Record sale of Fake Steady Fund**.
+4. Press it. The sheet is locked to sell with the Symbol prefilled. Save. "Sale recorded." shows and the sheet closes.
+5. Progress and the current month change.
+6. In the Wallet, the sell of Fake Steady Fund shows.
+
+A `finally` removes the fund's transactions and the Symbol and puts a previous target back. A year has no delete, so a target that did not exist before stays on the throwaway stack. Like the others it needs `MARKET_DATA_PROVIDER=fake` and is skipped otherwise.
+
 ## Shared helper
 
 `frontend/e2e/support/auth.ts` exports `ensureLoggedIn(page)` and the fake credentials. Every journey file calls it first, so they run in any order: whichever runs first registers the account, the others log in.
@@ -56,7 +69,7 @@ It walks spec 04 end to end with fake data:
 
 ### Running it
 
-The journey needs the offline market data provider (two fake EUR listings: "Fake World Fund", XETR, FAKE.DE, flat price 100, and "Fake Growth Fund", ISIN ZZTEST000012, XETR, FAKEG.DE, a seeded random walk since 2012-01-02; [ADR 0033](../adr/0033-selectable-fake-market-data-provider.md)). Run:
+The journey needs the offline market data provider (two fake EUR listings: "Fake World Fund", XETR, FAKE.DE, flat price 100, and "Fake Growth Fund", ISIN ZZTEST000012, XETR, FAKEG.DE, a seeded random walk since 2012-01-02; and a third listing, "Fake Steady Fund", ISIN ZZTEST000020, XETR, FAKES.DE, whose history counts back from today in a steady uptrend and so is never underpriced; [ADR 0033](../adr/0033-selectable-fake-market-data-provider.md)). Run:
 
 ```
 MARKET_DATA_PROVIDER=fake make gate

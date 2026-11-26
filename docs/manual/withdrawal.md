@@ -29,12 +29,22 @@ One row per month of the year, with the columns **Month**, **Portfolio label**, 
 
 Each sale line reads: the ETF's name, the whole number of shares, a limit price and the amount, for example "10 shares, limit 98,50 (985,00)". Sell at that price or better.
 
+Each sale line has a **Record sale of <ETF name>** button (for example "Record sale of Fake Steady Fund"). See [Record a suggested sale](#record-a-suggested-sale).
+
 An ETF left out of the plan appears as "Skipped: ..." with one of four reasons:
 
 - underpriced
 - no valuation
 - no limit price
 - no whole share left
+
+### Record a suggested sale
+
+Press **Record sale of <ETF name>** on a suggested sale. The same sheet as the Wallet's opens, locked to **sell** (the type cannot be changed) and prefilled with the ETF as the Symbol, the suggested whole shares, the limit price as the price, and today's date. Change any value you need, then press **Save**. The sale is recorded through `POST /api/v1/withdrawal/sales` (see [Record a sale](#record-a-sale)).
+
+- When the plan was recalculated, a status line reads "Sale recorded. Plan updated." The plan, Progress and Plan history refresh, and the sell shows in the Wallet.
+- When the sale is recorded but the plan could not be recalculated just now, it reads "Sale recorded. The plan will update shortly." The plan catches up on its own.
+- If you sell more shares than you held on the date, the sheet stays open and says "You hold N shares on <date>; you can't sell M." Nothing is recorded.
 
 ### Nothing to sell this month
 
@@ -120,7 +130,7 @@ Values are always shown with two decimals, so what you save reads back the same.
 
 Saving a target or multipliers recalculates the plan shortly after the save (a moment later, not inside the save's answer). The plan is also computed the first time you ask for it in a new month. It also recalculates shortly after any transaction is recorded, edited, deleted or imported (for any year, since holdings count all years) and after the valuation settings change. When the plan's inputs are unchanged nothing is stored, so the history gets no duplicate entry.
 
-- `GET /api/v1/withdrawal/plan` shows the current year's latest plan. `status` is `no-target` while the year has no target (only `year` and `status` are set), otherwise `ok`.
+- `GET /api/v1/withdrawal/plan` shows the current year's latest plan. `status` is `no-target` only while the year has no target (only `year` and `status` are set), otherwise `ok`.
 - With `ok` the answer has: `summary` (`target`, `withdrawn_so_far`, `projected_year_end`, `shortfall`, all EUR, and `progress`: withdrawn divided by target, 0 to 1 with 4 decimals, capped at 1, null when the target is 0), `portfolio_score`, `portfolio_label` (null when no held ETF has a score and a value), `multiplier`, `plan_month`, `trigger` and `created_at` (why and when it was made), and 12 `months`.
 - Each month has `kind`: `past` (only `withdrawn` matters), `current` or `future`. Current and future months have `amount`, `still_to_sell`, `planned_proceeds`, `sales` (whole `shares` at a `limit_price`, with the `amount`), `skipped` ETFs with a reason (`underpriced`, `no-valuation`, `no-limit-price`, `no-shares`) and, when no sale is suggested, `nothing_to_sell` with a reason: `no-valuation`, `target-reached`, `portfolio-underpriced`, `scaled-to-zero`, `month-covered`, `no-eligible-etf` or `below-one-share`.
 - A month whose sales net below zero after fees counts as nothing withdrawn.
@@ -144,7 +154,7 @@ Saving a target or multipliers recalculates the plan shortly after the save (a m
 
 - The answer is 201 with the same body as `GET /api/v1/withdrawal/plan`, plus `plan_pending`.
 - The sale counts as withdrawn at its net proceeds: amount minus fees.
-- `plan_pending` is true when the sale is recorded but the plan could not be recalculated just now. The body then holds the latest stored plan (`no-target` when none is stored) and the plan catches up shortly. The sale is never lost and this call never answers an error once the sale is recorded.
+- `plan_pending` is true when the sale is recorded but the plan could not be recalculated just now. The body then holds the latest stored plan. A year with a target and no stored plan answers `status` `ok` with no snapshot and empty `months`; `no-target` is answered only when the year has no target. The plan catches up shortly and the sale is never lost. Once the sale is recorded, nothing after it turns into a 5xx, except a lost database connection when the request commits.
 
 Refusals record nothing:
 
