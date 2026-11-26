@@ -6,6 +6,8 @@ The withdrawal inputs are your Yearly target for each calendar year and the mult
 
 Open **Withdrawal plan** in the menu (address `/withdrawal-plan`). The screen shows the current year's latest plan. Every figure comes from the API; the screen works nothing out itself. While the plan loads it says "Loading plan…"; if it cannot be loaded it shows "Could not load the plan."
 
+The [Dashboard](app-shell.md#dashboard) also has two tiles for the plan, **Yearly progress** and **This month's plan**, with the same figures and the same **Record sale of <ETF name>** button.
+
 ### No target yet
 
 When the year has no target, the screen shows "Set a yearly withdrawal target to get a plan." and a link, **Set a target in Settings**, that opens Settings on the Withdrawal section (see [Withdrawal settings](#withdrawal-settings)).

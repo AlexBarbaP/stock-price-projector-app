@@ -17,7 +17,7 @@ The menu lists six items: **Dashboard**, **Wallet**, **Withdrawal plan**, **Impo
 
 The Dashboard is the page you land on after login. It is a grid of tiles, one per feature (for example the portfolio value, or the next withdrawal). A tile that is still loading shows a grey placeholder.
 
-Four tiles exist so far, **Portfolio value**, **Valuation labels**, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page has no menu item yet; the tile is its way in.
+Six tiles exist so far, in this order: **Portfolio value**, **Yearly progress**, **This month's plan**, **Valuation labels**, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page has no menu item yet; the tile is its way in.
 
 **Portfolio value**:
 
@@ -25,6 +25,20 @@ Four tiles exist so far, **Portfolio value**, **Valuation labels**, **Unread not
 - If some Symbols have no price yet, it adds "This total does not include Symbols without a price."
 - With no holdings (including a ledger that holds only fees) it says "No holdings yet." with no links, and reports that it has no data. The Import and Add links live once, on the first-run card below.
 - Opening the Dashboard refreshes the quotes once (the server skips providers asked too recently) and then reloads the tile. All figures come from the server.
+
+**Yearly progress**:
+
+- It shows "Withdrawn X of Y" (what you have withdrawn so far and the yearly target), a progress bar ("Progress towards the yearly target") and "Projected year-end" with its amount. The bar uses the progress the plan reports and is hidden when the plan gives none. Every figure comes from the server.
+- It reads the same plan as the [Withdrawal plan screen](withdrawal.md#the-withdrawal-plan-screen).
+
+**This month's plan**:
+
+- It shows this month's suggested amount, then "Withdrawn X, still to sell Y".
+- Each suggested sale is a line with the ETF's name, "N shares, limit P (≈ A)" (the limit price and the approximate proceeds) and a **Record sale of <ETF name>** button. The button opens the same sell sheet as the plan screen, prefilled with the ETF, the shares, the limit price and today's date (see [Record a suggested sale](withdrawal.md#record-a-suggested-sale)). After saving, a status line reads "Sale recorded. Plan updated." or "Sale recorded. The plan will update shortly.", and the plan refreshes on the Dashboard, the plan screen and the plan history.
+- When no sale is suggested it shows **Nothing to sell this month** and the reason sentence (the table under [Nothing to sell this month](withdrawal.md#nothing-to-sell-this-month)).
+- With no plan for the current month it says "No plan for this month."
+
+**No yearly target**: both plan tiles show a **Set your yearly target** link to Settings, Withdrawal section, followed by "to get a plan." Without a target (or a plan) a plan tile reports that it has no data, so the first-run message below can still show. Both tiles end with the notice "Estimates based on historical prices, not investment advice."
 
 **Valuation labels**:
 
