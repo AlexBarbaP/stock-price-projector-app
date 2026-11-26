@@ -15,6 +15,7 @@ from app.ports.events import DomainEvent
 from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
 
 __all__ = [
+    "PlanMonthStarted",
     "PlanRecalculated",
     "PlanTrigger",
     "PlannedSale",
@@ -82,3 +83,15 @@ class PlanRecalculated(DomainEvent):
                 for s in snapshot.current_month_sales
             ),
         )
+
+
+class PlanMonthStarted(DomainEvent):
+    """The first daily recalculation of a Plan month newer than the last announced one stored
+    its snapshot (spec 12, Grill Decision 13). `month_amount` is the month's amount in EUR, None
+    when the plan suggests nothing to sell that month. The payload is never logged."""
+
+    event_type: ClassVar[str] = "withdrawal.PlanMonthStarted"
+    plan_month: str
+    """`YYYY-MM`."""
+    snapshot_id: UUID
+    month_amount: Decimal | None

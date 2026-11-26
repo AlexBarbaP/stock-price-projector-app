@@ -336,6 +336,27 @@ describe("Notifications screen", () => {
     expect(label.getByRole("link", { name: /open/i })).toHaveAttribute("href", "/symbols/sym-1");
   });
 
+  it("shows a new plan month with its own icon and a link to the Withdrawal plan", async () => {
+    stubApi({
+      items: [
+        item({
+          id: "m",
+          kind: "plan_month_started",
+          severity: "info",
+          title: "New plan month",
+          message: "December 2026 plan is ready: sell ≈ €9,000.00.",
+          link: { screen: "withdrawal_plan", id: null },
+        }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("December 2026 plan is ready: sell ≈ €9,000.00.");
+
+    const month = within(entry("New plan month"));
+    expect(month.getByTestId("kind-plan_month_started")).toBeVisible();
+    expect(month.getByRole("link", { name: /open/i })).toHaveAttribute("href", "/withdrawal-plan");
+  });
+
   it("is a ready item in the navigation", () => {
     expect(navItems.find((n) => n.id === "notifications")?.status).toBe("ready");
   });

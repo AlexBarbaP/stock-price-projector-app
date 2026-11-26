@@ -34,6 +34,10 @@ class PlanSnapshotRepository(Protocol):
         """The inputs fingerprint of the year's latest snapshot, or None without one."""
         ...
 
+    async def latest_plan_month(self, year: int) -> str | None:
+        """The plan month (`YYYY-MM`) of the year's latest snapshot, or None without one."""
+        ...
+
     async def add(self, snapshot: PlanSnapshot) -> None: ...
 
 

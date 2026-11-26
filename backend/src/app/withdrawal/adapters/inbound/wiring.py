@@ -13,6 +13,7 @@ from app.valuation.application.api import ValuationApi
 from app.withdrawal.adapters.outbound.database import SCHEMA
 from app.withdrawal.adapters.outbound.gbm_simulator import ValuationGbmSimulator
 from app.withdrawal.adapters.outbound.longevity_cache import InProcessLongevityCache
+from app.withdrawal.adapters.outbound.plan_month_announcements import SqlPlanMonthAnnouncements
 from app.withdrawal.adapters.outbound.plan_snapshots import SqlPlanSnapshotRepository
 from app.withdrawal.adapters.outbound.portfolio_reader import PortfolioApiReader
 from app.withdrawal.adapters.outbound.price_history import MarketdataPriceHistory
@@ -24,6 +25,7 @@ from app.withdrawal.adapters.outbound.valuation_reader import ValuationApiReader
 from app.withdrawal.application.ports.outbound.longevity_cache import LongevityCache
 from app.withdrawal.application.ports.outbound.repositories import WithdrawalYearReader
 from app.withdrawal.application.project_longevity import ProjectLongevity
+from app.withdrawal.application.recalculate_daily_plan import RecalculateDailyPlan
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
 
 LONGEVITY_CACHE = InProcessLongevityCache()
@@ -44,6 +46,26 @@ def build_recalculate(
         PortfolioApiReader(portfolio),
         ValuationApiReader(valuation),
         SqlPlanSnapshotRepository(session),
+        OutboxEventPublisher(session, SCHEMA, on_commit),
+        clock,
+        ids,
+    )
+
+
+def build_daily_plan(
+    session: AsyncSession,
+    portfolio: PortfolioApi,
+    valuation: ValuationApi,
+    clock: Clock,
+    ids: IdGenerator,
+    on_commit: Callable[[], None],
+) -> RecalculateDailyPlan:
+    snapshots = SqlPlanSnapshotRepository(session)
+    return RecalculateDailyPlan(
+        build_recalculate(session, portfolio, valuation, clock, ids, on_commit),
+        snapshots,
+        snapshots,
+        SqlPlanMonthAnnouncements(session),
         OutboxEventPublisher(session, SCHEMA, on_commit),
         clock,
         ids,

@@ -19,8 +19,17 @@ from app.portfolio.application.api import (
 )
 from app.ports.events import HandlerContext, Subscription, subscribe, subscribe_many
 from app.ports.ids import IdGenerator
-from app.valuation.application.api import ValuationApi, ValuationSettingsChanged
-from app.withdrawal.adapters.inbound.wiring import build_recalculate, project_longevity
+from app.valuation.application.api import (
+    RecalculationSource,
+    ValuationApi,
+    ValuationSettingsChanged,
+    ValuationsRecalculated,
+)
+from app.withdrawal.adapters.inbound.wiring import (
+    build_daily_plan,
+    build_recalculate,
+    project_longevity,
+)
 from app.withdrawal.adapters.outbound.lifetime_snapshots import SqlLifetimeSnapshots
 from app.withdrawal.adapters.outbound.stores import SqlWithdrawalYearRepository
 from app.withdrawal.application.api import (
@@ -28,6 +37,7 @@ from app.withdrawal.application.api import (
     ValuationScalingSet,
     YearlyTargetSet,
 )
+from app.withdrawal.application.recalculate_daily_plan import RecalculatedDay
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
 from app.withdrawal.application.refresh_lifetime_snapshot import RefreshLifetimeSnapshot
 from app.withdrawal.domain.plan_snapshot import PlanTrigger
@@ -58,15 +68,38 @@ def subscriptions(
         project = project_longevity(years, portfolio(), marketdata(), valuation(), ctx.clock)
         return RefreshLifetimeSnapshot(years, project, SqlLifetimeSnapshots(ctx.session), ctx.clock)
 
-    async def on_plan_recalculated(event: PlanRecalculated, ctx: HandlerContext) -> None:
+    async def on_plan_recalculated(events: Sequence[PlanRecalculated], ctx: HandlerContext) -> None:
         """The year's Lifetime snapshot at its saved target (latest wins; redelivery rewrites
-        the same row)."""
-        await refresh(ctx).execute(event.year)
+        the same row). A catch-up's snapshots refresh each year once."""
+        for year in dict.fromkeys(e.year for e in events):
+            await refresh(ctx).execute(year)
+
+    async def on_valuations_recalculated(
+        events: Sequence[ValuationsRecalculated], ctx: HandlerContext
+    ) -> None:
+        """The daily recalculation of a pass of trading days. A settings rerun
+        (`ValuationSettingsChanged` already recalculates the plan) and the Symbol lists are
+        ignored: a non-latest catch-up day may carry none."""
+        days = [
+            RecalculatedDay(e.trading_day, e.is_latest)
+            for e in events
+            if e.source is RecalculationSource.DAILY
+        ]
+        if days:
+            await build_daily_plan(
+                ctx.session, portfolio(), valuation(), ctx.clock, ids, on_commit
+            ).execute(days)
 
     return [
+        subscribe_many(
+            ValuationsRecalculated,
+            "withdrawal.recalculate_on_valuations_recalculated",
+            MODULE,
+            on_valuations_recalculated,
+        ),
         *_own_subscriptions(recalculate),
         *_input_subscriptions(recalculate),
-        subscribe(
+        subscribe_many(
             PlanRecalculated,
             "withdrawal.refresh_lifetime_snapshot",
             MODULE,

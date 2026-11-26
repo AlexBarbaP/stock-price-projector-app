@@ -2299,7 +2299,8 @@
           "unexpected_error",
           "price_update_failed",
           "provider_unavailable",
-          "valuation_label_changed"
+          "valuation_label_changed",
+          "plan_month_started"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -3081,6 +3082,7 @@
           "target-changed",
           "scaling-changed",
           "valuation-settings-changed",
+          "daily",
           "first-view"
         ],
         "title": "PlanTrigger",

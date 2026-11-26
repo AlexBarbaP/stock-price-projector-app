@@ -30,6 +30,7 @@ export const TRIGGER_TEXT: Record<PlanTrigger, string> = {
   "target-changed": "Target changed",
   "scaling-changed": "Multipliers changed",
   "valuation-settings-changed": "Valuation settings changed",
+  daily: "Daily update",
   "first-view": "Plan calculated",
 };
 

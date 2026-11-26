@@ -160,10 +160,13 @@ class RecalculatePlan:
         self._clock = clock
         self._ids = ids
 
-    async def execute(self, trigger: PlanTrigger, *, year: int | None = None) -> UUID | None:
+    async def execute(
+        self, trigger: PlanTrigger, *, year: int | None = None, day: date | None = None
+    ) -> UUID | None:
         """The new snapshot's ID; None when `year` is given and is not the current Withdrawal
-        year, when the year has no target, or when the inputs did not change."""
-        today = owner_today(self._clock)
+        year, when the year has no target, or when the inputs did not change. `day` plans as of
+        that trading day (the daily recalculation of a catch-up) instead of today."""
+        today = day if day is not None else owner_today(self._clock)
         if year is not None and year != today.year:
             return None
         await self._snapshots.lock_year(today.year)

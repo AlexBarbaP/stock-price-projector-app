@@ -131,6 +131,16 @@ class SqlPlanSnapshotRepository:
         )
         return (await self._session.execute(query)).scalar_one_or_none()
 
+    async def latest_plan_month(self, year: int) -> str | None:
+        query = (
+            select(PlanSnapshotRow.plan_date)
+            .where(PlanSnapshotRow.year == year)
+            .order_by(PlanSnapshotRow.created_at.desc(), PlanSnapshotRow.id.desc())
+            .limit(1)
+        )
+        plan_date = (await self._session.execute(query)).scalar_one_or_none()
+        return None if plan_date is None else f"{plan_date:%Y-%m}"
+
     async def add(self, snapshot: PlanSnapshot) -> None:
         sid = snapshot.snapshot_id
         months = snapshot.plan.months

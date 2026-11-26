@@ -228,6 +228,7 @@ async def test_kind_severity_and_link_screen_are_enums_in_the_api_schema(
         "price_update_failed",
         "provider_unavailable",
         "valuation_label_changed",
+        "plan_month_started",
     ]
     assert schemas["Severity"]["enum"] == ["info", "warning", "error"]
     assert schemas["LinkScreen"]["enum"] == [

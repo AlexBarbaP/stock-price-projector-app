@@ -24,6 +24,7 @@ class NotificationKind(StrEnum):
     PRICE_UPDATE_FAILED = "price_update_failed"
     PROVIDER_UNAVAILABLE = "provider_unavailable"
     VALUATION_LABEL_CHANGED = "valuation_label_changed"
+    PLAN_MONTH_STARTED = "plan_month_started"
 
 
 class Severity(StrEnum):

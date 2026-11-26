@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Bell,
+  CalendarDays,
   CloudOff,
   OctagonAlert,
   RefreshCwOff,
@@ -52,6 +53,13 @@ const kinds: Record<string, KindStyle> = {
     key: "valuation_label_changed",
     label: "Valuation label changed",
     icon: Scale,
+    tone: "bg-sky-500/10 text-sky-600",
+    actionable: false,
+  },
+  plan_month_started: {
+    key: "plan_month_started",
+    label: "New plan month",
+    icon: CalendarDays,
     tone: "bg-sky-500/10 text-sky-600",
     actionable: false,
   },

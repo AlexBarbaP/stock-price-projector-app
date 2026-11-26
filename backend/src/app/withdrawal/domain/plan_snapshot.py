@@ -19,6 +19,9 @@ class PlanTrigger(StrEnum):
     TARGET_CHANGED = "target-changed"
     SCALING_CHANGED = "scaling-changed"
     VALUATION_SETTINGS_CHANGED = "valuation-settings-changed"
+    DAILY = "daily"
+    """The daily recalculation of a trading day (spec 12); settled over spec 10's draft
+    `prices-updated`, since a catch-up recalculates each trading day."""
     FIRST_VIEW = "first-view"
     """The plan was asked for and no snapshot exists for the current plan month yet (none for
     the year, or the latest is from an earlier month)."""

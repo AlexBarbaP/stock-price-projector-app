@@ -171,7 +171,9 @@ _TRUNCATE = (
     " notifications.notification, notifications.outbox, notifications.outbox_delivery,"
     " valuation.label_board, valuation.label_announcement, valuation.outbox,"
     " valuation.outbox_delivery, valuation.inbox, valuation.projection_cache,"
-    " valuation.valuation_settings"
+    " valuation.valuation_settings, withdrawal.withdrawal_year, withdrawal.plan_snapshot,"
+    " withdrawal.lifetime_snapshot, withdrawal.plan_month_announcement, withdrawal.outbox,"
+    " withdrawal.outbox_delivery, withdrawal.inbox CASCADE"
 )
 
 

@@ -144,3 +144,20 @@ class LifetimeSnapshotRow(Base):
     pessimistic_months: Mapped[int] = mapped_column(SmallInteger)
     horizon_months: Mapped[int] = mapped_column(SmallInteger)
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PlanMonthAnnouncementRow(Base):
+    """The one row: the last Plan month announced by a "New plan month" event."""
+
+    __tablename__ = "plan_month_announcement"
+    __table_args__ = (
+        CheckConstraint("id", name="plan_month_announcement_single_row"),
+        CheckConstraint(
+            "plan_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'", name="plan_month_announcement_format"
+        ),
+    )
+
+    id: Mapped[bool] = mapped_column(Boolean, primary_key=True, server_default=true())
+    plan_month: Mapped[str] = mapped_column(String(7))
+    snapshot_id: Mapped[UUID] = mapped_column()
+    announced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

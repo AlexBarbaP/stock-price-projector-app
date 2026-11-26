@@ -37,13 +37,16 @@ from app.ports.events import (
     subscribe,
     subscribe_many,
 )
+from app.shared_kernel.rounding import round_money
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.api import ValuationLabel, ValuationLabelChanged
+from app.withdrawal.application.api import PlanMonthStarted
 
 DEAD_LETTER_TITLE = "Background task failed after retries"
 PRICE_UPDATE_FAILED_TITLE = "Price update failed — using stored data"
 PROVIDER_UNAVAILABLE_TITLE = "Market data unavailable"
 LABEL_CHANGED_TITLE = "Valuation label changed"
+PLAN_MONTH_STARTED_TITLE = "New plan month"
 REMOVED_SYMBOL = "A removed Symbol"
 MAX_NAMED_SYMBOLS = 5
 _ids = Uuid7Generator()
@@ -59,6 +62,20 @@ _UNAVAILABLE_REASONS = {
     UnavailableReason.CIRCUIT_OPEN: "The market data provider keeps failing, so calls are paused.",
     UnavailableReason.BUDGET_EXHAUSTED: "The daily request budget for market data is used up.",
 }
+MONTH_NAMES = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 DISPLAY_ZONE = ZoneInfo("Europe/Amsterdam")
 
 
@@ -132,6 +149,27 @@ def label_changed_request(
     )
 
 
+def plan_month_started_request(event: PlanMonthStarted) -> NotificationRequest:
+    """D03: "<Month> plan is ready: sell ≈ €<amount>." (or "nothing to sell this month."),
+    linking to the Withdrawal plan. The key `month:<YYYY-MM>` is one per plan month, so a
+    second event for the same month is a no-op and a later month is never swallowed."""
+    year, month = (int(part) for part in event.plan_month.split("-"))
+    name = MONTH_NAMES[month - 1]
+    if event.month_amount is None or event.month_amount <= 0:
+        outcome = "nothing to sell this month."
+    else:
+        outcome = f"sell ≈ €{round_money(event.month_amount):,.2f}."
+    return NotificationRequest(
+        NotificationKind.PLAN_MONTH_STARTED,
+        Severity.INFO,
+        PLAN_MONTH_STARTED_TITLE,
+        f"{name} {year} plan is ready: {outcome}",
+        link=NotificationLink(LinkScreen.WITHDRAWAL_PLAN),
+        source_event_id=event.event_id,
+        dedup_key=f"month:{event.plan_month}",
+    )
+
+
 def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
     async def on_price_update_failed(event: PriceUpdateFailed, ctx: HandlerContext) -> None:
         summaries = await marketdata.symbol_summaries([SymbolId(i) for i in event.symbol_ids])
@@ -175,7 +213,18 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
         )
         await _raise(ctx).raise_all([label_changed_request(e, summaries) for e in events])
 
+    async def on_plan_months_started(
+        events: Sequence[PlanMonthStarted], ctx: HandlerContext
+    ) -> None:
+        await _raise(ctx).raise_all([plan_month_started_request(e) for e in events])
+
     return [
+        subscribe_many(
+            PlanMonthStarted,
+            "notifications.raise_on_plan_month_started",
+            "notifications",
+            on_plan_months_started,
+        ),
         subscribe_many(
             ValuationLabelChanged,
             "notifications.raise_on_valuation_label_changed",
