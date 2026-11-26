@@ -1,11 +1,15 @@
-"""The canned provider of the e2e stack: one fake EUR listing, no network."""
+"""The canned provider of the e2e stack: two fake EUR listings, no network."""
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 
-from app.marketdata.adapters.outbound.fake_provider import FAKE_LISTING, FakeMarketDataProvider
+from app.marketdata.adapters.outbound.fake_provider import (
+    FAKE_GROWTH_LISTING,
+    FAKE_LISTING,
+    FakeMarketDataProvider,
+)
 from app.marketdata.adapters.outbound.yahoo import YahooMarketDataProvider
 from app.marketdata.application.errors import ProviderError
 from app.platform.app_factory import create_production_app
@@ -66,3 +70,49 @@ def test_production_app_defaults_to_yahoo_and_switches_to_fake() -> None:
     fake_settings = Settings(db_password="x", market_data_provider="fake")  # pyright: ignore[reportCallIssue]
     fake = create_production_app(fake_settings)
     assert isinstance(fake.state.market_data_provider, FakeMarketDataProvider)
+
+
+class _LaterClock:
+    def now(self) -> datetime:
+        return datetime(2027, 3, 3, 9, 30, tzinfo=UTC)
+
+    def today(self) -> date:
+        return self.now().date()
+
+
+async def test_the_growth_listing_is_found_on_its_own_name_and_resolves() -> None:
+    provider = FakeMarketDataProvider(_Clock())
+    assert await provider.search("fake growth") == [FAKE_GROWTH_LISTING]
+    assert await provider.search("fake world") == [FAKE_LISTING]
+    growth = FAKE_GROWTH_LISTING
+    assert await provider.resolve(growth.isin, growth.exchange, growth.ticker) == growth
+
+
+async def test_growth_history_is_long_and_moving_for_the_valuation_journey() -> None:
+    provider = FakeMarketDataProvider(_Clock())
+    bars = await provider.daily_history(FAKE_GROWTH_LISTING.ticker, date(1970, 1, 1))
+    assert bars[0].day == date(2012, 1, 2)  # a fixed start, whatever today is
+    assert bars[-1].day == date(2026, 11, 25)
+    assert all(bar.day.weekday() < 5 for bar in bars)
+    closes = {bar.adjusted_close for bar in bars}
+    assert len(closes) > len(bars) // 2  # not flat: the models have something to learn
+    assert all(close > 0 and close == close.quantize(Decimal("0.0001")) for close in closes)
+
+
+async def test_growth_history_does_not_change_as_the_calendar_moves_on() -> None:
+    now = await FakeMarketDataProvider(_Clock()).daily_history(
+        FAKE_GROWTH_LISTING.ticker, date(2026, 11, 2)
+    )
+    later = await FakeMarketDataProvider(_LaterClock()).daily_history(
+        FAKE_GROWTH_LISTING.ticker, date(2026, 11, 2)
+    )
+    assert now == later[: len(now)]
+    assert len(later) > len(now)
+
+
+async def test_growth_quote_is_the_last_close() -> None:
+    provider = FakeMarketDataProvider(_Clock())
+    bars = await provider.daily_history(FAKE_GROWTH_LISTING.ticker, date(2026, 11, 25))
+    quote = await provider.quote(FAKE_GROWTH_LISTING.ticker)
+    assert quote.price.amount == bars[-1].adjusted_close
+    assert quote.price.currency == FAKE_GROWTH_LISTING.currency

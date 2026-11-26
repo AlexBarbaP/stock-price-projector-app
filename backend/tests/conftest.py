@@ -16,6 +16,7 @@ from app.platform.app_factory import create_app
 from app.platform.migrate import run_migrations
 from app.platform.settings import Settings
 from tests.support.n_plus_one import query_budget
+from tests.support.timings import reported
 
 # Background jobs stay off unless a test turns them on (spec 03, ticket 13).
 os.environ.setdefault("MARKETDATA_SCHEDULER_ENABLED", "false")
@@ -108,3 +109,12 @@ def n_plus_one_per_request(monkeypatch: pytest.MonkeyPatch) -> None:
             return await original(self, request)
 
     monkeypatch.setattr(ASGITransport, "handle_async_request", scoped)
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    """Timing tests' measured durations (P1), so check and gate logs show them."""
+    lines = reported()
+    if lines:
+        terminalreporter.section("timings")
+        for line in lines:
+            terminalreporter.write_line(line)
