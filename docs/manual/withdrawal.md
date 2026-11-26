@@ -172,12 +172,14 @@ Refusals record nothing:
 The baseline asks: had you sold the same euros in equal monthly parts, each at the first trading-day close of the month, how would that compare with what you did? `GET /api/v1/withdrawal/baseline` answers it, one item per year that has sales, latest year first.
 
 - Paging: `cursor` and `limit` (default page size, at most the maximum page size). The cursor is a year: the next page holds strictly earlier years. A bad cursor or a `limit` outside 1 to the maximum is 422. No session: 401. A year with no sales has no item, and so does a sale dated after today.
-- Each year has `year`, `first_month` (the first month with a sale), `last_month` (December, or the current month for the current year), `symbols` and `totals`.
+- Each year has `year`, `first_month` (the first month with a non-zero sale), `last_month` (December, or the current month for the current year), `symbols` and `totals`.
 - Per symbol (one entry per Symbol sold that year): `symbol_id`, `status`, `shares_sold`, `actual_average_price` and `actual_proceeds` (sells at their gross amount: quantity times price, fees left out), `baseline_average_price`, `baseline_proceeds`, `difference` (actual minus baseline; positive when your timing beat the baseline) and `difference_percent` (the difference as a percentage of the baseline proceeds). `baseline_months` lists each month's `month`, `close` and `amount`.
 - `status` is `compared`, or `no-closes` for a symbol with no close at all in the range. That symbol is shown with its actual proceeds, its baseline figures are null, and it is left out of the totals.
 - `missing_months` lists months in the range without a close, each with a `reason`: `not-yet` (the current month, before its first trading day) or `no-close` (a past month the stored prices do not cover).
 - `totals` sum the compared symbols only: `compared_symbol_ids`, `actual_proceeds`, `baseline_proceeds`, `difference` and `difference_percent` (null when there is nothing to compare against).
 - Rounding: money 2 decimals, prices 4, shares 6, percent 2.
+- A €0.00 sale is left out: it does not start the year's range, its quantity is not counted, and a year with only €0.00 sales has no item.
+- The closes are taken in the price series' own currency; a listing that is not in EUR is refused.
 
 The baseline uses adjusted closes, because those are the only closes stored. Your actual prices are the quoted ones. A fund's adjusted close for a past day falls with every later distribution or split, so a past year's baseline shifts slightly after each new distribution, and a distributing ETF can look better against its baseline than it was. Accumulating ETFs are barely affected. Whether to store quoted closes instead is an open owner question, shared with the Box 3 estimate.
 
@@ -190,6 +192,7 @@ The Withdrawal plan screen shows the comparison under the plan, as a "Baseline c
 - The current year is partial: its heading reads for example "Mar to Nov 2026 (so far)", and only the months up to now count.
 - A month without a first-trading-day close is flagged under the year's table, naming the ETF and the month: "not yet" for the current month before its first trading day, or "no close" for a past month the stored prices do not cover.
 - An ETF with no close at all in the range shows its actual figures and dashes for the baseline, and is left out of the Total row.
+- Under the table, when an ETF has no closes, the note "Totals cover compared ETFs only; an ETF without closes is left out." appears.
 - With no sales at all the panel says "No sales yet, so there is nothing to compare." If earlier years have sales but the current year has none, a line "<year>: no sales yet, so there is nothing to compare." appears above the earlier years.
 - The panel loads the latest years first; "Earlier years" loads the next page.
 - Recording a sale on this screen refreshes the panel together with the plan and history.
