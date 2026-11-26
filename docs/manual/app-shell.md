@@ -17,7 +17,7 @@ The menu lists six items: **Dashboard**, **Wallet**, **Withdrawal plan**, **Impo
 
 The Dashboard is the page you land on after login. It is a grid of tiles, one per feature (for example the portfolio value, or the next withdrawal). A tile that is still loading shows a grey placeholder.
 
-Three tiles exist so far, **Portfolio value**, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page has no menu item yet; the tile is its way in.
+Four tiles exist so far, **Portfolio value**, **Valuation labels**, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page has no menu item yet; the tile is its way in.
 
 **Portfolio value**:
 
@@ -25,6 +25,14 @@ Three tiles exist so far, **Portfolio value**, **Unread notifications** and **Sy
 - If some Symbols have no price yet, it adds "This total does not include Symbols without a price."
 - With no holdings (including a ledger that holds only fees) it says "No holdings yet." with no links, and reports that it has no data. The Import and Add links live once, on the first-run card below.
 - Opening the Dashboard refreshes the quotes once (the server skips providers asked too recently) and then reloads the tile. All figures come from the server.
+
+**Valuation labels**:
+
+- One row per Symbol that has a Valuation label: the Symbol's name, its label (Overpriced, On price or Underpriced) and its Valuation score. The row is a link to that Symbol's page. See [Label board](valuation.md#label-board).
+- A Symbol without a score is not listed, so there may be fewer rows than added Symbols.
+- It shows at most 100 rows (one request, the first page of the board).
+- Under the rows it shows the notice "Estimates based on historical prices, not investment advice."
+- With no rows it says "No valuation labels yet." and reports that it has no data.
 
 **Unread notifications**:
 

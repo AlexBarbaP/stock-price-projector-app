@@ -153,6 +153,7 @@ Lists the board, one item per added Symbol that has a label. Needs a session (40
 - Only added Symbols appear; a removed Symbol disappears.
 - A Symbol with too little data for a score, or without prices, has no item. Do not expect one row per added Symbol.
 - Cursor pagination: `cursor` and `limit` (default and maximum 100), with `next_cursor`. A bad cursor or a limit outside 1 to 100 returns 422.
+- The Dashboard shows the board in its **Valuation labels** tile (name, label, score, link to the Symbol; up to 100 rows). See [App shell](app-shell.md#dashboard).
 
 ### Published interface for other modules
 
