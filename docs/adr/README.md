@@ -53,3 +53,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0047](0047-projection-cache-key-and-payload.md) | Projection cache key and payload | accepted |
 | [0048](0048-label-board-and-who-announces-label-changes.md) | Label board and who announces label changes | accepted |
 | [0049](0049-withdrawal-keeps-its-own-label-types.md) | Withdrawal keeps its own label types; weighted score rounded half-even | accepted |
+| [0050](0050-withdrawal-year-and-withdrawal-settings-as-two-aggregates.md) | Withdrawal year and Withdrawal settings as two aggregates | accepted |

@@ -46,7 +46,8 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `platform/errors.py` (`ErrorReporter`, held on `app.state.error_reporter`; jobs get it passed to `reporting_unhandled_errors`), 500 problems with `reference_id`, "Unexpected error" notifications | [unexpected-errors](unexpected-errors.md) |
 | `platform/problems.py` `invalid_cursor_problem` (the one 422 invalid-cursor problem, used by the marketdata, notifications and portfolio list endpoints) | [symbols](symbols.md) |
 | Accuracy check | TBD by spec 09 |
-| `withdrawal` module, Withdrawal plan screen | TBD by spec 10 |
+| `withdrawal` module inputs (`app/withdrawal`): domain `withdrawal_year.py` and `withdrawal_settings.py`, commands `SetYearlyTarget` and `SetValuationScaling`, queries `GetWithdrawalYear` and `GetWithdrawalSettings`, `SqlWithdrawalYearRepository` and `SqlWithdrawalSettingsRepository`, HTTP `GET/PUT /api/v1/withdrawal/years/{year}` and `GET/PUT /api/v1/withdrawal/settings`, migration `0002`; [ADR 0050](../adr/0050-withdrawal-year-and-withdrawal-settings-as-two-aggregates.md) | [withdrawal](withdrawal.md) |
+| Withdrawal plan screen | TBD by spec 10 |
 | Baseline comparison, longevity projection | TBD by spec 11 |
 | Daily job and alerts | TBD by spec 12 |
 | Deployment and hardening | TBD by spec 99 |

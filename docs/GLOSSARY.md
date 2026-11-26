@@ -52,6 +52,8 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Accuracy result | The outcome of scoring one model: Measured (Hit rate, Median error, median absolute error and the sample count), Not enough history, or not applicable (the model gives no targets for the window, with a reason). |
 | Not enough history | The Accuracy result when fewer than 20 Evaluation dates have a High and a fair target (dates with a missing target are not counted). It carries the sample count. |
 | Yearly target | The amount the owner wants to withdraw in a calendar year. It is soft: missing it is allowed. |
+| Previous target | The Yearly target of the year before, shown read-only to prefill the form. It is never copied automatically; an unset year has no target until the owner saves one. |
+| Withdrawal settings | The single stored record of the Valuation scaling multipliers (overpriced, on price, underpriced), separate from any Withdrawal year. Defaults 1.50, 0.75, 0.00; shown with two decimals. |
 
 ## Architecture terms
 
