@@ -37,9 +37,11 @@ async def test_projecting_max_period_and_five_year_window_takes_under_one_second
     assert with_targets == [ModelId.TREND_CHANNEL, ModelId.MONTE_CARLO, ModelId.RECORD_HIGH]
     technical = next(m for m in timing.projection.models if m.model is ModelId.TECHNICAL)
     assert technical.score is not None
+    assert timing.best_seconds < P1_BUDGET_SECONDS, timing.failure_message()
 
 
 async def test_a_failure_names_the_slowest_model() -> None:
+    # A short series only supplies a projection; the timings are set by hand.
     timing = await time_projection(fake_daily_series(years=2), MAX_PERIOD, LONGEST_WINDOW)
     slow = replace(
         timing,
@@ -54,4 +56,3 @@ async def test_a_failure_names_the_slowest_model() -> None:
 
     assert "1.400 s" in slow.failure_message()
     assert "slowest model: monte_carlo" in slow.failure_message()
-    assert timing.best_seconds < P1_BUDGET_SECONDS, timing.failure_message()

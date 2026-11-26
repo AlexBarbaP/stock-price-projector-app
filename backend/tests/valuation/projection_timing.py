@@ -115,16 +115,19 @@ class ProjectionTiming:
 def _model_seconds(
     series: PriceSeries, period: AnalysisPeriod, window: SellWindow, settings: ValuationSettings
 ) -> dict[ModelId, float]:
-    """Each model run once on its own, as `ProjectSymbol` runs it, to name the slowest."""
+    """Each model on its own (best of `ATTEMPTS`), as `ProjectSymbol` runs it: names the slowest."""
     in_period = series.slice(period.resolve(series.dates[0], series.last_date))
     assert in_period is not None
     horizon = Horizon.of(window, series.last_date, series.last_close)
     rng = np.random.default_rng(derive_seed(TIMING_SYMBOL, period, window, series.last_date))
     seconds: dict[ModelId, float] = {}
     for model, run in model_runners(settings).items():
-        started = time.perf_counter()
-        run(in_period, horizon, settings.min_points[model], rng)
-        seconds[model] = time.perf_counter() - started
+        best = float("inf")
+        for _ in range(ATTEMPTS):
+            started = time.perf_counter()
+            run(in_period, horizon, settings.min_points[model], rng)
+            best = min(best, time.perf_counter() - started)
+        seconds[model] = best
     return seconds
 
 
