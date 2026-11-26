@@ -1,8 +1,6 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-  recordWithdrawalSale,
   type PlanHistoryItem,
   type PlanMonthResponse,
   type PlanResponse,
@@ -17,8 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
 import { ValuationLabelBadge } from "@/features/valuation/ValuationLabelBadge";
 import { ADVICE_NOTICE } from "@/features/valuation/labels";
-import { invalidateOperations } from "@/features/wallet/ledgerViews";
-import { TransactionFormSheet, type TransactionBody } from "@/features/wallet/TransactionFormSheet";
+import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
 import {
   formatInstantDate,
@@ -27,17 +24,11 @@ import {
   formatPrice,
   formatShares,
 } from "@/lib/format";
+import { todayInput, useRecordSale } from "./useRecordSale";
 import { NOTHING_TO_SELL_TEXT, SKIP_TEXT, TRIGGER_TEXT, monthName } from "./text";
 
 type Names = (symbolId: string) => string;
 type OnRecord = (sale: SuggestedSaleResponse) => void;
-
-/** Today as the date input's value (the owner's local day); the owner corrects it to the fill. */
-function todayInput(): string {
-  const d = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-}
 
 const SETTINGS = { to: "/settings", search: { section: "withdrawal" } } as const;
 
@@ -297,34 +288,9 @@ export function WithdrawalPlanPage() {
     return s ? s.name : id;
   };
   const plan = query.data;
-  const queryClient = useQueryClient();
-  const [selling, setSelling] = useState<SuggestedSaleResponse | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  function startRecording(sale: SuggestedSaleResponse) {
-    setNotice(null);
-    setSelling(sale);
-  }
-
-  async function submit(body: TransactionBody) {
-    if (body.type !== "sell") return;
-    const { data } = await recordWithdrawalSale({
-      body: {
-        symbol_id: body.symbol_id,
-        trade_date: body.trade_date,
-        quantity: body.quantity,
-        price: body.price,
-        fees: body.fees,
-      },
-      throwOnError: true,
-    });
-    setNotice(
-      data.plan_pending
-        ? "Sale recorded. The plan will update shortly."
-        : "Sale recorded. Plan updated.",
-    );
-    await invalidateOperations(queryClient, ["getWithdrawalPlan", "listWithdrawalPlanHistory"]);
-  }
+  const recording = useRecordSale();
+  const selling = recording.selling;
+  const notice = recording.notice;
 
   return (
     <>
@@ -347,7 +313,7 @@ export function WithdrawalPlanPage() {
       {plan?.status === "ok" && (
         <>
           <Progress plan={plan} />
-          <MonthTable plan={plan} names={names} onRecord={startRecording} />
+          <MonthTable plan={plan} names={names} onRecord={recording.start} />
           <History />
         </>
       )}
@@ -362,8 +328,8 @@ export function WithdrawalPlanPage() {
             price: selling.limit_price,
             trade_date: todayInput(),
           }}
-          onSubmit={submit}
-          onClose={() => setSelling(null)}
+          onSubmit={recording.submit}
+          onClose={recording.close}
         />
       )}
       <Advice />
