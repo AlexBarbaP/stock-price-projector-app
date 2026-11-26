@@ -27,6 +27,17 @@ Waiting 30 minutes is not practical, so the journey ends the session itself:
 
 The wrong password is on purpose: if the session were somehow still live, the server would refuse the change (wrong current password) and the real password would stay as it is. The journey would then fail at the Login check.
 
+## Journey 2: valuation (`journey-2-valuation.spec.ts`)
+
+It walks spec 08 with fake data. It adds "Fake Growth Fund" itself, removes it at the end, and so leaves nothing for other journeys:
+
+1. Track "Fake Growth Fund" (XETR, FAKEG.DE) and wait for its history to show "Complete".
+2. Open the Symbol, choose the 3M sell window. "Suggested for a 3-month window: 3Y" shows and the 3Y period is selected.
+3. All four models, a suggested limit sell price, the gauge and its label (Overpriced, On price or Underpriced) show.
+4. Switch the period to Max, then change the window: the figures move.
+
+Like the Wallet journey it needs `MARKET_DATA_PROVIDER=fake` and is skipped otherwise.
+
 ## Shared helper
 
 `frontend/e2e/support/auth.ts` exports `ensureLoggedIn(page)` and the fake credentials. Every journey file calls it first, so they run in any order: whichever runs first registers the account, the others log in.
@@ -44,7 +55,7 @@ It walks spec 04 end to end with fake data:
 
 ### Running it
 
-The journey needs the offline market data provider (one fake EUR listing, flat price 100; [ADR 0033](../adr/0033-selectable-fake-market-data-provider.md)). Run:
+The journey needs the offline market data provider (two fake EUR listings: "Fake World Fund", XETR, FAKE.DE, flat price 100, and "Fake Growth Fund", ISIN ZZTEST000012, XETR, FAKEG.DE, a seeded random walk since 2012-01-02; [ADR 0033](../adr/0033-selectable-fake-market-data-provider.md)). Run:
 
 ```
 MARKET_DATA_PROVIDER=fake make gate

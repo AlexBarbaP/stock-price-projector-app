@@ -48,7 +48,8 @@ Each page is `docs/manual/<topic>.md`, listed here when created.
 ## Quality gates
 
 - `make check` is the quick check run on every change (lint, types, all tests, secret scan). It stops at the first failure and says which step failed.
-- `make gate` is the full check before a milestone: it also starts a separate throwaway copy of the app, drives it in a browser, and writes `gate-report.md` (timings, coverage, browser result). It does not touch your real stack or data.
+  - It includes the P1 timing test for valuation: Period Max, a 5-year sell window, all four models, 10,000 Monte Carlo paths on a seeded 30-year price series, and it must finish in under 1 second. It takes the best of 3 runs, and runs up to 4 more only while still over budget. A failure names the slowest model. The duration is printed in a "timings" section of the backend test log (`.gate/logs/backend-tests.log`). The settings allow up to 100,000 paths, which currently takes about 1.55 s; the cap will be lowered to 50,000 in the cleanup milestone.
+- `make gate` is the full check before a milestone: it also starts a separate throwaway copy of the app, drives it in a browser, and writes `gate-report.md` (timings, coverage, browser result). The browser part includes journey 2 (valuation). It does not touch your real stack or data.
 
 ## Task worktrees
 
