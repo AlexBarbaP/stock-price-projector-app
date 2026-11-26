@@ -1,6 +1,7 @@
 """`ProjectSymbol` and `SuggestPeriod` with a fake price source, settings and cache."""
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -17,14 +18,17 @@ from app.valuation.application.errors import (
     SymbolNotFoundError,
 )
 from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
-from app.valuation.application.results import Projection
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
 from app.valuation.domain.consensus import ModelWeights
-from app.valuation.domain.model_result import ModelId, WarningKind
+from app.valuation.domain.model_result import ModelId, ModelResult, WarningKind
+from app.valuation.domain.models.trend_channel import TrendChannelParams
 from app.valuation.domain.price_series import PriceSeries
+from app.valuation.domain.projection_cache import ModelCacheKey
 from app.valuation.domain.sell_window import SellWindow
 from app.valuation.domain.target_source import DefaultModel
+from app.valuation.domain.valuation import LabelThresholds
 from app.valuation.domain.valuation_settings import ValuationSettings
+from tests.valuation.counting_runners import CountingRunners
 
 SYMBOL = SymbolId(UUID("00000000-0000-4000-8000-000000000001"))
 START = date(2026, 1, 5)
@@ -59,13 +63,17 @@ class FakeSettings:
 
 class FakeCache:
     def __init__(self) -> None:
-        self.stored: dict[str, Projection] = {}
+        self.stored: dict[ModelCacheKey, ModelResult] = {}
+        self.reads = 0
+        self.writes = 0
 
-    async def get(self, key: str) -> Projection | None:
-        return self.stored.get(key)
+    async def get_many(self, keys: Sequence[ModelCacheKey]) -> Mapping[ModelId, ModelResult]:
+        self.reads += 1
+        return {k.model: self.stored[k] for k in keys if k in self.stored}
 
-    async def put(self, key: str, projection: Projection) -> None:
-        self.stored[key] = projection
+    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> None:
+        self.writes += 1
+        self.stored.update(entries)
 
 
 def _project(
@@ -292,17 +300,87 @@ async def test_the_same_inputs_twice_give_equal_results() -> None:
     assert first == second
 
 
-async def test_a_cached_projection_is_returned_without_recomputing() -> None:
+async def test_a_second_call_with_the_same_inputs_runs_no_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runners = CountingRunners(monkeypatch)
     cache = FakeCache()
     use_case, _ = _project(cache=cache)
     first = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
-    assert len(cache.stored) == 1
-    key = next(iter(cache.stored))
-    cache.stored[key] = replace(first, symbol_id=SymbolId(UUID(int=7)))
+    assert sorted(runners.ran) == sorted(ModelId)
+    runners.ran.clear()
 
     again = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
-    assert again.symbol_id == SymbolId(UUID(int=7))
+    assert runners.ran == []
+    assert again == first
+    assert cache.reads == 2
+    assert cache.writes == 1
+
+
+async def test_a_new_last_price_date_misses() -> None:
+    cache = FakeCache()
+    use_case, source = _project(cache=cache)
+    await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+    stored = len(cache.stored)
+    source.series = _daily([*RESIDUAL_CLOSES, 101.0])
+
+    await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert len(cache.stored) == 2 * stored
+
+
+async def test_a_changed_model_parameter_reruns_only_that_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runners = CountingRunners(monkeypatch)
+    cache = FakeCache()
+    settings = ValuationSettings()
+    use_case, _ = _project(settings=settings, cache=cache)
+    await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+    runners.ran.clear()
+    changed = replace(
+        settings, parameters=replace(settings.parameters, trend_channel=TrendChannelParams(k=2.0))
+    )
+    use_case, _ = _project(settings=changed, cache=cache)
+
+    await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert runners.ran == [ModelId.TREND_CHANNEL]
+
+
+async def test_a_changed_weight_or_threshold_still_hits(monkeypatch: pytest.MonkeyPatch) -> None:
+    runners = CountingRunners(monkeypatch)
+    cache = FakeCache()
+    settings = ValuationSettings()
+    use_case, _ = _project(settings=settings, cache=cache)
+    await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+    runners.ran.clear()
+    changed = replace(
+        settings,
+        weights=ModelWeights({ModelId.TECHNICAL: 3.0}),
+        thresholds=LabelThresholds(lower=-20, upper=20),
+    )
+    use_case, _ = _project(settings=changed, cache=cache)
+
+    await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert runners.ran == []
+
+
+async def test_data_age_is_never_served_from_the_cache() -> None:
+    cache = FakeCache()
+    source = FakeSource(_daily(RESIDUAL_CLOSES))
+    settings = FakeSettings(ValuationSettings())
+    early = ProjectSymbol(source, settings, cache, CLOCK)
+    later = ProjectSymbol(source, settings, cache, FixedClock(CLOCK.now() + timedelta(hours=5)))
+
+    first = await early.execute(SYMBOL, MAX, ONE_WEEK)
+    second = await later.execute(SYMBOL, MAX, ONE_WEEK)
+
+    # The last close (2026-01-08) counts as of 17:30 Amsterdam; the clocks read 12:00Z and 17:00Z.
+    assert first.data_age == timedelta(0)
+    assert second.data_age == timedelta(minutes=30)
 
 
 async def test_a_custom_period_ending_after_the_last_price_date_is_invalid() -> None:

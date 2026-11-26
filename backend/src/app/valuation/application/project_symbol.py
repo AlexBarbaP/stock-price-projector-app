@@ -41,6 +41,7 @@ from app.valuation.domain.models import (
     trend_channel,
 )
 from app.valuation.domain.price_series import PriceSeries
+from app.valuation.domain.projection_cache import ModelCacheKey, parameters_hash
 from app.valuation.domain.seed import derive_seed
 from app.valuation.domain.sell_window import SellWindow
 from app.valuation.domain.target_source import (
@@ -100,7 +101,7 @@ _OWNER_ZONE = ZoneInfo("Europe/Amsterdam")
 _SESSION_CLOSE = time(17, 30)
 
 
-def _runners(settings: ValuationSettings) -> dict[ModelId, ModelRunner]:
+def model_runners(settings: ValuationSettings) -> dict[ModelId, ModelRunner]:
     """The four models with the stored parameters bound, in registry order."""
     p = settings.parameters
     return {
@@ -140,11 +141,9 @@ class ProjectSymbol:
         in_period = series.slice(resolved)
         if in_period is None:
             raise InvalidPeriodError("the analysis period holds no closes")
-        key = f"{symbol_id}|{period}|{window}|{series.last_date.isoformat()}|{settings!r}"
-        if (cached := await self._cache.get(key)) is not None:
-            return cached
-        projection = self._project(symbol_id, period, window, settings, series, resolved, in_period)
-        await self._cache.put(key, projection)
+        projection = await self._project(
+            symbol_id, period, window, settings, series, resolved, in_period
+        )
         return projection
 
     def _data_age(self, last_date: date) -> timedelta:
@@ -153,7 +152,43 @@ class ProjectSymbol:
         age = self._clock.now() - as_of
         return timedelta(seconds=max(int(age.total_seconds()), 0))
 
-    def _project(
+    async def _results(
+        self,
+        symbol_id: SymbolId,
+        period: AnalysisPeriod,
+        window: SellWindow,
+        settings: ValuationSettings,
+        series: PriceSeries,
+        in_period: PriceSeries,
+        horizon: Horizon,
+    ) -> tuple[ModelResult, ...]:
+        """The four results: cached ones read in one query, the misses run and written in one."""
+        keys = {
+            model: ModelCacheKey(
+                symbol_id=symbol_id,
+                model=model,
+                period=str(period),
+                window=str(window),
+                parameters_hash=parameters_hash(settings, model),
+                last_price_date=series.last_date,
+            )
+            for model in ModelId
+        }
+        hits = await self._cache.get_many(list(keys.values()))
+        rng = np.random.default_rng(derive_seed(symbol_id, period, window, series.last_date))
+        fresh: dict[ModelCacheKey, ModelResult] = {}
+        results: list[ModelResult] = []
+        for model, run in model_runners(settings).items():
+            result = hits.get(model)
+            if result is None:
+                result = run(in_period, horizon, settings.min_points[model], rng)
+                fresh[keys[model]] = result
+            results.append(result)
+        if fresh:
+            await self._cache.put_many(fresh)
+        return tuple(results)
+
+    async def _project(
         self,
         symbol_id: SymbolId,
         period: AnalysisPeriod,
@@ -165,10 +200,8 @@ class ProjectSymbol:
     ) -> Projection:
         # Models learn from the period but score and project from today's close.
         horizon = Horizon.of(window, series.last_date, series.last_close)
-        rng = np.random.default_rng(derive_seed(symbol_id, period, window, series.last_date))
-        results = tuple(
-            run(in_period, horizon, settings.min_points[model], rng)
-            for model, run in _runners(settings).items()
+        results = await self._results(
+            symbol_id, period, window, settings, series, in_period, horizon
         )
         agreed = consensus(results, settings.weights)
         resolved_source = resolve_target_source(

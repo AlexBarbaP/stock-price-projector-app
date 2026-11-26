@@ -1,0 +1,94 @@
+"""The Postgres projection cache (integration) and the cache behind the projection endpoint."""
+
+from dataclasses import replace
+from datetime import date
+from uuid import uuid4
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.adapters.outbound.projection_cache_store import SqlProjectionCache
+from app.valuation.domain.model_result import ModelId, ModelResult, ModelWarning
+from app.valuation.domain.projection_cache import ModelCacheKey
+from app.valuation.domain.valuation import TargetPrices
+from tests.valuation.counting_runners import CountingRunners
+from tests.valuation.test_valuation_api import PROJECTION, symbol_with_prices
+
+KEY = ModelCacheKey(
+    symbol_id=SymbolId(uuid4()),
+    model=ModelId.MONTE_CARLO,
+    period="1Y",
+    window="1 month",
+    parameters_hash="a" * 64,
+    last_price_date=date(2026, 1, 8),
+)
+RESULT = ModelResult(
+    model=ModelId.MONTE_CARLO,
+    targets=TargetPrices(90.5, 100.25, 120.0),
+    score=None,
+    warnings=(ModelWarning.too_few_data(ModelId.MONTE_CARLO, have=10, need=60),),
+    touch_probability=0.25,
+)
+NO_VALUE = ModelResult.no_value(ModelId.TECHNICAL, "not enough closes", score=12.5)
+
+
+@pytest.fixture
+async def session(marketdata_engine: AsyncEngine):
+    async with AsyncSession(marketdata_engine) as s:
+        await s.execute(text("TRUNCATE valuation.projection_cache"))
+        await s.commit()
+        yield s
+
+
+async def test_put_then_get_round_trips_results(session: AsyncSession) -> None:
+    cache = SqlProjectionCache(session)
+    tech_key = replace(KEY, model=ModelId.TECHNICAL, parameters_hash="b" * 64)
+
+    await cache.put_many({KEY: RESULT, tech_key: NO_VALUE})
+    await session.commit()
+
+    assert await cache.get_many([KEY, tech_key]) == {
+        ModelId.MONTE_CARLO: RESULT,
+        ModelId.TECHNICAL: NO_VALUE,
+    }
+
+
+async def test_a_result_version_mismatch_misses(session: AsyncSession) -> None:
+    cache = SqlProjectionCache(session)
+    await cache.put_many({KEY: RESULT})
+
+    assert await cache.get_many([replace(KEY, result_version=KEY.result_version + 1)]) == {}
+
+
+async def test_a_different_hash_or_date_misses_and_a_repeat_put_keeps_the_first(
+    session: AsyncSession,
+) -> None:
+    cache = SqlProjectionCache(session)
+    await cache.put_many({KEY: RESULT})
+    await cache.put_many({KEY: NO_VALUE})
+
+    assert await cache.get_many([replace(KEY, parameters_hash="c" * 64)]) == {}
+    assert await cache.get_many([replace(KEY, last_price_date=date(2026, 1, 9))]) == {}
+    assert await cache.get_many([KEY]) == {ModelId.MONTE_CARLO: RESULT}
+
+
+async def test_two_identical_projection_requests_read_the_cache_and_run_no_model_second(
+    symbols_client: AsyncClient,
+    marketdata_engine: AsyncEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+    runners = CountingRunners(monkeypatch)
+    params = {"window": 1, "window_unit": "months"}
+
+    first = await symbols_client.get(PROJECTION.format(symbol_id), params=params)
+    assert len(runners.ran) == 4
+    runners.ran.clear()
+    second = await symbols_client.get(PROJECTION.format(symbol_id), params=params)
+
+    assert first.status_code == second.status_code == 200
+    assert runners.ran == []
+    assert second.json()["models"] == first.json()["models"]

@@ -16,8 +16,8 @@ from app.platform.problems import ProblemDetails, ProblemError, ValidationProble
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.symbol_id import SymbolId
-from app.valuation.adapters.outbound.defaults import NoProjectionCache
 from app.valuation.adapters.outbound.marketdata_prices import MarketdataPriceSeries
+from app.valuation.adapters.outbound.projection_cache_store import SqlProjectionCache
 from app.valuation.adapters.outbound.settings_store import SqlValuationSettingsRepository
 from app.valuation.application.errors import (
     InvalidPeriodError,
@@ -231,7 +231,7 @@ def _project(request: Request, session: DbSession) -> ProjectSymbol:
     return ProjectSymbol(
         MarketdataPriceSeries(request.app.state.marketdata_api),
         SqlValuationSettingsRepository(session),
-        NoProjectionCache(),
+        SqlProjectionCache(session),
         request.app.state.clock,
     )
 

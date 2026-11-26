@@ -20,7 +20,7 @@ async def _symbol(client: AsyncClient) -> str:
     return (await client.post("/api/v1/symbols", json=FAKE_DE)).json()["id"]
 
 
-async def _symbol_with_prices(client: AsyncClient, engine: AsyncEngine) -> str:
+async def symbol_with_prices(client: AsyncClient, engine: AsyncEngine) -> str:
     """Every day of 2024 and 2025 (731 closes) rising 0.1 a day with a wobble."""
     symbol_id = await _symbol(client)
     async with engine.begin() as conn:
@@ -40,7 +40,7 @@ async def _symbol_with_prices(client: AsyncClient, engine: AsyncEngine) -> str:
 async def test_the_projection_has_four_model_entries(
     symbols_client: AsyncClient, marketdata_engine: AsyncEngine
 ):
-    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
 
     r = await symbols_client.get(
         PROJECTION.format(symbol_id), params={"window": 1, "window_unit": "months"}
@@ -78,7 +78,7 @@ async def test_the_projection_has_four_model_entries(
 async def test_a_custom_period_and_a_weeks_window(
     symbols_client: AsyncClient, marketdata_engine: AsyncEngine
 ):
-    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
 
     r = await symbols_client.get(
         PROJECTION.format(symbol_id),
@@ -113,7 +113,7 @@ async def test_a_symbol_without_prices_is_a_404_problem(
 async def test_a_window_over_five_years_is_a_422_naming_the_window(
     symbols_client: AsyncClient, marketdata_engine: AsyncEngine
 ):
-    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
 
     r = await symbols_client.get(
         PROJECTION.format(symbol_id), params={"window": 61, "window_unit": "months"}
@@ -129,7 +129,7 @@ async def test_a_window_over_five_years_is_a_422_naming_the_window(
 async def test_a_huge_window_is_a_422_naming_the_window_not_a_500(
     symbols_client: AsyncClient, marketdata_engine: AsyncEngine, window: str
 ):
-    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
     params = {"window": window, "window_unit": "years"}
 
     projection = await symbols_client.get(PROJECTION.format(symbol_id), params=params)
@@ -144,7 +144,7 @@ async def test_a_huge_window_is_a_422_naming_the_window_not_a_500(
 async def test_a_custom_period_ending_after_the_last_price_date_is_a_422(
     symbols_client: AsyncClient, marketdata_engine: AsyncEngine
 ):
-    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
 
     r = await symbols_client.get(
         PROJECTION.format(symbol_id), params={"from": "2025-06-01", "to": "2026-01-05"}
@@ -157,7 +157,7 @@ async def test_a_custom_period_ending_after_the_last_price_date_is_a_422(
 async def test_a_preset_together_with_dates_is_a_422(
     symbols_client: AsyncClient, marketdata_engine: AsyncEngine
 ):
-    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
 
     r = await symbols_client.get(
         PROJECTION.format(symbol_id), params={"period": "1Y", "from": "2025-06-01"}
