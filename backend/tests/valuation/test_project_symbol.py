@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from app.platform.clock import FixedClock
+from app.platform.compute import InlineComputeExecutor
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.symbol_id import SymbolId
@@ -38,6 +39,7 @@ from app.valuation.domain.valuation_settings import ValuationSettings
 from tests.valuation.counting_runners import CountingRunners
 from tests.valuation.series_support import held
 
+INLINE = InlineComputeExecutor()
 SYMBOL = SymbolId(UUID("00000000-0000-4000-8000-000000000001"))
 START = date(2026, 1, 5)
 CLOCK = FixedClock(datetime(2026, 1, 8, 12, tzinfo=UTC))
@@ -93,7 +95,7 @@ def _project(
 ) -> tuple[ProjectSymbol, FakeSource]:
     source = FakeSource(series or _daily(RESIDUAL_CLOSES))
     use_case = ProjectSymbol(
-        source, FakeSettings(settings or ValuationSettings()), cache or FakeCache(), CLOCK
+        source, FakeSettings(settings or ValuationSettings()), cache or FakeCache(), CLOCK, INLINE
     )
     return use_case, source
 
@@ -293,7 +295,11 @@ async def test_the_data_age_counts_from_the_amsterdam_session_close_in_whole_sec
     # 2026-01-08T23:30Z is 00:30 on the 9th in Amsterdam: 7 hours after the 17:30 close.
     clock = FixedClock(datetime(2026, 1, 8, 23, 30, tzinfo=UTC))
     use_case = ProjectSymbol(
-        FakeSource(_daily(RESIDUAL_CLOSES)), FakeSettings(ValuationSettings()), FakeCache(), clock
+        FakeSource(_daily(RESIDUAL_CLOSES)),
+        FakeSettings(ValuationSettings()),
+        FakeCache(),
+        clock,
+        INLINE,
     )
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
@@ -382,8 +388,10 @@ async def test_data_age_is_never_served_from_the_cache() -> None:
     cache = FakeCache()
     source = FakeSource(_daily(RESIDUAL_CLOSES))
     settings = FakeSettings(ValuationSettings())
-    early = ProjectSymbol(source, settings, cache, CLOCK)
-    later = ProjectSymbol(source, settings, cache, FixedClock(CLOCK.now() + timedelta(hours=5)))
+    early = ProjectSymbol(source, settings, cache, CLOCK, INLINE)
+    later = ProjectSymbol(
+        source, settings, cache, FixedClock(CLOCK.now() + timedelta(hours=5)), INLINE
+    )
 
     first = await early.execute(SYMBOL, MAX, ONE_WEEK)
     second = await later.execute(SYMBOL, MAX, ONE_WEEK)
@@ -414,7 +422,9 @@ async def test_a_source_error_passes_through() -> None:
         async def full_series(self, symbol_id: SymbolId) -> SymbolSeries:
             raise SymbolNotFoundError
 
-    use_case = ProjectSymbol(Missing(None), FakeSettings(ValuationSettings()), FakeCache(), CLOCK)
+    use_case = ProjectSymbol(
+        Missing(None), FakeSettings(ValuationSettings()), FakeCache(), CLOCK, INLINE
+    )
 
     with pytest.raises(SymbolNotFoundError):
         await use_case.execute(SYMBOL, MAX, ONE_WEEK)
@@ -430,7 +440,7 @@ async def test_suggest_period_follows_the_rule() -> None:
 
 async def test_the_projection_carries_the_symbols_currency() -> None:
     source = FakeSource(held(_daily(RESIDUAL_CLOSES), Currency("USD")))
-    use_case = ProjectSymbol(source, FakeSettings(ValuationSettings()), FakeCache(), CLOCK)
+    use_case = ProjectSymbol(source, FakeSettings(ValuationSettings()), FakeCache(), CLOCK, INLINE)
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
@@ -446,6 +456,7 @@ async def test_history_rounds_the_stored_decimal_closes_not_a_float_copy() -> No
         FakeSettings(ValuationSettings()),
         FakeCache(),
         CLOCK,
+        INLINE,
     )
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)

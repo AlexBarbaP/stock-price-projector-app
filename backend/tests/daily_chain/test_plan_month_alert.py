@@ -60,6 +60,7 @@ class PlanChain:
                     lambda: state.longevity_cache,
                     state.ids,
                     lambda: None,
+                    state.compute,
                 ),
                 *notifications_subscriptions(chain.marketdata),
             ]
@@ -301,6 +302,7 @@ async def test_a_daily_price_update_leads_to_a_plan_and_one_alert(daily_chain: D
             lambda: state.longevity_cache,
             state.ids,
             lambda: None,
+            state.compute,
         )
     )
     async with daily_chain.engine.begin() as conn:

@@ -104,6 +104,7 @@ def dispatcher(
             lambda: migrated_app.state.longevity_cache,
             Uuid7Generator(),
             lambda: None,
+            migrated_app.state.compute,
         ),
     )
 

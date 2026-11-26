@@ -120,6 +120,7 @@ def _project(request: Request, session: DbSession) -> ProjectLongevity:
         state.valuation_api,
         state.clock,
         state.longevity_cache,
+        state.compute,
     )
 
 

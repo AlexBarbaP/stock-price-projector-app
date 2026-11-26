@@ -59,7 +59,9 @@ class StatementLog:
 
 
 def _refresh(app: FastAPI, session: Any) -> RefreshValuationLabels:
-    return build_refresh(HandlerContext(session, FixedClock(NOW)), app.state.marketdata_api)
+    return build_refresh(
+        HandlerContext(session, FixedClock(NOW)), app.state.marketdata_api, app.state.compute
+    )
 
 
 async def _board(engine: AsyncEngine) -> dict[UUID, tuple[str, int, str, date]]:
@@ -148,6 +150,7 @@ def _subscriptions(app: FastAPI) -> list[Subscription[Any]]:
         failures=lambda: app.state.error_reporter,
         ids=app.state.ids,
         on_commit=lambda: None,
+        compute=app.state.compute,
     )
 
 

@@ -122,6 +122,7 @@ class Whole:
                 lambda: state.longevity_cache,
                 state.ids,
                 lambda: None,
+                state.compute,
             )
         )
         await labels.publish(labels.event(MON, ids))  # first labels, announced silently

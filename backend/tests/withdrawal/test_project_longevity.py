@@ -14,6 +14,7 @@ from decimal import Decimal
 import pytest
 
 from app.platform.clock import FixedClock
+from app.platform.compute import InlineComputeExecutor
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.money import Money
@@ -59,6 +60,7 @@ class Harness:
             self.valuation,
             FixedClock(NOW),
             self.cache,
+            InlineComputeExecutor(),
         )
 
     def hold_100k(self) -> None:

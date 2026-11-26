@@ -10,6 +10,7 @@ from app.marketdata.adapters.outbound.fake_provider import (
     FakeMarketDataProvider,
 )
 from app.platform.clock import FixedClock
+from app.platform.compute import InlineComputeExecutor
 from app.valuation.application.project_symbol import ProjectSymbol
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
 from app.valuation.domain.price_series import PriceSeries
@@ -20,6 +21,7 @@ from tests.valuation.series_support import held
 from tests.valuation.test_project_symbol import SYMBOL, FakeCache, FakeSettings, FakeSource
 
 # Different weekdays, a weekend, month starts and ends, a leap day.
+INLINE = InlineComputeExecutor()
 TODAYS = [
     date(2026, 11, 26),
     date(2026, 11, 28),
@@ -39,7 +41,7 @@ async def test_the_steady_fund_is_never_underpriced(today: date) -> None:
     )
     series = PriceSeries.of([b.day for b in bars], [float(b.adjusted_close) for b in bars])
     use_case = ProjectSymbol(
-        FakeSource(held(series)), FakeSettings(ValuationSettings()), FakeCache(), clock
+        FakeSource(held(series)), FakeSettings(ValuationSettings()), FakeCache(), clock, INLINE
     )
 
     for preset in (PeriodPreset.ONE_YEAR, PeriodPreset.THREE_YEARS, PeriodPreset.MAX):

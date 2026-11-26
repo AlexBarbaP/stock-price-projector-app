@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from app.ports.compute import ComputeExecutor
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.errors import InvalidValueError
@@ -193,11 +194,13 @@ class ProjectSymbol:
         settings: ValuationSettingsReader,
         cache: ProjectionCache,
         clock: Clock,
+        compute: ComputeExecutor,
     ) -> None:
         self._prices = prices
         self._settings = settings
         self._cache = cache
         self._clock = clock
+        self._compute = compute
 
     async def execute(
         self,
@@ -261,24 +264,6 @@ class ProjectSymbol:
             for model in ModelId
         }
 
-    @staticmethod
-    def _run(
-        request: _Request,
-        series: PriceSeries,
-        in_period: PriceSeries,
-        horizon: Horizon,
-        models: list[ModelId],
-    ) -> dict[ModelId, ModelResult]:
-        """The live results of `models`, sharing one generator in registry order."""
-        settings = request.settings
-        seed = derive_seed(request.symbol_id, request.period, request.window, series.last_date)
-        rng = np.random.default_rng(seed)
-        return {
-            model: run(in_period, horizon, settings.min_points[model], rng)
-            for model, run in model_runners(settings).items()
-            if model in models
-        }
-
     async def _project(
         self,
         request: _Request,
@@ -292,16 +277,8 @@ class ProjectSymbol:
         horizon = Horizon.of(request.window, series.last_date, series.last_close)
         keys = self._keys(request, series.last_date)
         hits = await self._cache.get_many(list(keys.values()))
-        missed = [model for model in ModelId if model not in hits]
-        fresh = self._run(request, series, in_period, horizon, missed)
-        live = tuple(hits.get(model) or fresh[model] for model in ModelId)
-        agreed = consensus(live, settings.weights)
-        resolved_source = resolve_target_source(
-            live, agreed, settings.target_source, settings.thresholds
-        )
-        source_accuracy: AccuracyResult | None = None
-        if request.include_accuracy:
-            fresh, source_accuracy = _with_accuracy(request, series, fresh, hits, resolved_source)
+        computed = await self._compute.run(_compute, request, series, in_period, horizon, hits)
+        fresh = computed.fresh
         if fresh:
             await self._cache.put_many({keys[model]: result for model, result in fresh.items()})
         results = tuple(hits.get(model) or fresh[model] for model in ModelId)
@@ -316,12 +293,62 @@ class ProjectSymbol:
             window_end=horizon.end_date,
             suggested_period=settings.period_rule.suggest(request.window),
             models=tuple(_model_view(r) for r in results),
-            consensus=_consensus_view(agreed),
-            target_source=_source_view(resolved_source, source_accuracy),
+            consensus=_consensus_view(computed.agreed),
+            target_source=_source_view(computed.source, computed.source_accuracy),
             thresholds=settings.thresholds,
             history=_history(held, resolved),
-            bands=_bands(horizon, results, resolved_source),
+            bands=_bands(horizon, results, computed.source),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class _Computed:
+    """The model work of one projection: the fresh results (with accuracy when asked), the
+    consensus, the target source and its accuracy."""
+
+    fresh: dict[ModelId, ModelResult]
+    agreed: ConsensusResult
+    source: TargetSourceResult
+    source_accuracy: AccuracyResult | None
+
+
+def _run(
+    request: _Request,
+    series: PriceSeries,
+    in_period: PriceSeries,
+    horizon: Horizon,
+    models: list[ModelId],
+) -> dict[ModelId, ModelResult]:
+    """The live results of `models`, sharing one generator in registry order."""
+    settings = request.settings
+    seed = derive_seed(request.symbol_id, request.period, request.window, series.last_date)
+    rng = np.random.default_rng(seed)
+    return {
+        model: run(in_period, horizon, settings.min_points[model], rng)
+        for model, run in model_runners(settings).items()
+        if model in models
+    }
+
+
+def _compute(
+    request: _Request,
+    series: PriceSeries,
+    in_period: PriceSeries,
+    horizon: Horizon,
+    hits: Mapping[ModelId, ModelResult],
+) -> _Computed:
+    """The pure model work of a projection, for the compute executor: the models the cache
+    missed, the consensus and the target source, and the accuracy when asked."""
+    settings = request.settings
+    missed = [model for model in ModelId if model not in hits]
+    fresh = _run(request, series, in_period, horizon, missed)
+    live = tuple(hits.get(model) or fresh[model] for model in ModelId)
+    agreed = consensus(live, settings.weights)
+    source = resolve_target_source(live, agreed, settings.target_source, settings.thresholds)
+    source_accuracy: AccuracyResult | None = None
+    if request.include_accuracy:
+        fresh, source_accuracy = _with_accuracy(request, series, fresh, hits, source)
+    return _Computed(fresh, agreed, source, source_accuracy)
 
 
 def _with_accuracy(

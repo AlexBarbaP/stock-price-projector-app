@@ -7,17 +7,17 @@ deleted for the Symbols that succeeded.
 
 The cache is written in one batch at the end and never read here (a Symbol's entries for its
 latest price date and the current parameters are what is being made), so a batch of Symbols
-costs one write however many projections it holds. Control goes back to the event loop after
-each projection, so requests are served between them.
+costs one write however many projections it holds. The model work of each projection runs in
+the compute executor, so requests are served while it computes.
 """
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from app.ports.compute import ComputeExecutor
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.ports.outbound.price_series_source import (
@@ -75,9 +75,10 @@ class PrecomputeProjections:
         cache: PrunableProjectionCache,
         clock: Clock,
         windows: Sequence[SellWindow],
+        compute: ComputeExecutor,
     ) -> None:
         self._buffer = _WriteBuffer()
-        self._projector = ProjectSymbol(prices, settings, self._buffer, clock)
+        self._projector = ProjectSymbol(prices, settings, self._buffer, clock, compute)
         self._cache = cache
         self._windows = windows
 
@@ -106,7 +107,6 @@ class PrecomputeProjections:
     ) -> None:
         for window in self._windows:
             await self._projector.project_loaded(symbol_id, series, settings, None, window)
-            await asyncio.sleep(0)  # let requests in between projections
 
     def _drop(self, symbol_id: SymbolId) -> None:
         for key in [k for k in self._buffer.entries if k.symbol_id == symbol_id]:

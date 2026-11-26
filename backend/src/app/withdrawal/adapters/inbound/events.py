@@ -18,6 +18,7 @@ from app.portfolio.application.api import (
     TransactionRecorded,
     TransactionsImported,
 )
+from app.ports.compute import ComputeExecutor
 from app.ports.events import HandlerContext, Subscription, subscribe, subscribe_many
 from app.ports.ids import IdGenerator
 from app.valuation.application.api import (
@@ -59,10 +60,11 @@ def subscriptions(
     longevity_cache: Callable[[], LongevityCache],
     ids: IdGenerator,
     on_commit: Callable[[], None],
+    compute: ComputeExecutor,
 ) -> list[Subscription[Any]]:
     """`portfolio`, `valuation`, `marketdata` and `longevity_cache` (the app's own, shared with
     HTTP) are read on each call, so the app (or a test) can set them after the dispatcher is
-    built."""
+    built. `compute` runs the model work off the event loop."""
 
     def recalculate(ctx: HandlerContext) -> RecalculatePlan:
         return build_recalculate(ctx.session, portfolio(), valuation(), ctx.clock, ids, on_commit)
@@ -70,7 +72,7 @@ def subscriptions(
     def refresh(ctx: HandlerContext) -> RefreshLifetimeSnapshot:
         years = SqlWithdrawalYearRepository(ctx.session)
         project = project_longevity(
-            years, portfolio(), marketdata(), valuation(), ctx.clock, longevity_cache()
+            years, portfolio(), marketdata(), valuation(), ctx.clock, longevity_cache(), compute
         )
         return RefreshLifetimeSnapshot(years, project, SqlLifetimeSnapshots(ctx.session), ctx.clock)
 

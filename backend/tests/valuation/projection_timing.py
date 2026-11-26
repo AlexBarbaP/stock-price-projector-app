@@ -20,6 +20,7 @@ from uuid import UUID
 import numpy as np
 
 from app.platform.clock import FixedClock
+from app.platform.compute import ThreadComputeExecutor
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.ports.outbound.price_series_source import SymbolSeries
 from app.valuation.application.project_symbol import ProjectSymbol, model_runners
@@ -141,7 +142,9 @@ async def time_projection(
 ) -> ProjectionTiming:
     """`ProjectSymbol` with in-memory fakes and a cache that always misses, timed."""
     chosen = settings or ValuationSettings()
-    use_case = ProjectSymbol(_Prices(series), _Settings(chosen), _ColdCache(), _CLOCK)
+    use_case = ProjectSymbol(
+        _Prices(series), _Settings(chosen), _ColdCache(), _CLOCK, ThreadComputeExecutor()
+    )
     projection, best = await time_call(
         lambda: use_case.execute(TIMING_SYMBOL, period, window), P1_BUDGET_SECONDS
     )

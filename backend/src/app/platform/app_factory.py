@@ -29,6 +29,7 @@ from app.notifications.adapters.inbound.api import SqlNotificationsApi
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
 from app.notifications.adapters.inbound.http import router as notifications_router
 from app.platform.clock import SystemClock
+from app.platform.compute import ThreadComputeExecutor
 from app.platform.database import create_engine, create_session_factory
 from app.platform.errors import ErrorReporter
 from app.platform.events.dispatcher import Dispatcher
@@ -114,6 +115,7 @@ def collected_event_subscriptions(
             failures=lambda: app_state.error_reporter,
             ids=app_state.ids,
             on_commit=lambda: app_state.dispatcher.wake(),
+            compute=app_state.compute,
         ),
         *withdrawal_subscriptions(
             lambda: app_state.portfolio_api,
@@ -122,6 +124,7 @@ def collected_event_subscriptions(
             lambda: app_state.longevity_cache,
             app_state.ids,
             lambda: app_state.dispatcher.wake(),
+            app_state.compute,
         ),
     ]
 
@@ -179,6 +182,7 @@ def create_app(
     app.state.session_factory = create_session_factory(engine)
     app.state.clock = clock or SystemClock()
     app.state.ids = Uuid7Generator()
+    app.state.compute = ThreadComputeExecutor()
     app.state.tokens = SecretsTokenGenerator()
     app.state.market_data_provider = market_data_provider or (
         market_data_provider_factory(
@@ -211,7 +215,9 @@ def create_app(
         ),
         ids=app.state.ids,
     )
-    app.state.valuation_api = SqlValuationApi(app.state.session_factory, app.state.marketdata_api)
+    app.state.valuation_api = SqlValuationApi(
+        app.state.session_factory, app.state.marketdata_api, app.state.compute
+    )
     app.state.portfolio_api = SqlPortfolioApi(
         app.state.session_factory,
         app.state.marketdata_api,

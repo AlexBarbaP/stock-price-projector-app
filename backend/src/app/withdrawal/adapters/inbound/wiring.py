@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.marketdata.application.api import MarketdataApi
 from app.platform.events.outbox import OutboxEventPublisher
 from app.portfolio.application.api import PortfolioApi
+from app.ports.compute import ComputeExecutor
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 from app.valuation.application.api import ValuationApi
@@ -77,6 +78,7 @@ def project_longevity(
     valuation: ValuationApi,
     clock: Clock,
     cache: LongevityCache,
+    compute: ComputeExecutor,
 ) -> ProjectLongevity:
     return ProjectLongevity(
         years,
@@ -85,4 +87,5 @@ def project_longevity(
         ValuationGbmSimulator(valuation),
         cache,
         clock,
+        compute,
     )

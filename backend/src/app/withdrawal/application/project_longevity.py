@@ -7,10 +7,12 @@ cent) a month for 10,000 paths over 600 months. The result is cached in process 
 fingerprint, target, paths, horizon, history stamp): those determine every input, so the same
 inputs give the same result. The stamp is one aggregate read (first day, last day, row count per
 Symbol), so a cache hit never reads the full history; a new close or a backfill changes it.
+The combined series is summed in the compute executor (the GBM runs in valuation's).
 """
 
 from dataclasses import replace
 
+from app.ports.compute import ComputeExecutor
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money
@@ -48,6 +50,7 @@ class ProjectLongevity:
         simulator: GbmSimulator,
         cache: LongevityCache,
         clock: Clock,
+        compute: ComputeExecutor,
     ) -> None:
         self._years = years
         self._portfolio = portfolio
@@ -55,6 +58,7 @@ class ProjectLongevity:
         self._simulator = simulator
         self._cache = cache
         self._clock = clock
+        self._compute = compute
 
     async def __call__(self, target: Money | None = None) -> LongevityProjection:
         """At `target` (a what-if, never stored), else at the current year's Yearly target."""
@@ -83,7 +87,8 @@ class ProjectLongevity:
         cached = self._cache.get(key)
         if cached is not None:
             return replace(cached, what_if=what_if)
-        series = combined_value_series(shares, await self._prices.max_period_closes(symbols))
+        closes = await self._prices.max_period_closes(symbols)
+        series = await self._compute.run(combined_value_series, shares, closes)
         if len(series) < MIN_DAILY_VALUES:
             return LongevityProjection(LongevityStatus.NO_HISTORY, target, what_if)
         last_day = series[-1].day

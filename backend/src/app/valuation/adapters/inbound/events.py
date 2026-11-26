@@ -19,6 +19,7 @@ from typing import Any
 from app.marketdata.application.api import DailyPricesUpdated, MarketdataApi, PricesUpdated
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.step_metrics import step_metrics
+from app.ports.compute import ComputeExecutor
 from app.ports.events import HandlerContext, Subscription, subscribe_many
 from app.ports.ids import IdGenerator
 from app.shared_kernel.symbol_id import SymbolId
@@ -36,10 +37,12 @@ from app.valuation.application.window_valuations import GetWindowValuations
 from app.valuation.domain.sell_window import SellWindow
 
 
-def build_refresh(ctx: HandlerContext, marketdata: MarketdataApi) -> RefreshValuationLabels:
+def build_refresh(
+    ctx: HandlerContext, marketdata: MarketdataApi, compute: ComputeExecutor
+) -> RefreshValuationLabels:
     return RefreshValuationLabels(
         GetWindowValuations(
-            MarketdataPriceSeries(marketdata), SqlValuationSettingsRepository(ctx.session)
+            MarketdataPriceSeries(marketdata), SqlValuationSettingsRepository(ctx.session), compute
         ),
         SqlLabelBoardRepository(ctx.session),
     )
@@ -51,6 +54,7 @@ def build_daily_recalculation(
     failures: FailureReporter,
     ids: IdGenerator,
     on_commit: Callable[[], None],
+    compute: ComputeExecutor,
 ) -> RecalculateDailyLabels:
     prices = MarketdataPriceSeries(marketdata)
     settings = SqlValuationSettingsRepository(ctx.session)
@@ -60,11 +64,17 @@ def build_daily_recalculation(
         SqlLabelBoardRepository(ctx.session),
         OutboxEventPublisher(ctx.session, SCHEMA, on_commit),
         PrecomputeProjections(
-            prices, settings, SqlProjectionCache(ctx.session), ctx.clock, SellWindow.PRESETS
+            prices,
+            settings,
+            SqlProjectionCache(ctx.session),
+            ctx.clock,
+            SellWindow.PRESETS,
+            compute,
         ),
         failures,
         ctx.clock,
         ids,
+        compute,
     )
 
 
@@ -74,9 +84,10 @@ def subscriptions(
     failures: Callable[[], FailureReporter],
     ids: IdGenerator,
     on_commit: Callable[[], None],
+    compute: ComputeExecutor,
 ) -> list[Subscription[Any]]:
     """`failures` is read on each call, so the app can build its reporter after the
-    dispatcher."""
+    dispatcher. `compute` runs the model work off the event loop."""
 
     async def on_prices_updated(events: Sequence[PricesUpdated], ctx: HandlerContext) -> None:
         # One batch for a whole pass (catch-up, the daily job); a Symbol priced more than once
@@ -84,7 +95,9 @@ def subscriptions(
         # the daily recalculation, which values each day once, unless the Symbol has no entry.
         symbol_ids = list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
         owned_by_daily_run = {SymbolId(e.symbol_id) for e in events if e.trading_day is not None}
-        await build_refresh(ctx, marketdata)(symbol_ids, owned_by_daily_run=owned_by_daily_run)
+        await build_refresh(ctx, marketdata, compute)(
+            symbol_ids, owned_by_daily_run=owned_by_daily_run
+        )
 
     async def on_settings_changed(
         events: Sequence[ValuationSettingsChanged], ctx: HandlerContext
@@ -92,7 +105,7 @@ def subscriptions(
         # One rerun for a whole pass: it reads the current settings, so every save of the pass
         # is covered by it. No daily run exists, so the line has no correlation ID.
         with step_metrics("valuation", None, source="settings") as metrics:
-            rerun = build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit)
+            rerun = build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit, compute)
             done = await rerun.rerun(await marketdata.added_symbol_ids())
             metrics.set(
                 settings_events=len(events),
@@ -122,9 +135,9 @@ def subscriptions(
             trading_day=latest.trading_day,
             is_latest=latest.is_latest,
         ) as metrics:
-            done = await build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit)(
-                days
-            )
+            done = await build_daily_recalculation(
+                ctx, marketdata, failures(), ids, on_commit, compute
+            )(days)
             metrics.set(
                 trading_days=len(days),
                 symbols_recalculated=done.recalculated,

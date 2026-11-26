@@ -36,7 +36,9 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient) -> AsyncItera
 
 async def _refresh(engine: AsyncEngine, app: FastAPI, ids: list[SymbolId]) -> None:
     async with create_session_factory(engine)() as session, session.begin():
-        await build_refresh(HandlerContext(session, FixedClock(NOW)), app.state.marketdata_api)(ids)
+        await build_refresh(
+            HandlerContext(session, FixedClock(NOW)), app.state.marketdata_api, app.state.compute
+        )(ids)
 
 
 async def _five(engine: AsyncEngine, app: FastAPI) -> list[SymbolId]:

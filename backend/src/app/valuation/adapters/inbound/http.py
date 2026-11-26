@@ -296,6 +296,7 @@ def _project(request: Request, session: DbSession) -> ProjectSymbol:
         SqlValuationSettingsRepository(session),
         SqlProjectionCache(session),
         request.app.state.clock,
+        request.app.state.compute,
     )
 
 

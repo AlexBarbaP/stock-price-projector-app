@@ -49,6 +49,7 @@ class ChainUnderTest:
                 failures=lambda: state.error_reporter,
                 ids=state.ids,
                 on_commit=lambda: None,
+                compute=state.compute,
             ),
             *notifications_subscriptions(chain.marketdata),
         ]

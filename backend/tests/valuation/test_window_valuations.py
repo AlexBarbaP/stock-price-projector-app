@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
+from app.platform.compute import InlineComputeExecutor
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
@@ -59,7 +60,12 @@ def build(n: int = 5, settings: ValuationSettings | None = None):
     ids = symbols(n)
     source = FakeBatchSource({s: held(wobbly(0.1 + i / 50), EUR) for i, s in enumerate(ids)})
     fake_settings = FakeSettings(settings or ValuationSettings())
-    return ids, source, fake_settings, GetWindowValuations(source, fake_settings)
+    return (
+        ids,
+        source,
+        fake_settings,
+        GetWindowValuations(source, fake_settings, InlineComputeExecutor()),
+    )
 
 
 async def test_five_symbols_one_price_call_period_1y_and_money_targets() -> None:

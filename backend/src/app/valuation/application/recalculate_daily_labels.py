@@ -10,8 +10,9 @@ cache, and each day publishes `ValuationsRecalculated` (after the precompute,
 so a consumer reads warm targets). `rerun` does the same after a settings change.
 
 One settings read, one price query, one board read and one board write for the whole batch of
-days, whatever the number of Symbols. A Symbol whose calculation raises is skipped and counted;
-the rest are stored, and the first failure is reported to the owner.
+days, whatever the number of Symbols; each day's models run in one call of the compute executor,
+off the event loop. A Symbol whose calculation raises is skipped and counted; the rest are
+stored, and the first failure is reported to the owner.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
+from app.ports.compute import ComputeExecutor
 from app.ports.events import DomainEvent, EventPublisher
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
@@ -89,6 +91,7 @@ class RecalculateDailyLabels:
         failures: FailureReporter,
         clock: Clock,
         ids: IdGenerator,
+        compute: ComputeExecutor,
     ) -> None:
         self._prices = prices
         self._settings = settings
@@ -98,6 +101,7 @@ class RecalculateDailyLabels:
         self._failures = failures
         self._clock = clock
         self._ids = ids
+        self._compute = compute
 
     async def __call__(self, days: Sequence[PricedDay]) -> DailyRecalculation:
         if not days:
@@ -135,7 +139,8 @@ class RecalculateDailyLabels:
         latest: dict[SymbolId, SymbolSeries] = {}
         for day in ordered:
             before = len(failures)
-            done = _record_day(board, day, held, settings, failures)
+            valued = await self._value_day(board, day, held, settings)
+            done = _record_day(board, day, valued, failures)
             recalculated += len(done)
             latest.update({s: held[s] for s in _to_precompute(day, held, done) if s in held})
             if day.is_latest:
@@ -158,6 +163,20 @@ class RecalculateDailyLabels:
         return DailyRecalculation(
             recalculated, len(failures), announced, precomputed.written, precomputed.pruned
         )
+
+    async def _value_day(
+        self,
+        board: ValuationLabelBoard,
+        day: PricedDay,
+        held: Mapping[SymbolId, SymbolSeries],
+        settings: ValuationSettings,
+    ) -> dict[SymbolId, LabelEntry | Exception | None]:
+        """The day's Symbols valued in the compute executor; one the board holds for a newer
+        price date is skipped (never backwards)."""
+        todo = [
+            s for s in dict.fromkeys(day.symbol_ids) if not board.is_newer_than(s, day.trading_day)
+        ]
+        return await self._compute.run(_value_day, todo, day.trading_day, held, settings)
 
     def _label_changed(
         self, announcement: LabelAnnouncement, job_run_id: UUID | None
@@ -198,29 +217,43 @@ def _to_precompute(
     return [s for s in done if s in held and held[s].series.last_date == day.trading_day]
 
 
-def _record_day(
-    board: ValuationLabelBoard,
-    day: PricedDay,
+def _value_day(
+    symbol_ids: Sequence[SymbolId],
+    day: date,
     held: Mapping[SymbolId, SymbolSeries],
     settings: ValuationSettings,
-    failures: list[_Failure],
-) -> list[SymbolId]:
-    """Recalculate the day's Symbols as of the day and store them on the board; the Symbols
-    recalculated (a stale or failed one is left out)."""
-    results: dict[SymbolId, LabelEntry | None] = {}
-    for symbol_id in dict.fromkeys(day.symbol_ids):
-        if board.is_newer_than(symbol_id, day.trading_day):
-            continue
+) -> dict[SymbolId, LabelEntry | Exception | None]:
+    """The Symbols' board entries as of `day` (None: no prices or no score), or the error a
+    Symbol's calculation raised. Pure model work, for the compute executor."""
+    out: dict[SymbolId, LabelEntry | Exception | None] = {}
+    for symbol_id in symbol_ids:
         series = held.get(symbol_id)
-        past = None if series is None else as_of(series, day.trading_day)
+        past = None if series is None else as_of(series, day)
         try:
             valuation = (
                 None if past is None else value_window(symbol_id, past, settings, BOARD_WINDOW)
             )
         except Exception as error:
             # One Symbol's unexpected failure must not stop the others (Grill Decision 16).
-            failures.append(_Failure(symbol_id, error, day.job_run_id))
+            out[symbol_id] = error
             continue
-        results[symbol_id] = label_entry(valuation)
+        out[symbol_id] = label_entry(valuation)
+    return out
+
+
+def _record_day(
+    board: ValuationLabelBoard,
+    day: PricedDay,
+    valued: Mapping[SymbolId, LabelEntry | Exception | None],
+    failures: list[_Failure],
+) -> list[SymbolId]:
+    """Store the day's valued Symbols on the board; the Symbols recalculated (a failed one is
+    left out and counted)."""
+    results: dict[SymbolId, LabelEntry | None] = {}
+    for symbol_id, entry in valued.items():
+        if isinstance(entry, Exception):
+            failures.append(_Failure(symbol_id, entry, day.job_run_id))
+        else:
+            results[symbol_id] = entry
     board.record_day(day.trading_day, results)
     return list(results)

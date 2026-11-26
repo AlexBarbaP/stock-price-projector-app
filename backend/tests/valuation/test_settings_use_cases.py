@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.platform.clock import FixedClock
+from app.platform.compute import InlineComputeExecutor
 from app.ports.events import DomainEvent
 from app.shared_kernel.errors import InvalidValueError
 from app.valuation.application.api import ValuationSettingsChanged
@@ -36,7 +37,7 @@ from tests.valuation.test_project_symbol import (
 def _project(settings: ValuationSettings) -> tuple[ProjectSymbol, FakeSource]:
     days = [START + timedelta(days=i) for i in range(len(RESIDUAL_CLOSES))]
     source = FakeSource(PriceSeries.of(days, RESIDUAL_CLOSES))
-    return ProjectSymbol(source, FakeSettings(settings), FakeCache(), CLOCK), source
+    return ProjectSymbol(source, FakeSettings(settings), FakeCache(), CLOCK, INLINE), source
 
 
 async def test_projection_uses_the_stored_k() -> None:
@@ -101,6 +102,7 @@ class FixedIds:
         return uuid4()
 
 
+INLINE = InlineComputeExecutor()
 NOW = datetime(2026, 1, 8, 12, tzinfo=UTC)
 
 

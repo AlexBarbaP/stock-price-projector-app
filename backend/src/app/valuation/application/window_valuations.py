@@ -2,16 +2,18 @@
 
 Each Symbol is valued from the period the settings suggest for the window, as a live projection
 would. One price query serves the whole batch; the projection cache is not used (a batch of
-Symbols would need one cache read per Symbol).
+Symbols would need one cache read per Symbol). The models of the whole batch run in one call of
+the compute executor.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 
 import numpy as np
 
+from app.ports.compute import ComputeExecutor
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.money import Money
@@ -82,10 +84,22 @@ def as_of(held: SymbolSeries, day: date) -> SymbolSeries | None:
     return SymbolSeries(series, held.currency, held.closes[: len(series)])
 
 
+def value_windows(
+    held: Mapping[SymbolId, SymbolSeries], settings: ValuationSettings, window: SellWindow
+) -> dict[SymbolId, WindowValuation]:
+    return {s: value_window(s, series, settings, window) for s, series in held.items()}
+
+
 class GetWindowValuations:
-    def __init__(self, prices: PriceSeriesBatchSource, settings: ValuationSettingsReader) -> None:
+    def __init__(
+        self,
+        prices: PriceSeriesBatchSource,
+        settings: ValuationSettingsReader,
+        compute: ComputeExecutor,
+    ) -> None:
         self._prices = prices
         self._settings = settings
+        self._compute = compute
 
     async def __call__(
         self, symbol_ids: Sequence[SymbolId], window: SellWindow
@@ -93,6 +107,6 @@ class GetWindowValuations:
         settings = await self._settings.get()
         held = await self._prices.full_series_batch(symbol_ids)
         return WindowValuations(
-            items={s: value_window(s, series, settings, window) for s, series in held.items()},
+            items=await self._compute.run(value_windows, held, settings, window),
             thresholds=settings.thresholds,
         )

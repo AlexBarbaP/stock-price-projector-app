@@ -25,6 +25,7 @@ from app.marketdata.adapters.inbound.api import SqlMarketdataApi
 from app.marketdata.adapters.outbound.prices import SqlPriceStore
 from app.marketdata.domain.price import PriceBar
 from app.platform.clock import FixedClock
+from app.platform.compute import ThreadComputeExecutor
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.money import Money
 from app.withdrawal.adapters.inbound.wiring import project_longevity
@@ -49,6 +50,7 @@ from tests.withdrawal.test_project_longevity import FakeYears
 
 EUR = Currency("EUR")
 MANY_HOLDINGS = 25
+COMPUTE = ThreadComputeExecutor()
 _CLOCK = FixedClock(datetime(2026, 1, 2, 12, tzinfo=UTC))
 
 
@@ -72,7 +74,9 @@ def _cold(portfolio: FakePortfolio, marketdata: FakeMarketdata) -> ProjectLongev
         def get(self, key: object) -> None:  # pyright: ignore[reportIncompatibleMethodOverride] - always misses
             return None
 
-    return project_longevity(FakeYears(), portfolio, marketdata, FakeValuation(), _CLOCK, _Cold())
+    return project_longevity(
+        FakeYears(), portfolio, marketdata, FakeValuation(), _CLOCK, _Cold(), COMPUTE
+    )
 
 
 @pytest.mark.parametrize(
@@ -166,7 +170,9 @@ def _on_real_store(
     real_store: tuple[FakePortfolio, SqlMarketdataApi], cache: InProcessLongevityCache
 ) -> ProjectLongevity:
     portfolio, marketdata = real_store
-    return project_longevity(FakeYears(), portfolio, marketdata, FakeValuation(), _CLOCK, cache)
+    return project_longevity(
+        FakeYears(), portfolio, marketdata, FakeValuation(), _CLOCK, cache, COMPUTE
+    )
 
 
 async def test_real_store_longevity_on_25_etfs_takes_under_one_second(
