@@ -27,8 +27,8 @@ export type DashboardTile = {
 /** Tiles of the Dashboard. A later spec pushes its tile here. */
 export const dashboardTiles: DashboardTile[] = [
   { id: "portfolio-value", order: 10, title: "Portfolio value", component: PortfolioValueTile },
-  { id: "month-plan", order: 12, title: "This month's plan", component: MonthPlanTile },
-  { id: "yearly-progress", order: 14, title: "Yearly progress", component: YearlyProgressTile },
+  { id: "yearly-progress", order: 12, title: "Yearly progress", component: YearlyProgressTile },
+  { id: "month-plan", order: 14, title: "This month's plan", component: MonthPlanTile },
   { id: "valuation-labels", order: 20, title: "Valuation labels", component: LabelsTile },
   {
     id: "unread-notifications",

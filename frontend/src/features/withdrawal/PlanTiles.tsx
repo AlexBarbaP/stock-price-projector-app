@@ -4,20 +4,18 @@ import { useEffect } from "react";
 import { getWithdrawalPlanOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import type { TileProps } from "@/features/dashboard/tiles";
-import { ADVICE_NOTICE } from "@/features/valuation/labels";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
 import { formatMoney, formatPrice, formatShares } from "@/lib/format";
+import { Advice, SETTINGS_LINK } from "./PlanBits";
 import { NOTHING_TO_SELL_TEXT } from "./text";
-import { todayInput, useRecordSale } from "./useRecordSale";
-
-const TARGET_LINK = { to: "/settings", search: { section: "withdrawal" } } as const;
+import { sheetValues, useRecordSale } from "./useRecordSale";
 
 function SetTarget() {
   return (
     <p className="text-sm">
       <Link
-        {...TARGET_LINK}
+        {...SETTINGS_LINK}
         className="font-medium text-primary underline-offset-4 hover:underline"
       >
         Set your yearly target
@@ -26,8 +24,6 @@ function SetTarget() {
     </p>
   );
 }
-
-const Advice = () => <p className="text-xs text-muted-foreground">{ADVICE_NOTICE}</p>;
 
 /** Both tiles read the same query, so one request serves them. */
 function usePlan(onHasData: TileProps["onHasData"]) {
@@ -48,8 +44,10 @@ export function MonthPlanTile({ onHasData }: TileProps) {
 
   return (
     <section aria-label="This month's plan" className="flex flex-col gap-3 text-sm">
-      {plan.status === "no-target" || !month ? (
+      {plan.status === "no-target" ? (
         <SetTarget />
+      ) : !month ? (
+        <p className="text-muted-foreground">No plan for this month.</p>
       ) : (
         <>
           <p className="text-xl font-semibold tabular-nums">
@@ -66,11 +64,11 @@ export function MonthPlanTile({ onHasData }: TileProps) {
                 <span>
                   <span className="font-medium">{name(sale.symbol_id)}</span>{" "}
                   <span className="tabular-nums">
-                    {formatShares(sale.shares)} shares, limit {formatPrice(sale.limit_price)}
+                    {formatShares(sale.shares)} shares, limit {formatPrice(sale.limit_price)} (≈{" "}
+                    {formatMoney(sale.amount)})
                   </span>
                 </span>
                 <Button
-                  variant="outline"
                   aria-label={`Record sale of ${name(sale.symbol_id)}`}
                   onClick={() => recording.start(sale)}
                 >
@@ -92,13 +90,7 @@ export function MonthPlanTile({ onHasData }: TileProps) {
         <TransactionFormSheet
           mode="add"
           lockedType="sell"
-          initialValues={{
-            type: "sell",
-            symbol_id: selling.symbol_id,
-            quantity: selling.shares,
-            price: selling.limit_price,
-            trade_date: todayInput(),
-          }}
+          initialValues={sheetValues(selling)}
           onSubmit={recording.submit}
           onClose={recording.close}
         />

@@ -43,7 +43,7 @@ const plan = (month: Record<string, unknown> = currentMonth(), over = {}) => ({
 let planBody: unknown;
 let planCalls = 0;
 
-function stubApi(onSale?: () => Response) {
+function stubApi(onSale?: (body: unknown) => Response | Promise<Response>) {
   planCalls = 0;
   vi.stubGlobal(
     "fetch",
@@ -58,7 +58,7 @@ function stubApi(onSale?: () => Response) {
         planCalls += 1;
         return json(planBody);
       }
-      if (key === "POST /api/v1/withdrawal/sales" && onSale) return onSale();
+      if (key === "POST /api/v1/withdrawal/sales" && onSale) return onSale(await request.json());
       if (key === "GET /api/v1/symbols")
         return json({
           items: [{ id: "sym-1", ticker: "EXSP", name: "Example S&P 500" }],
@@ -72,8 +72,8 @@ function stubApi(onSale?: () => Response) {
 beforeEach(() => {
   dashboardTiles.length = 0;
   dashboardTiles.push(
-    { id: "month-plan", order: 12, title: "This month's plan", component: MonthPlanTile },
-    { id: "yearly-progress", order: 14, title: "Yearly progress", component: YearlyProgressTile },
+    { id: "month-plan", order: 14, title: "This month's plan", component: MonthPlanTile },
+    { id: "yearly-progress", order: 12, title: "Yearly progress", component: YearlyProgressTile },
   );
 });
 
@@ -93,7 +93,7 @@ describe("Dashboard plan tiles", () => {
     expect(await within(month).findByText("€ 2.000,00")).toBeVisible();
     expect(within(month).getByText(/Withdrawn € 500,00, still to sell € 1.500,00/)).toBeVisible();
     expect(await within(month).findByText("Example S&P 500")).toBeVisible();
-    expect(within(month).getByText(/20 shares, limit € 98,40/)).toBeVisible();
+    expect(within(month).getByText(/20 shares, limit € 98,40 \(≈ € 1\.968,00\)/)).toBeVisible();
     expect(within(month).getByText(ADVICE)).toBeVisible();
 
     const year = screen.getByRole("region", { name: "Yearly progress" });
@@ -102,6 +102,8 @@ describe("Dashboard plan tiles", () => {
     expect(within(year).getByRole("progressbar")).toHaveAttribute("value", "0.5917");
     expect(within(year).getByText(ADVICE)).toBeVisible();
     expect(planCalls).toBe(1);
+    const titles = screen.getAllByRole("heading").map((h) => h.textContent);
+    expect(titles.indexOf("Yearly progress")).toBeLessThan(titles.indexOf("This month's plan"));
   });
 
   it("says why nothing is to be sold", async () => {
@@ -127,7 +129,11 @@ describe("Dashboard plan tiles", () => {
 
   it("records a sale in one click and refreshes both tiles", async () => {
     planBody = plan();
-    stubApi(() => json({ plan_pending: false }, 201));
+    const sent: unknown[] = [];
+    stubApi((body) => {
+      sent.push(body);
+      return json({ plan_pending: false }, 201);
+    });
     renderDashboard();
 
     fireEvent.click(await screen.findByRole("button", { name: "Record sale of Example S&P 500" }));
@@ -139,5 +145,9 @@ describe("Dashboard plan tiles", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(planCalls).toBe(2));
+    expect(sent).toEqual([
+      { symbol_id: "sym-1", trade_date: "2026-11-20", quantity: "20", price: "98.4000", fees: "0" },
+    ]);
+    expect(await screen.findByText("Sale recorded. Plan updated.")).toBeVisible();
   });
 });

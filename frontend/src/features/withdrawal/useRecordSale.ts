@@ -44,3 +44,14 @@ export function useRecordSale() {
 
   return { selling, notice, start, submit, close: () => setSelling(null) };
 }
+
+/** The sell sheet's starting values for a suggested sale. */
+export function sheetValues(sale: SuggestedSaleResponse) {
+  return {
+    type: "sell" as const,
+    symbol_id: sale.symbol_id,
+    quantity: sale.shares,
+    price: sale.limit_price,
+    trade_date: todayInput(),
+  };
+}

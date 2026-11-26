@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
 import { ValuationLabelBadge } from "@/features/valuation/ValuationLabelBadge";
-import { ADVICE_NOTICE } from "@/features/valuation/labels";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
 import {
@@ -24,17 +23,12 @@ import {
   formatPrice,
   formatShares,
 } from "@/lib/format";
-import { todayInput, useRecordSale } from "./useRecordSale";
+import { Advice, SETTINGS_LINK } from "./PlanBits";
+import { sheetValues, useRecordSale } from "./useRecordSale";
 import { NOTHING_TO_SELL_TEXT, SKIP_TEXT, TRIGGER_TEXT, monthName } from "./text";
 
 type Names = (symbolId: string) => string;
 type OnRecord = (sale: SuggestedSaleResponse) => void;
-
-const SETTINGS = { to: "/settings", search: { section: "withdrawal" } } as const;
-
-function Advice() {
-  return <p className="mt-6 text-sm text-muted-foreground">{ADVICE_NOTICE}</p>;
-}
 
 function Progress({ plan }: { plan: PlanResponse }) {
   const s = plan.summary;
@@ -91,7 +85,6 @@ function Sales({
             {formatMoney(sale.amount)})
           </span>{" "}
           <Button
-            variant="outline"
             aria-label={`Record sale of ${names(sale.symbol_id)}`}
             onClick={() => onRecord(sale)}
           >
@@ -270,7 +263,7 @@ function NoTarget() {
       <CardContent>
         <p className="font-medium">Set a yearly withdrawal target to get a plan.</p>
         <p className="mt-2 text-sm">
-          <Link {...SETTINGS} className="text-primary underline">
+          <Link {...SETTINGS_LINK} className="text-primary underline">
             Set a target in Settings
           </Link>
         </p>
@@ -321,18 +314,12 @@ export function WithdrawalPlanPage() {
         <TransactionFormSheet
           mode="add"
           lockedType="sell"
-          initialValues={{
-            type: "sell",
-            symbol_id: selling.symbol_id,
-            quantity: selling.shares,
-            price: selling.limit_price,
-            trade_date: todayInput(),
-          }}
+          initialValues={sheetValues(selling)}
           onSubmit={recording.submit}
           onClose={recording.close}
         />
       )}
-      <Advice />
+      <Advice className="mt-6" />
     </>
   );
 }
