@@ -130,7 +130,8 @@ function YearBlock({ year, names }: { year: BaselineYearResponse; names: Names }
 
 function YearsTable({ years }: { years: BaselineYearResponse[] }) {
   return (
-    <table className="w-full text-sm" aria-label="Baseline by year">
+    <table className="w-full text-sm">
+      <caption className="sr-only">Baseline by year</caption>
       <thead>
         <tr className="border-b text-left">
           <th className="py-1 pr-3">Year</th>

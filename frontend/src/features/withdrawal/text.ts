@@ -39,9 +39,12 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** Month 1 to 12 as its English short name (D00: English text). */
 export const monthName = (month: number) => MONTHS[month - 1] ?? String(month);
 
+/** Whole years of a horizon in months; a part year is dropped, so "50.5+" is never shown. */
+export const horizonYears = (horizonMonths: number) => Math.floor(horizonMonths / 12);
+
 /** "50+ years" beyond the horizon, else the API's years to one decimal. */
 export function lifetimeText(lifetime: ProjectedLifetimeResponse, horizonMonths: number) {
   return lifetime.beyond_horizon
-    ? `${horizonMonths / 12}+ years`
+    ? `${horizonYears(horizonMonths)}+ years`
     : `${formatYears(lifetime.years)} years`;
 }

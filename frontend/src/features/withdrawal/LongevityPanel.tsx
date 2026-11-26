@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { parseDecimalInput } from "@/lib/decimal";
 import { formatDate, formatFraction, formatMoney } from "@/lib/format";
 import { AdviceNotice, SETTINGS_LINK } from "./PlanBits";
-import { lifetimeText } from "./text";
+import { horizonYears, lifetimeText } from "./text";
 
 const LongevityChart = lazy(() => import("./LongevityChart"));
 
@@ -50,7 +50,7 @@ function Result({ data }: { data: LongevityResponse }) {
         <p className="mt-1 text-sm text-muted-foreground" data-testid="longevity-assumptions">
           {new Intl.NumberFormat("nl-NL").format(data.paths)} simulated paths over the Max period of
           price history, from {formatDate(data.history_start)} to {formatDate(data.last_price_date)}
-          , with a {horizon / 12}-year horizon.
+          , with a {horizonYears(horizon)}-year horizon.
           {data.drift_annual !== null && data.volatility_annual !== null && (
             <>
               {" "}

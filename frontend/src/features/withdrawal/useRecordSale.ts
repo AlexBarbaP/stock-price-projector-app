@@ -11,6 +11,9 @@ export function todayInput(): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
+/** The yearly snapshot is written by an event handler after the sale commits; look again once it had time to run. */
+export const SNAPSHOT_FOLLOW_UP_MS = 2000;
+
 /** Record a suggested sale; afterwards the plan (and its history) is fetched again everywhere. */
 export function useRecordSale() {
   const queryClient = useQueryClient();
@@ -46,6 +49,10 @@ export function useRecordSale() {
       "getWithdrawalLongevity",
       "listWithdrawalLifetimeSnapshots",
     ]);
+    setTimeout(
+      () => void invalidateOperations(queryClient, ["listWithdrawalLifetimeSnapshots"]),
+      SNAPSHOT_FOLLOW_UP_MS,
+    );
   }
 
   return { selling, notice, start, submit, close: () => setSelling(null) };

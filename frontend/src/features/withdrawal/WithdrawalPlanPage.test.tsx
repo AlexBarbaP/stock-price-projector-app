@@ -2,6 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
+import { SNAPSHOT_FOLLOW_UP_MS } from "./useRecordSale";
 import { createAppRouter } from "@/router";
 
 const json = (body: unknown, status = 200) =>
@@ -405,6 +406,34 @@ describe("Record sale", () => {
     await waitFor(() => expect(longevityGets()).toBeGreaterThan(longevityBefore));
   });
 
+  it("refetches the lifetime snapshots once more after a short delay, when the handler has written the new one", async () => {
+    stubApi(plan(), [], [], () => json(recorded({ plan_pending: true }), 201));
+    const sheet = await openSheet();
+    const snapshotGets = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([r]) =>
+            r instanceof Request &&
+            r.method === "GET" &&
+            r.url.includes("/withdrawal/lifetime-snapshots"),
+        ).length;
+    await waitFor(() => expect(snapshotGets()).toBeGreaterThan(0));
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-20" } });
+      fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+      await screen.findByRole("status");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      const afterInvalidation = snapshotGets();
+      await vi.advanceTimersByTimeAsync(SNAPSHOT_FOLLOW_UP_MS + 100);
+      await waitFor(() => expect(snapshotGets()).toBeGreaterThan(afterInvalidation));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says the plan will update shortly when it is pending", async () => {
     stubApi(plan(), [], [], () => json(recorded({ plan_pending: true }), 201));
     const sheet = await openSheet();
@@ -487,6 +516,25 @@ describe("Record sale", () => {
       const result = await within(await panelOf()).findByTestId("longevity-result");
       expect(flat(result)).toBe(
         "At € 24.000,00 a year, the portfolio is projected to last about 50+ years (median), 42,5 years (pessimistic, 10th percentile).",
+      );
+    });
+
+    it("rounds a horizon that is not whole years down, never printing 50.5+", async () => {
+      stubApi(plan(), [], [], undefined, [], [], {
+        longevity: () =>
+          longevity({
+            horizon_months: 606,
+            median: lifetime("50.5", { beyond_horizon: true }),
+            pessimistic: lifetime("42.5"),
+          }),
+      });
+      renderPlan();
+
+      const panel = await panelOf();
+      const result = await within(panel).findByTestId("longevity-result");
+      expect(flat(result)).toContain("about 50+ years (median)");
+      expect(flat(within(panel).getByTestId("longevity-assumptions"))).toContain(
+        "with a 50-year horizon.",
       );
     });
 
@@ -875,6 +923,8 @@ describe("Record sale", () => {
       fireEvent.click(within(panel).getByRole("button", { name: /show as table/i }));
       expect(within(panel).queryByTestId("baseline-chart")).toBeNull();
       const summary = within(panel).getByRole("table", { name: /baseline by year/i });
+      expect(summary.querySelector("caption")).toHaveTextContent("Baseline by year");
+      expect(summary).not.toHaveAttribute("aria-label");
       expect(within(summary).getByText("2026")).toBeVisible();
       fireEvent.click(within(panel).getByRole("button", { name: /show as chart/i }));
       expect(await within(panel).findByTestId("baseline-chart")).toBeInTheDocument();
