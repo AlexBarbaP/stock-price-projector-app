@@ -23,3 +23,7 @@ Spec 12 reacts to the daily price job: recalculate labels, precompute the projec
 - A failed step keeps the earlier steps' commits; the dead letter raises a notification (ADR 0022).
 - Whole-chain tests at seam 1 (`backend/tests/daily_chain/test_whole_chain.py`) prove rerun, redelivery, catch-up, failure and the metrics fields under the N+1 detector.
 - Manual: [daily-chain](../manual/daily-chain.md).
+
+## Update 2026-11-26 (spec 12 ticket 08): settings reruns and the notifications `is_latest`
+
+A Valuation settings rerun logs a valuation `chain_step` line with `correlation_id` null, `source` "settings" and `settings_events` (the number of settings events in the pass), plus the usual counts. The notifications line carries `is_latest` true only for events that come from a daily job run, and null otherwise (for example a label change caused by a settings rerun).

@@ -37,7 +37,9 @@ Each of the three chain steps writes one structured JSON log line named `chain_s
 | `correlation_id` | The ID of the daily job run. The same ID is on every step of one run. Empty for a rerun caused by a Valuation settings change |
 | `duration_ms` | How long the step took, in milliseconds |
 | `trading_day` | The newest trading day of the pass (`YYYY-MM-DD`). On the notifications step it is the price date of a label change or limit event and absent for a new plan month |
-| `is_latest` | Whether the pass includes the latest day of the run |
+| `is_latest` | Whether the pass includes the latest day of the run. On the notifications step it is true only for events from a daily job run and empty otherwise (for example a label change from a settings rerun) |
+| `source` | `settings` on the valuation line of a settings rerun; absent on daily runs |
+| `settings_events` | How many Valuation settings changes the rerun covered (settings rerun only) |
 | `trading_days` | How many trading days the pass handled (valuation and withdrawal) |
 
 Counts by step:
@@ -45,6 +47,8 @@ Counts by step:
 - `valuation`: `symbols_recalculated`, `symbols_failed`, `labels_announced`, `cache_entries_written`, `cache_entries_pruned`.
 - `withdrawal`: `plans_stored`, `plan_months_announced`, `limit_prices_reached`.
 - `notifications`: `event_type`, `events_received`, `notifications_raised`.
+
+A Valuation settings change reruns the labels once per pass, using the newest settings, and logs a `valuation` line with an empty `correlation_id`, `source` `settings`, `settings_events` and the usual valuation counts.
 
 The lines never hold an amount, price or quantity.
 

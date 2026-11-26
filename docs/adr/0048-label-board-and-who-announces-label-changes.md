@@ -45,3 +45,7 @@ The announced label does not live on the board row. It lives in `valuation.label
 - On a daily run, the `PricesUpdated` refresh skips Symbols that already have a board entry: the daily recalculation (`DailyPricesUpdated`) runs the models once per day and lists every Symbol. Non-daily `PricesUpdated` (backfill, import, symbol added) and Symbols with no entry are still refreshed (ADR 0041 catch-up).
 - A Symbol that fails on the latest day is not announced from an older label.
 - A Symbol whose last price date is an earlier catch-up day is precomputed at that date.
+
+## Update 2026-11-26 (spec 12 ticket 08): the settings subscription is a batch subscription
+
+The `ValuationSettingsChanged` subscription is now a batch subscription (`subscribe_many`) under the unchanged handler name `valuation.refresh_labels_on_settings_changed` (inbox identity). One dispatcher pass runs one rerun, using the newest settings of the batch, instead of one rerun per event. If the batch fails, the handler falls back to per-event reruns, bounded by the dispatcher's batch fallback (`BATCH_FALLBACK_FAILURES`; the rest wait for the next pass).
