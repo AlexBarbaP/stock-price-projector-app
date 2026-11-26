@@ -47,5 +47,14 @@ class LabelBoardRow(Base):
     score: Mapped[int] = mapped_column(Integer)
     period: Mapped[str] = mapped_column(String)
     last_price_date: Mapped[date] = mapped_column(Date)
-    announced_label: Mapped[str | None] = mapped_column(String, nullable=True)
-    """The label last told to the owner (spec 12); None until the first one is stored."""
+
+
+class LabelAnnouncementRow(Base):
+    """A Symbol's announced label (spec 12): the label last told to the owner and its price
+    date. Kept apart from the label board, so a dropped board entry keeps it."""
+
+    __tablename__ = "label_announcement"
+
+    symbol_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    announced_label: Mapped[str] = mapped_column(String)
+    last_price_date: Mapped[date] = mapped_column(Date)

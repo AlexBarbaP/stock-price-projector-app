@@ -2,7 +2,8 @@
 
 The announced label is the label last told to the owner. A label change is announced as the net
 change from it to the current label, so a catch-up gap that went A -> B -> A says nothing and
-A -> B -> C says A -> C once. The first label ever stored is announced silently.
+A -> B -> C says A -> C once. The first label ever stored is announced silently; a label that
+comes back after a spell without a score is compared with the last announced one.
 """
 
 from __future__ import annotations
@@ -12,6 +13,14 @@ from datetime import date
 
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.domain.valuation import ValuationLabel
+
+
+@dataclass(frozen=True, slots=True)
+class AnnouncedLabel:
+    """The label last told to the owner for a Symbol, and the price date it was told for."""
+
+    label: ValuationLabel
+    last_price_date: date
 
 
 @dataclass(frozen=True, slots=True)

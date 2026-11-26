@@ -6,7 +6,7 @@ closes 20% higher on Wednesday, which makes it overpriced.
 """
 
 from collections.abc import AsyncIterator, Sequence
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -15,13 +15,13 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from app.marketdata.application.api import DailyPricesUpdated
+from app.marketdata.application.api import DailyPricesUpdated, PricesUpdated
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
 from app.platform.events.outbox import OutboxEventPublisher
-from app.ports.events import Subscription
+from app.ports.events import DomainEvent, Subscription
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.inbound.events import subscriptions as valuation_subscriptions
-from app.valuation.application import window_valuations
+from app.valuation.application import recalculate_daily_labels, window_valuations
 from app.valuation.domain.horizon import Horizon
 from app.valuation.domain.model_result import ModelId, ModelResult
 from app.valuation.domain.models import ModelRunner
@@ -112,7 +112,20 @@ class ChainUnderTest:
             job_run_id=UUID(int=(12 << 96) | (n or self._event_n)),
         )
 
-    async def publish(self, *events: DailyPricesUpdated) -> None:
+    def backfilled(self, ids: Sequence[SymbolId]) -> list[PricesUpdated]:
+        """A completed backfill for each Symbol, an hour after the daily events."""
+        self._event_n += 1
+        return [
+            PricesUpdated(
+                event_id=UUID(int=(13 << 100) | (self._event_n << 16) | n),
+                occurred_at=WEDNESDAY_EVENING + timedelta(hours=1),
+                symbol_id=s.value,
+                last_price_date=WED,
+            )
+            for n, s in enumerate(ids)
+        ]
+
+    async def publish(self, *events: DomainEvent) -> None:
         async with self.chain.app.state.session_factory() as session, session.begin():
             await OutboxEventPublisher(session, "marketdata").publish_all(events)
         with query_budget():
@@ -122,8 +135,9 @@ class ChainUnderTest:
         async with self.chain.engine.connect() as conn:
             rows = await conn.execute(
                 text(
-                    "SELECT symbol_id, label, last_price_date, announced_label"
-                    " FROM valuation.label_board"
+                    "SELECT b.symbol_id, b.label, b.last_price_date, a.announced_label"
+                    " FROM valuation.label_board b"
+                    " LEFT JOIN valuation.label_announcement a USING (symbol_id)"
                 )
             )
             return {r[0]: (r[1], r[2], r[3]) for r in rows}
@@ -138,6 +152,38 @@ class ChainUnderTest:
                 {"kind": kind},
             )
             return list(rows)
+
+    async def announcements(self) -> dict[UUID, tuple[str, date]]:
+        async with self.chain.engine.connect() as conn:
+            rows = await conn.execute(
+                text(
+                    "SELECT symbol_id, announced_label, last_price_date"
+                    " FROM valuation.label_announcement"
+                )
+            )
+            return {r[0]: (r[1], r[2]) for r in rows}
+
+    async def without_prices(self, symbol_id: SymbolId) -> list[Any]:
+        """Take every close of the Symbol away (it has no score); returns them for `restore`."""
+        async with self.chain.engine.begin() as conn:
+            rows = await conn.execute(
+                text(
+                    "DELETE FROM marketdata.price_daily WHERE symbol_id = :id"
+                    " RETURNING symbol_id, day, adjusted_close"
+                ),
+                {"id": symbol_id.value},
+            )
+            return [{"symbol_id": r[0], "day": r[1], "adjusted_close": r[2]} for r in rows]
+
+    async def restore(self, closes: list[Any]) -> None:
+        async with self.chain.engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close)"
+                    " VALUES (:symbol_id, :day, :adjusted_close)"
+                ),
+                closes,
+            )
 
     async def announced_tuesday(self, ids: Sequence[SymbolId]) -> None:
         """Tuesday as the latest day: every Symbol's first label, announced silently."""
@@ -291,3 +337,67 @@ async def test_a_symbol_that_raises_is_skipped_and_reported_and_the_others_are_s
     labels = await chain.labels()
     assert set(labels) == {ids[1].value, ids[2].value}
     assert len(await chain.notifications("unexpected_error")) == 1
+
+
+async def test_a_refresh_after_the_daily_run_in_one_pass_keeps_the_announced_label(
+    chain: ChainUnderTest,
+) -> None:
+    ids = await chain.symbols(2)
+    flipping = ids[0]
+    await chain.announced_tuesday(ids)
+    await chain.wednesday(jump=[flipping])
+
+    await chain.publish(chain.event(WED, ids), *chain.backfilled(ids))
+
+    assert len(await chain.notifications()) == 1
+    assert (await chain.labels())[flipping.value] == ("overpriced", WED, "overpriced")
+    await chain.publish(chain.event(WED, ids))
+    assert len(await chain.notifications()) == 1
+
+
+async def test_a_failed_batch_retried_wednesday_then_tuesday_never_moves_a_label_backwards(
+    chain: ChainUnderTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = await chain.symbols(1)
+    await chain.announced_tuesday(ids)
+    await chain.wednesday(jump=ids)
+    real = recalculate_daily_labels.RecalculateDailyLabels.__call__
+
+    async def failing_as_a_batch(
+        self: recalculate_daily_labels.RecalculateDailyLabels,
+        days: Sequence[recalculate_daily_labels.PricedDay],
+    ) -> recalculate_daily_labels.DailyRecalculation:
+        if len(days) > 1:
+            raise RuntimeError("the batch blew up")
+        return await real(self, days)
+
+    monkeypatch.setattr(
+        recalculate_daily_labels.RecalculateDailyLabels, "__call__", failing_as_a_batch
+    )
+
+    # Same occurred_at; Wednesday's event ID sorts first, so the retry handles it first.
+    await chain.publish(chain.event(WED, ids, n=100), chain.event(TUE, ids, is_latest=False, n=101))
+
+    assert (await chain.labels())[ids[0].value] == ("overpriced", WED, "overpriced")
+    assert len(await chain.notifications()) == 1
+
+
+async def test_a_label_returning_after_a_no_score_day_is_announced_against_the_last_one(
+    chain: ChainUnderTest,
+) -> None:
+    ids = await chain.symbols(2)
+    returning = ids[0]
+    await chain.announced_tuesday(ids)
+    closes = await chain.without_prices(returning)
+
+    await chain.publish(chain.event(TUE, ids))  # no score: its board entry is dropped
+    assert returning.value not in await chain.labels()
+    assert (await chain.announcements())[returning.value] == ("on_price", TUE)
+
+    await chain.restore(closes)
+    await chain.wednesday(jump=[returning])
+    await chain.publish(chain.event(WED, ids))
+
+    [(_title, message, *_rest)] = await chain.notifications()
+    assert ": on price → overpriced (score +" in message
+    assert (await chain.announcements())[returning.value] == ("overpriced", WED)

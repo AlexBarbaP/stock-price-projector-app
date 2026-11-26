@@ -1,7 +1,9 @@
 """The ValuationLabelBoard aggregate: one per installation, the current label of each Symbol.
 
 It holds the label, score, period and last price date of the 1-month window per Symbol, and the
-announced label: the label last told to the owner (spec 12). A refresh replaces only the entries
+announced label: the label last told to the owner and its price date (spec 12). The announced
+label outlives the entry: a Symbol without a score loses its entry but keeps its announced label,
+so a label that comes back is compared with it. A refresh replaces only the entries
 that differ and records what changed so a repository saves exactly that. The board raises no
 events (Grill Decision 15); the daily recalculation asks it which label changes to announce.
 """
@@ -16,7 +18,11 @@ from types import MappingProxyType
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.domain.analysis_period import PeriodPreset
-from app.valuation.domain.label_announcement import LabelAnnouncement, label_to_announce
+from app.valuation.domain.label_announcement import (
+    AnnouncedLabel,
+    LabelAnnouncement,
+    label_to_announce,
+)
 from app.valuation.domain.valuation import SCORE_LIMIT, ValuationLabel
 
 
@@ -39,16 +45,14 @@ class ValuationLabelBoard:
     def __init__(
         self,
         entries: Iterable[LabelEntry] = (),
-        announced: Mapping[SymbolId, ValuationLabel] | None = None,
+        announced: Mapping[SymbolId, AnnouncedLabel] | None = None,
     ) -> None:
         self._entries: dict[SymbolId, LabelEntry] = {}
         for entry in entries:
             if entry.symbol_id in self._entries:
                 raise InvalidValueError("a Symbol has one entry on the label board")
             self._entries[entry.symbol_id] = entry
-        self._announced: dict[SymbolId, ValuationLabel] = dict(announced or {})
-        if not self._announced.keys() <= self._entries.keys():
-            raise InvalidValueError("an announced label needs an entry on the label board")
+        self._announced: dict[SymbolId, AnnouncedLabel] = dict(announced or {})
         self._changed: dict[SymbolId, LabelEntry] = {}
         self._removed: set[SymbolId] = set()
         self._announcements_changed: set[SymbolId] = set()
@@ -68,13 +72,13 @@ class ValuationLabelBoard:
         return frozenset(self._removed)
 
     @property
-    def announced(self) -> Mapping[SymbolId, ValuationLabel]:
-        """The announced label of each Symbol that has one."""
+    def announced(self) -> Mapping[SymbolId, AnnouncedLabel]:
+        """The announced label of each Symbol that has one, with or without an entry."""
         return MappingProxyType(self._announced)
 
     @property
     def announcements_changed(self) -> frozenset[SymbolId]:
-        """Symbols (with an entry) whose announced label changed since the board was loaded."""
+        """Symbols whose announced label changed since the board was loaded."""
         return frozenset(self._announcements_changed)
 
     def refresh(self, results: Mapping[SymbolId, LabelEntry | None]) -> None:
@@ -107,28 +111,27 @@ class ValuationLabelBoard:
 
     def announce(self, symbol_ids: Iterable[SymbolId]) -> tuple[LabelAnnouncement, ...]:
         """The net label changes to tell the owner for these Symbols; each one's current label
-        becomes its announced label (a first label silently). Symbols without an entry are
-        skipped."""
+        becomes its announced label (only the first label ever stored silently). Symbols without
+        an entry are skipped and keep their announced label."""
         announcements: list[LabelAnnouncement] = []
         for symbol_id in dict.fromkeys(symbol_ids):
             entry = self._entries.get(symbol_id)
             if entry is None:
                 continue
-            change = label_to_announce(self._announced.get(symbol_id), entry.label)
+            last = self._announced.get(symbol_id)
+            change = label_to_announce(None if last is None else last.label, entry.label)
             if change is not None:
                 announcements.append(
                     LabelAnnouncement(symbol_id, change, entry.score, entry.last_price_date)
                 )
-            if self._announced.get(symbol_id) != entry.label:
-                self._announced[symbol_id] = entry.label
+            if last is None or last.label != entry.label:
+                self._announced[symbol_id] = AnnouncedLabel(entry.label, entry.last_price_date)
                 self._announcements_changed.add(symbol_id)
         return tuple(announcements)
 
     def _drop(self, symbol_id: SymbolId) -> None:
-        """A Symbol without a score loses its entry and, with it, its announced label (ADR 0048):
-        a label that comes back later is a first label again."""
+        """A Symbol without a score loses its entry but keeps its announced label (spec 12, Grill
+        Decision 10): a label that comes back later is compared with it."""
         if self._entries.pop(symbol_id, None) is not None:
             self._changed.pop(symbol_id, None)
             self._removed.add(symbol_id)
-            self._announced.pop(symbol_id, None)
-            self._announcements_changed.discard(symbol_id)

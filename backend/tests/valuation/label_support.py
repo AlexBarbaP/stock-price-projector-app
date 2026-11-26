@@ -20,7 +20,8 @@ async def reset(engine: AsyncEngine) -> None:
         await conn.execute(
             text(
                 "TRUNCATE marketdata.symbol, marketdata.price_daily, marketdata.outbox,"
-                " marketdata.outbox_delivery, valuation.label_board, valuation.outbox,"
+                " marketdata.outbox_delivery, valuation.label_board, valuation.label_announcement,"
+                " valuation.outbox,"
                 " valuation.outbox_delivery, valuation.inbox, valuation.valuation_settings"
             )
         )

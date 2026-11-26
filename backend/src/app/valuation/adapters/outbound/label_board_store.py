@@ -9,30 +9,60 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared_kernel.symbol_id import SymbolId
-from app.valuation.adapters.outbound.tables import LabelBoardRow
+from app.valuation.adapters.outbound.tables import LabelAnnouncementRow, LabelBoardRow
 from app.valuation.application.results import SymbolLabelView
 from app.valuation.domain.analysis_period import PeriodPreset
+from app.valuation.domain.label_announcement import AnnouncedLabel
 from app.valuation.domain.label_board import LabelEntry, ValuationLabelBoard
 from app.valuation.domain.valuation import ValuationLabel
 
 
-def _row(entry: LabelEntry, announced: ValuationLabel | None) -> dict[str, object]:
+def _entry_row(entry: LabelEntry) -> dict[str, object]:
     return {
         "symbol_id": entry.symbol_id.value,
         "label": entry.label.value,
         "score": entry.score,
         "period": entry.period.value,
         "last_price_date": entry.last_price_date,
-        "announced_label": None if announced is None else announced.value,
+    }
+
+
+def _announcement_row(symbol_id: SymbolId, announced: AnnouncedLabel) -> dict[str, object]:
+    return {
+        "symbol_id": symbol_id.value,
+        "announced_label": announced.label.value,
+        "last_price_date": announced.last_price_date,
     }
 
 
 class SqlLabelBoardRepository:
+    """The board's entries live in `label_board`, its announced labels in `label_announcement`
+    (a dropped entry keeps its announced label).
+
+    Both are read as plain columns, not entities: the dispatcher runs a pass's handlers in one
+    session, and entities an earlier handler loaded would come back with their pre-save values.
+    """
+
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
     async def get(self) -> ValuationLabelBoard:
-        rows = (await self._session.execute(select(LabelBoardRow))).scalars().all()
+        entries = await self._session.execute(
+            select(
+                LabelBoardRow.symbol_id,
+                LabelBoardRow.label,
+                LabelBoardRow.score,
+                LabelBoardRow.period,
+                LabelBoardRow.last_price_date,
+            )
+        )
+        announced = await self._session.execute(
+            select(
+                LabelAnnouncementRow.symbol_id,
+                LabelAnnouncementRow.announced_label,
+                LabelAnnouncementRow.last_price_date,
+            )
+        )
         return ValuationLabelBoard(
             (
                 LabelEntry(
@@ -42,23 +72,20 @@ class SqlLabelBoardRepository:
                     PeriodPreset(r.period),
                     r.last_price_date,
                 )
-                for r in rows
+                for r in entries
             ),
             announced={
-                SymbolId(r.symbol_id): ValuationLabel(r.announced_label)
-                for r in rows
-                if r.announced_label is not None
+                SymbolId(r.symbol_id): AnnouncedLabel(
+                    ValuationLabel(r.announced_label), r.last_price_date
+                )
+                for r in announced
             },
         )
 
     async def save(self, board: ValuationLabelBoard) -> None:
-        dirty = {e.symbol_id for e in board.changed} | board.announcements_changed
-        if dirty:
+        if board.changed:
             stmt = insert(LabelBoardRow).values(
-                [
-                    _row(board.entries[s], board.announced.get(s))
-                    for s in sorted(dirty, key=lambda s: s.value)
-                ]
+                [_entry_row(e) for e in sorted(board.changed, key=lambda e: e.symbol_id.value)]
             )
             await self._session.execute(
                 stmt.on_conflict_do_update(
@@ -68,7 +95,6 @@ class SqlLabelBoardRepository:
                         "score": stmt.excluded.score,
                         "period": stmt.excluded.period,
                         "last_price_date": stmt.excluded.last_price_date,
-                        "announced_label": stmt.excluded.announced_label,
                     },
                 )
             )
@@ -76,6 +102,22 @@ class SqlLabelBoardRepository:
             await self._session.execute(
                 delete(LabelBoardRow).where(
                     LabelBoardRow.symbol_id.in_([s.value for s in board.removed])
+                )
+            )
+        if board.announcements_changed:
+            stmt = insert(LabelAnnouncementRow).values(
+                [
+                    _announcement_row(s, board.announced[s])
+                    for s in sorted(board.announcements_changed, key=lambda s: s.value)
+                ]
+            )
+            await self._session.execute(
+                stmt.on_conflict_do_update(
+                    index_elements=[LabelAnnouncementRow.symbol_id],
+                    set_={
+                        "announced_label": stmt.excluded.announced_label,
+                        "last_price_date": stmt.excluded.last_price_date,
+                    },
                 )
             )
 

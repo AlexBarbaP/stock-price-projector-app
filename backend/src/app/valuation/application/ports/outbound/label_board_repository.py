@@ -10,13 +10,13 @@ from app.valuation.domain.label_board import ValuationLabelBoard
 
 class LabelBoardRepository(Protocol):
     async def get(self) -> ValuationLabelBoard:
-        """The board, every entry, in one query."""
+        """The board: every entry in one query, every announced label in one more."""
         ...
 
     async def save(self, board: ValuationLabelBoard) -> None:
-        """Store the board's changed entries and changed announced labels in one statement and
-        delete its removed ones in one more (only when there are some); an unchanged board
-        writes nothing."""
+        """Store the board's changed entries in one statement, delete its removed ones in one
+        more and store its changed announced labels in a third (each only when there are some);
+        an unchanged board writes nothing. Removing an entry keeps its announced label."""
         ...
 
 
