@@ -301,6 +301,11 @@ export function WithdrawalPlanPage() {
   const [selling, setSelling] = useState<SuggestedSaleResponse | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  function startRecording(sale: SuggestedSaleResponse) {
+    setNotice(null);
+    setSelling(sale);
+  }
+
   async function submit(body: TransactionBody) {
     if (body.type !== "sell") return;
     const { data } = await recordWithdrawalSale({
@@ -342,7 +347,7 @@ export function WithdrawalPlanPage() {
       {plan?.status === "ok" && (
         <>
           <Progress plan={plan} />
-          <MonthTable plan={plan} names={names} onRecord={setSelling} />
+          <MonthTable plan={plan} names={names} onRecord={startRecording} />
           <History />
         </>
       )}

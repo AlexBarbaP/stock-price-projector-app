@@ -1,6 +1,6 @@
 """A canned market data provider for the end-to-end gate stack: no network, fake data only.
 
-Selected with `MARKET_DATA_PROVIDER=fake` (default `yahoo`). It knows two clearly fake EUR
+Selected with `MARKET_DATA_PROVIDER=fake` (default `yahoo`). It knows three clearly fake EUR
 listings (`ZZTEST...` ISINs):
 
 - `Fake World Fund` quotes and prices at a flat 100.0000, so journeys can add a Symbol and see
@@ -8,6 +8,8 @@ listings (`ZZTEST...` ISINs):
 - `Fake Growth Fund` has a long, moving history (a seeded random walk on every weekday since a
   fixed start), so the valuation journey sees models with something to learn. A day's close
   depends only on the day, never on today, so reruns on later days see the same past.
+- `Fake Steady Fund` counts back from today: a smooth uptrend that sets a new high on every
+  weekday, so its valuation is never underpriced on any day (journeys that need a suggested sale).
 """
 
 import math
@@ -30,9 +32,13 @@ FAKE_PRICE = Decimal("100.0000")
 FAKE_GROWTH_LISTING = Listing(
     ISIN("ZZTEST000012"), "XETR", "FAKEG.DE", "Fake Growth Fund", Currency("EUR")
 )
+FAKE_STEADY_LISTING = Listing(
+    ISIN("ZZTEST000020"), "XETR", "FAKES.DE", "Fake Steady Fund", Currency("EUR")
+)
+STEADY_YEARS = 6
 GROWTH_START = date(2012, 1, 2)  # a Monday
 _GROWTH_SEED = 8_14
-_LISTINGS = (FAKE_LISTING, FAKE_GROWTH_LISTING)
+_LISTINGS = (FAKE_LISTING, FAKE_GROWTH_LISTING, FAKE_STEADY_LISTING)
 
 
 def _weekdays(start: date, end: date) -> list[date]:
@@ -46,6 +52,20 @@ def _growth_bars(today: date) -> list[PriceBar]:
     steps = np.random.default_rng(_GROWTH_SEED).normal(0.07 / 252, 0.20 / math.sqrt(252), len(days))
     closes = 50.0 * np.exp(np.cumsum(steps))
     return [PriceBar(day, Decimal(f"{close:.4f}")) for day, close in zip(days, closes, strict=True)]
+
+
+def _steady_bars(today: date) -> list[PriceBar]:
+    """100 on the last weekday, 0.04 % lower per weekday back, with a 0.2 % wiggle. The wiggle's
+    slope (at most 0.029 % a day) is below the drift, so every close is a new high: the
+    record-high score is 100 and the valuation is never underpriced, whatever today is."""
+    days = _weekdays(date(today.year - STEADY_YEARS, today.month, 1), today)
+    last = len(days) - 1
+    bars: list[PriceBar] = []
+    for index, day in enumerate(days):
+        back = last - index
+        close = 100.0 * math.exp(-0.0004 * back + 0.002 * math.sin(back / 7))
+        bars.append(PriceBar(day, Decimal(f"{close:.4f}")))
+    return bars
 
 
 class FakeMarketDataProvider:
@@ -72,6 +92,8 @@ class FakeMarketDataProvider:
         today = self._clock.now().date()
         if ticker == FAKE_GROWTH_LISTING.ticker:
             return [bar for bar in _growth_bars(today) if bar.day >= from_day]
+        if ticker == FAKE_STEADY_LISTING.ticker:
+            return [bar for bar in _steady_bars(today) if bar.day >= from_day]
         if ticker != FAKE_LISTING.ticker:
             raise ProviderError("unknown ticker")
         # Every weekday from `from_day` (floored at 1 January two years back) to today, so a journey
@@ -84,6 +106,9 @@ class FakeMarketDataProvider:
         if ticker == FAKE_GROWTH_LISTING.ticker:
             close = _growth_bars(now.date())[-1].adjusted_close
             return Quote(Money(close, FAKE_GROWTH_LISTING.currency), now, now)
+        if ticker == FAKE_STEADY_LISTING.ticker:
+            close = _steady_bars(now.date())[-1].adjusted_close
+            return Quote(Money(close, FAKE_STEADY_LISTING.currency), now, now)
         if ticker != FAKE_LISTING.ticker:
             raise ProviderError("unknown ticker")
         return Quote(Money(FAKE_PRICE, FAKE_LISTING.currency), now, now)

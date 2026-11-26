@@ -315,4 +315,15 @@ describe("Record sale", () => {
     );
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("clears the status message when the next sale is opened", async () => {
+    stubApi(plan(), [], [], () => json(recorded(), 201));
+    const sheet = await openSheet();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("status")).toBeVisible();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Record sale of Example S&P 500" }));
+
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });
