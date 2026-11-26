@@ -1,6 +1,62 @@
 # Withdrawal
 
-The withdrawal inputs are your Yearly target for each calendar year and the multipliers that scale a month's amount by the portfolio label. Set them in Settings, under Withdrawal (see [Withdrawal settings](#withdrawal-settings)), or through the API. The plan screen is not built yet. Every API call needs a logged-in session; without one the answer is 401.
+The withdrawal inputs are your Yearly target for each calendar year and the multipliers that scale a month's amount by the portfolio label. Set them in Settings, under Withdrawal (see [Withdrawal settings](#withdrawal-settings)), or through the API. The plan itself is on the [Withdrawal plan screen](#the-withdrawal-plan-screen). Every API call needs a logged-in session; without one the answer is 401.
+
+## The Withdrawal plan screen
+
+Open **Withdrawal plan** in the menu (address `/withdrawal-plan`). The screen shows the current year's latest plan. Every figure comes from the API; the screen works nothing out itself. While the plan loads it says "Loading plan…"; if it cannot be loaded it shows "Could not load the plan."
+
+### No target yet
+
+When the year has no target, the screen shows "Set a yearly withdrawal target to get a plan." and a link, **Set a target in Settings**, that opens Settings on the Withdrawal section (see [Withdrawal settings](#withdrawal-settings)).
+
+### Progress
+
+- A line "Withdrawn X of Y (year)": what you have withdrawn so far and the yearly target.
+- A progress bar, "Progress towards the yearly target": withdrawn divided by target, never more than full. It is hidden when the target is 0.
+- **Projected year-end** and **Shortfall**, with the note "Soft target: a shortfall is spread over the remaining months, never forced."
+
+### Month table
+
+One row per month of the year, with the columns **Month**, **Portfolio label**, **Suggested amount** and **Sales**.
+
+- The current month is highlighted (bold, grey background) and marked "This month".
+- A past month shows the amount withdrawn in it and the word "Withdrawn".
+- The current month and each future month show the portfolio label badge with its multiplier (for example "×1,5"), the suggested amount, and the sales for that month.
+- The current month also shows under its amount "Withdrawn X, still to sell Y".
+
+### Suggested sales
+
+Each sale line reads: the ETF's name, the whole number of shares, a limit price and the amount, for example "10 shares, limit 98,50 (985,00)". Sell at that price or better.
+
+An ETF left out of the plan appears as "Skipped: ..." with one of four reasons:
+
+- underpriced
+- no valuation
+- no limit price
+- no whole share left
+
+### Nothing to sell this month
+
+When no sale is suggested, the month shows **Nothing to sell this month** and one sentence:
+
+| Reason | Sentence on screen |
+| --- | --- |
+| `no-valuation` | No valuation is available for the ETFs you hold yet. |
+| `target-reached` | The yearly target is already reached. |
+| `portfolio-underpriced` | The portfolio is underpriced, so selling waits for a better price. |
+| `scaled-to-zero` | The multiplier is 0 for the portfolio label, so nothing is planned. |
+| `month-covered` | Sales recorded this month already cover its amount. |
+| `no-eligible-etf` | No ETF is eligible to sell this month. |
+| `below-one-share` | The amount is less than one share of any eligible ETF. |
+
+### Plan history
+
+Under the table, **Plan history** lists the year's earlier plans, latest first: the date, why the plan was made (Sale recorded, Transactions changed, Target changed, Multipliers changed, Valuation settings changed, or Plan calculated), the target, the projected year-end and the label with its multiplier. With none it says "No earlier plans this year." Press **Load more** to see older entries. If the history cannot be loaded it shows "Could not load the plan history."
+
+### Advice notice
+
+The screen ends with "Estimates based on historical prices, not investment advice."
 
 ## Withdrawal settings
 
@@ -65,8 +121,8 @@ Values are always shown with two decimals, so what you save reads back the same.
 Saving a target or multipliers recalculates the plan shortly after the save (a moment later, not inside the save's answer). The plan is also computed the first time you ask for it in a new month. It also recalculates shortly after any transaction is recorded, edited, deleted or imported (for any year, since holdings count all years) and after the valuation settings change. When the plan's inputs are unchanged nothing is stored, so the history gets no duplicate entry.
 
 - `GET /api/v1/withdrawal/plan` shows the current year's latest plan. `status` is `no-target` while the year has no target (only `year` and `status` are set), otherwise `ok`.
-- With `ok` the answer has: `summary` (`target`, `withdrawn_so_far`, `projected_year_end`, `shortfall`, all EUR), `portfolio_score`, `portfolio_label` (null when no held ETF has a score and a value), `multiplier`, `plan_month`, `trigger` and `created_at` (why and when it was made), and 12 `months`.
-- Each month has `kind`: `past` (only `withdrawn` matters), `current` or `future`. Current and future months have `amount`, `still_to_sell`, `planned_proceeds`, `sales` (whole `shares` at a `limit_price`, with the `amount`), `skipped` ETFs with a reason (`underpriced`, `no-valuation`, `no-limit-price`, `no-shares`) and, when no sale is suggested, `nothing_to_sell` with a reason: `no-valuation`, `target-reached`, `portfolio-underpriced`, `scaled-to-zero` or `month-covered`.
+- With `ok` the answer has: `summary` (`target`, `withdrawn_so_far`, `projected_year_end`, `shortfall`, all EUR, and `progress`: withdrawn divided by target, 0 to 1 with 4 decimals, capped at 1, null when the target is 0), `portfolio_score`, `portfolio_label` (null when no held ETF has a score and a value), `multiplier`, `plan_month`, `trigger` and `created_at` (why and when it was made), and 12 `months`.
+- Each month has `kind`: `past` (only `withdrawn` matters), `current` or `future`. Current and future months have `amount`, `still_to_sell`, `planned_proceeds`, `sales` (whole `shares` at a `limit_price`, with the `amount`), `skipped` ETFs with a reason (`underpriced`, `no-valuation`, `no-limit-price`, `no-shares`) and, when no sale is suggested, `nothing_to_sell` with a reason: `no-valuation`, `target-reached`, `portfolio-underpriced`, `scaled-to-zero`, `month-covered`, `no-eligible-etf` or `below-one-share`.
 - A month whose sales net below zero after fees counts as nothing withdrawn.
 - `GET /api/v1/withdrawal/plan/history` lists the current year's earlier plans, latest first, with `cursor` and `limit` (an invalid cursor or limit is 422). Each item has `snapshot_id`, `created_at`, `trigger` (`sale-recorded`, `transactions-changed`, `target-changed`, `scaling-changed`, `valuation-settings-changed`, `first-view`), `plan_month`, `target`, `withdrawn_so_far`, `projected_year_end`, `portfolio_label` and `multiplier`. A new entry appears only when something that affects the plan changed. Earlier years are not listed.
 

@@ -50,7 +50,7 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `withdrawal` plan snapshots (`app/withdrawal`, spec 10 ticket 03): domain `plan_snapshot.py`, commands `RecalculatePlan` (`recalculate_plan.py`, with `inputs_fingerprint`), queries `GetCurrentPlan` and `GetPlanHistory`, event handlers `adapters/inbound/events.py`, ports `PortfolioReader` / `ValuationReader`, `SqlPlanSnapshotRepository`, HTTP `GET /api/v1/withdrawal/plan` and `GET /api/v1/withdrawal/plan/history`, migration `0003`; [ADR 0052](../adr/0052-plan-snapshots-deduplicated-by-inputs-fingerprint.md) | [withdrawal](withdrawal.md) |
 | `frontend/src/features/settings/WithdrawalSection.tsx` (Settings > Withdrawal: `TargetForm`, `MultipliersForm`; registered in `settings/sections.ts` at order 65; current year from `getWithdrawalPlan`) | [withdrawal](withdrawal.md#withdrawal-settings) |
 | `frontend/src/lib/decimal.ts` `parseDecimalInput` (Dutch number parser shared by the Withdrawal, Taxation and Valuation Settings sections) | [app-shell](app-shell.md#number-input-in-settings) |
-| Withdrawal plan screen | TBD by spec 10 |
+| `frontend/src/features/withdrawal/` (`WithdrawalPlanPage.tsx`: progress, month table, sales, plan history; `text.ts`: nothing-to-sell, skip and trigger sentences; route `/withdrawal-plan`), `formatMultiplier` in `frontend/src/lib/format.ts` | [withdrawal](withdrawal.md#the-withdrawal-plan-screen) |
 | Baseline comparison, longevity projection | TBD by spec 11 |
 | Daily job and alerts | TBD by spec 12 |
 | Deployment and hardening | TBD by spec 99 |
