@@ -1,5 +1,10 @@
 """P1 for the Longevity projection (spec 11, ticket 04): under 1 s on the 30-year fake series.
 
+The first tests time the use case on an in-memory price fake. The last ones (`real store`) time
+the worst case through the real Postgres price store: 25 held ETFs, 30 years each (the Max
+period), 10,000 paths over 600 months and a what-if target; the history read is the dominant
+cost there (milestone review M1, S1). A warm cache must skip that read.
+
 The worst case of every input that changes the work: 10,000 paths over the full 600-month
 horizon (the projection always takes these), a cold cache, 30 years of history, and many held
 ETFs (the combined series sums each one's closes, day by day). The target barely changes the work
@@ -8,17 +13,27 @@ second test times the live projection of `tests.valuation` together with the lon
 the spec words it: the sum of the two best times.
 """
 
+from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
+from app.marketdata.adapters.inbound.api import SqlMarketdataApi
+from app.marketdata.adapters.outbound.prices import SqlPriceStore
+from app.marketdata.domain.price import PriceBar
 from app.platform.clock import FixedClock
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.money import Money
 from app.withdrawal.adapters.inbound.wiring import project_longevity
 from app.withdrawal.adapters.outbound.longevity_cache import InProcessLongevityCache
-from app.withdrawal.application.longevity_results import LongevityProjection, LongevityStatus
+from app.withdrawal.application.longevity_results import (
+    LongevityKey,
+    LongevityProjection,
+    LongevityStatus,
+)
 from app.withdrawal.application.project_longevity import ProjectLongevity
 from tests.support.timings import report
 from tests.valuation.projection_timing import (
@@ -101,3 +116,82 @@ async def test_live_projection_with_longevity_takes_under_one_second() -> None:
         f"projection {projection_timing.best_seconds:.3f} s plus longevity "
         f"{longevity_seconds:.3f} s"
     )
+
+
+# --- the real store -----------------------------------------------------------------------
+
+WARM_BUDGET_SECONDS = 0.25
+"""A cache hit reads only the history stamps and the holdings: well under the cold budget."""
+
+
+@pytest.fixture
+async def marketdata_engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(migrated_url)
+    async with engine.begin() as conn:
+        await conn.execute(text("TRUNCATE marketdata.price_daily"))
+    yield engine
+    async with engine.begin() as conn:
+        await conn.execute(text("TRUNCATE marketdata.price_daily"))
+    await engine.dispose()
+
+
+@pytest.fixture
+async def real_store(marketdata_engine: AsyncEngine) -> tuple[FakePortfolio, SqlMarketdataApi]:
+    """25 held ETFs of 100 shares, each with its own 30-year series stored in Postgres."""
+    factory = async_sessionmaker(marketdata_engine, expire_on_commit=False)
+    portfolio = FakePortfolio()
+    async with factory() as session, session.begin():
+        for n in range(MANY_HOLDINGS):
+            s = symbol(0x100 + n)
+            series = fake_daily_series(seed=8 + n)
+            bars = [
+                PriceBar(d, Decimal(f"{c:.4f}"))
+                for d, c in zip(series.dates, series.closes, strict=True)
+            ]
+            await SqlPriceStore(session).upsert(s, bars)
+            portfolio.rows.append(holding(s, "100", None))
+    return portfolio, SqlMarketdataApi(factory, _CLOCK)
+
+
+class _CountingCache(InProcessLongevityCache):
+    def __init__(self, *, always_miss: bool) -> None:
+        super().__init__()
+        self._always_miss = always_miss
+
+    def get(self, key: LongevityKey) -> LongevityProjection | None:
+        return None if self._always_miss else super().get(key)
+
+
+def _on_real_store(
+    real_store: tuple[FakePortfolio, SqlMarketdataApi], cache: InProcessLongevityCache
+) -> ProjectLongevity:
+    portfolio, marketdata = real_store
+    return project_longevity(FakeYears(), portfolio, marketdata, FakeValuation(), _CLOCK, cache)
+
+
+async def test_real_store_longevity_on_25_etfs_takes_under_one_second(
+    real_store: tuple[FakePortfolio, SqlMarketdataApi],
+) -> None:
+    use_case = _on_real_store(real_store, _CountingCache(always_miss=True))
+
+    projection, seconds = await time_call(
+        lambda: use_case(Money(Decimal(20000), EUR)), P1_BUDGET_SECONDS
+    )
+    report("P1 longevity, real store, 25 ETFs, Max, target 20000", seconds, P1_BUDGET_SECONDS)
+
+    _assert_simulated(projection)
+    assert seconds < P1_BUDGET_SECONDS, f"longevity took {seconds:.3f} s"
+
+
+async def test_real_store_warm_cache_skips_the_history_read(
+    real_store: tuple[FakePortfolio, SqlMarketdataApi],
+) -> None:
+    use_case = _on_real_store(real_store, _CountingCache(always_miss=False))
+    target = Money(Decimal(20000), EUR)
+    first = await use_case(target)
+
+    warm, seconds = await time_call(lambda: use_case(target), WARM_BUDGET_SECONDS)
+    report("P1 longevity, real store, warm cache", seconds, WARM_BUDGET_SECONDS)
+
+    assert warm == first
+    assert seconds < WARM_BUDGET_SECONDS, f"a cache hit took {seconds:.3f} s"

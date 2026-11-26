@@ -76,8 +76,10 @@ def longevity_seed(
     horizon_months: int,
     last_price_date: date,
 ) -> int:
-    """SHA-256 of `fingerprint|target currency|paths|horizon|last price date`, first 8 bytes
-    big-endian unsigned: the same inputs give the same Longevity projection."""
+    """The `ValuationApi.simulate_gbm` seed: SHA-256 of `fingerprint|target amount and
+    currency|paths|horizon|last price date`, first 8 bytes big-endian unsigned. The same inputs
+    give the same Longevity projection (the target amount is normalised: 10, 10.0 and 10.000
+    seed alike). `last_price_date` is the last day of the combined value series."""
     text = "|".join(
         (
             fingerprint,
@@ -131,6 +133,11 @@ class LongevityResult:
     def __post_init__(self) -> None:
         if self.horizon_months < 1:
             raise InvalidValueError("the horizon is >= 1 month")
+        for lifetime in (self.median, self.pessimistic):
+            if lifetime.months > self.horizon_months:
+                raise InvalidValueError("a Projected lifetime never exceeds the horizon")
+            if lifetime.beyond_horizon != (lifetime.months == self.horizon_months):
+                raise InvalidValueError("beyond the horizon holds exactly at the horizon")
         if self.pessimistic.months > self.median.months:
             raise InvalidValueError("the Pessimistic case never outlasts the median")
 

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.marketdata.adapters.inbound.api import SqlMarketdataApi
 from app.marketdata.adapters.outbound.prices import SqlPriceStore
+from app.marketdata.application.api import PriceHistoryStamp
 from app.marketdata.domain.price import PriceBar
 from app.platform.clock import FixedClock
 from app.shared_kernel.date_range import DateRange
@@ -174,3 +175,40 @@ async def test_after_any_sequence_of_upserts_there_is_one_row_per_date_sorted(
 
     assert [bar.day for bar in stored] == sorted(expected)
     assert {bar.day: bar.adjusted_close for bar in stored} == expected
+
+
+async def test_price_history_stamps_are_one_cheap_query_with_first_last_and_count(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    await _store(
+        factory,
+        ONE,
+        PriceBar(DAY, Decimal("1.5000")),
+        PriceBar(DAY + timedelta(3), Decimal("2.5000")),
+        PriceBar(DAY + timedelta(1), Decimal("2.0000")),
+    )
+    await _store(factory, TWO, PriceBar(DAY, Decimal("9.0000")))
+    api = SqlMarketdataApi(factory, FixedClock(DAY_NOON))
+    unknown = SymbolId(UUID(int=99))
+
+    with _counting_statements(marketdata_engine) as statements, query_budget(threshold=1):
+        stamps = await api.price_history_stamps([ONE, TWO, unknown])
+
+    assert len(statements) == 1
+    assert stamps == {
+        ONE: PriceHistoryStamp(ONE, DAY, DAY + timedelta(3), 3),
+        TWO: PriceHistoryStamp(TWO, DAY, DAY, 1),
+    }
+    assert await api.price_history_stamps([]) == {}
+
+
+async def test_a_backfill_changes_the_stamp_without_a_new_last_day(
+    factory: async_sessionmaker[AsyncSession],
+):
+    await _store(factory, ONE, PriceBar(DAY, Decimal("1.5000")))
+    api = SqlMarketdataApi(factory, FixedClock(DAY_NOON))
+    before = await api.price_history_stamps([ONE])
+
+    await _store(factory, ONE, PriceBar(DAY - timedelta(30), Decimal("1.0000")))
+
+    assert (await api.price_history_stamps([ONE])) != before

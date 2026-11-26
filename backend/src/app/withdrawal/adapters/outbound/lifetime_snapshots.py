@@ -7,16 +7,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money
 from app.withdrawal.adapters.outbound.tables import LifetimeSnapshotRow
+from app.withdrawal.application.lifetime_snapshot_view import LifetimeSnapshotView
 from app.withdrawal.domain.lifetime_snapshot import LifetimeSnapshot
+from app.withdrawal.domain.longevity import ProjectedLifetime
 from app.withdrawal.domain.withdrawal_year import YEAR_CURRENCY
 
 
-def _snapshot(row: LifetimeSnapshotRow) -> LifetimeSnapshot:
-    return LifetimeSnapshot.restore(
+def _view(row: LifetimeSnapshotRow) -> LifetimeSnapshotView:
+    """A projection of the stored row; no aggregate is rebuilt on the read side."""
+
+    def lifetime(months: int) -> ProjectedLifetime:
+        return ProjectedLifetime(months, beyond_horizon=months == row.horizon_months)
+
+    return LifetimeSnapshotView(
         row.year,
         Money(row.target, YEAR_CURRENCY),
-        row.median_months,
-        row.pessimistic_months,
+        lifetime(row.median_months),
+        lifetime(row.pessimistic_months),
         row.horizon_months,
         row.computed_at,
     )
@@ -42,8 +49,8 @@ class SqlLifetimeSnapshots:
             .on_conflict_do_update(index_elements=[LifetimeSnapshotRow.year], set_=values)
         )
 
-    async def page(self, before_year: int | None, limit: int) -> list[LifetimeSnapshot]:
+    async def page(self, before_year: int | None, limit: int) -> list[LifetimeSnapshotView]:
         query = select(LifetimeSnapshotRow).order_by(LifetimeSnapshotRow.year.desc()).limit(limit)
         if before_year is not None:
             query = query.where(LifetimeSnapshotRow.year < before_year)
-        return [_snapshot(row) for row in (await self._session.execute(query)).scalars()]
+        return [_view(row) for row in (await self._session.execute(query)).scalars()]

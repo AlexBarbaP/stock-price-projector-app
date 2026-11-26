@@ -5,8 +5,8 @@ import binascii
 from dataclasses import dataclass
 
 from app.withdrawal.application.errors import InvalidCursorError
+from app.withdrawal.application.lifetime_snapshot_view import LifetimeSnapshotView
 from app.withdrawal.application.ports.outbound.lifetime_snapshots import LifetimeSnapshotReader
-from app.withdrawal.domain.lifetime_snapshot import LifetimeSnapshot
 
 
 def encode_cursor(year: int) -> str:
@@ -26,7 +26,7 @@ def decode_cursor(cursor: str) -> int:
 
 @dataclass(frozen=True, slots=True)
 class LifetimeSnapshotPage:
-    items: list[LifetimeSnapshot]
+    items: list[LifetimeSnapshotView]
     next_cursor: str | None
 
 

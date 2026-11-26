@@ -33,7 +33,9 @@ class LongevityKey:
     target: Money
     paths: int
     horizon_months: int
-    last_price_date: date
+    history_stamp: str
+    """Each held Symbol's first day, last day and row count: a new close or a backfill changes
+    it, so a cached projection never outlives the history it was run on."""
 
 
 @dataclass(frozen=True, slots=True)

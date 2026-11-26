@@ -101,6 +101,7 @@ def dispatcher(
             lambda: portfolio,
             lambda: valuations,
             lambda: marketdata,
+            lambda: migrated_app.state.longevity_cache,
             Uuid7Generator(),
             lambda: None,
         ),

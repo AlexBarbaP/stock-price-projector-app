@@ -15,3 +15,9 @@ class PriceHistoryReader(Protocol):
         """Every stored adjusted close per Symbol (the Max period), one batch call; a Symbol
         without closes maps to an empty mapping or is absent."""
         ...
+
+    async def history_stamp(self, symbol_ids: Sequence[SymbolId]) -> str | None:
+        """A cheap fingerprint of the stored history (each Symbol's first day, last day and row
+        count), one aggregate query; changes when closes are added or dropped, a backfill
+        included. None when a Symbol has no closes at all."""
+        ...

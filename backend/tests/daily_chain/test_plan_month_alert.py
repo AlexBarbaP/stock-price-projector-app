@@ -49,6 +49,7 @@ class PlanChain:
                     lambda: state.portfolio_api,
                     lambda: state.valuation_api,
                     lambda: marketdata,
+                    lambda: state.longevity_cache,
                     state.ids,
                     lambda: None,
                 ),
@@ -275,6 +276,7 @@ async def test_a_daily_price_update_leads_to_a_plan_and_one_alert(daily_chain: D
             lambda: state.portfolio_api,
             lambda: state.valuation_api,
             lambda: marketdata,
+            lambda: state.longevity_cache,
             state.ids,
             lambda: None,
         )

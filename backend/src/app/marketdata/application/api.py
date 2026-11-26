@@ -91,6 +91,18 @@ class PriceSeries:
     """Sorted by day, one point per day."""
 
 
+@dataclass(frozen=True, slots=True)
+class PriceHistoryStamp:
+    """What is stored of a Symbol's adjusted closes, without the closes: first day, last day and
+    row count. A backfill or a re-adjustment that adds or drops days changes it; use it to key
+    a cache on the history without reading it."""
+
+    symbol_id: SymbolId
+    first_day: date
+    last_day: date
+    count: int
+
+
 class PricesUpdated(DomainEvent):
     """A Symbol's stored prices are current up to `last_price_date`.
 
@@ -174,6 +186,12 @@ class MarketdataApi(Protocol):
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, PriceSeries]:
         """One query for every Symbol; a Symbol with no rows maps to an empty series."""
+        ...
+
+    async def price_history_stamps(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, PriceHistoryStamp]:
+        """One aggregate query for the batch; a Symbol with no stored closes is absent."""
         ...
 
     async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:

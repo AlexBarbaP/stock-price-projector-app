@@ -37,6 +37,7 @@ from app.withdrawal.application.api import (
     ValuationScalingSet,
     YearlyTargetSet,
 )
+from app.withdrawal.application.ports.outbound.longevity_cache import LongevityCache
 from app.withdrawal.application.recalculate_daily_plan import RecalculatedDay
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
 from app.withdrawal.application.refresh_lifetime_snapshot import RefreshLifetimeSnapshot
@@ -54,18 +55,22 @@ def subscriptions(
     portfolio: Callable[[], PortfolioApi],
     valuation: Callable[[], ValuationApi],
     marketdata: Callable[[], MarketdataApi],
+    longevity_cache: Callable[[], LongevityCache],
     ids: IdGenerator,
     on_commit: Callable[[], None],
 ) -> list[Subscription[Any]]:
-    """`portfolio`, `valuation` and `marketdata` are read on each call, so the app (or a test)
-    can set them after the dispatcher is built."""
+    """`portfolio`, `valuation`, `marketdata` and `longevity_cache` (the app's own, shared with
+    HTTP) are read on each call, so the app (or a test) can set them after the dispatcher is
+    built."""
 
     def recalculate(ctx: HandlerContext) -> RecalculatePlan:
         return build_recalculate(ctx.session, portfolio(), valuation(), ctx.clock, ids, on_commit)
 
     def refresh(ctx: HandlerContext) -> RefreshLifetimeSnapshot:
         years = SqlWithdrawalYearRepository(ctx.session)
-        project = project_longevity(years, portfolio(), marketdata(), valuation(), ctx.clock)
+        project = project_longevity(
+            years, portfolio(), marketdata(), valuation(), ctx.clock, longevity_cache()
+        )
         return RefreshLifetimeSnapshot(years, project, SqlLifetimeSnapshots(ctx.session), ctx.clock)
 
     async def on_plan_recalculated(events: Sequence[PlanRecalculated], ctx: HandlerContext) -> None:

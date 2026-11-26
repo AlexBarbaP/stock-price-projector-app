@@ -10,6 +10,7 @@ from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
 from app.marketdata.application.api import (
     LatestPrice,
     ListingSummary,
+    PriceHistoryStamp,
     PricePoint,
     PriceSeries,
     SymbolSummary,
@@ -86,6 +87,16 @@ class SqlMarketdataApi:
                 [PricePoint(bar.day, bar.adjusted_close) for bar in bars.get(symbol_id, [])],
             )
             for symbol_id in symbol_ids
+        }
+
+    async def price_history_stamps(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, PriceHistoryStamp]:
+        async with self._session_factory() as session, session.begin():
+            stamps = await SqlPriceStore(session).stamps(symbol_ids)
+        return {
+            symbol_id: PriceHistoryStamp(symbol_id, first, last, count)
+            for symbol_id, (first, last, count) in stamps.items()
         }
 
     async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:

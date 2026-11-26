@@ -4,8 +4,9 @@ Decisions 4-8 and 15).
 The holdings' combined daily value series over the Max period goes to the seeded GBM
 (`ValuationApi.simulate_gbm`, ADR 0045) from its last value, withdrawing target ÷ 12 (to the
 cent) a month for 10,000 paths over 600 months. The result is cached in process on (Holdings
-fingerprint, target, paths, horizon, last price date): those determine every input, so the
-same inputs give the same result.
+fingerprint, target, paths, horizon, history stamp): those determine every input, so the same
+inputs give the same result. The stamp is one aggregate read (first day, last day, row count per
+Symbol), so a cache hit never reads the full history; a new close or a backfill changes it.
 """
 
 from dataclasses import replace
@@ -73,15 +74,19 @@ class ProjectLongevity:
                 what_if,
                 LongevityResult.no_holdings(LONGEVITY_HORIZON_MONTHS),
             )
-        series = combined_value_series(shares, await self._prices.max_period_closes(list(shares)))
-        if len(series) < MIN_DAILY_VALUES:
+        symbols = list(shares)
+        stamp = await self._prices.history_stamp(symbols)
+        if stamp is None:
             return LongevityProjection(LongevityStatus.NO_HISTORY, target, what_if)
         fingerprint = holdings_fingerprint(shares)
-        last_day = series[-1].day
-        key = LongevityKey(fingerprint, target, LONGEVITY_PATHS, LONGEVITY_HORIZON_MONTHS, last_day)
+        key = LongevityKey(fingerprint, target, LONGEVITY_PATHS, LONGEVITY_HORIZON_MONTHS, stamp)
         cached = self._cache.get(key)
         if cached is not None:
             return replace(cached, what_if=what_if)
+        series = combined_value_series(shares, await self._prices.max_period_closes(symbols))
+        if len(series) < MIN_DAILY_VALUES:
+            return LongevityProjection(LongevityStatus.NO_HISTORY, target, what_if)
+        last_day = series[-1].day
         run = await self._simulator.simulate(
             GbmRunRequest(
                 daily_values=[v.value for v in series],

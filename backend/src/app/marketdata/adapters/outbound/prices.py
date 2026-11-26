@@ -55,6 +55,26 @@ class SqlPriceStore:
         )
         return {SymbolId(symbol_id): day for symbol_id, day in result}
 
+    async def stamps(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, tuple[date, date, int]]:
+        """(first day, last day, row count) per Symbol with rows, in one aggregate query."""
+        if not symbol_ids:
+            return {}
+        result = await self._session.execute(
+            select(
+                PriceDailyRow.symbol_id,
+                func.min(PriceDailyRow.day),
+                func.max(PriceDailyRow.day),
+                func.count(),
+            )
+            .where(PriceDailyRow.symbol_id.in_([i.value for i in symbol_ids]))
+            .group_by(PriceDailyRow.symbol_id)
+        )
+        return {
+            SymbolId(symbol_id): (first, last, count) for symbol_id, first, last, count in result
+        }
+
     async def delete_all(self, symbol_id: SymbolId) -> None:
         await self._session.execute(
             delete(PriceDailyRow).where(PriceDailyRow.symbol_id == symbol_id.value)

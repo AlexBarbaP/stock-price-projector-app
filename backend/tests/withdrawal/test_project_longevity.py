@@ -227,3 +227,52 @@ async def test_a_volatile_series_repeats_for_the_same_inputs_without_the_cache(
     assert result.pessimistic.months <= result.median.months
     assert first.volatility_annual is not None and first.volatility_annual > 0
     assert h.valuation.simulations == 2
+
+
+async def test_a_cache_hit_reads_no_price_history(h: Harness) -> None:
+    h.hold_100k()
+    use_case = h.use_case()
+    await use_case(eur("12000"))
+
+    await use_case(eur("12000"))
+
+    assert len(h.marketdata.batch_calls) == 1
+    assert h.marketdata.stamp_calls == 2
+
+
+async def test_a_backfill_without_a_new_day_misses_the_cache(h: Harness) -> None:
+    h.hold_100k()
+    use_case = h.use_case()
+    first = await use_case(eur("12000"))
+    assert first.history_start == date(2026, 1, 5)
+
+    # An older stretch of history arrives; the last price date is unchanged.
+    h.marketdata.closes[A][date(2025, 12, 1)] = Decimal(100)
+    second = await use_case(eur("12000"))
+
+    assert second.history_start == date(2025, 12, 1)
+    assert h.valuation.simulations == 2
+
+
+async def test_a_new_last_price_date_misses_the_cache(h: Harness) -> None:
+    h.hold_100k()
+    use_case = h.use_case()
+    await use_case(eur("12000"))
+
+    h.marketdata.closes[A][date(2026, 1, 19)] = Decimal(100)
+    second = await use_case(eur("12000"))
+
+    assert second.last_price_date == date(2026, 1, 19)
+    assert h.valuation.simulations == 2
+
+
+async def test_a_symbol_without_closes_has_no_history_and_reads_nothing_more(
+    h: Harness,
+) -> None:
+    h.portfolio.rows = [holding(A, "10", "1000.00"), holding(B, "5", "1000.00")]
+    h.marketdata.flat(A, "100")
+
+    projection = await h.use_case()(eur("10000"))
+
+    assert projection.status is LongevityStatus.NO_HISTORY
+    assert h.marketdata.batch_calls == []

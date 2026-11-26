@@ -11,6 +11,7 @@ from app.marketdata.application.api import (
     LatestPrice,
     ListingSummary,
     MarketdataApi,
+    PriceHistoryStamp,
     PriceSeries,
     SymbolSummary,
 )
@@ -107,6 +108,11 @@ class NoSymbolsMarketdata(MarketdataApi):
     async def adjusted_close_series_batch(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, PriceSeries]:
+        raise NotImplementedError
+
+    async def price_history_stamps(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, PriceHistoryStamp]:
         raise NotImplementedError
 
     async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:

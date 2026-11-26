@@ -151,3 +151,30 @@ def test_a_result_needs_paths_non_negative_months_and_a_horizon(
 ) -> None:
     with pytest.raises(InvalidValueError):
         LongevityResult.from_months_paid(months_paid, horizon)
+
+
+def test_a_lifetime_cannot_exceed_the_horizon() -> None:
+    too_long = ProjectedLifetime(HORIZON + 1, beyond_horizon=False)
+    ok = ProjectedLifetime(12, beyond_horizon=False)
+
+    with pytest.raises(InvalidValueError):
+        LongevityResult(median=too_long, pessimistic=ok, horizon_months=HORIZON)
+
+
+def test_beyond_horizon_holds_exactly_when_the_months_are_the_horizon() -> None:
+    at_horizon = ProjectedLifetime(HORIZON, beyond_horizon=True)
+    short = ProjectedLifetime(12, beyond_horizon=False)
+
+    LongevityResult(median=at_horizon, pessimistic=short, horizon_months=HORIZON)
+    with pytest.raises(InvalidValueError):
+        LongevityResult(
+            median=ProjectedLifetime(HORIZON, beyond_horizon=False),
+            pessimistic=short,
+            horizon_months=HORIZON,
+        )
+    with pytest.raises(InvalidValueError):
+        LongevityResult(
+            median=ProjectedLifetime(24, beyond_horizon=True),
+            pessimistic=short,
+            horizon_months=HORIZON,
+        )

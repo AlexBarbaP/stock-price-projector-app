@@ -11,10 +11,17 @@ from uuid import uuid4
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.platform.app_factory import create_app
 from app.platform.database import create_session_factory
 from app.platform.events.dispatcher import Dispatcher
 from app.platform.events.outbox import OutboxEventPublisher
+from app.platform.settings import Settings
+from app.shared_kernel.currency import Currency
+from app.shared_kernel.money import Money
+from app.withdrawal.adapters.outbound.lifetime_snapshots import SqlLifetimeSnapshots
 from app.withdrawal.application.api import PlanRecalculated
+from app.withdrawal.domain.lifetime_snapshot import LifetimeSnapshot
+from app.withdrawal.domain.longevity import LongevityResult
 from app.withdrawal.domain.plan_snapshot import PlanTrigger
 from tests.withdrawal.fakes import OCTOBER_15, A, FakeMarketdata, FakePortfolio, Put, drain
 
@@ -194,19 +201,19 @@ async def test_without_price_history_no_snapshot_is_stored(
     assert body["status"] == "no-history"
 
 
+async def _store_snapshot(engine: AsyncEngine, year: int) -> None:
+    snapshot = LifetimeSnapshot(
+        year, Money(Decimal(12000), Currency("EUR")), LongevityResult.no_holdings(600), OCTOBER_15
+    )
+    async with create_session_factory(engine)() as session, session.begin():
+        await SqlLifetimeSnapshots(session).save(snapshot)
+
+
 async def test_snapshots_page_latest_year_first(
-    logged_in_client: AsyncClient,
-    put: Put,
-    engine: AsyncEngine,
-    e3: None,
-    marketdata: FakeMarketdata,
-    dispatcher: Dispatcher,
+    logged_in_client: AsyncClient, engine: AsyncEngine
 ) -> None:
-    marketdata.flat(A, "50")
     for year in (2024, 2025, 2026):
-        assert (await put(YEAR.format(year), json={"target": "12000"})).is_success
-        await _publish_plan_recalculated(engine, year)
-        await drain(dispatcher)
+        await _store_snapshot(engine, year)
 
     first = (await logged_in_client.get(SNAPSHOTS, params={"limit": 2})).json()
     second = (
@@ -225,3 +232,28 @@ async def test_an_invalid_snapshot_cursor_is_a_problem(
 
     assert r.status_code == 422
     assert r.json()["errors"][0]["loc"] == ["query", "cursor"]
+
+
+async def test_a_recalculated_plan_of_another_year_stores_no_snapshot(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    marketdata: FakeMarketdata,
+    dispatcher: Dispatcher,
+) -> None:
+    """The projection runs on today's holdings, so only this year's snapshot is refreshed."""
+    marketdata.flat(A, "50")
+    assert (await put(YEAR.format(2025), json={"target": "12000"})).is_success
+
+    await _publish_plan_recalculated(engine, 2025)
+    await drain(dispatcher)
+
+    assert (await logged_in_client.get(SNAPSHOTS)).json()["items"] == []
+
+
+async def test_each_app_owns_its_longevity_cache(migrated_url: str) -> None:
+    first = create_app(Settings(db_password="test", database_url=migrated_url))
+    second = create_app(Settings(db_password="test", database_url=migrated_url))
+
+    assert first.state.longevity_cache is not second.state.longevity_cache

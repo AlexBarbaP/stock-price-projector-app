@@ -12,7 +12,6 @@ from app.shared_kernel.clock import Clock
 from app.valuation.application.api import ValuationApi
 from app.withdrawal.adapters.outbound.database import SCHEMA
 from app.withdrawal.adapters.outbound.gbm_simulator import ValuationGbmSimulator
-from app.withdrawal.adapters.outbound.longevity_cache import InProcessLongevityCache
 from app.withdrawal.adapters.outbound.plan_month_announcements import SqlPlanMonthAnnouncements
 from app.withdrawal.adapters.outbound.plan_snapshots import SqlPlanSnapshotRepository
 from app.withdrawal.adapters.outbound.portfolio_reader import PortfolioApiReader
@@ -27,9 +26,6 @@ from app.withdrawal.application.ports.outbound.repositories import WithdrawalYea
 from app.withdrawal.application.project_longevity import ProjectLongevity
 from app.withdrawal.application.recalculate_daily_plan import RecalculateDailyPlan
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
-
-LONGEVITY_CACHE = InProcessLongevityCache()
-"""The process's one Longevity cache, shared by HTTP and the Lifetime snapshot handler."""
 
 
 def build_recalculate(
@@ -78,7 +74,7 @@ def project_longevity(
     marketdata: MarketdataApi,
     valuation: ValuationApi,
     clock: Clock,
-    cache: LongevityCache = LONGEVITY_CACHE,
+    cache: LongevityCache,
 ) -> ProjectLongevity:
     return ProjectLongevity(
         years,

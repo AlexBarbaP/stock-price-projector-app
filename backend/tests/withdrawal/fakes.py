@@ -17,6 +17,7 @@ from httpx import Response
 from app.marketdata.application.api import (
     LatestPrice,
     ListingSummary,
+    PriceHistoryStamp,
     PricePoint,
     PriceSeries,
     SymbolSummary,
@@ -190,6 +191,8 @@ class FakeMarketdata:
         default_factory=list[tuple[tuple[SymbolId, ...], DateRange]]
     )
 
+    stamp_calls: int = 0
+
     def flat(self, symbol_id: SymbolId, close: str, days: int = 10) -> None:
         """`days` weekdays from 2026-01-05 at the same close."""
         start = date(2026, 1, 5)
@@ -212,6 +215,16 @@ class FakeMarketdata:
                 ],
             )
             for s in symbol_ids
+        }
+
+    async def price_history_stamps(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, PriceHistoryStamp]:
+        self.stamp_calls += 1
+        return {
+            s: PriceHistoryStamp(s, min(days), max(days), len(days))
+            for s in symbol_ids
+            if (days := self.closes.get(s))
         }
 
     async def symbol_summaries(

@@ -22,9 +22,9 @@ from app.withdrawal.adapters.outbound.lifetime_snapshots import SqlLifetimeSnaps
 from app.withdrawal.adapters.outbound.stores import SqlWithdrawalYearRepository
 from app.withdrawal.application.errors import InvalidCursorError
 from app.withdrawal.application.get_lifetime_snapshots import GetLifetimeSnapshots
+from app.withdrawal.application.lifetime_snapshot_view import LifetimeSnapshotView
 from app.withdrawal.application.longevity_results import LongevityProjection, LongevityStatus
 from app.withdrawal.application.project_longevity import ProjectLongevity
-from app.withdrawal.domain.lifetime_snapshot import LifetimeSnapshot
 from app.withdrawal.domain.longevity import ProjectedLifetime
 from app.withdrawal.domain.withdrawal_year import YEAR_CURRENCY
 
@@ -100,13 +100,13 @@ class LifetimeSnapshotItem(BaseModel):
     computed_at: datetime
 
     @classmethod
-    def of(cls, s: LifetimeSnapshot) -> LifetimeSnapshotItem:
+    def of(cls, s: LifetimeSnapshotView) -> LifetimeSnapshotItem:
         return cls(
             year=s.year,
             target=round_money(s.target.amount),
-            median=ProjectedLifetimeResponse.of(s.result.median),
-            pessimistic=ProjectedLifetimeResponse.of(s.result.pessimistic),
-            horizon_months=s.result.horizon_months,
+            median=ProjectedLifetimeResponse.of(s.median),
+            pessimistic=ProjectedLifetimeResponse.of(s.pessimistic),
+            horizon_months=s.horizon_months,
             computed_at=s.computed_at,
         )
 
@@ -119,6 +119,7 @@ def _project(request: Request, session: DbSession) -> ProjectLongevity:
         state.marketdata_api,
         state.valuation_api,
         state.clock,
+        state.longevity_cache,
     )
 
 

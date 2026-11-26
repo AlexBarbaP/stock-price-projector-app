@@ -59,6 +59,7 @@ from app.valuation.adapters.inbound.settings_http import router as valuation_set
 from app.withdrawal.adapters.inbound.events import subscriptions as withdrawal_subscriptions
 from app.withdrawal.adapters.inbound.http import router as withdrawal_router
 from app.withdrawal.adapters.inbound.longevity_http import router as withdrawal_longevity_router
+from app.withdrawal.adapters.outbound.longevity_cache import InProcessLongevityCache
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -118,6 +119,7 @@ def collected_event_subscriptions(
             lambda: app_state.portfolio_api,
             lambda: app_state.valuation_api,
             lambda: app_state.marketdata_api,
+            lambda: app_state.longevity_cache,
             app_state.ids,
             lambda: app_state.dispatcher.wake(),
         ),
@@ -189,6 +191,7 @@ def create_app(
     app.state.marketdata_api = SqlMarketdataApi(
         app.state.session_factory, app.state.clock, lambda: app.state.market_data_provider
     )
+    app.state.longevity_cache = InProcessLongevityCache()
     app.state.password_hasher = Argon2idPasswordHasher()
     app.state.session_idle_timeout = timedelta(seconds=settings.session_idle_timeout_seconds)
     # Modules build their `OutboxEventPublisher` with `on_commit=app.state.dispatcher.wake`.
