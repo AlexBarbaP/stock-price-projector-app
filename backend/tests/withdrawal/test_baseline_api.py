@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -48,6 +49,7 @@ class FakeMarketdata:
     calls: list[tuple[tuple[SymbolId, ...], DateRange]] = field(
         default_factory=list[tuple[tuple[SymbolId, ...], DateRange]]
     )
+    currency: Currency = EUR
 
     async def adjusted_close_series_batch(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
@@ -56,7 +58,7 @@ class FakeMarketdata:
         return {
             s: PriceSeries(
                 s,
-                EUR,
+                self.currency,
                 [
                     PricePoint(d, Decimal(c))
                     for d, c in sorted(self.closes.get(s, []))
@@ -93,9 +95,21 @@ def month_closes(year: int, closes: Sequence[str]) -> list[tuple[date, str]]:
     return points
 
 
-def by_symbol(item: dict[str, object]) -> dict[str, dict[str, object]]:
-    symbols: list[dict[str, object]] = item["symbols"]  # type: ignore[assignment]
-    return {str(s["symbol_id"]): s for s in symbols}
+def buy(day: date, symbol_id: SymbolId, amount: int) -> CashFlow:
+    return CashFlow(
+        transaction_id=uuid4(),
+        trade_date=day,
+        type=TransactionType.BUY,
+        symbol_id=symbol_id,
+        quantity=Decimal(1),
+        gross_amount=Decimal(amount),
+        fees=Decimal(0),
+        net_amount=Decimal(-amount),
+    )
+
+
+def by_symbol(item: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {str(s["symbol_id"]): s for s in item["symbols"]}
 
 
 async def test_grill_decision_12_example_through_the_api(
@@ -137,7 +151,7 @@ async def test_grill_decision_12_example_through_the_api(
     assert Decimal(str(b["baseline_proceeds"])) == Decimal("900.00")
     assert Decimal(str(b["difference"])) == Decimal("300.00")
     assert Decimal(str(b["difference_percent"])) == Decimal("33.33")
-    assert [m["month"] for m in a["baseline_months"]] == [10, 11, 12]  # type: ignore[union-attr]
+    assert [m["month"] for m in a["baseline_months"]] == [10, 11, 12]
     assert a["missing_months"] == []
     totals = item["totals"]
     assert {k: Decimal(str(v)) for k, v in totals.items() if k != "compared_symbol_ids"} == {
@@ -156,9 +170,7 @@ async def test_no_sales_is_an_empty_list_and_asks_marketdata_nothing(
     marketdata: FakeMarketdata,
 ):
     today_is(migrated_app, date(2026, 1, 10))
-    portfolio.flows = [
-        CashFlow(uuid4(), date(2025, 5, 5), TransactionType.BUY, A, Decimal(1), 10, 0, -10)  # type: ignore[arg-type]
-    ]
+    portfolio.flows = [buy(date(2025, 5, 5), A, 10)]
 
     r = await logged_in_client.get(BASELINE)
 
@@ -206,7 +218,7 @@ async def test_a_symbol_with_no_closes_shows_its_proceeds_and_stays_out_of_the_t
     assert Decimal(str(b["actual_proceeds"])) == Decimal("200.00")
     assert b["baseline_proceeds"] is None and b["difference"] is None
     assert b["baseline_months"] == []
-    assert {m["reason"] for m in b["missing_months"]} == {"no-close"}  # type: ignore[union-attr]
+    assert {m["reason"] for m in b["missing_months"]} == {"no-close"}
     assert item["totals"]["compared_symbol_ids"] == [str(A.value)]
     assert Decimal(item["totals"]["actual_proceeds"]) == Decimal("1000.00")
 
@@ -307,8 +319,11 @@ async def test_sells_without_a_symbol_or_quantity_are_skipped(
     ]
     marketdata.closes = {A: [(date(2025, 5, 2), "90")]}
 
-    [item] = (await logged_in_client.get(BASELINE)).json()["items"]
+    r = await logged_in_client.get(BASELINE)
 
+    assert r.status_code == 200
+    [item] = r.json()["items"]
+    assert list(by_symbol(item)) == [str(A.value)]
     assert Decimal(str(by_symbol(item)[str(A.value)]["actual_proceeds"])) == Decimal("1000.00")
 
 
@@ -330,6 +345,67 @@ async def test_a_sale_that_rounds_to_zero_euros_does_not_break_the_baseline(
     assert r.status_code == 200
     [item] = r.json()["items"]
     assert list(by_symbol(item)) == [str(A.value)]
+
+
+async def test_a_zero_euro_sale_neither_starts_the_range_nor_counts_its_quantity(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    """Chosen behaviour: a EUR 0.00 sale is left out whole, so `first_month` comes from real
+    sales only and the dust quantity is not in `shares_sold`."""
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [
+        replace(
+            sell(date(2025, 3, 5), B, "1", "100"),
+            gross_amount=Decimal(0),
+            quantity=Decimal("0.000001"),
+        ),
+        sell(date(2025, 10, 6), B, "5", "100"),
+        sell(date(2025, 10, 7), A, "10", "100"),
+    ]
+    marketdata.closes = {
+        A: month_closes(2025, ["90"] * 12),
+        B: month_closes(2025, ["90"] * 12),
+    }
+
+    [item] = (await logged_in_client.get(BASELINE)).json()["items"]
+
+    assert (item["first_month"], item["last_month"]) == (10, 12)
+    b = by_symbol(item)[str(B.value)]
+    assert b["shares_sold"] == "5.000000"
+    assert Decimal(str(b["actual_proceeds"])) == Decimal("500.00")
+
+
+async def test_a_year_with_only_zero_euro_sales_has_no_item(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [replace(sell(date(2025, 5, 6), B, "1", "100"), gross_amount=Decimal(0))]
+
+    r = await logged_in_client.get(BASELINE)
+
+    assert r.status_code == 200
+    assert r.json()["items"] == []
+
+
+async def test_a_non_euro_close_is_not_relabelled_as_euro(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [sell(date(2025, 5, 5), A, "10", "100")]
+    marketdata.closes = {A: [(date(2025, 5, 2), "90")]}
+    marketdata.currency = Currency("USD")
+
+    # The domain refuses a non-EUR close (a 500 today); it is no longer relabelled as EUR.
+    assert (await logged_in_client.get(BASELINE)).status_code == 500
 
 
 @pytest.mark.parametrize(

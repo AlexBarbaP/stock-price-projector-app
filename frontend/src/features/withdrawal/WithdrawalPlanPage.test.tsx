@@ -471,6 +471,7 @@ describe("Record sale", () => {
         "10.000 simulated paths over the Max period of price history, from 14 mrt 2005 to 25 nov 2026, with a 50-year horizon. Annual drift 6,12%, volatility 15,34%.",
       );
       expect(within(panel).getByText(/not investment advice/i)).toBeVisible();
+      expect(within(panel).queryByText(/totals cover compared ETFs only/i)).toBeNull();
     });
 
     it("shows 50+ years for a result beyond the horizon", async () => {

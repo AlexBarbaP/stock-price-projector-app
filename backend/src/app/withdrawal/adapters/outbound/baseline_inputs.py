@@ -44,5 +44,7 @@ class MarketdataFirstCloses:
         for symbol_id, series in batch.items():
             firsts = result.setdefault(symbol_id, {})
             for point in series.points:  # sorted by day: the first of a month wins
-                firsts.setdefault((point.day.year, point.day.month), Money(point.close, EUR))
+                firsts.setdefault(
+                    (point.day.year, point.day.month), Money(point.close, series.currency)
+                )
         return result

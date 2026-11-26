@@ -72,17 +72,26 @@ def test_symbol_a_beats_the_equal_monthly_baseline_by_120_euros() -> None:
     assert a.missing_months == ()
 
 
-def test_a_symbols_baseline_range_starts_at_its_own_first_sale_month() -> None:
+def test_the_range_starts_at_the_years_first_sale_month() -> None:
     result = baseline_comparison(2025, [SALE_B], {B: CLOSES_B}, today=TODAY)
 
     assert result is not None
     assert (result.first_month, result.last_month) == (NOV, DEC)
     b = only(result.symbols, B)
     assert round_price(b.actual_average_price.amount) == Decimal("100.0000")
-    # Range Nov-Dec only (B's own sale is in November): 600 + 600 euros at 100 and 50 buy
+    # B is the year's only Symbol, so the range is Nov-Dec: 600 + 600 euros at 100 and 50 buy
     # 6 + 12 = 18 shares, so the average is 1,200 / 18.
     assert b.baseline_average_price is not None
     assert round_price(b.baseline_average_price.amount) == Decimal("66.6667")
+
+
+def test_a_later_selling_symbol_shares_the_years_range_from_the_earlier_one() -> None:
+    result = baseline_comparison(2025, [*SALES_A, SALE_B], {A: CLOSES_A, B: CLOSES_B}, today=TODAY)
+
+    assert result is not None
+    # B sold only in November, but the year's range starts in A's October sale month.
+    b = only(result.symbols, B)
+    assert [m.month for m in b.baseline_months] == [OCT, NOV, DEC]
 
 
 def test_two_symbols_total_420_euros_over_the_baseline() -> None:
