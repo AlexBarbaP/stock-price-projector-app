@@ -3,18 +3,24 @@
 `ProjectSymbol` over the Max period and the longest sell window (5 years), all four models,
 the default 10,000 Monte Carlo paths, with in-memory fakes for prices, settings and cache.
 Since spec 09 the projection includes the accuracy check of all four models and of the target
-source (every evaluation date, Monte Carlo included: no weekly stride was needed). Spec 11
+source (every evaluation date, Monte Carlo included: no weekly stride was needed). Ticket 09-06
+adds periods whose trailing slices start on different days (10Y and long custom periods). Spec 11
 adds its own timed calls through `tests.valuation.projection_timing`.
 """
 
 from dataclasses import replace
+from datetime import date
 
 import numpy as np
+import pytest
 
+from app.shared_kernel.date_range import DateRange
 from app.valuation.application.results import AccuracyStatus, Projection
+from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
 from app.valuation.domain.model_result import ModelId
 from app.valuation.domain.models.monte_carlo import MAX_PATHS, MonteCarloParams
 from app.valuation.domain.price_series import PriceSeries
+from app.valuation.domain.sell_window import SellWindow
 from app.valuation.domain.valuation_settings import ModelParameters, ValuationSettings
 from tests.valuation.projection_timing import (
     LONGEST_WINDOW,
@@ -73,6 +79,39 @@ async def test_projecting_at_the_most_paths_the_settings_allow_takes_under_one_s
 
     assert MAX_PATHS == 50_000
     _assert_accuracy_of_every_model(timing.projection)
+    assert timing.best_seconds < P1_BUDGET_SECONDS, timing.failure_message()
+
+
+def _custom(start: date, end: date) -> AnalysisPeriod:
+    return AnalysisPeriod.custom(DateRange(start, end))
+
+
+# Periods whose trailing slices start on different days: the record high backtest cannot take
+# its single expanding pass (milestone review 09 M1, F1 and F2).
+SLIDING_CASES = [
+    (AnalysisPeriod.of(PeriodPreset.TEN_YEARS), LONGEST_WINDOW, MAX_PATHS),
+    (_custom(date(2001, 1, 1), date(2020, 12, 31)), LONGEST_WINDOW, MAX_PATHS),
+    (_custom(date(1996, 6, 1), date(2025, 12, 31)), LONGEST_WINDOW, MAX_PATHS),
+    (_custom(date(1996, 6, 1), date(2025, 12, 31)), SellWindow.weeks(1), 10_000),
+]
+
+
+@pytest.mark.parametrize(("period", "window", "paths"), SLIDING_CASES, ids=str)
+async def test_projecting_a_sliding_trailing_period_takes_under_one_second(
+    period: AnalysisPeriod, window: SellWindow, paths: int
+) -> None:
+    settings = ValuationSettings(
+        parameters=ModelParameters(monte_carlo=MonteCarloParams(paths=paths))
+    )
+
+    timing = await time_projection(fake_daily_series(), period, window, settings)
+    record_timing(f"P1 projection, {period}, {window} window, {paths:,} paths", timing)
+
+    record_high = next(m for m in timing.projection.models if m.model is ModelId.RECORD_HIGH)
+    assert record_high.accuracy is not None
+    assert record_high.accuracy.status is AccuracyStatus.MEASURED
+    source = timing.projection.target_source.accuracy
+    assert source is not None and source.status is AccuracyStatus.MEASURED
     assert timing.best_seconds < P1_BUDGET_SECONDS, timing.failure_message()
 
 

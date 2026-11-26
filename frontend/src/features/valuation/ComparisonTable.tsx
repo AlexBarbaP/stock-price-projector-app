@@ -6,7 +6,8 @@ const num = "py-2 text-right tabular-nums";
 
 const ACCURACY_HELP =
   "Hit rate: share of past dates where the high was reached within the same window length. " +
-  "Median error: typical distance between the fair target and the actual price at window end.";
+  "Median error: typical distance between the fair target and the actual price at window end " +
+  "(below zero: the fair target was too high).";
 
 /** The three accuracy cells; every figure and state comes from the API. */
 function AccuracyCells({ accuracy: a }: { accuracy: AccuracyResponse }) {

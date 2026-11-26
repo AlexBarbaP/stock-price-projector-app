@@ -155,6 +155,78 @@ def test_record_high_targets_equal_the_live_model_on_each_trailing_slice(
     _assert_matches_live(series, plan, window, targets, _record_live)
 
 
+SLIDING_START = date(2010, 1, 4)
+
+
+def _sliding_walk(count: int, seed: int = 17) -> PriceSeries:
+    steps = np.random.Generator(np.random.PCG64(seed)).normal(0.0003, 0.012, count)
+    return PriceSeries.of(_weekdays(SLIDING_START, count), 100.0 * np.exp(np.cumsum(steps)))
+
+
+def _falling(count: int, seed: int = 11) -> PriceSeries:
+    """A long slide with a few rebounds: the running max stays far behind for years."""
+    steps = np.random.Generator(np.random.PCG64(seed)).normal(-0.0008, 0.01, count)
+    return PriceSeries.of(_weekdays(SLIDING_START, count), 100.0 * np.exp(np.cumsum(steps)))
+
+
+def _stepped(count: int, seed: int = 13) -> PriceSeries:
+    """Closes on a coarse grid: many equal closes, equal drawdowns and repeated records."""
+    steps = np.random.Generator(np.random.PCG64(seed)).integers(-2, 3, count)
+    return PriceSeries.of(
+        _weekdays(SLIDING_START, count), (300.0 + np.cumsum(steps)).astype(np.float64)
+    )
+
+
+SLIDING_SERIES = {
+    "walk": lambda: _sliding_walk(4_200),
+    "falling": lambda: _falling(4_200),
+    "stepped": lambda: _stepped(4_200),
+}
+# Every evaluation date trails from its own start: a fixed-length preset on a longer series
+# and custom periods of a few months up to several years.
+SLIDING_PERIODS = [
+    AnalysisPeriod.of(PeriodPreset.TEN_YEARS),
+    AnalysisPeriod.of(PeriodPreset.FIVE_YEARS),
+    AnalysisPeriod.custom(DateRange(date(2012, 3, 1), date(2012, 6, 30))),
+    AnalysisPeriod.custom(DateRange(date(2011, 1, 1), date(2016, 12, 31))),
+]
+
+
+@pytest.mark.parametrize("name", SLIDING_SERIES)
+@pytest.mark.parametrize("period", SLIDING_PERIODS, ids=str)
+@pytest.mark.parametrize("window", [SellWindow.weeks(1), SellWindow.years(1)], ids=str)
+def test_record_high_targets_equal_the_live_model_on_sliding_trailing_periods(
+    name: str, period: AnalysisPeriod, window: SellWindow
+) -> None:
+    series = SLIDING_SERIES[name]()
+    plan = evaluation_plan(series, period, window, record_high.HARD_FLOOR)
+
+    targets = historical_targets_record_high(series, plan, window, RecordHighParams(), _rng())
+
+    assert len(np.unique(plan.trailing_start_index)) > 50
+    _assert_matches_live(series, plan, window, targets, _record_live)
+
+
+@given(
+    closes=st.lists(st.integers(1, 6), min_size=30, max_size=120),
+    length=st.integers(2, 60),
+)
+def test_record_high_equals_the_live_model_on_every_date_of_a_short_custom_period(
+    closes: list[int], length: int
+) -> None:
+    # Few distinct closes: ties in closes, records and drawdowns on every date.
+    series = _daily(date(2026, 1, 1), [float(c) for c in closes])
+    period = AnalysisPeriod.custom(
+        DateRange(series.last_date - timedelta(days=length - 1), series.last_date)
+    )
+    window = SellWindow.weeks(1)
+    plan = evaluation_plan(series, period, window, record_high.HARD_FLOOR)
+
+    targets = historical_targets_record_high(series, plan, window, RecordHighParams(), _rng())
+
+    _assert_matches_live(series, plan, window, targets, _record_live)
+
+
 def test_record_high_on_the_last_evaluation_date_matches_the_worked_five_close_example() -> None:
     # Ticket 08-07's yearly closes 2020..2024; a close on 2028-01-01 completes 2024's 4Y window.
     dates = [date(2020 + i, 1, 1) for i in range(5)] + [date(2028, 1, 1)]

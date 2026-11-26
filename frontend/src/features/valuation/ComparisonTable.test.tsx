@@ -100,5 +100,6 @@ describe("ComparisonTable accuracy columns", () => {
     );
     expect(text(rows[2] as HTMLElement)).toContain("50,0 %");
     expect(screen.getByTitle(/Hit rate: share of past dates/)).toBeVisible();
+    expect(screen.getByTitle(/below zero: the fair target was too high/)).toBeVisible();
   });
 });
