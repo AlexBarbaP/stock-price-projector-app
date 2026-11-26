@@ -142,3 +142,30 @@ export const toPercent = (fraction: string) => shift(fraction, 2);
 
 /** Display only: a fraction the API sent ("0.060450") shown exactly as a percentage ("6,045%"). */
 export const formatFraction = (value: string) => `${toPercent(value).replace(".", ",")}%`;
+
+const ratioPercent = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  roundingMode: "halfEven",
+});
+
+const signedRatioPercent = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  signDisplay: "exceptZero",
+  roundingMode: "halfEven",
+});
+
+/** Display only: a ratio the API sent ("0.6667") as a percentage with one decimal ("66,7 %"). */
+export const formatRatio = (value: string) => {
+  const negative = value.trim().startsWith("-");
+  const magnitude = Number(shift(value.trim().replace(/^[-+]/, ""), 2));
+  return `${minus(ratioPercent.format(negative ? -magnitude : magnitude))} %`;
+};
+
+/** Display only: a signed ratio ("-0.0280") as a signed percentage ("−2,8 %"). */
+export const formatSignedRatio = (value: string) => {
+  const negative = value.trim().startsWith("-");
+  const magnitude = Number(shift(value.trim().replace(/^[-+]/, ""), 2));
+  return `${minus(signedRatioPercent.format(negative ? -magnitude : magnitude))} %`;
+};

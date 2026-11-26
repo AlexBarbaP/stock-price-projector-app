@@ -14,6 +14,15 @@ vi.mock("./ProjectionChart", () => ({
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+const accuracy = (hit: string) => ({
+  status: "measured",
+  hit_rate: hit,
+  median_error: "-0.0280",
+  median_abs_error: "0.0415",
+  samples: 42,
+  reason: null,
+});
+
 const targets = { low: "92.1000", fair: "98.5000", high: "104.8000" };
 const models = [
   { model: "trend_channel", model_name: "Log-linear trend channel", score: 47, targets },
@@ -36,6 +45,7 @@ const models = [
   touch_probability: null,
   no_value_reason: null,
   warnings: [],
+  accuracy: accuracy("0.6667"),
   ...m,
 }));
 
@@ -73,6 +83,7 @@ const projection = (over: Record<string, unknown> = {}) => ({
     score: 47,
     targets,
     notices: [],
+    accuracy: accuracy("0.6667"),
   },
   thresholds: { lower: -40, upper: 25 },
   ...over,
@@ -161,6 +172,7 @@ describe("ValuationSection", () => {
                 score: 47,
                 targets,
                 notices: [{ kind: "targets_from_consensus", text: "Old warning" }],
+                accuracy: accuracy("0.6667"),
               },
             },
       80,
@@ -256,6 +268,27 @@ describe("ValuationSection", () => {
     expect(text(last)).toContain("47");
   });
 
+  it("updates the accuracy column when the window changes, with the advice notice kept", async () => {
+    const calls = stub((url) =>
+      url.searchParams.get("window_unit") === "years"
+        ? {
+            models: models.map((m) => ({ ...m, accuracy: accuracy("0.5000") })),
+            target_source: { ...projection().target_source, accuracy: accuracy("0.5000") },
+          }
+        : {},
+    );
+    open();
+    const table = await screen.findByRole("table", { name: "Model comparison" });
+    expect(text(table)).toContain("66,7 %");
+    fireEvent.click(windowPreset("1Y"));
+    await waitFor(() => expect(text(screen.getByRole("table"))).toContain("50,0 %"));
+    expect(text(screen.getByRole("table"))).not.toContain("66,7 %");
+    expect(calls.at(-1)?.searchParams.get("window_unit")).toBe("years");
+    expect(
+      screen.getByText("Estimates based on historical prices, not investment advice."),
+    ).toBeVisible();
+  });
+
   it("renders the fallback notice and the too-few-data warning from the API", async () => {
     const withWarning = models.map((m) =>
       m.model === "trend_channel"
@@ -282,6 +315,7 @@ describe("ValuationSection", () => {
         label: "overpriced",
         score: 30,
         targets,
+        accuracy: accuracy("0.6667"),
         notices: [
           {
             kind: "targets_from_consensus",

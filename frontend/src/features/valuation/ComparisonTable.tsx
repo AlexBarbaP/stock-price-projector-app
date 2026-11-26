@@ -1,8 +1,47 @@
-import type { ProjectionResponse } from "@/api/generated";
-import { formatFraction, formatPrice } from "@/lib/format";
+import type { AccuracyResponse, ProjectionResponse } from "@/api/generated";
+import { formatFraction, formatPrice, formatRatio, formatSignedRatio } from "@/lib/format";
 import { formatScore, sourceName } from "./labels";
 
 const num = "py-2 text-right tabular-nums";
+
+const ACCURACY_HELP =
+  "Hit rate: share of past dates where the high was reached within the same window length. " +
+  "Median error: typical distance between the fair target and the actual price at window end.";
+
+/** The three accuracy cells; every figure and state comes from the API. */
+function AccuracyCells({ accuracy: a }: { accuracy: AccuracyResponse }) {
+  if (a.status === "not_enough_history") {
+    return (
+      <td colSpan={3} className="py-2 text-right text-muted-foreground">
+        Not enough history ({a.samples ?? 0})
+      </td>
+    );
+  }
+  if (a.status === "not_applicable" || a.hit_rate === null || a.median_error === null) {
+    return (
+      <td colSpan={3} className="py-2 text-right text-muted-foreground">
+        n/a{a.reason ? <div className="text-xs">{a.reason}</div> : null}
+      </td>
+    );
+  }
+  return (
+    <>
+      <td className={num}>{formatRatio(a.hit_rate)}</td>
+      <td className={num}>
+        <span
+          title={
+            a.median_abs_error === null
+              ? undefined
+              : `Median absolute error: ${formatRatio(a.median_abs_error)}`
+          }
+        >
+          {formatSignedRatio(a.median_error)}
+        </span>
+      </td>
+      <td className={num}>{a.samples}</td>
+    </>
+  );
+}
 
 /** D08 comparison table: one row per model and a final emphasised row for the target source. */
 export function ComparisonTable({ projection: p }: { projection: ProjectionResponse }) {
@@ -16,6 +55,19 @@ export function ComparisonTable({ projection: p }: { projection: ProjectionRespo
           <th className="py-2 text-right">Fair</th>
           <th className="py-2 text-right">High</th>
           <th className="py-2 text-right">Score</th>
+          <th className="py-2 text-right">
+            Hit rate{" "}
+            <span
+              role="img"
+              aria-label="About hit rate and median error"
+              title={ACCURACY_HELP}
+              className="cursor-help text-muted-foreground"
+            >
+              ⓘ
+            </span>
+          </th>
+          <th className="py-2 text-right">Median error</th>
+          <th className="py-2 text-right">Samples</th>
         </tr>
       </thead>
       <tbody>
@@ -44,6 +96,7 @@ export function ComparisonTable({ projection: p }: { projection: ProjectionRespo
               </td>
             )}
             <td className={num}>{m.score === null ? "—" : formatScore(m.score)}</td>
+            <AccuracyCells accuracy={m.accuracy} />
           </tr>
         ))}
         <tr className="bg-muted font-semibold">
@@ -62,6 +115,7 @@ export function ComparisonTable({ projection: p }: { projection: ProjectionRespo
           <td className={`${num} pr-2`}>
             {source.score === null ? "—" : formatScore(source.score)}
           </td>
+          <AccuracyCells accuracy={source.accuracy} />
         </tr>
       </tbody>
     </table>
