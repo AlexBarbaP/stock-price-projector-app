@@ -1363,6 +1363,10 @@ export type ProjectionResponse = {
     bands: Array<BandResponse>;
     consensus: ConsensusResponse;
     /**
+     * Currency
+     */
+    currency: string;
+    /**
      * Data Age Seconds
      */
     data_age_seconds: number;
@@ -1612,7 +1616,7 @@ export type TargetSourceResponse = {
 /**
  * TargetsResponse
  *
- * Low / fair / high price at the window end, euro, 4 dp.
+ * Low / fair / high price at the window end, in the Symbol's currency, 4 dp.
  */
 export type TargetsResponse = {
     /**
@@ -1864,6 +1868,10 @@ export type ValuationSettingsBody = {
     min_points: MinPointsBody;
     parameters: ParametersBody;
     period_rule: PeriodRuleBody;
+    /**
+     * Settings Version
+     */
+    settings_version?: number | null;
     thresholds: ThresholdsBody;
     weights: WeightsBody;
 };
@@ -3363,6 +3371,10 @@ export type UpdateValuationSettingsErrors = {
      * No live session
      */
     401: ProblemDetails;
+    /**
+     * The settings changed since they were read
+     */
+    409: ProblemDetails;
     /**
      * Invalid settings
      */

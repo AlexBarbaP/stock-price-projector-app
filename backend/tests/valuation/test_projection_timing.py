@@ -8,6 +8,8 @@ Specs 09 and 11 add their own timed calls through `tests.valuation.projection_ti
 from dataclasses import replace
 
 from app.valuation.domain.model_result import ModelId
+from app.valuation.domain.models.monte_carlo import MAX_PATHS, MonteCarloParams
+from app.valuation.domain.valuation_settings import ModelParameters, ValuationSettings
 from tests.valuation.projection_timing import (
     LONGEST_WINDOW,
     MAX_PERIOD,
@@ -37,6 +39,18 @@ async def test_projecting_max_period_and_five_year_window_takes_under_one_second
     assert with_targets == [ModelId.TREND_CHANNEL, ModelId.MONTE_CARLO, ModelId.RECORD_HIGH]
     technical = next(m for m in timing.projection.models if m.model is ModelId.TECHNICAL)
     assert technical.score is not None
+    assert timing.best_seconds < P1_BUDGET_SECONDS, timing.failure_message()
+
+
+async def test_projecting_at_the_most_paths_the_settings_allow_takes_under_one_second() -> None:
+    settings = ValuationSettings(
+        parameters=ModelParameters(monte_carlo=MonteCarloParams(paths=MAX_PATHS))
+    )
+
+    timing = await time_projection(fake_daily_series(), MAX_PERIOD, LONGEST_WINDOW, settings)
+    record_timing(f"P1 projection, Max period, 5-year window, {MAX_PATHS:,} paths", timing)
+
+    assert MAX_PATHS == 50_000
     assert timing.best_seconds < P1_BUDGET_SECONDS, timing.failure_message()
 
 

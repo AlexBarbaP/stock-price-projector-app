@@ -1908,7 +1908,7 @@
       "ParametersBody": {
         "properties": {
           "monte_carlo_paths": {
-            "maximum": 100000.0,
+            "maximum": 50000.0,
             "minimum": 1000.0,
             "title": "Monte Carlo Paths",
             "type": "integer"
@@ -2363,6 +2363,10 @@
           "consensus": {
             "$ref": "#/components/schemas/ConsensusResponse"
           },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
           "data_age_seconds": {
             "title": "Data Age Seconds",
             "type": "integer"
@@ -2424,6 +2428,7 @@
         },
         "required": [
           "symbol_id",
+          "currency",
           "last_price_date",
           "data_age_seconds",
           "period",
@@ -2842,7 +2847,7 @@
         "type": "object"
       },
       "TargetsResponse": {
-        "description": "Low / fair / high price at the window end, euro, 4 dp.",
+        "description": "Low / fair / high price at the window end, in the Symbol's currency, 4 dp.",
         "properties": {
           "fair": {
             "title": "Fair",
@@ -3273,6 +3278,17 @@
           },
           "period_rule": {
             "$ref": "#/components/schemas/PeriodRuleBody"
+          },
+          "settings_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settings Version"
           },
           "thresholds": {
             "$ref": "#/components/schemas/ThresholdsBody"
@@ -5906,6 +5922,16 @@
               }
             },
             "description": "No live session"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The settings changed since they were read"
           },
           "422": {
             "content": {

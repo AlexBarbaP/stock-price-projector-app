@@ -23,6 +23,8 @@ from app.valuation.domain.valuation import TargetPrices, ValuationScore
 
 MODEL = ModelId.TECHNICAL
 DEFAULT_MIN_POINTS = 200
+# The shortest indicator length the settings allow.
+MIN_INDICATOR_LENGTH = 2
 LONG_WINDOW_REASON = "No targets for windows over 3 months"
 DISTANCE_FOR_FULL_SCORE = 0.20
 PERCENT_B_SCALE = 200.0

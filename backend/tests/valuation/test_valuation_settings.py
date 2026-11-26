@@ -60,13 +60,13 @@ def test_monte_carlo_weight_zero_with_others_positive_is_fine():
     ValuationSettings(weights=_weights(monte_carlo=0.0))
 
 
-@pytest.mark.parametrize("paths", [999, 100_001])
+@pytest.mark.parametrize("paths", [999, 50_001])
 def test_paths_outside_the_range_are_rejected(paths: int):
     with pytest.raises(InvalidValueError):
         ValuationSettings(parameters=ModelParameters(monte_carlo=MonteCarloParams(paths=paths)))
 
 
-@pytest.mark.parametrize("paths", [1_000, 100_000])
+@pytest.mark.parametrize("paths", [1_000, 50_000])
 def test_paths_on_the_bounds_are_accepted(paths: int):
     ValuationSettings(parameters=ModelParameters(monte_carlo=MonteCarloParams(paths=paths)))
 

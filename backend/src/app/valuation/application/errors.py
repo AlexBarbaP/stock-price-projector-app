@@ -15,3 +15,7 @@ class InvalidPeriodError(Exception):
 
 class InvalidCursorError(Exception):
     """The page cursor was not produced by this API."""
+
+
+class StaleSettingsError(Exception):
+    """The settings changed since the caller read them (a newer version is stored)."""

@@ -11,6 +11,7 @@ from app.platform.clock import FixedClock
 from app.ports.events import DomainEvent
 from app.shared_kernel.errors import InvalidValueError
 from app.valuation.application.api import ValuationSettingsChanged
+from app.valuation.application.errors import StaleSettingsError
 from app.valuation.application.project_symbol import ProjectSymbol
 from app.valuation.application.update_valuation_settings import UpdateValuationSettings
 from app.valuation.domain.consensus import ModelWeights
@@ -57,13 +58,18 @@ async def test_projection_uses_the_stored_weights() -> None:
     settings = ValuationSettings(weights=ModelWeights({ModelId.TREND_CHANNEL: 0.0}))
     use_case, _ = _project(settings)
 
-    default_used = (await baseline.execute(SYMBOL, MAX, ONE_WEEK)).consensus.models_used
+    default = await baseline.execute(SYMBOL, MAX, ONE_WEEK)
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
-    assert ModelId.TREND_CHANNEL in default_used
-    assert projection.consensus.models_used == tuple(
-        m for m in default_used if m is not ModelId.TREND_CHANNEL
-    )
+    assert ModelId.TREND_CHANNEL in default.consensus.models_used
+    assert projection.consensus.models_used == (ModelId.MONTE_CARLO, ModelId.RECORD_HIGH)
+    # Trend channel scores 50 and record high 100: without the trend channel only 100 remains.
+    assert (default.consensus.score, projection.consensus.score) == (75, 100)
+    monte_carlo, record_high = projection.models[1], projection.models[2]
+    assert monte_carlo.targets is not None and record_high.targets is not None
+    assert projection.consensus.targets is not None
+    expected_fair = (monte_carlo.targets.fair + record_high.targets.fair) / 2
+    assert abs(projection.consensus.targets.fair - expected_fair) <= Decimal("0.0001")
 
 
 class MemoryRepository:
@@ -131,3 +137,20 @@ async def test_an_invalid_update_saves_and_publishes_nothing() -> None:
         await _command(repo, publisher)(weights=only_mc)
 
     assert repo.saves == 0 and publisher.events == []
+
+
+async def test_an_update_based_on_an_older_version_saves_and_publishes_nothing() -> None:
+    repo, publisher = MemoryRepository(ValuationSettings(settings_version=3)), MemoryPublisher()
+
+    with pytest.raises(StaleSettingsError):
+        await _command(repo, publisher)(expected_version=2, thresholds=LabelThresholds(-10, 5))
+
+    assert repo.saves == 0 and publisher.events == []
+
+
+async def test_an_update_based_on_the_current_version_goes_through() -> None:
+    repo, publisher = MemoryRepository(ValuationSettings(settings_version=3)), MemoryPublisher()
+
+    saved = await _command(repo, publisher)(expected_version=3, thresholds=LabelThresholds(-10, 5))
+
+    assert saved.settings_version == 4

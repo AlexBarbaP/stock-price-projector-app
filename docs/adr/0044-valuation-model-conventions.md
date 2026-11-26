@@ -46,3 +46,11 @@ Task 08-08 adds these conventions for the technical model.
 - **Indicators run on the period's closes plus today's close.** Today's close (`horizon.last_close`) is appended as the newest value, or replaces the period's last close when the period ends on the last price date.
 - **A missing score with targets present is signalled by the too-few-data warning** (targets need 20 closes, the score needs 200).
 - **No targets when the lower Bollinger band is at or below 0**; the model then has no Target prices.
+
+### Cleanup
+
+Tasks 08-16 and 08-17.
+
+- **Trend channel with no spread.** When the residual spread is zero (an exact fit), the score is +100 or -100 when today's close is off the fitted trend, and 0 when it is within 1e-9 in log terms. Any real distance is infinite sigmas on a channel of no width, so the sigma cap applies.
+- **Touch probability.** `ProjectSymbol` rounds it to 4 dp, half-even, through a small `_probability` helper beside `round_price`.
+- **Monte Carlo paths are capped at 50,000** for the live projection and the settings (P1: 50,000 paths take about 0.75 s against the 1 s budget; a second timing test runs at the cap). The published `simulate_gbm` keeps its own 1..100,000 limit (ADR 0045).

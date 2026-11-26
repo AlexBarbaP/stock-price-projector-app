@@ -21,6 +21,7 @@ import numpy as np
 
 from app.platform.clock import FixedClock
 from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.application.ports.outbound.price_series_source import SymbolSeries
 from app.valuation.application.project_symbol import ProjectSymbol, model_runners
 from app.valuation.application.results import Projection
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
@@ -32,6 +33,7 @@ from app.valuation.domain.seed import derive_seed
 from app.valuation.domain.sell_window import SellWindow
 from app.valuation.domain.valuation_settings import ValuationSettings
 from tests.support.timings import report
+from tests.valuation.series_support import held
 
 P1_BUDGET_SECONDS = 1.0
 ATTEMPTS = 3
@@ -58,8 +60,8 @@ class _Prices:
     def __init__(self, series: PriceSeries) -> None:
         self._series = series
 
-    async def full_series(self, symbol_id: SymbolId) -> PriceSeries:
-        return self._series
+    async def full_series(self, symbol_id: SymbolId) -> SymbolSeries:
+        return held(self._series)
 
 
 class _Settings:

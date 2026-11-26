@@ -132,11 +132,11 @@ def test_paths_start_from_todays_close_when_the_period_ends_earlier() -> None:
     assert round(result.targets.fair, 4) == 50.5025
 
 
-def test_paths_outside_one_to_a_hundred_thousand_are_rejected() -> None:
+def test_paths_outside_one_to_fifty_thousand_are_rejected() -> None:
     with pytest.raises(InvalidValueError):
         MonteCarloParams(paths=0)
     with pytest.raises(InvalidValueError):
-        MonteCarloParams(paths=100_001)
+        MonteCarloParams(paths=50_001)
 
 
 def test_ten_thousand_paths_over_the_longest_window_run_well_inside_a_second() -> None:

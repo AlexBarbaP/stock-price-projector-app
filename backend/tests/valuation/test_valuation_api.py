@@ -1,11 +1,15 @@
 """The projection and suggested-period endpoints on real Postgres (HTTP seam)."""
 
+from collections.abc import Generator
+from contextlib import contextmanager
+from typing import Any
 from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import event, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.marketdata.fakes import FAKE_ISIN
@@ -14,6 +18,21 @@ PROJECTION = "/api/v1/valuation/symbols/{}/projection"
 SUGGESTED = "/api/v1/valuation/suggested-period"
 PROBLEM = "application/problem+json"
 FAKE_DE = {"isin": FAKE_ISIN, "exchange": "XETR", "ticker": "FAKE.DE"}
+
+
+@contextmanager
+def statements() -> Generator[list[str]]:
+    """Every SQL statement run (any engine) while the block is open."""
+    seen: list[str] = []
+
+    def record(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        seen.append(statement)
+
+    event.listen(Engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(Engine, "before_cursor_execute", record)
 
 
 async def _symbol(client: AsyncClient) -> str:
@@ -58,6 +77,7 @@ async def test_the_projection_has_four_model_entries(
     assert body["models"][1]["targets"] is not None
     assert body["models"][1]["score"] is None
     assert body["models"][1]["touch_probability"] is not None
+    assert body["currency"] == "EUR"
     assert body["last_price_date"] == "2025-12-31"
     assert body["window_end"] == "2026-01-31"
     assert body["window"] == {"amount": 1, "unit": "months"}
@@ -73,6 +93,18 @@ async def test_the_projection_has_four_model_entries(
         "technical",
         None,
     ]
+
+
+async def test_a_projection_runs_exactly_one_price_query(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    with statements() as seen:
+        r = await symbols_client.get(PROJECTION.format(symbol_id))
+
+    assert r.status_code == 200
+    assert len([sql for sql in seen if "price_daily" in sql]) == 1
 
 
 async def test_the_projection_carries_the_stored_label_thresholds(

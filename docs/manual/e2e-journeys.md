@@ -34,7 +34,7 @@ It walks spec 08 with fake data. It adds "Fake Growth Fund" itself, removes it a
 1. Track "Fake Growth Fund" (XETR, FAKEG.DE) and wait for its history to show "Complete".
 2. Open the Symbol, choose the 3M sell window. "Suggested for a 3-month window: 3Y" shows and the 3Y period is selected.
 3. All four models, a suggested limit sell price, the gauge and its label (Overpriced, On price or Underpriced) show.
-4. Switch the period to Max, then change the window: the figures move.
+4. Switch the period to Max: the figures move (the models learn from the whole history), all four models still show, and the gauge still has a label. The window is not changed after the switch.
 
 Like the Wallet journey it needs `MARKET_DATA_PROVIDER=fake` and is skipped otherwise.
 

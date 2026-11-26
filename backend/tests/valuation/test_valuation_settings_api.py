@@ -117,6 +117,64 @@ async def test_a_rejected_update_leaves_no_row_and_no_event(
     assert await _outbox(engine) == []
 
 
+@pytest.mark.parametrize(
+    ("path", "value", "loc"),
+    [
+        (
+            ("weights",),
+            {"trend_channel": 0, "monte_carlo": 1, "record_high": 0, "technical": 0},
+            ["body", "weights"],
+        ),
+        (("min_points", "technical"), 100, ["body", "min_points", "technical"]),
+        (("thresholds",), {"lower": 5, "upper": -10}, ["body", "thresholds"]),
+        (
+            ("period_rule",),
+            {
+                "steps": [{"max_days": 90, "period": "1Y"}, {"max_days": 30, "period": "3Y"}],
+                "longer": "MAX",
+            },
+            ["body", "period_rule"],
+        ),
+    ],
+)
+async def test_a_whole_document_rule_points_at_the_field_it_breaks(
+    logged_in_client: AsyncClient,
+    engine: AsyncEngine,
+    path: tuple[str, ...],
+    value: object,
+    loc: list[str],
+):
+    doc = copy.deepcopy(await _document(logged_in_client))
+    target = doc
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+
+    r = await logged_in_client.put(URL, json=doc)
+
+    assert r.status_code == 422
+    assert r.json()["errors"][0]["loc"] == loc
+
+
+async def test_a_stale_settings_version_is_a_409_and_changes_nothing(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    doc = await _document(logged_in_client)
+    doc["thresholds"] = {"lower": -10, "upper": 5}
+    assert (await logged_in_client.put(URL, json={**doc, "settings_version": 0})).status_code == 200
+    doc["thresholds"] = {"lower": -20, "upper": 5}
+
+    stale = await logged_in_client.put(URL, json={**doc, "settings_version": 0})
+
+    assert stale.status_code == 409
+    assert stale.headers["content-type"].startswith(PROBLEM)
+    got = (await logged_in_client.get(URL)).json()
+    assert got["thresholds"] == {"lower": -10, "upper": 5}
+    assert len(await _outbox(engine)) == 1
+    current = await logged_in_client.put(URL, json={**doc, "settings_version": 1})
+    assert current.status_code == 200 and current.json()["settings_version"] == 2
+
+
 async def test_only_monte_carlo_weighted_is_a_422(
     logged_in_client: AsyncClient, engine: AsyncEngine
 ):
@@ -136,7 +194,7 @@ async def test_only_monte_carlo_weighted_is_a_422(
         (("weights", "technical"), -1),
         (("parameters", "trend_channel_k"), 0),
         (("parameters", "monte_carlo_paths"), 999),
-        (("parameters", "monte_carlo_paths"), 100_001),
+        (("parameters", "monte_carlo_paths"), 50_001),
         (("parameters", "technical", "rsi_length"), 1),
         (("min_points", "record_high"), 1),
         (("min_points", "technical"), 100),
@@ -234,3 +292,23 @@ async def test_the_settings_and_the_outbox_row_roll_back_together(engine: AsyncE
     assert await _outbox(engine) == []
     async with AsyncSession(engine) as session:
         assert (await SqlValuationSettingsRepository(session).get()).settings_version == 0
+
+
+async def test_the_store_refuses_a_save_that_does_not_follow_the_stored_version(
+    engine: AsyncEngine,
+):
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.valuation.adapters.outbound.settings_store import SqlValuationSettingsRepository
+    from app.valuation.application.errors import StaleSettingsError
+    from app.valuation.domain.valuation_settings import ValuationSettings
+
+    async with AsyncSession(engine) as session:
+        repo = SqlValuationSettingsRepository(session)
+        with pytest.raises(StaleSettingsError):
+            await repo.save(ValuationSettings(settings_version=2))  # nothing stored yet
+        await repo.save(ValuationSettings(settings_version=1))
+        with pytest.raises(StaleSettingsError):
+            await repo.save(ValuationSettings(settings_version=1))  # a second writer of version 1
+        await repo.save(ValuationSettings(settings_version=2))
+        await session.rollback()

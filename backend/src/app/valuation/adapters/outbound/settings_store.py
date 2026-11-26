@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.valuation.adapters.outbound.tables import ValuationSettingsRow
+from app.valuation.application.errors import StaleSettingsError
 from app.valuation.domain.analysis_period import PeriodPreset, PeriodSuggestionRule
 from app.valuation.domain.consensus import ModelWeights
 from app.valuation.domain.model_result import ModelId
@@ -85,11 +86,22 @@ class SqlValuationSettingsRepository:
         return from_document(row.document, row.settings_version)
 
     async def save(self, settings: ValuationSettings) -> None:
-        values = {
-            "settings_version": settings.settings_version,
-            "document": to_document(settings),
-        }
-        stmt = insert(ValuationSettingsRow).values(id=True, **values)
-        await self._session.execute(
-            stmt.on_conflict_do_update(index_elements=[ValuationSettingsRow.id], set_=values)
-        )
+        """Writes only on top of the previous version: the row's lock makes a second writer of
+        the same version wait, then match no row."""
+        version = settings.settings_version
+        document = to_document(settings)
+        if version == 1:
+            stmt = (
+                insert(ValuationSettingsRow)
+                .values(id=True, settings_version=version, document=document)
+                .on_conflict_do_nothing(index_elements=[ValuationSettingsRow.id])
+            )
+        else:
+            stmt = (
+                update(ValuationSettingsRow)
+                .where(ValuationSettingsRow.settings_version == version - 1)
+                .values(settings_version=version, document=document)
+            )
+        written = (await self._session.execute(stmt.returning(ValuationSettingsRow.id))).first()
+        if written is None:
+            raise StaleSettingsError

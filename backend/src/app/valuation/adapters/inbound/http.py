@@ -74,7 +74,7 @@ class SellWindowResponse(BaseModel):
 
 
 class TargetsResponse(BaseModel):
-    """Low / fair / high price at the window end, euro, 4 dp."""
+    """Low / fair / high price at the window end, in the Symbol's currency, 4 dp."""
 
     low: Decimal
     fair: Decimal
@@ -191,6 +191,8 @@ class PeriodResponse(BaseModel):
 
 class ProjectionResponse(BaseModel):
     symbol_id: UUID
+    currency: str
+    """ISO 4217 code of the Symbol's currency: the prices, history and targets are in it."""
     last_price_date: dt.date
     data_age_seconds: int
     period: PeriodResponse
@@ -213,6 +215,7 @@ class ProjectionResponse(BaseModel):
         source = projection.target_source
         return cls(
             symbol_id=projection.symbol_id.value,
+            currency=projection.currency.code,
             last_price_date=projection.last_price_date,
             data_age_seconds=int(projection.data_age.total_seconds()),
             period=PeriodResponse(start=projection.period.start, end=projection.period.end),
@@ -308,7 +311,6 @@ def _period(
 async def get_projection(
     symbol_id: UUID,
     use_case: Annotated[ProjectSymbol, Depends(_project)],
-    suggest: Annotated[SuggestPeriod, Depends(_suggest)],
     window: WindowAmountParam = 1,
     window_unit: WindowUnitParam = WindowUnitParam.MONTHS,
     period: PeriodPreset | None = None,
@@ -320,7 +322,7 @@ async def get_projection(
     Without `period`, `from` and `to` the period suggested for the window applies.
     """
     sell_window = _window(window, window_unit)
-    analysis = _period(period, from_, to) or AnalysisPeriod.of(await suggest.execute(sell_window))
+    analysis = _period(period, from_, to)
     try:
         projection = await use_case.execute(SymbolId(symbol_id), analysis, sell_window)
     except SymbolNotFoundError as e:

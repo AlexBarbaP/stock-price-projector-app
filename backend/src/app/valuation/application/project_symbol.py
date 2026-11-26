@@ -14,7 +14,10 @@ from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.rounding import from_model_float, round_price
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.errors import InvalidPeriodError
-from app.valuation.application.ports.outbound.price_series_source import PriceSeriesSource
+from app.valuation.application.ports.outbound.price_series_source import (
+    PriceSeriesSource,
+    SymbolSeries,
+)
 from app.valuation.application.ports.outbound.projection_cache import ProjectionCache
 from app.valuation.application.ports.outbound.valuation_settings_repository import (
     ValuationSettingsReader,
@@ -135,12 +138,16 @@ class ProjectSymbol:
         self._clock = clock
 
     async def execute(
-        self, symbol_id: SymbolId, period: AnalysisPeriod, window: SellWindow
+        self, symbol_id: SymbolId, period: AnalysisPeriod | None, window: SellWindow
     ) -> Projection:
-        """Raises `SymbolNotFoundError`, `NoPricesError` and `InvalidPeriodError` (a period
+        """`period` None means the period the settings suggest for the window.
+
+        Raises `SymbolNotFoundError`, `NoPricesError` and `InvalidPeriodError` (a period
         ending after the last price date or holding no closes)."""
         settings = await self._settings.get()
-        series = await self._prices.full_series(symbol_id)
+        held = await self._prices.full_series(symbol_id)
+        series = held.series
+        period = period or AnalysisPeriod.of(settings.period_rule.suggest(window))
         try:
             resolved = period.resolve(series.dates[0], series.last_date)
         except InvalidValueError as e:
@@ -148,10 +155,7 @@ class ProjectSymbol:
         in_period = series.slice(resolved)
         if in_period is None:
             raise InvalidPeriodError("the analysis period holds no closes")
-        projection = await self._project(
-            symbol_id, period, window, settings, series, resolved, in_period
-        )
-        return projection
+        return await self._project(symbol_id, period, window, settings, held, resolved, in_period)
 
     def _data_age(self, last_date: date) -> timedelta:
         """Glossary Data age: now minus the last close counted as of its Session close."""
@@ -201,10 +205,11 @@ class ProjectSymbol:
         period: AnalysisPeriod,
         window: SellWindow,
         settings: ValuationSettings,
-        series: PriceSeries,
+        held: SymbolSeries,
         resolved: DateRange,
         in_period: PriceSeries,
     ) -> Projection:
+        series = held.series
         # Models learn from the period but score and project from today's close.
         horizon = Horizon.of(window, series.last_date, series.last_close)
         results = await self._results(
@@ -216,6 +221,7 @@ class ProjectSymbol:
         )
         return Projection(
             symbol_id=symbol_id,
+            currency=held.currency,
             last_price_date=series.last_date,
             data_age=self._data_age(series.last_date),
             period=resolved,
@@ -227,12 +233,18 @@ class ProjectSymbol:
             consensus=_consensus_view(agreed),
             target_source=_source_view(resolved_source),
             thresholds=settings.thresholds,
-            history=tuple(
-                (day, _price(float(close)))
-                for day, close in zip(in_period.dates, in_period.closes, strict=True)
-            ),
+            history=_history(held, resolved),
             bands=_bands(horizon, results, resolved_source),
         )
+
+
+def _history(held: SymbolSeries, period: DateRange) -> tuple[tuple[date, Decimal], ...]:
+    """The stored Decimal closes dated inside `period`, rounded to 4 dp."""
+    return tuple(
+        (day, round_price(close))
+        for day, close in zip(held.series.dates, held.closes, strict=True)
+        if period.contains(day)
+    )
 
 
 def _bands(

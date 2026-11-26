@@ -7,10 +7,11 @@ it existed still gets a board entry. Redelivery is a no-op twice over: the inbox
 that finds no change.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from app.marketdata.application.api import MarketdataApi, PricesUpdated
-from app.ports.events import HandlerContext, Subscription, subscribe
+from app.ports.events import HandlerContext, Subscription, subscribe, subscribe_many
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.outbound.label_board_store import SqlLabelBoardRepository
 from app.valuation.adapters.outbound.marketdata_prices import MarketdataPriceSeries
@@ -30,14 +31,17 @@ def build_refresh(ctx: HandlerContext, marketdata: MarketdataApi) -> RefreshValu
 
 
 def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
-    async def on_prices_updated(event: PricesUpdated, ctx: HandlerContext) -> None:
-        await build_refresh(ctx, marketdata)([SymbolId(event.symbol_id)])
+    async def on_prices_updated(events: Sequence[PricesUpdated], ctx: HandlerContext) -> None:
+        # One batch for a whole pass (catch-up, the daily job); a Symbol priced more than once
+        # in it is valued once.
+        symbol_ids = list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
+        await build_refresh(ctx, marketdata)(symbol_ids)
 
     async def on_settings_changed(_event: ValuationSettingsChanged, ctx: HandlerContext) -> None:
         await build_refresh(ctx, marketdata)(await marketdata.added_symbol_ids())
 
     return [
-        subscribe(
+        subscribe_many(
             PricesUpdated,
             "valuation.refresh_labels_on_prices_updated",
             "valuation",

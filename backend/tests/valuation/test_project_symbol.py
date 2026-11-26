@@ -10,6 +10,7 @@ from uuid import UUID
 import pytest
 
 from app.platform.clock import FixedClock
+from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.errors import (
@@ -17,7 +18,9 @@ from app.valuation.application.errors import (
     NoPricesError,
     SymbolNotFoundError,
 )
+from app.valuation.application.ports.outbound.price_series_source import SymbolSeries
 from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
+from app.valuation.application.results import TargetsView
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
 from app.valuation.domain.consensus import ModelWeights
 from app.valuation.domain.model_result import ModelId, ModelResult, WarningKind
@@ -29,6 +32,7 @@ from app.valuation.domain.target_source import DefaultModel
 from app.valuation.domain.valuation import LabelThresholds
 from app.valuation.domain.valuation_settings import ValuationSettings
 from tests.valuation.counting_runners import CountingRunners
+from tests.valuation.series_support import held
 
 SYMBOL = SymbolId(UUID("00000000-0000-4000-8000-000000000001"))
 START = date(2026, 1, 5)
@@ -42,15 +46,15 @@ def _daily(closes: list[float]) -> PriceSeries:
 
 
 class FakeSource:
-    def __init__(self, series: PriceSeries | None) -> None:
+    def __init__(self, series: PriceSeries | SymbolSeries | None) -> None:
         self.series = series
         self.calls = 0
 
-    async def full_series(self, symbol_id: SymbolId) -> PriceSeries:
+    async def full_series(self, symbol_id: SymbolId) -> SymbolSeries:
         self.calls += 1
         if self.series is None:
             raise NoPricesError
-        return self.series
+        return self.series if isinstance(self.series, SymbolSeries) else held(self.series)
 
 
 class FakeSettings:
@@ -401,7 +405,7 @@ async def test_a_custom_period_without_closes_is_invalid() -> None:
 
 async def test_a_source_error_passes_through() -> None:
     class Missing(FakeSource):
-        async def full_series(self, symbol_id: SymbolId) -> PriceSeries:
+        async def full_series(self, symbol_id: SymbolId) -> SymbolSeries:
             raise SymbolNotFoundError
 
     use_case = ProjectSymbol(Missing(None), FakeSettings(ValuationSettings()), FakeCache(), CLOCK)
@@ -416,3 +420,81 @@ async def test_suggest_period_follows_the_rule() -> None:
     assert await suggest.execute(SellWindow.months(3)) is PeriodPreset.THREE_YEARS
     assert await suggest.execute(SellWindow.months(1)) is PeriodPreset.ONE_YEAR
     assert await suggest.execute(SellWindow.years(5)) is PeriodPreset.MAX
+
+
+async def test_the_projection_carries_the_symbols_currency() -> None:
+    source = FakeSource(held(_daily(RESIDUAL_CLOSES), Currency("USD")))
+    use_case = ProjectSymbol(source, FakeSettings(ValuationSettings()), FakeCache(), CLOCK)
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert projection.currency == Currency("USD")
+
+
+async def test_history_rounds_the_stored_decimal_closes_not_a_float_copy() -> None:
+    # 100.123450000000001 is a float tie at 4 dp (100.12345) but above the tie as a Decimal.
+    exact = Decimal("100.123450000000001")
+    series = _daily([100.0, float(exact), 101.0])
+    use_case = ProjectSymbol(
+        FakeSource(held(series, closes=(Decimal("100"), exact, Decimal("101")))),
+        FakeSettings(ValuationSettings()),
+        FakeCache(),
+        CLOCK,
+    )
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert projection.history[1][1] == Decimal("100.1235")
+
+
+async def test_no_period_means_the_period_the_settings_suggest_for_the_window() -> None:
+    use_case, _ = _project()
+
+    projection = await use_case.execute(SYMBOL, None, SellWindow.months(3))
+
+    assert projection.period_preset is PeriodPreset.THREE_YEARS
+    assert projection.suggested_period is PeriodPreset.THREE_YEARS
+
+
+def _wobbly_year() -> PriceSeries:
+    """300 days rising 0.05 a day with a sine wobble: enough closes for all four models."""
+    n = 300
+    closes = [100 + 0.05 * i + 3 * math.sin(i / 7) for i in range(n)]
+    return PriceSeries.of([START + timedelta(days=i) for i in range(n)], closes)
+
+
+async def test_all_four_models_join_the_consensus_and_monte_carlo_adds_its_targets() -> None:
+    # The seed comes from the Symbol, period, window and last price date, so Monte Carlo's
+    # targets are the same on every run and are pinned by value.
+    one_month = SellWindow.months(1)
+    with_mc, _ = _project(series=_wobbly_year())
+    without_mc, _ = _project(
+        series=_wobbly_year(),
+        settings=ValuationSettings(weights=ModelWeights({ModelId.MONTE_CARLO: 0.0})),
+    )
+
+    full = await with_mc.execute(SYMBOL, MAX, one_month)
+    left_out = await without_mc.execute(SYMBOL, MAX, one_month)
+
+    trend, monte_carlo, record, technical = full.models
+    assert [m.model for m in full.models] == list(ModelId)
+    assert all(m.targets is not None for m in full.models)
+    assert monte_carlo.targets == TargetsView(
+        Decimal("111.1415"), Decimal("112.9798"), Decimal("114.8680")
+    )
+    assert (trend.score, monte_carlo.score, record.score, technical.score) == (-61, None, -62, -29)
+    assert full.consensus.models_used == tuple(ModelId)
+    # Hand-worked means of the models' targets (fair: 116.3908, 112.9798, 113.3770, 113.4476).
+    assert full.consensus.targets == TargetsView(
+        Decimal("111.7874"), Decimal("114.0488"), Decimal("117.0410")
+    )
+    assert left_out.consensus.models_used == (
+        ModelId.TREND_CHANNEL,
+        ModelId.RECORD_HIGH,
+        ModelId.TECHNICAL,
+    )
+    assert left_out.consensus.targets == TargetsView(
+        Decimal("112.0027"), Decimal("114.4052"), Decimal("117.7653")
+    )
+    # Monte Carlo gives no score, so the score is the mean of -61, -62 and -29 either way.
+    assert full.consensus.score == left_out.consensus.score == -51

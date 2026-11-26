@@ -2,34 +2,34 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Annotated, TypedDict
+from collections.abc import Callable
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from app.platform.database import DbSession
 from app.platform.events.outbox import OutboxEventPublisher
-from app.platform.problems import ProblemError, ValidationProblem
+from app.platform.problems import ProblemDetails, ProblemError, ValidationProblem
 from app.shared_kernel.errors import InvalidValueError
 from app.valuation.adapters.outbound.settings_store import SqlValuationSettingsRepository
+from app.valuation.application.errors import StaleSettingsError
 from app.valuation.application.get_valuation_settings import GetValuationSettings
+from app.valuation.application.results import ValuationSettingsView
 from app.valuation.application.update_valuation_settings import UpdateValuationSettings
 from app.valuation.domain.analysis_period import PeriodPreset, PeriodSuggestionRule
 from app.valuation.domain.consensus import MAX_WEIGHT, ModelWeights
 from app.valuation.domain.model_result import ModelId
-from app.valuation.domain.models.monte_carlo import MonteCarloParams
+from app.valuation.domain.models.monte_carlo import MAX_PATHS, MIN_PATHS, MonteCarloParams
 from app.valuation.domain.models.record_high import RecordHighParams
-from app.valuation.domain.models.technical import TechnicalParams
+from app.valuation.domain.models.technical import MIN_INDICATOR_LENGTH, TechnicalParams
 from app.valuation.domain.models.trend_channel import TrendChannelParams
-from app.valuation.domain.target_source import Consensus, DefaultModel, TargetSource
+from app.valuation.domain.target_source import Consensus, DefaultModel
 from app.valuation.domain.valuation import LabelThresholds
 from app.valuation.domain.valuation_settings import (
-    MAX_PATHS,
-    MIN_INDICATOR_LENGTH,
-    MIN_PATHS,
+    InvalidSettingsError,
     ModelParameters,
-    ValuationSettings,
+    Sections,
 )
 
 # Needs a session: mounted on `api_v1`, which carries `require_session`.
@@ -37,17 +37,6 @@ router = APIRouter(prefix="/valuation/settings", tags=["valuation"])
 
 type Weight = Annotated[float, Field(ge=0, le=MAX_WEIGHT, allow_inf_nan=False)]
 type MinPoints = Annotated[int, Field(ge=1)]
-
-
-class Sections(TypedDict):
-    """The keyword arguments of `UpdateValuationSettings`."""
-
-    target_source: TargetSource
-    weights: ModelWeights
-    thresholds: LabelThresholds
-    parameters: ModelParameters
-    period_rule: PeriodSuggestionRule
-    min_points: Mapping[ModelId, int]
 
 
 class WeightsBody(BaseModel):
@@ -102,7 +91,7 @@ class MinPointsBody(BaseModel):
     technical: MinPoints
 
 
-class ValuationSettingsBody(BaseModel):
+class _SettingsFields(BaseModel):
     default_model: ModelId | None
     """The model whose targets and score drive the label; null for the consensus."""
     weights: WeightsBody
@@ -111,9 +100,21 @@ class ValuationSettingsBody(BaseModel):
     period_rule: PeriodRuleBody
     min_points: MinPointsBody
 
-    @classmethod
-    def of(cls, settings: ValuationSettings) -> ValuationSettingsBody:
-        return _document(settings)
+
+def _section[T](field: tuple[str, ...], build: Callable[[], T]) -> T:
+    """Build a domain value; a broken rule names `field` unless it already names a narrower one."""
+    try:
+        return build()
+    except InvalidSettingsError:
+        raise
+    except InvalidValueError as e:
+        raise InvalidSettingsError(str(e), field) from e
+
+
+class ValuationSettingsBody(_SettingsFields):
+    settings_version: int | None = None
+    """The version this edit started from (as read); a newer stored version is a 409. Leave
+    it out to overwrite whatever is stored."""
 
     def to_domain(self) -> Sections:
         """The sections for `UpdateValuationSettings`; raises `InvalidValueError`."""
@@ -123,27 +124,35 @@ class ValuationSettingsBody(BaseModel):
                 Consensus() if self.default_model is None else DefaultModel(self.default_model)
             ),
             "weights": ModelWeights({m: getattr(self.weights, m.value) for m in ModelId}),
-            "thresholds": LabelThresholds(self.thresholds.lower, self.thresholds.upper),
+            "thresholds": _section(
+                ("thresholds",),
+                lambda: LabelThresholds(self.thresholds.lower, self.thresholds.upper),
+            ),
             "parameters": ModelParameters(
                 trend_channel=TrendChannelParams(k=self.parameters.trend_channel_k),
                 monte_carlo=MonteCarloParams(paths=self.parameters.monte_carlo_paths),
                 record_high=RecordHighParams(),
-                technical=TechnicalParams(**tech.model_dump()),
+                technical=_section(
+                    ("parameters", "technical"), lambda: TechnicalParams(**tech.model_dump())
+                ),
             ),
-            "period_rule": PeriodSuggestionRule(
-                steps=tuple((s.max_days, s.period) for s in self.period_rule.steps),
-                longer=self.period_rule.longer,
+            "period_rule": _section(
+                ("period_rule",),
+                lambda: PeriodSuggestionRule(
+                    steps=tuple((s.max_days, s.period) for s in self.period_rule.steps),
+                    longer=self.period_rule.longer,
+                ),
             ),
             "min_points": {m: getattr(self.min_points, m.value) for m in ModelId},
         }
 
 
-class ValuationSettingsResponse(ValuationSettingsBody):
+class ValuationSettingsResponse(_SettingsFields):
     settings_version: int
     """Goes up by one on every change; 0 until the first save."""
 
 
-def _document(settings: ValuationSettings) -> ValuationSettingsResponse:
+def _document(settings: ValuationSettingsView) -> ValuationSettingsResponse:
     source = settings.target_source
     tech = settings.parameters.technical
     rule = settings.period_rule
@@ -192,7 +201,10 @@ async def get_valuation_settings(
 
 @router.put(
     "",
-    responses={422: {"model": ValidationProblem, "description": "Invalid settings"}},
+    responses={
+        409: {"model": ProblemDetails, "description": "The settings changed since they were read"},
+        422: {"model": ValidationProblem, "description": "Invalid settings"},
+    },
 )
 async def update_valuation_settings(
     body: ValuationSettingsBody,
@@ -200,11 +212,16 @@ async def update_valuation_settings(
 ) -> ValuationSettingsResponse:
     """Replace the whole document. Changing nothing publishes nothing."""
     try:
-        settings = await command(**body.to_domain())
+        settings = await command(expected_version=body.settings_version, **body.to_domain())
+    except StaleSettingsError as e:
+        raise ProblemError(
+            409, "The settings changed since you read them; reload and try again."
+        ) from e
     except InvalidValueError as e:
+        field = e.field if isinstance(e, InvalidSettingsError) else ()
         raise ProblemError(
             422,
             "Request validation failed.",
-            errors=[{"loc": ["body"], "msg": str(e), "type": "value_error"}],
+            errors=[{"loc": ["body", *field], "msg": str(e), "type": "value_error"}],
         ) from e
-    return _document(settings)
+    return _document(ValuationSettingsView.of(settings))

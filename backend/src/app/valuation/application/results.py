@@ -7,13 +7,17 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
-from app.valuation.domain.analysis_period import PeriodPreset
+from app.valuation.domain.analysis_period import PeriodPreset, PeriodSuggestionRule
+from app.valuation.domain.consensus import ModelWeights
 from app.valuation.domain.model_result import ModelId
 from app.valuation.domain.sell_window import SellWindow
+from app.valuation.domain.target_source import TargetSource
 from app.valuation.domain.valuation import LabelThresholds, ValuationLabel
+from app.valuation.domain.valuation_settings import ModelParameters, ValuationSettings
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +90,8 @@ class Band:
 @dataclass(frozen=True, slots=True)
 class Projection:
     symbol_id: SymbolId
+    currency: Currency
+    """The currency the Symbol's prices, history and targets are quoted in."""
     last_price_date: date
     data_age: timedelta
     period: DateRange
@@ -139,3 +145,28 @@ class SymbolLabelView:
     score: int
     period: PeriodPreset
     last_price_date: date
+
+
+@dataclass(frozen=True, slots=True)
+class ValuationSettingsView:
+    """The stored valuation settings as a query returns them (the defaults at version 0)."""
+
+    target_source: TargetSource
+    weights: ModelWeights
+    thresholds: LabelThresholds
+    parameters: ModelParameters
+    period_rule: PeriodSuggestionRule
+    min_points: Mapping[ModelId, int]
+    settings_version: int
+
+    @classmethod
+    def of(cls, settings: ValuationSettings) -> ValuationSettingsView:
+        return cls(
+            target_source=settings.target_source,
+            weights=settings.weights,
+            thresholds=settings.thresholds,
+            parameters=settings.parameters,
+            period_rule=settings.period_rule,
+            min_points=settings.min_points,
+            settings_version=settings.settings_version,
+        )

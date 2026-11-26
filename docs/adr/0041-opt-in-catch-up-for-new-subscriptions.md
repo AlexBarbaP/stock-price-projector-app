@@ -34,3 +34,7 @@ The catch-up is no longer one "first pass" step for all publishers. It is tracke
 - **Retry on failure.** A publisher counts as caught up only after its gap fill succeeds. If it fails, the next pass retries that publisher; publishers already finished are not repeated.
 
 The decision is otherwise unchanged.
+
+## Update 2026-11-26: Valuation also opts in
+
+Valuation's `PricesUpdated` subscription (the label board refresh, so Symbols priced before the board existed get a label) also uses `catch_up=True`, not only Taxation's. It now subscribes through `subscribe_many`, and the handler dedupes the batch by Symbol so each Symbol is refreshed once however many events arrive. The decision is otherwise unchanged.

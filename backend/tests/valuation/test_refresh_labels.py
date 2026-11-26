@@ -20,9 +20,13 @@ from app.platform.settings import Settings
 from app.ports.events import HandlerContext
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.inbound.events import build_refresh, subscriptions
+from app.valuation.application import window_valuations
 from app.valuation.application.api import ValuationSettingsChanged
 from app.valuation.application.refresh_valuation_labels import RefreshValuationLabels
 from app.valuation.domain.analysis_period import PeriodPreset
+from app.valuation.domain.model_result import ModelId, ModelResult
+from app.valuation.domain.models import ModelRunner
+from app.valuation.domain.valuation_settings import ValuationSettings
 from tests.support.n_plus_one import query_budget
 from tests.valuation.label_support import add_symbol_with_prices, reset
 
@@ -172,6 +176,38 @@ async def test_a_prices_updated_event_refreshes_that_symbol_once(
     assert log.count("insert into valuation.label_board") == 0
     assert set(await _board(engine)) == {a.value}
     assert b.value not in await _board(engine)
+
+
+async def test_a_pass_of_prices_updated_events_loads_prices_once_for_each_symbol_once(
+    engine: AsyncEngine, migrated_app: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a, b = [await add_symbol_with_prices(engine, n) for n in range(2)]
+    factory = create_session_factory(engine)
+    async with factory() as session, session.begin():
+        publisher = OutboxEventPublisher(session, "marketdata")
+        for n, symbol in enumerate([a, a, b, a], start=1):  # a priced three times, b once
+            await publisher.publish(_prices_updated(symbol, n))
+    models_run: list[ModelId] = []
+    real = window_valuations.model_runners
+
+    def counting(settings: ValuationSettings) -> dict[ModelId, ModelRunner]:
+        def wrap(model: ModelId, run: ModelRunner) -> ModelRunner:
+            def counted(*args: Any) -> ModelResult:
+                models_run.append(model)
+                return run(*args)
+
+            return counted
+
+        return {m: wrap(m, r) for m, r in real(settings).items()}
+
+    monkeypatch.setattr(window_valuations, "model_runners", counting)
+    log = StatementLog(engine, migrated_app.state.engine)
+
+    await _drain(_dispatcher(migrated_app))
+
+    assert set(await _board(engine)) == {a.value, b.value}
+    assert log.count("from marketdata.price_daily") == 1
+    assert len(models_run) == 2 * len(ModelId)  # every model once for each of the two Symbols
 
 
 async def test_a_settings_change_refreshes_every_added_symbol(

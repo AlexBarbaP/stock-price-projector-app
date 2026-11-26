@@ -18,7 +18,7 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 - [Wallet](wallet.md): the Wallet screen, quotes refreshed on open, the holdings table and totals row, "Prices as of", missing prices and "–", the empty wallet, Manage symbols.
 - [Performance series](performance.md): `GET /api/v1/performance`, one Portfolio value and Net invested point per day, how a day is priced, missing prices, the empty difference % (API only for now; the chart arrives with ticket 06-02).
 - [Holdings](holdings.md): per-Symbol shares, cost, current value, unrealized and realized gain, dividends, fees paid, totals, the `incomplete` flag, why the list is not paginated (API only for now).
-- [Valuation](valuation.md): the projection and suggested-period endpoints, the four models, the Consensus and Target source, data age, the problems you can get, and "On the Symbol page": sell window, analysis period, gauge and label, limit price, comparison table, projection chart.
+- [Valuation](valuation.md): the projection and suggested-period endpoints, the four models, the Consensus and Target source, data age, the `currency` field, the problems you can get, the settings endpoints (optional `settings_version`, 409 when stale), and "On the Symbol page": sell window, analysis period, gauge and label, limit price, comparison table, projection chart.
 - [Market data settings](market-data-settings.md): the minimum quote interval and the daily job time (API only for now).
 - [Preparing broker samples](preparing-broker-samples.md): running the anonymiser on real DEGIRO and IBKR exports, its rules and refusals, extending its column maps, the check by eye, where the samples go.
 - [Probing ISIN coverage](probing-isin-coverage.md): developer note on running the ISIN probe against Yahoo with your own list.
@@ -48,7 +48,7 @@ Each page is `docs/manual/<topic>.md`, listed here when created.
 ## Quality gates
 
 - `make check` is the quick check run on every change (lint, types, all tests, secret scan). It stops at the first failure and says which step failed.
-  - It includes the P1 timing test for valuation: Period Max, a 5-year sell window, all four models, 10,000 Monte Carlo paths on a seeded 30-year price series, and it must finish in under 1 second. It takes the best of 3 runs, and runs up to 4 more only while still over budget. A failure names the slowest model. The duration is printed in a "timings" section of the backend test log (`.gate/logs/backend-tests.log`). The settings allow up to 100,000 paths, which currently takes about 1.55 s; the cap will be lowered to 50,000 in the cleanup milestone.
+  - It includes the P1 timing test for valuation: Period Max, a 5-year sell window, all four models, 10,000 Monte Carlo paths on a seeded 30-year price series, and it must finish in under 1 second. It takes the best of 3 runs, and runs up to 4 more only while still over budget. A failure names the slowest model. The duration is printed in a "timings" section of the backend test log (`.gate/logs/backend-tests.log`). A second timing test projects with the most paths the settings allow (50,000) and must also finish in under 1 second. The settings reject more than 50,000 paths; the published `simulate_gbm` keeps its own 100,000 limit.
 - `make gate` is the full check before a milestone: it also starts a separate throwaway copy of the app, drives it in a browser, and writes `gate-report.md` (timings, coverage, browser result). The browser part includes journey 2 (valuation). It does not touch your real stack or data.
 
 ## Task worktrees

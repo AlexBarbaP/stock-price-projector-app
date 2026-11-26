@@ -19,6 +19,7 @@ from app.valuation.domain.sell_window import SellWindow
 from app.valuation.domain.target_source import DefaultModel
 from app.valuation.domain.valuation import LabelThresholds, ValuationLabel
 from app.valuation.domain.valuation_settings import ValuationSettings
+from tests.valuation.series_support import held
 
 EUR = Currency("EUR")
 START = date(2024, 1, 1)
@@ -56,9 +57,7 @@ class FakeSettings:
 
 def build(n: int = 5, settings: ValuationSettings | None = None):
     ids = symbols(n)
-    source = FakeBatchSource(
-        {s: SymbolSeries(wobbly(0.1 + i / 50), EUR) for i, s in enumerate(ids)}
-    )
+    source = FakeBatchSource({s: held(wobbly(0.1 + i / 50), EUR) for i, s in enumerate(ids)})
     fake_settings = FakeSettings(settings or ValuationSettings())
     return ids, source, fake_settings, GetWindowValuations(source, fake_settings)
 

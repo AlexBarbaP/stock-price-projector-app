@@ -1,6 +1,6 @@
 # Valuation
 
-Read-only endpoints project a Symbol's price to the end of a sell window. Every call needs a logged-in session. The Symbol page shows the same numbers on screen (see [On the Symbol page](#on-the-symbol-page)).
+The projection endpoint is read-only: it projects a Symbol's price to the end of a sell window and stores nothing but its cache. The settings endpoints read and replace the stored Valuation settings. Every call needs a logged-in session. The Symbol page shows the same numbers on screen (see [On the Symbol page](#on-the-symbol-page)).
 
 ## Projection
 
@@ -13,6 +13,7 @@ It runs the four models on the Symbol's stored closes and returns, for the chose
 - The Target source: what the suggested targets and score come from, by default the Consensus. If the Default model has no value, the answer falls back and carries notices saying so.
 - `history`: the closes in the analysis period.
 - `bands`: low, fair and high lines from the last price date to the end of the sell window, per model and for the Target source.
+- `currency`: the Symbol's currency (ISO 4217), the currency of the targets, bands and history.
 - `thresholds`: the stored Label thresholds (`lower` and `upper`) the label was drawn with, so the screen can place the gauge ticks.
 - `data_age_seconds`: the Data age of the last close, counted from its Session close (17:30 Europe/Amsterdam), in whole seconds, never negative.
 
@@ -21,12 +22,12 @@ Parameters:
 | Parameter | Meaning |
 | --- | --- |
 | `window`, `window_unit` | Sell window: a whole number and `weeks`, `months` or `years`. Default 1 month. From 1 week to 5 years. The number must be from 1 to 260 and the window at most 5 years; otherwise the API answers 422. |
-| `period` | Analysis period preset: 6M, 1Y, 3Y, 5Y, 10Y or Max. |
+| `period` | Analysis period preset: 6M, 1Y, 3Y, 5Y, 10Y or Max. A missing period means the suggested period for the window. |
 | `from`, `to` | A custom analysis period instead of a preset. Give both. |
 
 With no `period`, `from` or `to`, the period suggested for the window applies; the response shows it as `suggested_period`. `period_preset` is empty for a custom period. Asking for the same inputs twice gives the same answer.
 
-A model with too few closes for the period gives no value and a warning such as "have 4, need 250".
+A model with too few closes for its hard floor gives no value and a reason such as "have 4, need 250". A model with at least its floor but fewer closes than its minimum points still answers, with a too-few-data warning (see the model sections below).
 
 ### Problems
 
@@ -68,9 +69,25 @@ One row per model with Low, Fair, High and Score, and a final highlighted row fo
 - "adds targets only" under a model name means it gives targets to the Consensus but no score.
 - Monte Carlo shows targets and "Chance to touch high", never a score. Low, fair and high are the 10th, 50th and 90th percentiles of many simulated prices at the window end. The chance is the share of simulated paths that reach the High target at some step after today (today's price does not count). The same inputs always give the same numbers.
 
+### Trend channel model
+
+In plain words: it fits a straight line to the logarithm of the closes (an exponential trend) and draws a channel around it.
+
+- **Targets**: Fair is the trend extrapolated to the end of the sell window; Low and High lie k residual standard deviations (`trend_channel_k`) below and above it.
+- **Score**: today's close against the trend at the last price date, in standard deviations times 50, capped at -100 and +100. If the closes follow the trend exactly (no spread), the score is 0 when today's close is on the trend (within 1e-9 in log terms) and +100 or -100 when it is above or below it.
+- It needs at least 3 closes; fewer gives no value. With fewer than its minimum points (default 250) it still answers but warns of too little data.
+
+### Monte Carlo model
+
+In plain words: it simulates many possible price paths from the period's drift and volatility.
+
+- **Targets**: the 10th, 50th and 90th percentiles at the window end, and the chance to touch the High target (rounded to 4 decimals). The same inputs always give the same numbers.
+- **Score**: none, and weight 0 in the score.
+- It needs at least 3 closes; fewer gives no value. With fewer than its minimum points (default 60) it still answers but warns of too little data.
+
 ### Technical model
 
-The technical model gives Bollinger-band targets for windows up to 3 months; for longer windows it shows "No targets for windows over 3 months". Its score combines the distance from the 200-day average, %B and RSI. It needs 20 closes for targets and 200 for the score; with 20 to 199 closes it adds targets only and warns that there is too little data for a score. Today's close counts as the newest value. If the lower Bollinger band is 0 or below, it gives no targets.
+The technical model gives Bollinger-band targets for windows up to 3 months; for longer windows it shows "No targets for windows over 3 months". Its score combines the distance from the 200-day average, %B and RSI. It needs 20 closes for targets and 200 (the moving average length) for the score; with 20 to 199 closes it adds targets only and warns that there is too little data for a score. Its minimum points setting must be at least that score floor, and the API refuses a lower value. Today's close counts as the newest value. If the lower Bollinger band is 0 or below, it gives no targets.
 
 ### Chart
 
@@ -94,7 +111,7 @@ In plain words: it assumes the price keeps growing at the rate it grew over the 
 - **High**: the period's record high (or today's price if that is higher) grown the same way.
 - **Low**: Fair reduced by the median daily drawdown, the usual distance below the running record.
 - **Score**: from +100 (today's price is at a record, so expensive) down to -100 (as far below its record as the deepest dip of the period, so cheap). It is +100 if the price never fell in the period. The score ranks today's dip against the period's days: the share of days that dipped less than today.
-- It needs at least 2 closes; with fewer than the minimum it still answers but warns. It gives no value if the growth rate runs out of range.
+- It needs at least 2 closes; fewer gives no value. With fewer than its minimum points (default 250) it still answers but warns of too little data. It gives no value if the growth rate runs out of range.
 
 ## Settings
 
@@ -123,22 +140,24 @@ The Symbol page refreshes its numbers and suggested period after a save, and so 
 
 ### `GET /api/v1/valuation/settings`
 
-Returns the whole document and `settings_version`. Before the first save it returns the defaults at version 0. Needs a session (401 without one).
+Returns the whole document and `settings_version`. Before the first save it returns the defaults at version 0. Needs a session (401 without one). Send back the `settings_version` you read when you save.
 
 Fields:
 
 - `default_model`: the model that drives the label, or `null` for the Consensus.
 - `weights`: `trend_channel`, `monte_carlo`, `record_high`, `technical`, each 0 to 1000 (0 leaves a model out). At least one weight other than Monte Carlo must be above 0.
 - `thresholds`: `lower` and `upper`. Scores above `upper` are overpriced, below `lower` underpriced. `lower` must be between -100 and 0 and `upper` between 0 and 100.
-- `parameters`: `trend_channel_k` (above 0), `monte_carlo_paths` (1,000 to 100,000) and `technical` (`bollinger_length`, `bollinger_width`, `rsi_length`, `moving_average_length`; lengths at least 2).
+- `parameters`: `trend_channel_k` (above 0), `monte_carlo_paths` (1,000 to 50,000) and `technical` (`bollinger_length`, `bollinger_width`, `rsi_length`, `moving_average_length`; lengths at least 2).
 - `period_rule`: `steps` (each `max_days` and `period`, in strictly increasing `max_days`) and `longer` for longer windows.
-- `min_points`: closes each model needs before it carries a too-few-data warning.
+- `min_points`: closes each model needs before it carries a too-few-data warning. Each value must be at least the model's floor: 3 for trend channel and Monte Carlo, 2 for record high, and for technical the moving average length (its score floor, 200 by default).
 
 ### `PUT /api/v1/valuation/settings`
 
 Replaces the whole document: send every field, there are no partial updates. It returns the stored document.
 
-- An invalid document returns a 422 problem (`application/problem+json`) naming the reason, for example only Monte Carlo weighted, a weight above 1000, or fewer Monte Carlo paths than 1,000. Nothing is stored.
+- `settings_version` is optional. When you send it and it is not the stored version (someone saved in between), the API answers 409 and stores nothing; read the document again and retry. Left out, the check is skipped, but the store still refuses two concurrent saves of the same version.
+
+- An invalid document returns a 422 problem (`application/problem+json`) naming the reason, for example only Monte Carlo weighted, a weight above 1000, or fewer Monte Carlo paths than 1,000 or more than 50,000. A whole-document check points at a field: `weights`, `min_points.<model>`, `thresholds` or `period_rule`. Nothing is stored.
 - A PUT that changes nothing keeps the version and publishes no event.
 - A PUT that changes something raises `settings_version` by one and publishes `ValuationSettingsChanged` (version and changed section names) in the same transaction. Section names: `target_source`, `weights`, `thresholds`, `parameters`, `period_rule`, `min_points`.
 - 401 without a session.
@@ -163,4 +182,4 @@ Other modules (Withdrawal, the daily recalculation, the Dashboard) use the `Valu
 
 - `window_valuations(symbol_ids, window)`: score, label, targets (Money, 4 dp, in the Symbol's currency), period, last price date, window end and notices per Symbol, plus the stored thresholds. One batch call and one price query; a Symbol without prices is absent. It does not use the projection cache and gives the same numbers as the Symbol page.
 - `current_labels()`: the board, as above.
-- `simulate_gbm(request)`: seeded monthly GBM paths from the given daily values' drift and volatility.
+- `simulate_gbm(request)`: seeded monthly GBM paths from the given daily values' drift and volatility. It keeps its own limit of 100,000 paths; the 50,000 cap applies to the settings and the live projection only.

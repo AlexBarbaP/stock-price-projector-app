@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from app.shared_kernel.errors import InvalidValueError
-from app.valuation.domain.gbm import MAX_PATHS, estimate_gbm, simulate_gbm_paths
+from app.valuation.domain.gbm import estimate_gbm, simulate_gbm_paths
 from app.valuation.domain.horizon import Horizon
 from app.valuation.domain.model_result import ModelId, ModelResult
 from app.valuation.domain.models.common import too_few_data
@@ -26,11 +26,17 @@ MODEL = ModelId.MONTE_CARLO
 HARD_FLOOR = 3
 DEFAULT_MIN_POINTS = 60
 PERCENTILES = (10.0, 50.0, 90.0)
+# The fewest and the most paths the settings allow (the model itself runs any 1..MAX_PATHS).
+# The most:  50,000 keeps a 5-year projection of a 30-year series inside the
+# P1 budget of 1 s (100,000 took about 1.55 s). The published `simulate_gbm` keeps the
+# primitive's own, higher limit.
+MIN_PATHS = 1_000
+MAX_PATHS = 50_000
 
 
 @dataclass(frozen=True, slots=True)
 class MonteCarloParams:
-    """`paths`: number of simulated paths, 1 to 100,000."""
+    """`paths`: number of simulated paths, 1 to 50,000."""
 
     paths: int = 10_000
 
