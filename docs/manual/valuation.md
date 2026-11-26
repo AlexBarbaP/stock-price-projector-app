@@ -129,7 +129,7 @@ Open **Settings** and choose **Valuation**. The form shows the stored settings (
 - **Model parameters**: Trend channel k, Monte Carlo paths, Bollinger length, Bollinger width, RSI length and Moving average length.
 - **Minimum data points**: one field per model, the number of closes it needs before it warns of too little data.
 
-Numbers can be typed with a decimal comma (2,5) or a point. Text that is not a number shows "Enter a number such as 2,5" under the field. When the API refuses a value (for example only Monte Carlo weighted, or a threshold out of range), its message appears under that field; a message that fits no field (a whole-form error) appears as a plain message above the Save button. A field's error clears as soon as you edit that field, and all period-step errors clear when you remove a step. Nothing is stored when a check fails. After a successful save a "Settings saved" message appears at the bottom right; close it with its x button.
+Numbers can be typed with a decimal comma (2,5) or a point. Text that is not a number shows "Enter a number such as 2,5" under the field. When the API refuses a value (for example only Monte Carlo weighted, or a threshold out of range), its message appears under that field; a rule that spans several fields (a whole-document error) appears in the alert above the Save button with a label, "Weights: …", "Thresholds: …" or "Suggested period: …"; an error that names no field at all appears there as a plain message. Errors on the Minimum data points fields show under their own field like any other. A field's error clears as soon as you edit that field, and all period-step errors clear when you remove a step. Nothing is stored when a check fails. After a successful save a "Settings saved" message appears at the bottom right; close it with its x button.
 
 What a save changes:
 
@@ -157,7 +157,7 @@ Replaces the whole document: send every field, there are no partial updates. It 
 
 - `settings_version` is optional. When you send it and it is not the stored version (someone saved in between), the API answers 409 and stores nothing; read the document again and retry. Left out, the check is skipped, but the store still refuses two concurrent saves of the same version.
 
-- An invalid document returns a 422 problem (`application/problem+json`) naming the reason, for example only Monte Carlo weighted, a weight above 1000, or fewer Monte Carlo paths than 1,000 or more than 50,000. A whole-document check points at a field: `weights`, `min_points.<model>`, `thresholds` or `period_rule`. Nothing is stored.
+- An invalid document returns a 422 problem (`application/problem+json`) naming the reason, for example only Monte Carlo weighted, a weight above 1000, or fewer Monte Carlo paths than 1,000 or more than 50,000. A whole-document check points at one of these (the settings screen shows them with a readable label, see Settings): `weights`, `min_points.<model>`, `thresholds` or `period_rule`. Nothing is stored.
 - A PUT that changes nothing keeps the version and publishes no event.
 - A PUT that changes something raises `settings_version` by one and publishes `ValuationSettingsChanged` (version and changed section names) in the same transaction. Section names: `target_source`, `weights`, `thresholds`, `parameters`, `period_rule`, `min_points`.
 - 401 without a session.
