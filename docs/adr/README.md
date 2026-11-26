@@ -55,3 +55,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0049](0049-withdrawal-keeps-its-own-label-types.md) | Withdrawal keeps its own label types; weighted score rounded half-even | accepted |
 | [0050](0050-withdrawal-year-and-withdrawal-settings-as-two-aggregates.md) | Withdrawal year and Withdrawal settings as two aggregates | accepted |
 | [0051](0051-historical-targets-and-monte-carlo-backtest-sampling.md) | Historical targets and Monte Carlo backtest sampling | accepted |
+| [0052](0052-plan-snapshots-deduplicated-by-inputs-fingerprint.md) | Plan snapshots deduplicated by inputs fingerprint | accepted |

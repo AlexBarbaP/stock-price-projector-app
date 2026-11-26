@@ -1,0 +1,34 @@
+# 0052. Plan snapshots deduplicated by inputs fingerprint
+
+- **Status:** accepted
+- **Date:** 2026-11-26
+
+## Context
+
+Spec 10 (withdrawal plan, ticket 03, Grill Decision 5) wants a plan history: why and when the plan changed. Many things can trigger a recalculation (a sale, a target edit, new valuations), and several can fire for one real change. Storing a snapshot per trigger would fill the history with identical plans. ADR 0018 makes one request one transaction and one command change one aggregate, and ADR 0050 already said that a target or multiplier change would reach the plan through events.
+
+## Decision
+
+**One snapshot per recalculation that changes the plan.** `RecalculatePlan` (`withdrawal.application.recalculate_plan`) loads the Withdrawal year and settings, reads holdings and the year's withdrawals from `PortfolioReader` and the 1-month valuations from `ValuationReader` (adapters over `PortfolioApi` and `ValuationApi`, one call each), runs `plan_withdrawals` and stores a `PlanSnapshot` (`withdrawal.domain.plan_snapshot`) with its `PlanTrigger`. Snapshots are never changed.
+
+**Inputs fingerprint.** `inputs_fingerprint` is a SHA-256 over a canonical JSON of every field of `PlanInputs`: the plan month (`YYYY-MM`, not the day), the Yearly target, the dividends flag, the scaling, the Label thresholds, the withdrawn amounts per month (sales and dividends apart) and, per held ETF sorted by Symbol ID, shares, value, score, label and High target. If it equals the year's latest snapshot's fingerprint, nothing is stored and nothing is published. A later day in the same month with the same inputs gives the same plan, so it gives no new snapshot. A change to the planning algorithm itself does not change the fingerprint; an upgraded rule shows up only when an input moves.
+
+**Triggers (`PlanTrigger`).** `sale-recorded`, `transactions-changed`, `target-changed`, `scaling-changed`, `valuation-settings-changed` (the plan's Contracts) and `first-view`, added by this task: GET `/api/v1/withdrawal/plan` recomputes and stores a snapshot when the year has a target and the latest snapshot is missing or from an earlier plan month (compared with today's Europe/Amsterdam month from the Clock port). Without that, the plan would serve last month's snapshot as the current month after a month change, until spec 12 adds its own month trigger. A query that stores is accepted here because the ticket asks for it. Consumers of `PlanTrigger` (specs 11 and 12) must not match it exhaustively.
+
+**Only the current year.** The plan covers the current Amsterdam Withdrawal year. `RecalculatePlan.execute(trigger, year=...)` returns None for any other year, so a target saved for next year stores no snapshot (first view on 1 January picks it up). A year without a target stores no snapshot.
+
+**Target and scaling saves recalculate through events.** `SetYearlyTarget` and `SetValuationScaling` change one aggregate each and publish `YearlyTargetSet {year}` and `ValuationScalingSet` (both in `withdrawal.application.api`, no amounts) through the outbox in their own unit of work. In-module subscriptions in `withdrawal.adapters.inbound.events` run `RecalculatePlan` with `target-changed` / `scaling-changed` in the dispatcher's transaction. A failed recalculation (a read error from `PortfolioApi` or `ValuationApi`, an invalid value) therefore cannot lose or roll back the owner's save (ADR 0018, no exception needed). Redelivery is harmless twice over: the inbox and the fingerprint. The cost: the new plan appears shortly after the save, not in the same response.
+
+**Event.** A stored snapshot publishes `PlanRecalculated` (`snapshot_id`, `year`, `plan_month`, `trigger`, `current_month_sales` as `PlannedSale`: Symbol ID, shares, limit price) through the outbox in the same unit of work as the snapshot. It carries the current month's Suggested sales so later consumers need no query.
+
+**Withdrawn per month.** Net sale proceeds per month (plus dividends when the flag is on), rounded to cents once. A month whose sells net below zero (fees above proceeds) counts as 0, because `WithdrawnInMonth` requires at least 0 and an odd ledger must not fail the plan. The clamp also applies to dividends.
+
+**Storage.** Migration `0003` (additive, `withdrawal` schema): `plan_snapshot` (index on year and created_at descending), `plan_month`, `plan_sale`, `plan_skip`, in-schema foreign keys only, `lazy="raise"`, loaded with IN-list queries. History is keyset-paginated on (created_at, id), latest first, current year only; earlier years' snapshots are stored but not served.
+
+## Consequences
+
+- The history shows only real changes, each with its reason.
+- Target and multiplier saves stay independent of valuation and portfolio availability; the plan lags the save by one dispatcher run.
+- `first-view` is an extra enum value beyond the Contracts, and GET `/plan` may write once per month.
+- Spec 12 adds its own month trigger (`PlanMonthStarted`) and `prices-updated`; ticket 04 adds the portfolio and valuation event subscriptions that call the same use case.
+- Leftover: a `year` parameter on the history if earlier years should be reachable.

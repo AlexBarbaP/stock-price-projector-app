@@ -47,6 +47,7 @@ When code in an area changes in a user-visible way, update the listed page. "TBD
 | `platform/problems.py` `invalid_cursor_problem` (the one 422 invalid-cursor problem, used by the marketdata, notifications and portfolio list endpoints) | [symbols](symbols.md) |
 | Accuracy check | TBD by spec 09 |
 | `withdrawal` module inputs (`app/withdrawal`): domain `withdrawal_year.py` and `withdrawal_settings.py`, commands `SetYearlyTarget` and `SetValuationScaling`, queries `GetWithdrawalYear` and `GetWithdrawalSettings`, `SqlWithdrawalYearRepository` and `SqlWithdrawalSettingsRepository`, HTTP `GET/PUT /api/v1/withdrawal/years/{year}` and `GET/PUT /api/v1/withdrawal/settings`, migration `0002`; [ADR 0050](../adr/0050-withdrawal-year-and-withdrawal-settings-as-two-aggregates.md) | [withdrawal](withdrawal.md) |
+| `withdrawal` plan snapshots (`app/withdrawal`, spec 10 ticket 03): domain `plan_snapshot.py`, commands `RecalculatePlan` (`recalculate_plan.py`, with `inputs_fingerprint`), queries `GetCurrentPlan` and `GetPlanHistory`, event handlers `adapters/inbound/events.py`, ports `PortfolioReader` / `ValuationReader`, `SqlPlanSnapshotRepository`, HTTP `GET /api/v1/withdrawal/plan` and `GET /api/v1/withdrawal/plan/history`, migration `0003`; [ADR 0052](../adr/0052-plan-snapshots-deduplicated-by-inputs-fingerprint.md) | [withdrawal](withdrawal.md) |
 | Withdrawal plan screen | TBD by spec 10 |
 | Baseline comparison, longevity projection | TBD by spec 11 |
 | Daily job and alerts | TBD by spec 12 |
