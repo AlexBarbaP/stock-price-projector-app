@@ -1,0 +1,50 @@
+"""Query: the current Withdrawal year's latest Plan snapshot (computed and stored on first
+view), or `no-target` while the year has no Yearly target."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+from app.shared_kernel.clock import Clock
+from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotReader
+from app.withdrawal.application.ports.outbound.repositories import WithdrawalYearReader
+from app.withdrawal.application.recalculate_plan import RecalculatePlan, owner_today
+from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
+
+
+class PlanStatus(StrEnum):
+    OK = "ok"
+    NO_TARGET = "no-target"
+
+
+@dataclass(frozen=True, slots=True)
+class CurrentPlan:
+    year: int
+    status: PlanStatus
+    snapshot: PlanSnapshot | None
+    """None exactly when the status is `no-target`."""
+
+
+class GetCurrentPlan:
+    def __init__(
+        self,
+        years: WithdrawalYearReader,
+        snapshots: PlanSnapshotReader,
+        recalculate: RecalculatePlan,
+        clock: Clock,
+    ) -> None:
+        self._years = years
+        self._snapshots = snapshots
+        self._recalculate = recalculate
+        self._clock = clock
+
+    async def __call__(self) -> CurrentPlan:
+        year = owner_today(self._clock).year
+        if await self._years.get(year) is None:
+            return CurrentPlan(year, PlanStatus.NO_TARGET, None)
+        snapshot = await self._snapshots.latest(year)
+        if snapshot is None:
+            await self._recalculate.execute(PlanTrigger.FIRST_VIEW)
+            snapshot = await self._snapshots.latest(year)
+        if snapshot is None:  # pragma: no cover - a year with a target always gets one
+            return CurrentPlan(year, PlanStatus.NO_TARGET, None)
+        return CurrentPlan(year, PlanStatus.OK, snapshot)

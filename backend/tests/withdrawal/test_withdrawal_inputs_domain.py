@@ -7,6 +7,7 @@ import pytest
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.money import Money
+from app.withdrawal.domain.portfolio_label import ValuationScaling
 from app.withdrawal.domain.withdrawal_settings import WithdrawalSettings
 from app.withdrawal.domain.withdrawal_year import YEAR_CURRENCY, WithdrawalYear
 
@@ -26,7 +27,7 @@ def test_a_new_year_counts_dividends_by_default():
 
 
 def test_the_defaults_are_the_agreed_multipliers():
-    s = WithdrawalSettings()
+    s = WithdrawalSettings().scaling
     assert (s.overpriced, s.on_price, s.underpriced) == (Decimal("1.5"), Decimal("0.75"), 0)
 
 
@@ -35,4 +36,9 @@ def test_the_defaults_are_the_agreed_multipliers():
 )
 def test_a_multiplier_outside_the_range_is_rejected(bad: Decimal):
     with pytest.raises(InvalidValueError):
-        WithdrawalSettings().rescale(bad, Decimal(1), Decimal(0))
+        WithdrawalSettings().rescale(ValuationScaling(bad, Decimal(1), Decimal(0)))
+
+
+def test_a_target_with_more_than_two_decimals_is_rejected():
+    with pytest.raises(InvalidValueError):
+        WithdrawalYear(2026, Money(Decimal("10.001"), YEAR_CURRENCY))

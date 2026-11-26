@@ -12,6 +12,7 @@ from app.shared_kernel.money import Money
 MIN_YEAR = 2000
 MAX_YEAR = 2100
 YEAR_CURRENCY = Currency("EUR")
+_CENT = Decimal("0.01")
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +30,8 @@ class WithdrawalYear:
             raise InvalidValueError("the yearly target is in EUR")
         if self.target.amount < Decimal(0):
             raise InvalidValueError("the yearly target must be >= 0")
+        if self.target.amount != self.target.amount.quantize(_CENT):
+            raise InvalidValueError("the yearly target has at most 2 decimals")
 
     def revise(self, target: Money, dividends_count: bool) -> WithdrawalYear:
         """The same year with a new target and dividends flag."""

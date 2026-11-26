@@ -21,8 +21,9 @@ class GetWithdrawalYear:
         self._years = years
 
     async def __call__(self, year: int) -> WithdrawalYearView:
-        current = await self._years.get(year)
-        previous = await self._years.get(year - 1)
+        stored = await self._years.get_many([year, year - 1])
+        current = stored.get(year)
+        previous = stored.get(year - 1)
         return WithdrawalYearView(
             year=year,
             target=None if current is None else current.target.amount,

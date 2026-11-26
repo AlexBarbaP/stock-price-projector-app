@@ -648,6 +648,33 @@
         "title": "CursorPage[NotificationView]",
         "type": "object"
       },
+      "CursorPage_PlanHistoryItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanHistoryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CursorPage[PlanHistoryItem]",
+        "type": "object"
+      },
       "CursorPage_SymbolView_": {
         "properties": {
           "items": {
@@ -1797,6 +1824,20 @@
         "title": "NoTaxReason",
         "type": "string"
       },
+      "NothingToSellReason": {
+        "description": "Why a current or future Plan month suggests no sale.",
+        "enum": [
+          "no-valuation",
+          "target-reached",
+          "portfolio-underpriced",
+          "scaled-to-zero",
+          "month-covered",
+          "no-eligible-etf",
+          "below-one-share"
+        ],
+        "title": "NothingToSellReason",
+        "type": "string"
+      },
       "NoticeResponse": {
         "properties": {
           "kind": {
@@ -2235,6 +2276,321 @@
         ],
         "title": "PeriodStepBody",
         "type": "object"
+      },
+      "PlanHistoryItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "multiplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multiplier"
+          },
+          "plan_month": {
+            "title": "Plan Month",
+            "type": "string"
+          },
+          "portfolio_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projected_year_end": {
+            "title": "Projected Year End",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "format": "uuid",
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/PlanTrigger"
+          },
+          "withdrawn_so_far": {
+            "title": "Withdrawn So Far",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "created_at",
+          "trigger",
+          "plan_month",
+          "target",
+          "withdrawn_so_far",
+          "projected_year_end",
+          "portfolio_label",
+          "multiplier"
+        ],
+        "title": "PlanHistoryItem",
+        "type": "object"
+      },
+      "PlanMonthKind": {
+        "enum": [
+          "past",
+          "current",
+          "future"
+        ],
+        "title": "PlanMonthKind",
+        "type": "string"
+      },
+      "PlanMonthResponse": {
+        "description": "A past month shows only `withdrawn`; the current and later months the plan for it.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PlanMonthKind"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "nothing_to_sell": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NothingToSellReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned_proceeds": {
+            "title": "Planned Proceeds",
+            "type": "string"
+          },
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedSaleResponse"
+            },
+            "title": "Sales",
+            "type": "array"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedEtfResponse"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "still_to_sell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still To Sell"
+          },
+          "withdrawn": {
+            "title": "Withdrawn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "kind",
+          "withdrawn",
+          "amount",
+          "still_to_sell",
+          "planned_proceeds",
+          "sales",
+          "skipped",
+          "nothing_to_sell"
+        ],
+        "title": "PlanMonthResponse",
+        "type": "object"
+      },
+      "PlanResponse": {
+        "description": "With `status` `no-target` only `year` and `status` are set and `months` is empty.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "months": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanMonthResponse"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "multiplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multiplier"
+          },
+          "plan_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Month"
+          },
+          "portfolio_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "portfolio_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Score"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no-target"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "year"
+        ],
+        "title": "PlanResponse",
+        "type": "object"
+      },
+      "PlanSummary": {
+        "description": "EUR, 2 dp.",
+        "properties": {
+          "projected_year_end": {
+            "title": "Projected Year End",
+            "type": "string"
+          },
+          "shortfall": {
+            "title": "Shortfall",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "withdrawn_so_far": {
+            "title": "Withdrawn So Far",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "withdrawn_so_far",
+          "projected_year_end",
+          "shortfall"
+        ],
+        "title": "PlanSummary",
+        "type": "object"
+      },
+      "PlanTrigger": {
+        "description": "What made a recalculation run; each snapshot records it for the history timeline.",
+        "enum": [
+          "sale-recorded",
+          "transactions-changed",
+          "target-changed",
+          "scaling-changed",
+          "valuation-settings-changed",
+          "first-view"
+        ],
+        "title": "PlanTrigger",
+        "type": "string"
       },
       "PriceSeriesView": {
         "description": "Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places).",
@@ -2728,6 +3084,35 @@
         "title": "Severity",
         "type": "string"
       },
+      "SkipReason": {
+        "description": "Why an ETF gets no Suggested sale in a Plan month.",
+        "enum": [
+          "underpriced",
+          "no-valuation",
+          "no-limit-price",
+          "no-shares"
+        ],
+        "title": "SkipReason",
+        "type": "string"
+      },
+      "SkippedEtfResponse": {
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/SkipReason"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "reason"
+        ],
+        "title": "SkippedEtfResponse",
+        "type": "object"
+      },
       "SuggestedPeriodResponse": {
         "properties": {
           "period": {
@@ -2738,6 +3123,35 @@
           "period"
         ],
         "title": "SuggestedPeriodResponse",
+        "type": "object"
+      },
+      "SuggestedSaleResponse": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "limit_price": {
+            "title": "Limit Price",
+            "type": "string"
+          },
+          "shares": {
+            "title": "Shares",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "shares",
+          "limit_price",
+          "amount"
+        ],
+        "title": "SuggestedSaleResponse",
         "type": "object"
       },
       "SymbolView": {
@@ -6303,6 +6717,110 @@
         ]
       }
     },
+    "/api/v1/withdrawal/plan": {
+      "get": {
+        "description": "The current year's latest plan; computed and stored on the first view. Without a\nYearly target: 200 with `status` `no-target`.",
+        "operationId": "getWithdrawalPlan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Get Withdrawal Plan",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/plan/history": {
+      "get": {
+        "description": "The current year's plan snapshots, latest first.",
+        "operationId": "listWithdrawalPlanHistory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPage_PlanHistoryItem_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid cursor or limit"
+          }
+        },
+        "summary": "List Withdrawal Plan History",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
     "/api/v1/withdrawal/settings": {
       "get": {
         "operationId": "getWithdrawalSettings",
@@ -6334,6 +6852,7 @@
         ]
       },
       "put": {
+        "description": "Saving the multipliers recalculates the current year's plan (`scaling-changed`).",
         "operationId": "putWithdrawalSettings",
         "requestBody": {
           "content": {
@@ -6425,11 +6944,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ValidationProblem"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Get Withdrawal Year",
@@ -6438,6 +6957,7 @@
         ]
       },
       "put": {
+        "description": "Saving the current year's target recalculates its plan (trigger `target-changed`).",
         "operationId": "putWithdrawalYear",
         "parameters": [
           {

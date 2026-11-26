@@ -1,11 +1,62 @@
-"""Published application interface of the withdrawal module.
+"""Published application interface of the withdrawal module, and its events.
 
-Other modules may import only this file. Replace the placeholder with the module's
-use-case facade as use cases land.
+Other modules may import only this file.
 """
 
-from typing import Protocol
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import ClassVar, Protocol
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
+
+from app.ports.events import DomainEvent
+from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
+
+__all__ = ["PlanRecalculated", "PlanTrigger", "PlannedSale", "WithdrawalApi"]
 
 
 class WithdrawalApi(Protocol):
     """Placeholder for the withdrawal module's published interface."""
+
+
+class PlannedSale(BaseModel):
+    """One Suggested sale of the current Plan month: whole shares at the limit price (EUR)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    symbol_id: UUID
+    shares: Decimal
+    limit_price: Decimal
+
+
+class PlanRecalculated(DomainEvent):
+    """A recalculation stored a new Plan snapshot (never published when none is stored).
+    Carries the current month's Suggested sales so spec 12 can check limit prices without a
+    query. The payload is never logged."""
+
+    event_type: ClassVar[str] = "withdrawal.PlanRecalculated"
+    snapshot_id: UUID
+    year: int
+    plan_month: str
+    """`YYYY-MM`."""
+    trigger: PlanTrigger
+    current_month_sales: tuple[PlannedSale, ...]
+
+    @classmethod
+    def of(cls, snapshot: PlanSnapshot, event_id: UUID) -> PlanRecalculated:
+        return cls(
+            event_id=event_id,
+            occurred_at=snapshot.created_at,
+            snapshot_id=snapshot.snapshot_id,
+            year=snapshot.year,
+            plan_month=snapshot.plan_month,
+            trigger=snapshot.trigger,
+            current_month_sales=tuple(
+                PlannedSale(
+                    symbol_id=s.symbol_id.value, shares=s.shares, limit_price=s.limit_price.amount
+                )
+                for s in snapshot.current_month_sales
+            ),
+        )

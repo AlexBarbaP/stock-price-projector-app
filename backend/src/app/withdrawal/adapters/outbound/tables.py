@@ -1,11 +1,29 @@
 """SQLAlchemy tables of the withdrawal module (schema `withdrawal`)."""
 
-from decimal import Decimal
+from __future__ import annotations
 
-from sqlalchemy import Boolean, CheckConstraint, Integer, Numeric, true
+from datetime import date, datetime
+from decimal import Decimal
+from uuid import UUID
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    Numeric,
+    SmallInteger,
+    String,
+    text,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.withdrawal.adapters.outbound.database import Base
+from app.withdrawal.adapters.outbound.database import Base, relationship
 
 
 class WithdrawalYearRow(Base):
@@ -27,3 +45,81 @@ class WithdrawalSettingsRow(Base):
     overpriced: Mapped[Decimal] = mapped_column(Numeric(4, 2))
     on_price: Mapped[Decimal] = mapped_column(Numeric(4, 2))
     underpriced: Mapped[Decimal] = mapped_column(Numeric(4, 2))
+
+
+class PlanSnapshotRow(Base):
+    """One Plan snapshot with its summary; months, sales and skips hang off it."""
+
+    __tablename__ = "plan_snapshot"
+    __table_args__ = (
+        Index("plan_snapshot_year_created_at", "year", text("created_at DESC"), text("id DESC")),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    year: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    trigger: Mapped[str] = mapped_column(String(40))
+    inputs_fingerprint: Mapped[str] = mapped_column(String(64))
+    plan_date: Mapped[date] = mapped_column(Date)
+    target: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    portfolio_score: Mapped[int | None] = mapped_column(SmallInteger)
+    portfolio_label: Mapped[str | None] = mapped_column(String(20))
+    multiplier: Mapped[Decimal | None] = mapped_column(Numeric(4, 2))
+    withdrawn_so_far: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    projected_year_end: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    shortfall: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+    months: Mapped[list[PlanMonthRow]] = relationship("PlanMonthRow", order_by="PlanMonthRow.month")
+
+
+class PlanMonthRow(Base):
+    __tablename__ = "plan_month"
+
+    snapshot_id: Mapped[UUID] = mapped_column(
+        ForeignKey("withdrawal.plan_snapshot.id", ondelete="CASCADE"), primary_key=True
+    )
+    month: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    withdrawn: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    still_to_sell: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    nothing_to_sell: Mapped[str | None] = mapped_column(String(30))
+
+    sales: Mapped[list[PlanSaleRow]] = relationship("PlanSaleRow", order_by="PlanSaleRow.position")
+    skips: Mapped[list[PlanSkipRow]] = relationship("PlanSkipRow", order_by="PlanSkipRow.position")
+
+
+def _month_key(table: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["snapshot_id", "month"],
+        ["withdrawal.plan_month.snapshot_id", "withdrawal.plan_month.month"],
+        ondelete="CASCADE",
+        name=f"{table}_month_fkey",
+    )
+
+
+class PlanSaleRow(Base):
+    """A Suggested sale, in the month's sale order."""
+
+    __tablename__ = "plan_sale"
+    __table_args__ = (_month_key("plan_sale"),)
+
+    snapshot_id: Mapped[UUID] = mapped_column(primary_key=True)
+    month: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    symbol_id: Mapped[UUID] = mapped_column()
+    shares: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    limit_price: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+
+class PlanSkipRow(Base):
+    """A skipped ETF with its Skip reason, in the month's sale order."""
+
+    __tablename__ = "plan_skip"
+    __table_args__ = (_month_key("plan_skip"),)
+
+    snapshot_id: Mapped[UUID] = mapped_column(primary_key=True)
+    month: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    symbol_id: Mapped[UUID] = mapped_column()
+    reason: Mapped[str] = mapped_column(String(20))

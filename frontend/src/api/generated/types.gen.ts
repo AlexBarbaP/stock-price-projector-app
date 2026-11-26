@@ -348,6 +348,20 @@ export type CursorPageNotificationView = {
 };
 
 /**
+ * CursorPage[PlanHistoryItem]
+ */
+export type CursorPagePlanHistoryItem = {
+    /**
+     * Items
+     */
+    items: Array<PlanHistoryItem>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+};
+
+/**
  * CursorPage[SymbolView]
  */
 export type CursorPageSymbolView = {
@@ -1030,6 +1044,13 @@ export type NegativeHoldingProblem = {
 export type NoTaxReason = 'no_rates' | 'price_missing';
 
 /**
+ * NothingToSellReason
+ *
+ * Why a current or future Plan month suggests no sale.
+ */
+export type NothingToSellReason = 'no-valuation' | 'target-reached' | 'portfolio-underpriced' | 'scaled-to-zero' | 'month-covered' | 'no-eligible-etf' | 'below-one-share';
+
+/**
  * NoticeResponse
  */
 export type NoticeResponse = {
@@ -1273,6 +1294,159 @@ export type PeriodStepBody = {
     max_days: number;
     period: PeriodPreset;
 };
+
+/**
+ * PlanHistoryItem
+ */
+export type PlanHistoryItem = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Multiplier
+     */
+    multiplier: string | null;
+    /**
+     * Plan Month
+     */
+    plan_month: string;
+    portfolio_label: ValuationLabel | null;
+    /**
+     * Projected Year End
+     */
+    projected_year_end: string;
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: string;
+    /**
+     * Target
+     */
+    target: string;
+    trigger: PlanTrigger;
+    /**
+     * Withdrawn So Far
+     */
+    withdrawn_so_far: string;
+};
+
+/**
+ * PlanMonthKind
+ */
+export type PlanMonthKind = 'past' | 'current' | 'future';
+
+/**
+ * PlanMonthResponse
+ *
+ * A past month shows only `withdrawn`; the current and later months the plan for it.
+ */
+export type PlanMonthResponse = {
+    /**
+     * Amount
+     */
+    amount: string | null;
+    kind: PlanMonthKind;
+    /**
+     * Month
+     */
+    month: number;
+    nothing_to_sell: NothingToSellReason | null;
+    /**
+     * Planned Proceeds
+     */
+    planned_proceeds: string;
+    /**
+     * Sales
+     */
+    sales: Array<SuggestedSaleResponse>;
+    /**
+     * Skipped
+     */
+    skipped: Array<SkippedEtfResponse>;
+    /**
+     * Still To Sell
+     */
+    still_to_sell: string | null;
+    /**
+     * Withdrawn
+     */
+    withdrawn: string;
+};
+
+/**
+ * PlanResponse
+ *
+ * With `status` `no-target` only `year` and `status` are set and `months` is empty.
+ */
+export type PlanResponse = {
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Months
+     */
+    months?: Array<PlanMonthResponse>;
+    /**
+     * Multiplier
+     */
+    multiplier?: string | null;
+    /**
+     * Plan Month
+     */
+    plan_month?: string | null;
+    portfolio_label?: ValuationLabel | null;
+    /**
+     * Portfolio Score
+     */
+    portfolio_score?: number | null;
+    /**
+     * Snapshot Id
+     */
+    snapshot_id?: string | null;
+    /**
+     * Status
+     */
+    status: 'ok' | 'no-target';
+    summary?: PlanSummary | null;
+    trigger?: PlanTrigger | null;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
+ * PlanSummary
+ *
+ * EUR, 2 dp.
+ */
+export type PlanSummary = {
+    /**
+     * Projected Year End
+     */
+    projected_year_end: string;
+    /**
+     * Shortfall
+     */
+    shortfall: string;
+    /**
+     * Target
+     */
+    target: string;
+    /**
+     * Withdrawn So Far
+     */
+    withdrawn_so_far: string;
+};
+
+/**
+ * PlanTrigger
+ *
+ * What made a recalculation run; each snapshot records it for the history timeline.
+ */
+export type PlanTrigger = 'sale-recorded' | 'transactions-changed' | 'target-changed' | 'scaling-changed' | 'valuation-settings-changed' | 'first-view';
 
 /**
  * PriceSeriesView
@@ -1562,10 +1736,50 @@ export type SetProductMatchRequest = {
 export type Severity = 'info' | 'warning' | 'error';
 
 /**
+ * SkipReason
+ *
+ * Why an ETF gets no Suggested sale in a Plan month.
+ */
+export type SkipReason = 'underpriced' | 'no-valuation' | 'no-limit-price' | 'no-shares';
+
+/**
+ * SkippedEtfResponse
+ */
+export type SkippedEtfResponse = {
+    reason: SkipReason;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+};
+
+/**
  * SuggestedPeriodResponse
  */
 export type SuggestedPeriodResponse = {
     period: PeriodPreset;
+};
+
+/**
+ * SuggestedSaleResponse
+ */
+export type SuggestedSaleResponse = {
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * Limit Price
+     */
+    limit_price: string;
+    /**
+     * Shares
+     */
+    shares: string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
 };
 
 /**
@@ -3563,6 +3777,69 @@ export type GetProjectionResponses = {
 
 export type GetProjectionResponse = GetProjectionResponses[keyof GetProjectionResponses];
 
+export type GetWithdrawalPlanData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/withdrawal/plan';
+};
+
+export type GetWithdrawalPlanErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetWithdrawalPlanError = GetWithdrawalPlanErrors[keyof GetWithdrawalPlanErrors];
+
+export type GetWithdrawalPlanResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanResponse;
+};
+
+export type GetWithdrawalPlanResponse = GetWithdrawalPlanResponses[keyof GetWithdrawalPlanResponses];
+
+export type ListWithdrawalPlanHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/withdrawal/plan/history';
+};
+
+export type ListWithdrawalPlanHistoryErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid cursor or limit
+     */
+    422: ValidationProblem;
+};
+
+export type ListWithdrawalPlanHistoryError = ListWithdrawalPlanHistoryErrors[keyof ListWithdrawalPlanHistoryErrors];
+
+export type ListWithdrawalPlanHistoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: CursorPagePlanHistoryItem;
+};
+
+export type ListWithdrawalPlanHistoryResponse = ListWithdrawalPlanHistoryResponses[keyof ListWithdrawalPlanHistoryResponses];
+
 export type GetWithdrawalSettingsData = {
     body?: never;
     path?: never;
@@ -3635,9 +3912,9 @@ export type GetWithdrawalYearErrors = {
      */
     401: ProblemDetails;
     /**
-     * Validation Error
+     * Unprocessable Content
      */
-    422: HttpValidationError;
+    422: ValidationProblem;
 };
 
 export type GetWithdrawalYearError = GetWithdrawalYearErrors[keyof GetWithdrawalYearErrors];

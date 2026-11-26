@@ -1,13 +1,20 @@
 """SQLAlchemy repositories of the Withdrawal year and the Withdrawal settings."""
 
+from collections.abc import Mapping, Sequence
+
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared_kernel.money import Money
 from app.withdrawal.adapters.outbound.tables import WithdrawalSettingsRow, WithdrawalYearRow
+from app.withdrawal.domain.portfolio_label import ValuationScaling
 from app.withdrawal.domain.withdrawal_settings import WithdrawalSettings
 from app.withdrawal.domain.withdrawal_year import YEAR_CURRENCY, WithdrawalYear
+
+
+def _year(row: WithdrawalYearRow) -> WithdrawalYear:
+    return WithdrawalYear(row.year, Money(row.target, YEAR_CURRENCY), row.dividends_count)
 
 
 class SqlWithdrawalYearRepository:
@@ -20,9 +27,15 @@ class SqlWithdrawalYearRepository:
                 select(WithdrawalYearRow).where(WithdrawalYearRow.year == year)
             )
         ).scalar_one_or_none()
-        if row is None:
-            return None
-        return WithdrawalYear(row.year, Money(row.target, YEAR_CURRENCY), row.dividends_count)
+        return None if row is None else _year(row)
+
+    async def get_many(self, years: Sequence[int]) -> Mapping[int, WithdrawalYear]:
+        rows = (
+            await self._session.execute(
+                select(WithdrawalYearRow).where(WithdrawalYearRow.year.in_(list(years)))
+            )
+        ).scalars()
+        return {row.year: _year(row) for row in rows}
 
     async def save(self, withdrawal_year: WithdrawalYear) -> None:
         values = {
@@ -44,13 +57,13 @@ class SqlWithdrawalSettingsRepository:
         row = (await self._session.execute(select(WithdrawalSettingsRow))).scalar_one_or_none()
         if row is None:
             return WithdrawalSettings()
-        return WithdrawalSettings(row.overpriced, row.on_price, row.underpriced)
+        return WithdrawalSettings(ValuationScaling(row.overpriced, row.on_price, row.underpriced))
 
     async def save(self, settings: WithdrawalSettings) -> None:
         values = {
-            "overpriced": settings.overpriced,
-            "on_price": settings.on_price,
-            "underpriced": settings.underpriced,
+            "overpriced": settings.scaling.overpriced,
+            "on_price": settings.scaling.on_price,
+            "underpriced": settings.scaling.underpriced,
         }
         await self._session.execute(
             insert(WithdrawalSettingsRow)

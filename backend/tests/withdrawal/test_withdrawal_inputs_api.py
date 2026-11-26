@@ -13,6 +13,7 @@ from app.withdrawal.adapters.outbound.stores import (
     SqlWithdrawalSettingsRepository,
     SqlWithdrawalYearRepository,
 )
+from app.withdrawal.domain.portfolio_label import ValuationScaling
 from app.withdrawal.domain.withdrawal_settings import WithdrawalSettings
 from app.withdrawal.domain.withdrawal_year import YEAR_CURRENCY, WithdrawalYear
 
@@ -197,7 +198,7 @@ async def test_the_boundaries_zero_and_three_are_accepted(
 async def test_repositories_round_trip_the_aggregates(engine: AsyncEngine):
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     year = WithdrawalYear(2027, Money(Decimal("1234.50"), YEAR_CURRENCY), dividends_count=False)
-    settings = WithdrawalSettings(Decimal("2"), Decimal("1.25"), Decimal("0.5"))
+    settings = WithdrawalSettings(ValuationScaling(Decimal("2"), Decimal("1.25"), Decimal("0.5")))
     async with sessions.begin() as session:
         await SqlWithdrawalYearRepository(session).save(year)
         await SqlWithdrawalSettingsRepository(session).save(settings)

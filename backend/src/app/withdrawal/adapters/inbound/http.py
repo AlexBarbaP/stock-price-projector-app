@@ -1,30 +1,48 @@
-"""HTTP adapter of the withdrawal module: the Withdrawal year and the Withdrawal settings."""
+"""HTTP adapter of the withdrawal module: the Withdrawal year, the Withdrawal settings, the
+current Withdrawal plan and its history."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import BaseModel, Field
 
 from app.platform.database import DbSession
-from app.platform.problems import ProblemError, ValidationProblem
+from app.platform.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, CursorPage
+from app.platform.problems import ProblemError, ValidationProblem, invalid_cursor_problem
 from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money
+from app.withdrawal.adapters.inbound.wiring import build_recalculate
+from app.withdrawal.adapters.outbound.plan_snapshots import SqlPlanSnapshotRepository
 from app.withdrawal.adapters.outbound.stores import (
     SqlWithdrawalSettingsRepository,
     SqlWithdrawalYearRepository,
 )
-from app.withdrawal.application.get_withdrawal_settings import GetWithdrawalSettings
+from app.withdrawal.application.errors import InvalidCursorError
+from app.withdrawal.application.get_current_plan import CurrentPlan, GetCurrentPlan
+from app.withdrawal.application.get_plan_history import GetPlanHistory
+from app.withdrawal.application.get_withdrawal_settings import (
+    GetWithdrawalSettings,
+    WithdrawalSettingsView,
+)
 from app.withdrawal.application.get_withdrawal_year import GetWithdrawalYear, WithdrawalYearView
+from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotSummary
+from app.withdrawal.application.recalculate_plan import RecalculatePlan
 from app.withdrawal.application.set_valuation_scaling import SetValuationScaling
 from app.withdrawal.application.set_yearly_target import SetYearlyTarget
-from app.withdrawal.domain.withdrawal_settings import (
-    MAX_MULTIPLIER,
-    MULTIPLIER_DP,
-    WithdrawalSettings,
+from app.withdrawal.domain.plan import (
+    NothingToSellReason,
+    PlanMonth,
+    PlanMonthKind,
+    SkipReason,
 )
+from app.withdrawal.domain.plan_snapshot import PlanTrigger
+from app.withdrawal.domain.portfolio_label import MULTIPLIER_DP, MULTIPLIER_MAX, ValuationLabel
 from app.withdrawal.domain.withdrawal_year import MAX_YEAR, MIN_YEAR
 
 # Needs a session: mounted on `api_v1`, which carries `require_session`.
@@ -32,7 +50,7 @@ router = APIRouter(prefix="/withdrawal", tags=["withdrawal"])
 
 type YearPath = Annotated[int, Path(ge=MIN_YEAR, le=MAX_YEAR)]
 type Multiplier = Annotated[
-    Decimal, Field(ge=0, le=MAX_MULTIPLIER, decimal_places=MULTIPLIER_DP, allow_inf_nan=False)
+    Decimal, Field(ge=0, le=MULTIPLIER_MAX, decimal_places=MULTIPLIER_DP, allow_inf_nan=False)
 ]
 
 
@@ -73,12 +91,150 @@ class WithdrawalSettingsBody(BaseModel):
     scaling: ScalingBody
 
 
+class PlanSummary(BaseModel):
+    """EUR, 2 dp."""
+
+    target: Decimal
+    withdrawn_so_far: Decimal
+    projected_year_end: Decimal
+    shortfall: Decimal
+    """Target minus projected year-end, never below 0; not carried into the next year."""
+
+
+class SuggestedSaleResponse(BaseModel):
+    symbol_id: UUID
+    shares: Decimal
+    """Whole shares."""
+    limit_price: Decimal
+    """The 1-month high target rounded down to the cent, EUR."""
+    amount: Decimal
+    """Shares x limit price, EUR."""
+
+
+class SkippedEtfResponse(BaseModel):
+    symbol_id: UUID
+    reason: SkipReason
+
+
+class PlanMonthResponse(BaseModel):
+    """A past month shows only `withdrawn`; the current and later months the plan for it."""
+
+    month: int
+    kind: PlanMonthKind
+    withdrawn: Decimal
+    amount: Decimal | None
+    still_to_sell: Decimal | None
+    planned_proceeds: Decimal
+    sales: list[SuggestedSaleResponse]
+    skipped: list[SkippedEtfResponse]
+    nothing_to_sell: NothingToSellReason | None
+
+    @classmethod
+    def of(cls, m: PlanMonth) -> PlanMonthResponse:
+        return cls(
+            month=m.month,
+            kind=m.kind,
+            withdrawn=_eur(m.withdrawn),
+            amount=None if m.amount is None else _eur(m.amount),
+            still_to_sell=None if m.still_to_sell is None else _eur(m.still_to_sell),
+            planned_proceeds=_eur(m.planned_proceeds),
+            sales=[
+                SuggestedSaleResponse(
+                    symbol_id=s.symbol_id.value,
+                    shares=s.shares,
+                    limit_price=_eur(s.limit_price),
+                    amount=_eur(s.amount),
+                )
+                for s in m.sales
+            ],
+            skipped=[
+                SkippedEtfResponse(symbol_id=k.symbol_id.value, reason=k.reason) for k in m.skipped
+            ],
+            nothing_to_sell=m.nothing_to_sell,
+        )
+
+
+class PlanResponse(BaseModel):
+    """With `status` `no-target` only `year` and `status` are set and `months` is empty."""
+
+    status: Literal["ok", "no-target"]
+    year: int
+    snapshot_id: UUID | None = None
+    created_at: datetime | None = None
+    trigger: PlanTrigger | None = None
+    plan_month: str | None = None
+    """`YYYY-MM`: the current month when the plan was made."""
+    summary: PlanSummary | None = None
+    portfolio_score: int | None = None
+    portfolio_label: ValuationLabel | None = None
+    """Null when no held ETF has a score and a value (`no-valuation`)."""
+    multiplier: Decimal | None = None
+    months: list[PlanMonthResponse] = []
+
+    @classmethod
+    def of(cls, current: CurrentPlan) -> PlanResponse:
+        snapshot = current.snapshot
+        if snapshot is None:
+            return cls(status="no-target", year=current.year)
+        plan = snapshot.plan
+        return cls(
+            status="ok",
+            year=current.year,
+            snapshot_id=snapshot.snapshot_id,
+            created_at=snapshot.created_at,
+            trigger=snapshot.trigger,
+            plan_month=snapshot.plan_month,
+            summary=PlanSummary(
+                target=_eur(plan.target),
+                withdrawn_so_far=_eur(plan.withdrawn_so_far),
+                projected_year_end=_eur(plan.projected_year_end),
+                shortfall=_eur(plan.shortfall),
+            ),
+            portfolio_score=plan.portfolio_score,
+            portfolio_label=plan.portfolio_label,
+            multiplier=None if plan.multiplier is None else _shown(plan.multiplier),
+            months=[PlanMonthResponse.of(m) for m in plan.months],
+        )
+
+
+class PlanHistoryItem(BaseModel):
+    snapshot_id: UUID
+    created_at: datetime
+    trigger: PlanTrigger
+    plan_month: str
+    target: Decimal
+    withdrawn_so_far: Decimal
+    projected_year_end: Decimal
+    portfolio_label: ValuationLabel | None
+    multiplier: Decimal | None
+
+    @classmethod
+    def of(cls, s: PlanSnapshotSummary) -> PlanHistoryItem:
+        return cls(
+            snapshot_id=s.snapshot_id,
+            created_at=s.created_at,
+            trigger=s.trigger,
+            plan_month=s.plan_month,
+            target=s.target,
+            withdrawn_so_far=s.withdrawn_so_far,
+            projected_year_end=s.projected_year_end,
+            portfolio_label=None
+            if s.portfolio_label is None
+            else ValuationLabel(s.portfolio_label),
+            multiplier=s.multiplier,
+        )
+
+
+def _eur(money: Money) -> Decimal:
+    return round_money(money.amount)
+
+
 def _shown(multiplier: Decimal) -> Decimal:
     """Always two decimals, so a write and the read after it look the same."""
     return round_money(multiplier)
 
 
-def _settings_body(settings: WithdrawalSettings) -> WithdrawalSettingsBody:
+def _settings_body(settings: WithdrawalSettingsView) -> WithdrawalSettingsBody:
     return WithdrawalSettingsBody(
         scaling=ScalingBody(
             overpriced=_shown(settings.overpriced),
@@ -112,7 +268,36 @@ def _set_scaling(session: DbSession) -> SetValuationScaling:
     return SetValuationScaling(SqlWithdrawalSettingsRepository(session))
 
 
-@router.get("/years/{year}")
+def _recalculate(request: Request, session: DbSession) -> RecalculatePlan:
+    state = request.app.state
+    return build_recalculate(
+        session,
+        state.portfolio_api,
+        state.valuation_api,
+        state.clock,
+        state.ids,
+        state.dispatcher.wake,
+    )
+
+
+def _current_plan(
+    request: Request,
+    session: DbSession,
+    recalculate: Annotated[RecalculatePlan, Depends(_recalculate)],
+) -> GetCurrentPlan:
+    return GetCurrentPlan(
+        SqlWithdrawalYearRepository(session),
+        SqlPlanSnapshotRepository(session),
+        recalculate,
+        request.app.state.clock,
+    )
+
+
+def _plan_history(request: Request, session: DbSession) -> GetPlanHistory:
+    return GetPlanHistory(SqlPlanSnapshotRepository(session), request.app.state.clock)
+
+
+@router.get("/years/{year}", responses={422: {"model": ValidationProblem}})
 async def get_withdrawal_year(
     year: YearPath, query: Annotated[GetWithdrawalYear, Depends(_get_year)]
 ) -> WithdrawalYearResponse:
@@ -125,12 +310,15 @@ async def put_withdrawal_year(
     year: YearPath,
     body: WithdrawalYearRequest,
     command: Annotated[SetYearlyTarget, Depends(_set_target)],
+    recalculate: Annotated[RecalculatePlan, Depends(_recalculate)],
     query: Annotated[GetWithdrawalYear, Depends(_get_year)],
 ) -> WithdrawalYearResponse:
+    """Saving the current year's target recalculates its plan (trigger `target-changed`)."""
     try:
         await command(year=year, target=body.target, dividends_count=body.dividends_count)
     except InvalidValueError as e:
         raise _unprocessable(e, "target") from e
+    await recalculate.execute(PlanTrigger.TARGET_CHANGED, year=year)
     return WithdrawalYearResponse.of(await query(year))
 
 
@@ -145,9 +333,41 @@ async def get_withdrawal_settings(
 async def put_withdrawal_settings(
     body: WithdrawalSettingsBody,
     command: Annotated[SetValuationScaling, Depends(_set_scaling)],
+    recalculate: Annotated[RecalculatePlan, Depends(_recalculate)],
+    query: Annotated[GetWithdrawalSettings, Depends(_get_settings)],
 ) -> WithdrawalSettingsBody:
+    """Saving the multipliers recalculates the current year's plan (`scaling-changed`)."""
     try:
-        settings = await command(**body.scaling.model_dump())
+        await command(**body.scaling.model_dump())
     except InvalidValueError as e:
         raise _unprocessable(e, "scaling") from e
-    return _settings_body(settings)
+    await recalculate.execute(PlanTrigger.SCALING_CHANGED)
+    return _settings_body(await query())
+
+
+@router.get("/plan")
+async def get_withdrawal_plan(
+    query: Annotated[GetCurrentPlan, Depends(_current_plan)],
+) -> PlanResponse:
+    """The current year's latest plan; computed and stored on the first view. Without a
+    Yearly target: 200 with `status` `no-target`."""
+    return PlanResponse.of(await query())
+
+
+@router.get(
+    "/plan/history",
+    responses={422: {"model": ValidationProblem, "description": "Invalid cursor or limit"}},
+)
+async def list_withdrawal_plan_history(
+    query: Annotated[GetPlanHistory, Depends(_plan_history)],
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+) -> CursorPage[PlanHistoryItem]:
+    """The current year's plan snapshots, latest first."""
+    try:
+        page = await query(cursor=cursor, limit=limit)
+    except InvalidCursorError as e:
+        raise invalid_cursor_problem() from e
+    return CursorPage[PlanHistoryItem](
+        items=[PlanHistoryItem.of(s) for s in page.items], next_cursor=page.next_cursor
+    )
