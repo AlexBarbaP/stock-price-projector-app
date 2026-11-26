@@ -58,6 +58,7 @@ function stubApi(items: Item[], count?: number, holdCount?: Promise<void>) {
         return json({ items: rows, next_cursor: null });
       }
       if (key === "POST /api/v1/symbols/quotes/refresh") return json([]);
+      if (key === "GET /api/v1/valuation/labels") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/holdings") {
         const zero = "0.00";
         return json({
