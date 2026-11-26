@@ -13,7 +13,7 @@ Each step runs after the previous one has committed. If a later step fails, the 
 
 ## Catch-up
 
-If the app was closed for some days, the daily job fetches every missed trading day, oldest first. Scores, labels and plan snapshots are recalculated for each day, but alerts are judged on the latest day only:
+If the app was closed for some days, the daily job fetches every missed trading day, oldest first. Each missed day is stored and the app recalculates in order, but the projection precompute and alerts run on the latest day only. A Symbol whose last price is an earlier catch-up day is precomputed at that date, and a Symbol that fails on the latest day raises no label alert from an older label:
 
 - a label that went A, B and back to A during the gap raises nothing; A, B, C raises one change from A to C;
 - the new plan month is announced once, naming the latest month, even if the gap crossed several month ends;
