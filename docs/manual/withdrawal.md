@@ -55,10 +55,10 @@ When no sale is suggested, the month shows **Nothing to sell this month** and on
 | Reason | Sentence on screen |
 | --- | --- |
 | `no-valuation` | No valuation is available for the ETFs you hold yet. |
-| `target-reached` | The yearly target is already reached. |
-| `portfolio-underpriced` | The portfolio is underpriced, so selling waits for a better price. |
-| `scaled-to-zero` | The multiplier is 0 for the portfolio label, so nothing is planned. |
-| `month-covered` | Sales recorded this month already cover its amount. |
+| `target-reached` | The yearly target is already reached (shown before `no-valuation`, so a reached target says so even with no valuation). |
+| `portfolio-underpriced` | The portfolio is underpriced and its multiplier is exactly 0, so selling waits for a better price. |
+| `scaled-to-zero` | The multiplier is exactly 0 for the portfolio label, so nothing is planned. |
+| `month-covered` | Nothing is left to sell this month: sales recorded this month already cover its amount, or only a remainder that rounds to €0.00 is left. |
 | `no-eligible-etf` | No ETF is eligible to sell this month. |
 | `below-one-share` | The amount is less than one share of any eligible ETF. |
 
@@ -133,10 +133,10 @@ Values are always shown with two decimals, so what you save reads back the same.
 Saving a target or multipliers recalculates the plan shortly after the save (a moment later, not inside the save's answer). The plan is also computed the first time you ask for it in a new month. It also recalculates shortly after any transaction is recorded, edited, deleted or imported (for any year, since holdings count all years) and after the valuation settings change. When the plan's inputs are unchanged nothing is stored, so the history gets no duplicate entry.
 
 - `GET /api/v1/withdrawal/plan` shows the current year's latest plan. `status` is `no-target` only while the year has no target (only `year` and `status` are set), otherwise `ok`.
-- With `ok` the answer has: `summary` (`target`, `withdrawn_so_far`, `projected_year_end`, `shortfall`, all EUR, and `progress`: withdrawn divided by target, 0 to 1 with 4 decimals, capped at 1, null when the target is 0), `portfolio_score`, `portfolio_label` (null when no held ETF has a score and a value), `multiplier`, `plan_month`, `trigger` and `created_at` (why and when it was made), and 12 `months`.
+- With `ok` the answer has: `summary` (`target`, `withdrawn_so_far`, `projected_year_end`, `shortfall`, all EUR, and `progress`: withdrawn divided by target, 0 to 1 with 4 decimals, capped at 1, null when the target is 0; progress is computed with the plan, in `CurrentPlan.progress`, not by the HTTP layer), `portfolio_score`, `portfolio_label` (null when no held ETF has a score and a value), `multiplier`, `plan_month`, `trigger` and `created_at` (why and when it was made), and 12 `months`.
 - Each month has `kind`: `past` (only `withdrawn` matters), `current` or `future`. Current and future months have `amount`, `still_to_sell`, `planned_proceeds`, `sales` (whole `shares` at a `limit_price`, with the `amount`), `skipped` ETFs with a reason (`underpriced`, `no-valuation`, `no-limit-price`, `no-shares`) and, when no sale is suggested, `nothing_to_sell` with a reason: `no-valuation`, `target-reached`, `portfolio-underpriced`, `scaled-to-zero`, `month-covered`, `no-eligible-etf` or `below-one-share`.
 - A month whose sales net below zero after fees counts as nothing withdrawn.
-- `GET /api/v1/withdrawal/plan/history` lists the current year's earlier plans, latest first, with `cursor` and `limit` (an invalid cursor or limit is 422). Each item has `snapshot_id`, `created_at`, `trigger` (`sale-recorded`, `transactions-changed`, `target-changed`, `scaling-changed`, `valuation-settings-changed`, `first-view`), `plan_month`, `target`, `withdrawn_so_far`, `projected_year_end`, `portfolio_label` and `multiplier`. A new entry appears only when something that affects the plan changed. Earlier years are not listed.
+- `GET /api/v1/withdrawal/plan/history` lists a year's earlier plans, latest first, with `cursor`, `limit` and `year` (default: the current year; a year outside 2000 to 2100, an invalid cursor or an invalid limit is 422). Each item has `snapshot_id`, `created_at`, `trigger` (`sale-recorded`, `transactions-changed`, `target-changed`, `scaling-changed`, `valuation-settings-changed`, `first-view`), `plan_month`, `target`, `withdrawn_so_far`, `projected_year_end`, `portfolio_label` and `multiplier`. A new entry appears only when something that affects the plan changed. Pass `?year=` to read an earlier year.
 
 ## Record a sale
 

@@ -42,3 +42,13 @@ Valuation's `PricesUpdated` subscription (the label board refresh, so Symbols pr
 ## Update 2026-11-26: Withdrawal also opts in
 
 Withdrawal's four Portfolio transaction subscriptions (`withdrawal.recalculate_on_recorded`, `_edited`, `_deleted`, `_imported`, in `app/withdrawal/adapters/inbound/events.py`) use `catch_up=True`, so a transaction recorded before they existed still reaches the plan. They subscribe through `subscribe_many`: a batch costs one `RecalculatePlan` per handler per dispatcher pass, and the inputs fingerprint (ADR 0052) stores a snapshot only if the plan inputs changed, so replaying history is safe in any order. The `withdrawal.recalculate_on_valuation_settings_changed` subscription is batched too but does not catch up. The decision is otherwise unchanged.
+
+## Update 2026-11-26: bounded fallback after a failed batch
+
+When a batch call (`subscribe_many`) fails, the dispatcher no longer retries every event alone without limit (`_retry_alone`, `BATCH_FALLBACK_FAILURES = 3`, both in `app/platform/events/dispatcher.py`). It now works like this:
+
+- The events are retried alone, one at a time, until 3 of them have failed.
+- Then the rest get one batch call.
+- If that call fails too, the rest are deferred to the next pass without being charged an attempt (a deferred outcome; their delivery rows keep their `attempts` and `next_attempt_at`, and their inbox rows are removed with the subscriber transaction).
+
+A poison event is still isolated: it is charged and backs off, so the next pass reaches the others. Good events are never dead-lettered unhandled, even when 3 or more poison events sit in one batch. A pass now costs at most 2 batch calls and 3 single calls per batch subscription, instead of 1 + N. Dead letters are still one per delivery. The decision is otherwise unchanged.

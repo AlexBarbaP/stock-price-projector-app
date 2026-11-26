@@ -24,3 +24,13 @@ No events are published yet. The event tables exist, but the triggers for recalc
 - The multiplier check currently exists twice: in `WithdrawalSettings` and in `ValuationScaling` (task 10-01). Review recommended that `ValuationScaling` own the fields and the check, and that `WithdrawalSettings` hold a `scaling: ValuationScaling`. Whichever of 10-01, 10-02 or ticket 03 lands last folds the check in; the HTTP body is already nested as `scaling`, so the API does not change.
 - The 2 dp rule for the target is checked at the HTTP model, not yet in the aggregate. A non-HTTP caller must pass at most 2 dp.
 - Ticket 03 adds the events that make a target or multiplier change trigger a new plan.
+
+## Update 2026-11-26: events published, one multiplier check, 2 dp in the domain (spec 10 leftover n9)
+
+Three consequences above are now settled:
+
+- **Events published.** `SetYearlyTarget` and `SetValuationScaling` publish `YearlyTargetSet` and `ValuationScalingSet` (`app/withdrawal/application/api.py`) in their own unit of work. In-module handlers (`app/withdrawal/adapters/inbound/events.py`) run `RecalculatePlan` with the triggers `target-changed` and `scaling-changed`. A failed recalculation cannot lose the save. The events stay inside `withdrawal` (see the context map).
+- **One multiplier check.** `ValuationScaling` (`app/withdrawal/domain/portfolio_label.py`) owns the multiplier fields and the 0 to 3, 2 dp check. `WithdrawalSettings` (`app/withdrawal/domain/withdrawal_settings.py`) holds a `ValuationScaling` and its `rescale` takes one.
+- **The 2 dp rule for the target is in the domain.** The `WithdrawalYear` constructor (`app/withdrawal/domain/withdrawal_year.py`) raises `InvalidValueError` for a target with more than 2 decimals, so a non-HTTP caller is checked too.
+
+The decision (two aggregates) is unchanged.
