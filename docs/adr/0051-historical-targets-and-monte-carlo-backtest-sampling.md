@@ -13,14 +13,13 @@ Spec 09 (model accuracy) backtests each valuation model: for every evaluation da
 
 **No look-ahead.** Each evaluation date gets its own horizon, `Horizon.of(window, date, that date's close)`, so "today" is the evaluation date and the price is that day's close. Targets use only data up to the date.
 
-**Trend channel.** Per-date least squares from cumulative sums (the `t` sums held as int64, so they are exact). When sigma is below 1e-6 the date falls back to the live model.
+**Trend channel.** Per-date least squares from cumulative sums (the `t` sums held as int64, so they are exact). Residual spread uses blocked subtraction of a reference line (blocks of 128 dates, each removing the exact fit of its first trailing slice); only dates whose spread cannot be decided run the live model (`trend_channel.py`; see the update below).
 
-**Record high.** Drawdowns are computed in a single pass; the live model's padded-row drawdowns are the reference it must match.
+**Record high.** The live model's padded-row drawdowns are the reference; results are exact, bit-identical to sorting each slice (`record_high.py`). `_expanding` handles Max (and any period clamped to the series start), where every date trails from one start: one pass with a sorted list. `_sliding` handles any other period: dates go in blocks of about the square root of the slice length; `_block` sorts the drawdowns every row shares (the core) once and `_Merged` merges each row's own fringe in. Blocks whose slices do not overlap fall back to `_rows` (padded rows). The worst case is a long decline, where the core is empty.
 
 **Monte Carlo.**
 - Drift and volatility per date come from trailing log returns, using centred cumulative sums. They equal `estimate_gbm` to 1e-12.
-- Each date takes 1,000 exact terminal log-normal draws. This is exact for GBM terminal percentiles, so no path simulation is needed.
-- Percentiles use partitioned order statistics and match `np.percentile`.
+- Each date takes 1,000 exact terminal log-normal draws, and only the six order statistics the percentiles need are drawn directly (`order_statistics.py`; see the update below). This is exact for GBM terminal percentiles, so no path simulation is needed.
 - One injected generator, seeded with `derive_seed(..., salt="backtest")`, draws in date order and in blocks. The stream does not depend on block size.
 - Every evaluation date is sampled (no stride). A weekly-stride fallback is the agreed response if performance criterion P1 fails.
 

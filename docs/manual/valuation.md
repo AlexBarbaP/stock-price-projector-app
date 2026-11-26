@@ -40,7 +40,7 @@ A model with too few closes for its hard floor gives no value and a reason such 
 
 Each model entry and the target source carry an `accuracy` object with `status`:
 
-- `measured`: `hit_rate` (share of past dates on which the price reached the high target within the window, 0 to 1), `median_error` (signed: negative means the fair target was too high) and `median_abs_error`, all ratios rounded to 4 decimal places, and `samples` (the number of dates scored).
+- `measured`: `hit_rate` (share of past dates on which the price reached the high target within the window, 0 to 1), `median_error` (signed: negative means the fair target was too high, positive too low) and `median_abs_error`, all ratios rounded to 4 decimal places, and `samples` (the number of dates scored).
 - `not_enough_history`: fewer than 20 past dates could be scored; `samples` says how many. The rates are empty.
 - `not_applicable`: the model gives no targets for this window, with a `reason`. The technical model gives none for windows over 3 months, so it always reads not applicable there.
 
@@ -48,7 +48,7 @@ The target source's accuracy is that of the Default model when it gives its own 
 
 ### Caching
 
-Projections are cached per model. A model is recomputed when the last price date, that model's parameters or its minimum points change. Weights, thresholds, target source, period rule and data age apply instantly, with no recompute. The target source's accuracy is the exception: it is recomputed on every request (about 45 ms of backtests when the Consensus is the source), because the weights are not in the cache key.
+Projections are cached per model. A model is recomputed when the last price date, that model's parameters or its minimum points change. Weights, thresholds, target source, period rule and data age apply instantly, with no recompute. The target source's accuracy is the exception: it is recomputed on every request (when the Consensus is the source, its backtests cost tens of milliseconds on any analysis period of a 30-year series; a full projection stays under 1 s, almost all of it the live Monte Carlo), because the weights are not in the cache key.
 
 ## Suggested period
 
