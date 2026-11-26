@@ -52,3 +52,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0046](0046-valuation-settings-document-and-no-op-update.md) | Valuation settings: one document row, and a no-change update publishes nothing | accepted |
 | [0047](0047-projection-cache-key-and-payload.md) | Projection cache key and payload | accepted |
 | [0048](0048-label-board-and-who-announces-label-changes.md) | Label board and who announces label changes | accepted |
+| [0049](0049-withdrawal-keeps-its-own-label-types.md) | Withdrawal keeps its own label types; weighted score rounded half-even | accepted |
