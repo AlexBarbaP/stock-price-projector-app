@@ -3,6 +3,7 @@ import {
   Bell,
   CalendarDays,
   CloudOff,
+  Target,
   OctagonAlert,
   RefreshCwOff,
   Scale,
@@ -62,6 +63,13 @@ const kinds: Record<string, KindStyle> = {
     icon: CalendarDays,
     tone: "bg-sky-500/10 text-sky-600",
     actionable: false,
+  },
+  limit_price_reached: {
+    key: "limit_price_reached",
+    label: "Limit price reached",
+    icon: Target,
+    tone: "bg-emerald-500/10 text-emerald-600",
+    actionable: true,
   },
 };
 

@@ -92,7 +92,7 @@ def subscriptions(
         ]
         if days:
             await build_daily_plan(
-                ctx.session, portfolio(), valuation(), ctx.clock, ids, on_commit
+                ctx.session, portfolio(), valuation(), marketdata(), ctx.clock, ids, on_commit
             ).execute(days)
 
     return [

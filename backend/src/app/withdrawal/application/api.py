@@ -5,6 +5,7 @@ Other modules may import only this file.
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from typing import ClassVar, Protocol
 from uuid import UUID
@@ -15,6 +16,7 @@ from app.ports.events import DomainEvent
 from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
 
 __all__ = [
+    "LimitPriceReached",
     "PlanMonthStarted",
     "PlanRecalculated",
     "PlanTrigger",
@@ -95,3 +97,18 @@ class PlanMonthStarted(DomainEvent):
     """`YYYY-MM`."""
     snapshot_id: UUID
     month_amount: Decimal | None
+
+
+class LimitPriceReached(DomainEvent):
+    """On the latest day of a daily run, a Suggested sale's Symbol closed at or above its limit
+    price (spec 12, Grill Decision 12). Prices are in EUR. Published each such day; the
+    notification's dedup key makes it one per Symbol per Plan month. The payload is never
+    logged."""
+
+    event_type: ClassVar[str] = "withdrawal.LimitPriceReached"
+    symbol_id: UUID
+    plan_month: str
+    """`YYYY-MM`."""
+    close: Decimal
+    limit_price: Decimal
+    price_date: date

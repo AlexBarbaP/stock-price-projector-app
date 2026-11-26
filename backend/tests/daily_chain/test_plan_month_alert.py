@@ -42,7 +42,8 @@ class PlanChain:
         state = chain.app.state
         state.portfolio_api = FakePortfolio(rows=[holding(FUND, "100", "5000.00")])
         state.valuation_api = FakeValuation(items={FUND: window_valuation(FUND, 40, "50")})
-        marketdata = FakeMarketdata()
+        self.prices = FakeMarketdata()
+        marketdata = self.prices
         chain.with_subscriptions(
             [
                 *withdrawal_subscriptions(

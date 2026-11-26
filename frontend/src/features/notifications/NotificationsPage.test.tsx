@@ -357,6 +357,29 @@ describe("Notifications screen", () => {
     expect(month.getByRole("link", { name: /open/i })).toHaveAttribute("href", "/withdrawal-plan");
   });
 
+  it("shows a limit price reached as actionable with its icon and a link to the plan", async () => {
+    stubApi({
+      items: [
+        item({
+          id: "l",
+          kind: "limit_price_reached",
+          severity: "info",
+          title: "Limit price reached",
+          message: "Fake World Fund closed at €51.25, above this month's limit €50.00.",
+          link: { screen: "withdrawal_plan", id: null },
+          read_at: null,
+        }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("Fake World Fund closed at €51.25, above this month's limit €50.00.");
+
+    const limit = within(entry("Limit price reached"));
+    expect(limit.getByTestId("kind-limit_price_reached")).toBeVisible();
+    expect(limit.getByRole("link", { name: /open/i })).toHaveAttribute("href", "/withdrawal-plan");
+    expect(entry("Limit price reached").className).toContain("border-destructive/40");
+  });
+
   it("is a ready item in the navigation", () => {
     expect(navItems.find((n) => n.id === "notifications")?.status).toBe("ready");
   });

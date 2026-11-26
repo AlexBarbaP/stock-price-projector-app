@@ -13,6 +13,7 @@ Notifications are listed newest first. Each one shows:
   - **Market data unavailable** (amber; the list label reads "Provider unavailable"): market data calls are paused, either because the provider keeps failing or because the daily request budget is used up. The message says which, and until when (Europe/Amsterdam time, shown as "(Amsterdam time)") the app will wait before retrying. It has no link. See [Market data settings](market-data-settings.md).
   - **Valuation label changed** (blue, a scale icon, no attention colour): a Symbol's valuation label moved. See "Label change alert" below.
   - **New plan month** (blue, a calendar icon, no attention colour): a new Plan month started. See "New plan month alert" below.
+  - **Limit price reached** (a target icon, green): a Symbol closed at or above this month's limit price. See "Limit price alert" below.
   - Any other kind shows a plain bell icon.
 - **A blue dot** and a bold title while the notification is unread. A read one has no dot and a normal-weight title.
 - **A count such as "3 times"** when the same fault happened again within an hour. Repeats of one fault add to this count instead of adding new rows.
@@ -39,6 +40,16 @@ When the first daily price update of a new calendar month has recalculated your 
 - It fires only when you have a Yearly target for the year; without one there is no plan and no notification. After you set the target, the next daily update announces the current month.
 - If the month has nothing to sell (for example the target is reached or no ETF is eligible) the text reads "December 2026 plan is ready: nothing to sell this month."
 - It is not repeated: later days in the same month, a Valuation settings change and a repeated update add nothing. After a gap of several days, you get one notification for the latest month.
+
+## Limit price alert
+
+When a Symbol that the current month's Withdrawal plan suggests selling closes at or above its limit price, a **Limit price reached** notification appears, for example "Example ETF closed at €98.60, above this month's limit €98.50." It links to the Withdrawal plan. The limit price is the one shown on the suggested sale (see [withdrawal](withdrawal.md#suggested-sales)).
+
+- It compares the latest trading day's closing price with the limit. A close equal to the limit counts.
+- It checks the latest day only, after the daily price update. When the app catches up after missing days, an earlier day that closed above the limit raises nothing; only the latest day counts.
+- It is raised once per Symbol per plan month. Later days that close above the limit add nothing. If the limit changes within the month (for example after you record a sale or change the target), you are not alerted again for that Symbol, even if it later closes above the new limit.
+- A price that touches the limit during the day but closes below it is missed: the app looks at closes, not intraday prices.
+- A Symbol with no suggested sale this month, or no close for the latest day, raises nothing.
 
 ## Filter, counts and paging
 

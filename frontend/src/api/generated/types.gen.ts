@@ -1303,7 +1303,7 @@ export type NoticeResponse = {
  *
  * Closed set; a spec that raises a new kind adds it here.
  */
-export type NotificationKind = 'event_dead_lettered' | 'unexpected_error' | 'price_update_failed' | 'provider_unavailable' | 'valuation_label_changed' | 'plan_month_started';
+export type NotificationKind = 'event_dead_lettered' | 'unexpected_error' | 'price_update_failed' | 'provider_unavailable' | 'valuation_label_changed' | 'plan_month_started' | 'limit_price_reached';
 
 /**
  * NotificationLinkView

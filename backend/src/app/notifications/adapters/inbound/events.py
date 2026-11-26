@@ -40,13 +40,14 @@ from app.ports.events import (
 from app.shared_kernel.rounding import round_money
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.api import ValuationLabel, ValuationLabelChanged
-from app.withdrawal.application.api import PlanMonthStarted
+from app.withdrawal.application.api import LimitPriceReached, PlanMonthStarted
 
 DEAD_LETTER_TITLE = "Background task failed after retries"
 PRICE_UPDATE_FAILED_TITLE = "Price update failed — using stored data"
 PROVIDER_UNAVAILABLE_TITLE = "Market data unavailable"
 LABEL_CHANGED_TITLE = "Valuation label changed"
 PLAN_MONTH_STARTED_TITLE = "New plan month"
+LIMIT_PRICE_REACHED_TITLE = "Limit price reached"
 REMOVED_SYMBOL = "A removed Symbol"
 MAX_NAMED_SYMBOLS = 5
 _ids = Uuid7Generator()
@@ -170,6 +171,26 @@ def plan_month_started_request(event: PlanMonthStarted) -> NotificationRequest:
     )
 
 
+def limit_price_reached_request(
+    event: LimitPriceReached, summaries: Mapping[SymbolId, SymbolSummary]
+) -> NotificationRequest:
+    """D03: "<name> closed at €<close>, above this month's limit €<limit>.", linking to the
+    Withdrawal plan. The key `limit:<symbol>:<YYYY-MM>` makes it one per Symbol per plan month
+    however many days the close stays above; the next plan month has a new key."""
+    summary = summaries.get(SymbolId(event.symbol_id))
+    name = REMOVED_SYMBOL if summary is None else summary.name
+    return NotificationRequest(
+        NotificationKind.LIMIT_PRICE_REACHED,
+        Severity.INFO,
+        LIMIT_PRICE_REACHED_TITLE,
+        f"{name} closed at €{round_money(event.close):,.2f}, "
+        f"above this month's limit €{round_money(event.limit_price):,.2f}.",
+        link=NotificationLink(LinkScreen.WITHDRAWAL_PLAN),
+        source_event_id=event.event_id,
+        dedup_key=f"limit:{event.symbol_id}:{event.plan_month}",
+    )
+
+
 def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
     async def on_price_update_failed(event: PriceUpdateFailed, ctx: HandlerContext) -> None:
         summaries = await marketdata.symbol_summaries([SymbolId(i) for i in event.symbol_ids])
@@ -218,7 +239,21 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
     ) -> None:
         await _raise(ctx).raise_all([plan_month_started_request(e) for e in events])
 
+    async def on_limit_prices_reached(
+        events: Sequence[LimitPriceReached], ctx: HandlerContext
+    ) -> None:
+        summaries = await marketdata.symbol_summaries(
+            list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
+        )
+        await _raise(ctx).raise_all([limit_price_reached_request(e, summaries) for e in events])
+
     return [
+        subscribe_many(
+            LimitPriceReached,
+            "notifications.raise_on_limit_price_reached",
+            "notifications",
+            on_limit_prices_reached,
+        ),
         subscribe_many(
             PlanMonthStarted,
             "notifications.raise_on_plan_month_started",

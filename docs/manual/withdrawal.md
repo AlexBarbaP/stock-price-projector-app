@@ -29,7 +29,7 @@ One row per month of the year, with the columns **Month**, **Portfolio label**, 
 
 ### Suggested sales
 
-Each sale line reads: the ETF's name, the whole number of shares, a limit price and the approximate amount, worded "N shares, limit P (≈ € A)", for example "10 shares, limit € 98,50 (≈ € 985,00)". The Dashboard tile uses the same wording. Sell at that price or better.
+Each sale line reads: the ETF's name, the whole number of shares, a limit price and the approximate amount, worded "N shares, limit P (≈ € A)", for example "10 shares, limit € 98,50 (≈ € 985,00)". The Dashboard tile uses the same wording. Sell at that price or better. When a Symbol closes at or above its limit price, a notification tells you; see [Limit price alert](notifications.md#limit-price-alert).
 
 Each sale line has a **Record sale of <ETF name>** button (for example "Record sale of Fake Steady Fund"). See [Record a suggested sale](#record-a-suggested-sale).
 

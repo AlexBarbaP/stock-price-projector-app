@@ -16,7 +16,8 @@ from decimal import Decimal
 from app.ports.events import EventPublisher
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
-from app.withdrawal.application.api import PlanMonthStarted
+from app.withdrawal.application.api import LimitPriceReached, PlanMonthStarted
+from app.withdrawal.application.ports.outbound.closes_on_day import CloseOnDayReader
 from app.withdrawal.application.ports.outbound.plan_month_announcements import (
     PlanMonthAnnouncements,
 )
@@ -25,8 +26,9 @@ from app.withdrawal.application.ports.outbound.plan_snapshots import (
     PlanSnapshotRepository,
 )
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
+from app.withdrawal.domain.limit_price import limit_hits
 from app.withdrawal.domain.plan_month_announcement import is_new_plan_month
-from app.withdrawal.domain.plan_snapshot import PlanTrigger
+from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +48,7 @@ class RecalculateDailyPlan:
         snapshots: PlanSnapshotRepository,
         reader: PlanSnapshotReader,
         announcements: PlanMonthAnnouncements,
+        closes: CloseOnDayReader,
         events: EventPublisher,
         clock: Clock,
         ids: IdGenerator,
@@ -54,6 +57,7 @@ class RecalculateDailyPlan:
         self._snapshots = snapshots
         self._reader = reader
         self._announcements = announcements
+        self._closes = closes
         self._events = events
         self._clock = clock
         self._ids = ids
@@ -68,13 +72,36 @@ class RecalculateDailyPlan:
                 await self._recalculate.execute(PlanTrigger.DAILY, day=day)
         latest = [d.trading_day for d in days if d.is_latest]
         if latest:
-            await self._announce(max(latest))
+            day = max(latest)
+            snapshot = await self._reader.latest(day.year)
+            if snapshot is not None and snapshot.plan_month == _plan_month(day):
+                await self._announce(snapshot)
+                await self._check_limits(snapshot, day)
+            # else no yearly target for the year: nothing to announce or check yet
 
-    async def _announce(self, day: date) -> None:
-        month = _plan_month(day)
-        snapshot = await self._reader.latest(day.year)
-        if snapshot is None or snapshot.plan_month != month:
-            return  # no yearly target for the year: nothing to announce yet
+    async def _check_limits(self, snapshot: PlanSnapshot, day: date) -> None:
+        """The latest day's close against the month's limit prices, in one batch read."""
+        sales = snapshot.current_month_sales
+        if not sales:
+            return
+        closes = await self._closes.closes_on([s.symbol_id for s in sales], day)
+        await self._events.publish_all(
+            [
+                LimitPriceReached(
+                    event_id=self._ids.new_id(),
+                    occurred_at=self._clock.now(),
+                    symbol_id=hit.symbol_id.value,
+                    plan_month=snapshot.plan_month,
+                    close=hit.close.amount,
+                    limit_price=hit.limit_price.amount,
+                    price_date=day,
+                )
+                for hit in limit_hits(sales, closes)
+            ]
+        )
+
+    async def _announce(self, snapshot: PlanSnapshot) -> None:
+        month = snapshot.plan_month
         if not is_new_plan_month(await self._announcements.last(), month):
             return
         current = snapshot.plan.months[snapshot.plan.today.month - 1]

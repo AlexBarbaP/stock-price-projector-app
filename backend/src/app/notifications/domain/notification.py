@@ -25,6 +25,7 @@ class NotificationKind(StrEnum):
     PROVIDER_UNAVAILABLE = "provider_unavailable"
     VALUATION_LABEL_CHANGED = "valuation_label_changed"
     PLAN_MONTH_STARTED = "plan_month_started"
+    LIMIT_PRICE_REACHED = "limit_price_reached"
 
 
 class Severity(StrEnum):

@@ -10,6 +10,7 @@ from app.portfolio.application.api import PortfolioApi
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 from app.valuation.application.api import ValuationApi
+from app.withdrawal.adapters.outbound.closes_on_day import MarketdataCloseOnDay
 from app.withdrawal.adapters.outbound.database import SCHEMA
 from app.withdrawal.adapters.outbound.gbm_simulator import ValuationGbmSimulator
 from app.withdrawal.adapters.outbound.plan_month_announcements import SqlPlanMonthAnnouncements
@@ -52,6 +53,7 @@ def build_daily_plan(
     session: AsyncSession,
     portfolio: PortfolioApi,
     valuation: ValuationApi,
+    marketdata: MarketdataApi,
     clock: Clock,
     ids: IdGenerator,
     on_commit: Callable[[], None],
@@ -62,6 +64,7 @@ def build_daily_plan(
         snapshots,
         snapshots,
         SqlPlanMonthAnnouncements(session),
+        MarketdataCloseOnDay(marketdata),
         OutboxEventPublisher(session, SCHEMA, on_commit),
         clock,
         ids,

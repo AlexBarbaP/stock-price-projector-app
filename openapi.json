@@ -2300,7 +2300,8 @@
           "price_update_failed",
           "provider_unavailable",
           "valuation_label_changed",
-          "plan_month_started"
+          "plan_month_started",
+          "limit_price_reached"
         ],
         "title": "NotificationKind",
         "type": "string"
