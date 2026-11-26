@@ -207,6 +207,18 @@ How long your current holdings can pay a yearly target, as equal monthly withdra
 
 `GET /api/v1/withdrawal/lifetime-snapshots` lists the saved Lifetime snapshots: one per year, latest year first, with `cursor` and `limit` (an invalid cursor or limit is 422). Each item has `year`, `target`, `median`, `pessimistic` (as above), `horizon_months` and `computed_at`. A snapshot is made at the year's saved target each time the plan recalculates and replaces that year's earlier one. Nothing is stored for a year with no target or when there is not enough price history, and a what-if never creates one.
 
+### Longevity panel
+
+The Withdrawal plan screen shows a "Portfolio longevity" panel under the Baseline comparison. All figures come from the API; the screen calculates nothing.
+
+- The result sentence reads, for example, "At €30.000,00 a year, the portfolio is projected to last about 31,4 years (median), 18,2 years (pessimistic, 10th percentile)." Years have one decimal. When the holdings still pay at the end of the 50-year horizon, the figure reads "50+ years".
+- Under it, an assumptions line names the number of simulated paths, the Max period of price history (first date to last price date), the horizon in years, and the annual drift and volatility. It is left out when there is no history to show, such as with nothing held.
+- The "What-if yearly target (€)" field tries another target without saving it. Type the amount the Dutch way (`30.000`, `30000` or `30000,50`; the same reader as the Settings fields); more than 2 decimals or a negative amount is refused with a message under the field. "Try target" shows the answer for that amount with the line "What-if, not saved."; the yearly target in Settings does not change and no snapshot is made. "Use saved target" appears while a what-if is active and returns to the saved target.
+- "Lifetime at each year's saved target" shows the yearly lifetime snapshots, latest year first, as a chart of median and pessimistic years per year. "Show as table" swaps it for a table with year, target, median and pessimistic ("50+ years" beyond the horizon); "Show as chart" swaps back. "Earlier years" loads the next page.
+- States: with no yearly target saved for the current year, the panel links to Settings with "Set a yearly target"; with fewer than 3 shared days of price history it says there is not enough price history; with nothing held the result is 0,0 years for both and the assumptions line is hidden; with no snapshots it says "No yearly snapshots yet."; a failed load shows an error line ("Could not load the longevity projection." or "Could not load the yearly snapshots.") for that part only.
+- Recording a sale on this screen refreshes the panel and the snapshots together with the plan, history and baseline.
+- The advice notice sits at the bottom: the projection is information, not advice.
+
 ## Problems
 
 - A year outside 2000 to 2100, a negative target, a target with more than 2 decimals, or a multiplier outside 0 to 3 or with more than 2 decimals: 422 with the offending field named, nothing saved.
