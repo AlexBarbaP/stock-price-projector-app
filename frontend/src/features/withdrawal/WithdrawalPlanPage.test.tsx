@@ -1,0 +1,196 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { render, screen, within } from "@testing-library/react";
+import { vi } from "vitest";
+import { App } from "@/App";
+import { createAppRouter } from "@/router";
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const month = (m: number, over: Record<string, unknown> = {}) => ({
+  month: m,
+  kind: "future",
+  withdrawn: "0.00",
+  amount: "2000.00",
+  still_to_sell: "2000.00",
+  planned_proceeds: "1968.00",
+  sales: [],
+  skipped: [],
+  nothing_to_sell: null,
+  ...over,
+});
+
+const sale = { symbol_id: "sym-1", shares: "20", limit_price: "98.4000", amount: "1968.00" };
+
+function plan(over: Record<string, unknown> = {}) {
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const m = i + 1;
+    if (m < 11) return month(m, { kind: "past", withdrawn: "1200.00", amount: null });
+    if (m === 11)
+      return month(m, {
+        kind: "current",
+        sales: [sale],
+        skipped: [{ symbol_id: "sym-2", reason: "underpriced" }],
+      });
+    if (m === 12) return month(m, { nothing_to_sell: "scaled-to-zero" });
+    return month(m);
+  });
+  return {
+    status: "ok",
+    year: 2026,
+    snapshot_id: "snap-1",
+    plan_month: "2026-11",
+    trigger: "first-view",
+    created_at: "2026-11-21T10:00:00Z",
+    portfolio_score: 40,
+    portfolio_label: "overpriced",
+    multiplier: "1.50",
+    summary: {
+      target: "24000.00",
+      withdrawn_so_far: "14200.00",
+      projected_year_end: "22900.00",
+      shortfall: "1100.00",
+    },
+    months,
+    ...over,
+  };
+}
+
+const historyItem = (over: Record<string, unknown> = {}) => ({
+  snapshot_id: "h-1",
+  created_at: "2026-11-20T09:00:00Z",
+  trigger: "sale-recorded",
+  plan_month: "2026-11",
+  target: "24000.00",
+  withdrawn_so_far: "14200.00",
+  projected_year_end: "22900.00",
+  portfolio_label: "on_price",
+  multiplier: "0.75",
+  ...over,
+});
+
+function stubApi(body: unknown, history: unknown[] = []) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const key = `${request.method} ${new URL(request.url).pathname}`;
+      if (key === "GET /api/v1/auth/registration") return json({ open: false });
+      if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
+      if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
+      if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
+      if (key === "GET /api/v1/withdrawal/plan") return json(body);
+      if (key === "GET /api/v1/withdrawal/plan/history")
+        return json({ items: history, next_cursor: null });
+      if (key === "GET /api/v1/symbols")
+        return json({
+          items: [
+            { id: "sym-1", ticker: "EXSP", name: "Example S&P 500" },
+            { id: "sym-2", ticker: "EXBD", name: "Example Bond ETF" },
+          ],
+          next_cursor: null,
+        });
+      throw new Error(`unexpected request ${key}`);
+    }),
+  );
+}
+
+function renderPlan() {
+  const router = createAppRouter(createMemoryHistory({ initialEntries: ["/withdrawal-plan"] }));
+  render(<App router={router} />);
+}
+
+describe("Withdrawal plan screen", () => {
+  it("shows the summary, the label with its multiplier, the sales and skipped ETFs", async () => {
+    stubApi(plan());
+    renderPlan();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Withdrawal plan" })).toBeVisible();
+    const summary = await screen.findByRole("region", { name: /progress/i });
+    expect(within(summary).getByText(/€ 14\.200,00 of € 24\.000,00 \(2026\)/)).toBeVisible();
+    expect(within(summary).getByText("€ 22.900,00")).toBeVisible();
+    expect(within(summary).getByText(/soft target/i)).toBeVisible();
+    expect(within(summary).getByText("€ 1.100,00")).toBeVisible();
+
+    const table = await screen.findByRole("table", { name: /monthly plan/i });
+    const current = within(table).getByRole("row", { name: /nov/i });
+    expect(current).toHaveAttribute("aria-current", "date");
+    expect(within(current).getByText("Overpriced")).toBeVisible();
+    expect(within(current).getByText("×1,5")).toBeVisible();
+    expect(within(current).getByText("€ 2.000,00")).toBeVisible();
+    expect(await within(current).findByText("Example S&P 500")).toBeVisible();
+    expect(within(current).getByText(/20 shares/)).toBeVisible();
+    expect(within(current).getByText(/limit € 98,40/)).toBeVisible();
+    expect(within(current).getByText("Example Bond ETF")).toBeVisible();
+    expect(within(current).getByText("Skipped: underpriced")).toBeVisible();
+
+    const past = within(table).getByRole("row", { name: /jan/i });
+    expect(within(past).getByText("€ 1.200,00")).toBeVisible();
+  });
+
+  it("explains a month with nothing to sell in words", async () => {
+    stubApi(plan());
+    renderPlan();
+
+    const table = await screen.findByRole("table", { name: /monthly plan/i });
+    const dec = within(table).getByRole("row", { name: /dec/i });
+    expect(within(dec).getByText(/nothing to sell this month/i)).toBeVisible();
+    expect(within(dec).getByText(/multiplier is 0/i)).toBeVisible();
+  });
+
+  it.each([
+    ["no-valuation", /no valuation/i],
+    ["target-reached", /target is already reached/i],
+    ["portfolio-underpriced", /underpriced/i],
+    ["scaled-to-zero", /multiplier is 0/i],
+    ["month-covered", /already covered/i],
+    ["no-eligible-etf", /no ETF/i],
+    ["below-one-share", /less than one share/i],
+  ])("has a sentence for the reason %s", async (reason, sentence) => {
+    stubApi(
+      plan({
+        months: [month(11, { kind: "current", nothing_to_sell: reason, amount: "0.00" })],
+      }),
+    );
+    renderPlan();
+    const table = await screen.findByRole("table", { name: /monthly plan/i });
+    expect(within(table).getByText(sentence)).toBeVisible();
+  });
+
+  it("shows the no-target empty state with a link to Settings", async () => {
+    stubApi({ status: "no-target", year: 2026 });
+    renderPlan();
+
+    expect(await screen.findByText(/set a yearly withdrawal target/i)).toBeVisible();
+    const link = screen.getAllByRole("link", { name: "Set a target in Settings" })[0];
+    expect(link).toHaveAttribute("href", "/settings?section=withdrawal");
+    expect(screen.queryByRole("table", { name: /monthly plan/i })).toBeNull();
+    expect(screen.getByText(/not investment advice/i)).toBeVisible();
+  });
+
+  it("lists the plan history with what triggered each entry", async () => {
+    stubApi(plan(), [
+      historyItem(),
+      historyItem({
+        snapshot_id: "h-2",
+        created_at: "2026-11-01T08:00:00Z",
+        trigger: "target-changed",
+      }),
+    ]);
+    renderPlan();
+
+    const history = await screen.findByRole("region", { name: /plan history/i });
+    const items = await within(history).findAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("20 nov 2026");
+    expect(items[0]).toHaveTextContent("Sale recorded");
+    expect(items[0]).toHaveTextContent("€ 22.900,00");
+    expect(items[1]).toHaveTextContent("Target changed");
+  });
+
+  it("always shows the advice notice", async () => {
+    stubApi(plan());
+    renderPlan();
+    expect(await screen.findByText(/not investment advice/i)).toBeVisible();
+  });
+});

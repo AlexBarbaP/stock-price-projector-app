@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe("navigation", () => {
-  it("lists all six items, one of them marked coming soon", async () => {
+  it("lists all six items, none marked coming soon", async () => {
     stubApi({});
     renderAt("/");
 
@@ -57,12 +57,12 @@ describe("navigation", () => {
     expect(links.map((link) => link.textContent)).toEqual([
       "Dashboard",
       "Wallet",
-      "Withdrawal planComing soon",
+      "Withdrawal plan",
       "Import",
       "Notifications",
       "Settings",
     ]);
-    expect(within(nav).getAllByText("Coming soon")).toHaveLength(1);
+    expect(within(nav).queryByText("Coming soon")).toBeNull();
   });
 
   it("marks the current page and shows the signed-in identifier", async () => {
@@ -89,15 +89,6 @@ describe("navigation", () => {
       "aria-current",
       "page",
     );
-  });
-
-  it("opens a coming-soon placeholder at /withdrawal-plan", async () => {
-    const [path, title] = ["/withdrawal-plan", "Withdrawal plan"];
-    stubApi({});
-    renderAt(path);
-
-    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeVisible();
-    expect(screen.getByText(/this screen is coming soon/i)).toBeVisible();
   });
 });
 

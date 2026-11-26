@@ -169,3 +169,12 @@ export const formatSignedRatio = (value: string) => {
   const magnitude = Number(shift(value.trim().replace(/^[-+]/, ""), 2));
   return `${minus(signedRatioPercent.format(negative ? -magnitude : magnitude))} %`;
 };
+
+const multiplier = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+  roundingMode: "halfEven",
+});
+
+/** Display only: a withdrawal multiplier the API sent ("1.50") as "×1,5". */
+export const formatMultiplier = (value: string) => `×${multiplier.format(Number(value))}`;

@@ -14,9 +14,8 @@ import { createQueryClient, requireSession } from "@/features/auth/session";
 import { Box3Page } from "@/features/box3/Box3Page";
 import { ImportPage } from "@/features/import/ImportPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
-import type { PlaceholderPath } from "@/features/shell/paths";
 import { AppShell } from "@/features/shell/AppShell";
-import { PlaceholderPage } from "@/features/shell/PlaceholderPage";
+import { WithdrawalPlanPage } from "@/features/withdrawal/WithdrawalPlanPage";
 import { NotificationsPage } from "@/features/notifications/NotificationsPage";
 import { SymbolPage } from "@/features/marketdata/SymbolPage";
 import { SymbolsPage } from "@/features/marketdata/SymbolsPage";
@@ -44,13 +43,11 @@ const indexRoute = createRoute({
   component: DashboardPage,
 });
 
-function placeholderRoute(path: PlaceholderPath, title: string) {
-  return createRoute({
-    getParentRoute: () => authenticatedRoute,
-    path,
-    component: () => <PlaceholderPage title={title} />,
-  });
-}
+const withdrawalPlanRoute = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: "/withdrawal-plan",
+  component: WithdrawalPlanPage,
+});
 
 const walletRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
@@ -151,7 +148,7 @@ const routeTree = rootRoute.addChildren([
     indexRoute,
     walletRoute,
     box3Route,
-    placeholderRoute("/withdrawal-plan", "Withdrawal plan"),
+    withdrawalPlanRoute,
     importRoute,
     notificationsRoute,
     symbolsRoute,

@@ -16,7 +16,7 @@ export const navItems: NavItem[] = [
     id: "withdrawal-plan",
     label: "Withdrawal plan",
     to: "/withdrawal-plan",
-    status: "coming-soon",
+    status: "ready",
   },
   { id: "import", label: "Import", to: "/import", status: "ready" },
   { id: "notifications", label: "Notifications", to: "/notifications", status: "ready" },
