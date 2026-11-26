@@ -1504,6 +1504,10 @@ export type PlanResponse = {
  */
 export type PlanSummary = {
     /**
+     * Progress
+     */
+    progress: string | null;
+    /**
      * Projected Year End
      */
     projected_year_end: string;

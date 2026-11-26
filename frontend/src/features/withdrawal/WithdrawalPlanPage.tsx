@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { PlanHistoryItem, PlanMonthResponse, PlanResponse } from "@/api/generated";
 import {
   getWithdrawalPlanOptions,
-  listWithdrawalPlanHistoryOptions,
+  listWithdrawalPlanHistoryInfiniteOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
 import { ValuationLabelBadge } from "@/features/valuation/ValuationLabelBadge";
@@ -40,6 +41,14 @@ function Progress({ plan }: { plan: PlanResponse }) {
           <p className="mt-1 text-xl font-semibold tabular-nums">
             Withdrawn {formatMoney(s.withdrawn_so_far)} of {formatMoney(s.target)} ({plan.year})
           </p>
+          {s.progress !== null && (
+            <progress
+              aria-label="Progress towards the yearly target"
+              className="mt-2 h-2 w-full"
+              max={1}
+              value={Number(s.progress)}
+            />
+          )}
           <dl className="mt-2 grid grid-cols-2 gap-x-6 text-sm">
             <dt>Projected year-end</dt>
             <dd className="tabular-nums">{formatMoney(s.projected_year_end)}</dd>
@@ -118,6 +127,13 @@ function MonthRow({
           </td>
           <td className="py-2 pr-3 text-right tabular-nums">
             {month.amount !== null ? formatMoney(month.amount) : "—"}
+            {current && (
+              <div className="text-xs font-normal text-muted-foreground">
+                Withdrawn {formatMoney(month.withdrawn)}
+                {month.still_to_sell !== null &&
+                  `, still to sell ${formatMoney(month.still_to_sell)}`}
+              </div>
+            )}
           </td>
           <td className="py-2">
             <Sales month={month} names={names} />
@@ -156,11 +172,15 @@ function HistoryEntry({ item }: { item: PlanHistoryItem }) {
       {TRIGGER_TEXT[item.trigger]}
       <span className="text-muted-foreground tabular-nums">
         {" "}
-        · projected year-end {formatMoney(item.projected_year_end)}
+        · target {formatMoney(item.target)} · projected year-end{" "}
+        {formatMoney(item.projected_year_end)}
       </span>
       {item.portfolio_label && (
         <span className="ml-2">
           <ValuationLabelBadge label={item.portfolio_label} />
+          {item.multiplier && (
+            <span className="ml-1 tabular-nums">{formatMultiplier(item.multiplier)}</span>
+          )}
         </span>
       )}
     </li>
@@ -168,8 +188,13 @@ function HistoryEntry({ item }: { item: PlanHistoryItem }) {
 }
 
 function History() {
-  const query = useQuery(listWithdrawalPlanHistoryOptions());
-  const items = query.data?.items ?? [];
+  const query = useInfiniteQuery({
+    ...listWithdrawalPlanHistoryInfiniteOptions(),
+    // An empty page param (not null): the generated client treats null as an object.
+    initialPageParam: {} as { query?: { cursor?: string } } | string | null,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
+  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <section aria-labelledby="history-heading" className="mt-6">
       <Card>
@@ -190,6 +215,16 @@ function History() {
               <HistoryEntry key={item.snapshot_id} item={item} />
             ))}
           </ol>
+          {query.hasNextPage && (
+            <Button
+              variant="outline"
+              className="mt-3"
+              disabled={query.isFetchingNextPage}
+              onClick={() => void query.fetchNextPage()}
+            >
+              Load more
+            </Button>
+          )}
         </CardContent>
       </Card>
     </section>

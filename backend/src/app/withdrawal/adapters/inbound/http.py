@@ -111,6 +111,8 @@ class PlanSummary(BaseModel):
     projected_year_end: Decimal
     shortfall: Decimal
     """Target minus projected year-end, never below 0; not carried into the next year."""
+    progress: Decimal | None
+    """Withdrawn so far / target, 4 dp, capped at 1; null when the target is 0."""
 
 
 class SuggestedSaleResponse(BaseModel):
@@ -201,6 +203,7 @@ class PlanResponse(BaseModel):
                 withdrawn_so_far=_eur(plan.withdrawn_so_far),
                 projected_year_end=_eur(plan.projected_year_end),
                 shortfall=_eur(plan.shortfall),
+                progress=progress_of(plan.withdrawn_so_far, plan.target),
             ),
             portfolio_score=plan.portfolio_score,
             portfolio_label=plan.portfolio_label,
@@ -268,6 +271,17 @@ class PlanHistoryItem(BaseModel):
 
 def _eur(money: Money) -> Decimal:
     return round_money(money.amount)
+
+
+_PROGRESS_STEP = Decimal("0.0001")
+
+
+def progress_of(withdrawn: Money, target: Money) -> Decimal | None:
+    """The share of the target already withdrawn, for the progress bar (0 to 1, 4 dp)."""
+    if target.amount <= 0:
+        return None
+    ratio = min(max(withdrawn.amount, Decimal(0)) / target.amount, Decimal(1))
+    return ratio.quantize(_PROGRESS_STEP, rounding=ROUND_HALF_EVEN)
 
 
 _MULTIPLIER_STEP = Decimal(1).scaleb(-MULTIPLIER_DP)

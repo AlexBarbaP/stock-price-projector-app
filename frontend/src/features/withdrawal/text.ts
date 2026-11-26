@@ -6,7 +6,7 @@ export const NOTHING_TO_SELL_TEXT: Record<NothingToSellReason, string> = {
   "target-reached": "The yearly target is already reached.",
   "portfolio-underpriced": "The portfolio is underpriced, so selling waits for a better price.",
   "scaled-to-zero": "The multiplier is 0 for the portfolio label, so nothing is planned.",
-  "month-covered": "Earlier sales already covered this month.",
+  "month-covered": "Sales recorded this month already cover its amount.",
   "no-eligible-etf": "No ETF is eligible to sell this month.",
   "below-one-share": "The amount is less than one share of any eligible ETF.",
 };
@@ -15,7 +15,7 @@ export const SKIP_TEXT: Record<SkipReason, string> = {
   underpriced: "underpriced",
   "no-valuation": "no valuation",
   "no-limit-price": "no limit price",
-  "no-shares": "less than one share",
+  "no-shares": "no whole share left",
 };
 
 export const TRIGGER_TEXT: Record<PlanTrigger, string> = {

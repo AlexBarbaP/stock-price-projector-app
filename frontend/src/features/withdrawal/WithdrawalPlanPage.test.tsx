@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -50,6 +50,7 @@ function plan(over: Record<string, unknown> = {}) {
       withdrawn_so_far: "14200.00",
       projected_year_end: "22900.00",
       shortfall: "1100.00",
+      progress: "0.5917",
     },
     months,
     ...over,
@@ -69,7 +70,7 @@ const historyItem = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function stubApi(body: unknown, history: unknown[] = []) {
+function stubApi(body: unknown, history: unknown[] = [], older: unknown[] = []) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -80,8 +81,11 @@ function stubApi(body: unknown, history: unknown[] = []) {
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
       if (key === "GET /api/v1/withdrawal/plan") return json(body);
-      if (key === "GET /api/v1/withdrawal/plan/history")
-        return json({ items: history, next_cursor: null });
+      if (key === "GET /api/v1/withdrawal/plan/history") {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        if (cursor === "c2") return json({ items: older, next_cursor: null });
+        return json({ items: history, next_cursor: older.length ? "c2" : null });
+      }
       if (key === "GET /api/v1/symbols")
         return json({
           items: [
@@ -111,6 +115,10 @@ describe("Withdrawal plan screen", () => {
     expect(within(summary).getByText("€ 22.900,00")).toBeVisible();
     expect(within(summary).getByText(/soft target/i)).toBeVisible();
     expect(within(summary).getByText("€ 1.100,00")).toBeVisible();
+    expect(within(summary).getByRole("progressbar", { name: /progress towards/i })).toHaveAttribute(
+      "value",
+      "0.5917",
+    );
 
     const table = await screen.findByRole("table", { name: /monthly plan/i });
     const current = within(table).getByRole("row", { name: /nov/i });
@@ -118,6 +126,7 @@ describe("Withdrawal plan screen", () => {
     expect(within(current).getByText("Overpriced")).toBeVisible();
     expect(within(current).getByText("×1,5")).toBeVisible();
     expect(within(current).getByText("€ 2.000,00")).toBeVisible();
+    expect(within(current).getByText("Withdrawn € 0,00, still to sell € 2.000,00")).toBeVisible();
     expect(await within(current).findByText("Example S&P 500")).toBeVisible();
     expect(within(current).getByText(/20 shares/)).toBeVisible();
     expect(within(current).getByText(/limit € 98,40/)).toBeVisible();
@@ -143,7 +152,7 @@ describe("Withdrawal plan screen", () => {
     ["target-reached", /target is already reached/i],
     ["portfolio-underpriced", /underpriced/i],
     ["scaled-to-zero", /multiplier is 0/i],
-    ["month-covered", /already covered/i],
+    ["month-covered", /already cover its amount/i],
     ["no-eligible-etf", /no ETF/i],
     ["below-one-share", /less than one share/i],
   ])("has a sentence for the reason %s", async (reason, sentence) => {
@@ -162,7 +171,7 @@ describe("Withdrawal plan screen", () => {
     renderPlan();
 
     expect(await screen.findByText(/set a yearly withdrawal target/i)).toBeVisible();
-    const link = screen.getAllByRole("link", { name: "Set a target in Settings" })[0];
+    const link = screen.getByRole("link", { name: "Set a target in Settings" });
     expect(link).toHaveAttribute("href", "/settings?section=withdrawal");
     expect(screen.queryByRole("table", { name: /monthly plan/i })).toBeNull();
     expect(screen.getByText(/not investment advice/i)).toBeVisible();
@@ -184,8 +193,22 @@ describe("Withdrawal plan screen", () => {
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("20 nov 2026");
     expect(items[0]).toHaveTextContent("Sale recorded");
+    expect(items[0]).toHaveTextContent("target € 24.000,00");
     expect(items[0]).toHaveTextContent("€ 22.900,00");
+    expect(items[0]).toHaveTextContent("×0,75");
     expect(items[1]).toHaveTextContent("Target changed");
+  });
+
+  it("loads older history entries on request", async () => {
+    stubApi(plan(), [historyItem()], [historyItem({ snapshot_id: "h-9", trigger: "first-view" })]);
+    renderPlan();
+
+    const history = await screen.findByRole("region", { name: /plan history/i });
+    expect(await within(history).findAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(within(history).getByRole("button", { name: "Load more" }));
+    await waitFor(() => expect(within(history).getAllByRole("listitem")).toHaveLength(2));
+    expect(within(history).getByText(/Plan calculated/)).toBeVisible();
+    expect(within(history).queryByRole("button", { name: "Load more" })).toBeNull();
   });
 
   it("always shows the advice notice", async () => {

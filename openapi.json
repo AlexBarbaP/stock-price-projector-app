@@ -2688,6 +2688,17 @@
       "PlanSummary": {
         "description": "EUR, 2 dp.",
         "properties": {
+          "progress": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
           "projected_year_end": {
             "title": "Projected Year End",
             "type": "string"
@@ -2709,7 +2720,8 @@
           "target",
           "withdrawn_so_far",
           "projected_year_end",
-          "shortfall"
+          "shortfall",
+          "progress"
         ],
         "title": "PlanSummary",
         "type": "object"

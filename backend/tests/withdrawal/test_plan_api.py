@@ -76,6 +76,7 @@ async def test_e3_overpriced_plan_through_the_api(
     assert body["portfolio_label"] == "overpriced"
     assert Decimal(body["multiplier"]) == Decimal("1.5")
     summary = {k: Decimal(v) for k, v in body["summary"].items()}
+    assert summary.pop("progress") == Decimal("0.7500")
     assert summary == {
         "target": Decimal(12000),
         "withdrawn_so_far": Decimal(9000),
@@ -576,3 +577,16 @@ async def test_a_burst_of_events_of_one_type_recalculates_once(
 
     assert portfolio.holdings_calls == calls + 1
     assert await _snapshot_count(engine) == 2
+
+
+def test_progress_is_capped_at_one_and_null_without_a_target() -> None:
+    from app.shared_kernel.currency import Currency
+    from app.shared_kernel.money import Money
+    from app.withdrawal.adapters.inbound.http import progress_of
+
+    def eur(amount: str) -> Money:
+        return Money(Decimal(amount), Currency("EUR"))
+
+    assert progress_of(eur("1"), eur("3")) == Decimal("0.3333")
+    assert progress_of(eur("5000"), eur("4000")) == Decimal("1.0000")
+    assert progress_of(eur("10"), eur("0")) is None
