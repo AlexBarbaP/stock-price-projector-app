@@ -80,6 +80,18 @@ One row per model with Low, Fair, High and Score, and a final highlighted row fo
 - "adds targets only" under a model name means it gives targets to the Consensus but no score.
 - Monte Carlo shows targets and "Chance to touch high", never a score. Low, fair and high are the 10th, 50th and 90th percentiles of many simulated prices at the window end. The chance is the share of simulated paths that reach the High target at some step after today (today's price does not count). The same inputs always give the same numbers.
 
+#### Accuracy columns
+
+After Score the table has three columns, **Hit rate**, **Median error** and **Samples**, on every model row and on the final row for the source of the targets. They show how well the model would have done on the Symbol's own past for the chosen window length. The figures come from the API; the screen computes nothing.
+
+- **Hit rate**: the share of past dates where the high target was reached within a window of the same length, shown as a Dutch percentage with one decimal, for example "66,7 %".
+- **Median error**: the typical signed distance between the fair target and the actual price at the window end, with a sign and a true minus sign, for example "−2,8 %". Hover it to see "Median absolute error" as a percentage in the tooltip.
+- **Samples**: how many past dates the two figures rest on.
+- **Not enough history (N)**: fewer than 20 samples (N is the number found) is too few to trust. The three cells merge into this text instead of showing figures.
+- **n/a**: the model has no accuracy for this window, with the reason under it. For the technical model this is the case for windows over 3 months.
+- The **ⓘ** icon next to "Hit rate" explains both measures on hover: "Hit rate: share of past dates where the high was reached within the same window length. Median error: typical distance between the fair target and the actual price at window end."
+- The values refresh when you change the sell window or the analysis period, like the rest of the table.
+
 ### Trend channel model
 
 In plain words: it fits a straight line to the logarithm of the closes (an exponential trend) and draws a channel around it.
