@@ -2047,6 +2047,55 @@
         "title": "NotificationView",
         "type": "object"
       },
+      "OversellProblem": {
+        "description": "A sale that would take the Symbol's shares below zero on `trade_date`; the same fields as\nthe portfolio's `negative-holding` problem.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "held": {
+            "title": "Held",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "trade_date": {
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "held",
+          "requested",
+          "trade_date"
+        ],
+        "title": "OversellProblem",
+        "type": "object"
+      },
       "ParametersBody": {
         "properties": {
           "monte_carlo_paths": {
@@ -2932,6 +2981,190 @@
           "stale"
         ],
         "title": "QuoteRefreshView",
+        "type": "object"
+      },
+      "RecordSaleRequest": {
+        "additionalProperties": false,
+        "description": "A sell as entered: price per share and fees in euro.",
+        "properties": {
+          "fees": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Fees"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "trade_date",
+          "quantity",
+          "price"
+        ],
+        "title": "RecordSaleRequest",
+        "type": "object"
+      },
+      "RecordSaleResponse": {
+        "description": "The plan as `GET /plan` returns it. `plan_pending` is true when the sale is recorded but\nthe plan could not be recalculated yet: `status` and the rest are then the latest stored plan\n(or `no-target` when none is stored) and the plan updates shortly.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "months": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanMonthResponse"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "multiplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multiplier"
+          },
+          "plan_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Month"
+          },
+          "plan_pending": {
+            "default": false,
+            "title": "Plan Pending",
+            "type": "boolean"
+          },
+          "portfolio_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "portfolio_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Score"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no-target"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "year"
+        ],
+        "title": "RecordSaleResponse",
         "type": "object"
       },
       "RegisterAccountRequest": {
@@ -6906,6 +7139,76 @@
           }
         },
         "summary": "List Withdrawal Plan History",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/sales": {
+      "post": {
+        "description": "Records a sell in the portfolio, recalculates the plan and returns it as `GET /plan`\ndoes. An oversell is refused with the portfolio's own `negative-holding` problem. After the\nsale is recorded this never answers an error: if the plan cannot be recalculated, `plan_pending`\nis true.",
+        "operationId": "recordWithdrawalSale",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordSaleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSaleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The ledger changed meanwhile"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OversellProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ],
+                  "title": "Response 422 Recordwithdrawalsale"
+                }
+              }
+            },
+            "description": "Invalid sale, untracked Symbol or a negative holding"
+          }
+        },
+        "summary": "Record Withdrawal Sale",
         "tags": [
           "withdrawal"
         ]

@@ -165,8 +165,11 @@ class RecalculatePlan:
         today = owner_today(self._clock)
         if year is not None and year != today.year:
             return None
+        if await self._years.get(today.year) is None:
+            return None
+        await self._snapshots.lock_year(today.year)
         inputs = await self._inputs(today)
-        if inputs is None:
+        if inputs is None:  # pragma: no cover - the year existed above
             return None
         fingerprint = inputs_fingerprint(inputs)
         if fingerprint == await self._snapshots.latest_fingerprint(today.year):

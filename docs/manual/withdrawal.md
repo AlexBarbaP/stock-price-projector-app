@@ -45,6 +45,33 @@ Saving a target or multipliers recalculates the plan shortly after the save (a m
 - A month whose sales net below zero after fees counts as nothing withdrawn.
 - `GET /api/v1/withdrawal/plan/history` lists the current year's earlier plans, latest first, with `cursor` and `limit` (an invalid cursor or limit is 422). Each item has `snapshot_id`, `created_at`, `trigger` (`sale-recorded`, `transactions-changed`, `target-changed`, `scaling-changed`, `valuation-settings-changed`, `first-view`), `plan_month`, `target`, `withdrawn_so_far`, `projected_year_end`, `portfolio_label` and `multiplier`. A new entry appears only when something that affects the plan changed. Earlier years are not listed.
 
+## Record a sale
+
+`POST /api/v1/withdrawal/sales` records a sell in your portfolio and answers with the updated plan.
+
+```json
+{"symbol_id": "<Symbol ID>", "trade_date": "2026-11-20", "quantity": "10", "price": "98.50", "fees": "1.50"}
+```
+
+| Field | Meaning | Allowed |
+| --- | --- | --- |
+| `symbol_id` | The tracked ETF sold | a tracked Symbol |
+| `trade_date` | The day of the sale | a date |
+| `quantity` | Shares sold | above 0 |
+| `price` | Price per share in EUR | above 0 |
+| `fees` | Fees in EUR | 0 or more, default 0 |
+
+- The answer is 201 with the same body as `GET /api/v1/withdrawal/plan`, plus `plan_pending`.
+- The sale counts as withdrawn at its net proceeds: amount minus fees.
+- `plan_pending` is true when the sale is recorded but the plan could not be recalculated just now. The body then holds the latest stored plan (`no-target` when none is stored) and the plan catches up shortly. The sale is never lost and this call never answers an error once the sale is recorded.
+
+Refusals record nothing:
+
+- A sale of more shares than you held on `trade_date`: 422, type `negative-holding`, with `held`, `requested` and `trade_date`, as the portfolio reports it.
+- A Symbol that is not tracked, or an invalid value (a quantity or price of 0 or less, negative fees, an unknown field): 422 with the offending field named.
+- The ledger changed while the sale was being recorded: 409; send it again.
+- No session: 401.
+
 ## Problems
 
 - A year outside 2000 to 2100, a negative target, a target with more than 2 decimals, or a multiplier outside 0 to 3 or with more than 2 decimals: 422 with the offending field named, nothing saved.

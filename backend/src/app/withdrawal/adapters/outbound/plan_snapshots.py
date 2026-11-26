@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import insert, select, tuple_
+from sqlalchemy import func, insert, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -109,11 +109,18 @@ def _latest_first(year: int) -> Any:
     )
 
 
+_PLAN_LOCK_KEY = 0x57_44_50  # "WDP": withdrawal plan
+
+
 class SqlPlanSnapshotRepository:
     """`PlanSnapshotRepository` and `PlanSnapshotReader`."""
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def lock_year(self, year: int) -> None:
+        # Two-key form: the first key names withdrawal plans, the second is the year.
+        await self._session.execute(select(func.pg_advisory_xact_lock(_PLAN_LOCK_KEY, year)))
 
     async def latest_fingerprint(self, year: int) -> str | None:
         query = (

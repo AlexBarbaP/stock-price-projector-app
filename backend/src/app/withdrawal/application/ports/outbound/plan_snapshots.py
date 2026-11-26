@@ -25,6 +25,11 @@ class PlanSnapshotSummary:
 
 
 class PlanSnapshotRepository(Protocol):
+    async def lock_year(self, year: int) -> None:
+        """Serialise recalculations of the year until the transaction ends: a second caller
+        waits, then reads the first one's committed snapshot."""
+        ...
+
     async def latest_fingerprint(self, year: int) -> str | None:
         """The inputs fingerprint of the year's latest snapshot, or None without one."""
         ...

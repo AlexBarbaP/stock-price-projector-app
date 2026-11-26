@@ -1156,6 +1156,47 @@ export type NotificationView = {
 };
 
 /**
+ * OversellProblem
+ *
+ * A sale that would take the Symbol's shares below zero on `trade_date`; the same fields as
+ * the portfolio's `negative-holding` problem.
+ */
+export type OversellProblem = {
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Held
+     */
+    held: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Requested
+     */
+    requested: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+    /**
+     * Type
+     */
+    type: string;
+};
+
+/**
  * ParametersBody
  */
 export type ParametersBody = {
@@ -1630,6 +1671,83 @@ export type QuoteRefreshView = {
      * Symbol Id
      */
     symbol_id: string;
+};
+
+/**
+ * RecordSaleRequest
+ *
+ * A sell as entered: price per share and fees in euro.
+ */
+export type RecordSaleRequest = {
+    /**
+     * Fees
+     */
+    fees?: number | string;
+    /**
+     * Price
+     */
+    price: number | string;
+    /**
+     * Quantity
+     */
+    quantity: number | string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+};
+
+/**
+ * RecordSaleResponse
+ *
+ * The plan as `GET /plan` returns it. `plan_pending` is true when the sale is recorded but
+ * the plan could not be recalculated yet: `status` and the rest are then the latest stored plan
+ * (or `no-target` when none is stored) and the plan updates shortly.
+ */
+export type RecordSaleResponse = {
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Months
+     */
+    months?: Array<PlanMonthResponse>;
+    /**
+     * Multiplier
+     */
+    multiplier?: string | null;
+    /**
+     * Plan Month
+     */
+    plan_month?: string | null;
+    /**
+     * Plan Pending
+     */
+    plan_pending?: boolean;
+    portfolio_label?: ValuationLabel | null;
+    /**
+     * Portfolio Score
+     */
+    portfolio_score?: number | null;
+    /**
+     * Snapshot Id
+     */
+    snapshot_id?: string | null;
+    /**
+     * Status
+     */
+    status: 'ok' | 'no-target';
+    summary?: PlanSummary | null;
+    trigger?: PlanTrigger | null;
+    /**
+     * Year
+     */
+    year: number;
 };
 
 /**
@@ -3879,6 +3997,41 @@ export type ListWithdrawalPlanHistoryResponses = {
 };
 
 export type ListWithdrawalPlanHistoryResponse = ListWithdrawalPlanHistoryResponses[keyof ListWithdrawalPlanHistoryResponses];
+
+export type RecordWithdrawalSaleData = {
+    body: RecordSaleRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/withdrawal/sales';
+};
+
+export type RecordWithdrawalSaleErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * The ledger changed meanwhile
+     */
+    409: ProblemDetails;
+    /**
+     * Response 422 Recordwithdrawalsale
+     *
+     * Invalid sale, untracked Symbol or a negative holding
+     */
+    422: OversellProblem | ValidationProblem;
+};
+
+export type RecordWithdrawalSaleError = RecordWithdrawalSaleErrors[keyof RecordWithdrawalSaleErrors];
+
+export type RecordWithdrawalSaleResponses = {
+    /**
+     * Successful Response
+     */
+    201: RecordSaleResponse;
+};
+
+export type RecordWithdrawalSaleResponse = RecordWithdrawalSaleResponses[keyof RecordWithdrawalSaleResponses];
 
 export type GetWithdrawalSettingsData = {
     body?: never;

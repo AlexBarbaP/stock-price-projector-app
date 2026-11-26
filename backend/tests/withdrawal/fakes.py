@@ -3,12 +3,16 @@
 Each counts its calls so a test can check that a recalculation reads each module once.
 """
 
-from collections.abc import Sequence
+import asyncio
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+from httpx import Response
+
+from app.platform.events.dispatcher import Dispatcher
 from app.portfolio.application.api import (
     CashFlow,
     HoldingRow,
@@ -32,6 +36,7 @@ from app.valuation.application.api import (
     WindowValuation,
     WindowValuations,
 )
+from tests.support.n_plus_one import query_budget
 
 EUR = Currency("EUR")
 _ZERO = Decimal(0)
@@ -77,6 +82,9 @@ class FakePortfolio:
     holdings_calls: int = 0
     unavailable: bool = False
     cash_flow_periods: list[DateRange | None] = field(default_factory=list[DateRange | None])
+    sells: list[RecordSell] = field(default_factory=list[RecordSell])
+    sell_error: Exception | None = None
+    """Raised by `record_sell` instead of recording."""
 
     async def holdings(self) -> HoldingsView:
         self.holdings_calls += 1
@@ -90,7 +98,14 @@ class FakePortfolio:
         return [f for f in self.flows if period is None or period.contains(f.trade_date)]
 
     async def record_sell(self, command: RecordSell) -> TransactionRecordedResult:
-        raise NotImplementedError
+        """Records the sell as a cash flow (net = quantity x price - fees), like the real one."""
+        if self.sell_error is not None:
+            raise self.sell_error
+        self.sells.append(command)
+        net = command.quantity * command.price - command.fees
+        flow = cash_flow(command.trade_date, TransactionType.SELL, str(net), command.symbol_id)
+        self.flows.append(flow)
+        return TransactionRecordedResult(flow.transaction_id)
 
     async def symbol_in_use(self, symbol_id: SymbolId) -> bool:
         raise NotImplementedError
@@ -124,6 +139,9 @@ def valuation(
 class FakeValuation:
     items: dict[SymbolId, WindowValuation] = field(default_factory=dict[SymbolId, WindowValuation])
     thresholds: LabelThresholds = field(default_factory=LabelThresholds)
+    unavailable: bool = False
+    delay: float = 0.0
+    """Seconds each call takes, to widen a race window in a concurrency test."""
     calls: list[tuple[tuple[SymbolId, ...], SellWindow]] = field(
         default_factory=list[tuple[tuple[SymbolId, ...], SellWindow]]
     )
@@ -132,6 +150,10 @@ class FakeValuation:
         self, symbol_ids: Sequence[SymbolId], window: SellWindow
     ) -> WindowValuations:
         self.calls.append((tuple(symbol_ids), window))
+        if self.unavailable:
+            raise RuntimeError("valuation unavailable (test)")
+        if self.delay:
+            await asyncio.sleep(self.delay)
         wanted = set(symbol_ids)
         return WindowValuations(
             {s: v for s, v in self.items.items() if s in wanted}, self.thresholds
@@ -146,3 +168,18 @@ class FakeValuation:
 
 def symbol(n: int) -> SymbolId:
     return SymbolId(UUID(int=n))
+
+
+A = symbol(0xA)
+B = symbol(0xB)
+C = symbol(0xC)
+OCTOBER_15 = datetime(2026, 10, 15, 10, 0, tzinfo=UTC)
+
+type Put = Callable[..., Awaitable[Response]]
+
+
+async def drain(dispatcher: Dispatcher) -> None:
+    while True:
+        with query_budget():
+            if not (await dispatcher.run_once()).work_done:
+                return

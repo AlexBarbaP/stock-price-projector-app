@@ -3,29 +3,37 @@ current Withdrawal plan and its history."""
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.platform.database import DbSession
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, CursorPage
-from app.platform.problems import ProblemError, ValidationProblem, invalid_cursor_problem
+from app.platform.problems import (
+    ProblemDetails,
+    ProblemError,
+    ValidationProblem,
+    invalid_cursor_problem,
+    validation_problem,
+)
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.money import Money
-from app.shared_kernel.rounding import round_money
+from app.shared_kernel.rounding import round_money, round_quantity
+from app.shared_kernel.symbol_id import SymbolId
 from app.withdrawal.adapters.inbound.wiring import build_recalculate
 from app.withdrawal.adapters.outbound.database import SCHEMA
 from app.withdrawal.adapters.outbound.plan_snapshots import SqlPlanSnapshotRepository
+from app.withdrawal.adapters.outbound.sale_recorder import PortfolioApiSaleRecorder
 from app.withdrawal.adapters.outbound.stores import (
     SqlWithdrawalSettingsRepository,
     SqlWithdrawalYearRepository,
 )
-from app.withdrawal.application.errors import InvalidCursorError
+from app.withdrawal.application.errors import InvalidCursorError, SaleRefusal, SaleRefusedError
 from app.withdrawal.application.get_current_plan import CurrentPlan, GetCurrentPlan
 from app.withdrawal.application.get_plan_history import GetPlanHistory
 from app.withdrawal.application.get_withdrawal_settings import (
@@ -34,7 +42,9 @@ from app.withdrawal.application.get_withdrawal_settings import (
 )
 from app.withdrawal.application.get_withdrawal_year import GetWithdrawalYear, WithdrawalYearView
 from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotSummary
+from app.withdrawal.application.ports.outbound.sale_recorder import SaleToRecord
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
+from app.withdrawal.application.record_sale import RecordSale
 from app.withdrawal.application.set_valuation_scaling import SetValuationScaling
 from app.withdrawal.application.set_yearly_target import SetYearlyTarget
 from app.withdrawal.domain.plan import (
@@ -199,6 +209,35 @@ class PlanResponse(BaseModel):
         )
 
 
+class RecordSaleResponse(PlanResponse):
+    """The plan as `GET /plan` returns it. `plan_pending` is true when the sale is recorded but
+    the plan could not be recalculated yet: `status` and the rest are then the latest stored plan
+    (or `no-target` when none is stored) and the plan updates shortly."""
+
+    plan_pending: bool = False
+
+
+class OversellProblem(ProblemDetails):
+    """A sale that would take the Symbol's shares below zero on `trade_date`; the same fields as
+    the portfolio's `negative-holding` problem."""
+
+    held: str
+    requested: str
+    trade_date: str
+
+
+class RecordSaleRequest(BaseModel):
+    """A sell as entered: price per share and fees in euro."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    symbol_id: UUID
+    trade_date: date
+    quantity: Annotated[Decimal, Field(gt=0, max_digits=12)]
+    price: Annotated[Decimal, Field(gt=0, max_digits=12)]
+    fees: Annotated[Decimal, Field(ge=0, max_digits=12)] = Decimal(0)
+
+
 class PlanHistoryItem(BaseModel):
     snapshot_id: UUID
     created_at: datetime
@@ -315,6 +354,43 @@ def _current_plan(
     )
 
 
+def _record_sale(
+    request: Request,
+    session: DbSession,
+    recalculate: Annotated[RecalculatePlan, Depends(_recalculate)],
+    current: Annotated[GetCurrentPlan, Depends(_current_plan)],
+) -> RecordSale:
+    state = request.app.state
+    return RecordSale(
+        PortfolioApiSaleRecorder(state.portfolio_api),
+        recalculate,
+        current,
+        SqlPlanSnapshotRepository(session),
+        state.clock,
+        session.begin_nested,
+    )
+
+
+def _sale_problem(e: SaleRefusedError) -> ProblemError:
+    match e.kind:
+        case SaleRefusal.OVERSELL if e.oversell is not None:
+            oversell = e.oversell
+            return ProblemError(
+                422,
+                str(e),
+                type="negative-holding",
+                held=str(round_quantity(oversell.held)),
+                requested=str(round_quantity(oversell.requested)),
+                trade_date=oversell.trade_date.isoformat(),
+            )
+        case SaleRefusal.CONFLICT:
+            return ProblemError(409, str(e))
+        case SaleRefusal.UNKNOWN_SYMBOL:
+            return validation_problem(e.field, str(e), "symbol_not_tracked")
+        case SaleRefusal.INVALID | SaleRefusal.OVERSELL:
+            return validation_problem(e.field, str(e), "invalid_transaction")
+
+
 def _plan_history(request: Request, session: DbSession) -> GetPlanHistory:
     return GetPlanHistory(SqlPlanSnapshotRepository(session), request.app.state.clock)
 
@@ -390,4 +466,35 @@ async def list_withdrawal_plan_history(
         raise invalid_cursor_problem() from e
     return CursorPage[PlanHistoryItem](
         items=[PlanHistoryItem.of(s) for s in page.items], next_cursor=page.next_cursor
+    )
+
+
+@router.post(
+    "/sales",
+    status_code=201,
+    responses={
+        409: {"model": ProblemDetails, "description": "The ledger changed meanwhile"},
+        422: {
+            "model": OversellProblem | ValidationProblem,
+            "description": "Invalid sale, untracked Symbol or a negative holding",
+        },
+    },
+)
+async def record_withdrawal_sale(
+    body: RecordSaleRequest, command: Annotated[RecordSale, Depends(_record_sale)]
+) -> RecordSaleResponse:
+    """Records a sell in the portfolio, recalculates the plan and returns it as `GET /plan`
+    does. An oversell is refused with the portfolio's own `negative-holding` problem. After the
+    sale is recorded this never answers an error: if the plan cannot be recalculated, `plan_pending`
+    is true."""
+    try:
+        recorded = await command(
+            SaleToRecord(
+                SymbolId(body.symbol_id), body.trade_date, body.quantity, body.price, body.fees
+            )
+        )
+    except SaleRefusedError as e:
+        raise _sale_problem(e) from e
+    return RecordSaleResponse(
+        **PlanResponse.of(recorded.plan).model_dump(), plan_pending=recorded.plan_pending
     )
