@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -14,12 +15,24 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.platform.clock import FixedClock
+from app.platform.database import create_session_factory
 from app.platform.events.dispatcher import Dispatcher
+from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.ids import Uuid7Generator
 from app.platform.settings import Settings
-from app.portfolio.application.api import TransactionType
+from app.portfolio.application.api import (
+    ImportedTransaction,
+    TransactionDeleted,
+    TransactionEdited,
+    TransactionRecorded,
+    TransactionsImported,
+    TransactionSnapshot,
+    TransactionSource,
+    TransactionType,
+)
+from app.ports.events import DomainEvent
 from app.shared_kernel.currency import Currency
-from app.valuation.application.api import SellWindow
+from app.valuation.application.api import SellWindow, ValuationSettingsChanged
 from app.withdrawal.adapters.inbound.events import subscriptions
 from tests.support.n_plus_one import query_budget
 from tests.withdrawal.fakes import FakePortfolio, FakeValuation, cash_flow, holding, symbol
@@ -44,6 +57,8 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient) -> AsyncItera
             text("TRUNCATE withdrawal.withdrawal_year, withdrawal.plan_snapshot CASCADE")
         )
         await conn.execute(text("TRUNCATE withdrawal.outbox, withdrawal.inbox CASCADE"))
+        await conn.execute(text("TRUNCATE portfolio.outbox, portfolio.outbox_delivery CASCADE"))
+        await conn.execute(text("TRUNCATE valuation.outbox, valuation.outbox_delivery CASCADE"))
         await conn.execute(
             text(
                 "UPDATE withdrawal.withdrawal_settings "
@@ -87,7 +102,7 @@ def dispatcher(
         migrated_app.state.session_factory,
         clock,
         Settings(db_password="test"),
-        ["withdrawal"],
+        ["withdrawal", "portfolio", "valuation"],
         subscriptions(lambda: portfolio, lambda: valuations, Uuid7Generator(), lambda: None),
     )
 
@@ -453,3 +468,160 @@ async def test_a_new_month_recomputes_instead_of_serving_last_months_plan(
     assert november["months"][9]["kind"] == "past"
     assert november["months"][10]["kind"] == "current"
     assert await _snapshot_count(engine) == 2
+
+
+def _snapshot(day: date) -> TransactionSnapshot:
+    return TransactionSnapshot(
+        transaction_id=uuid4(),
+        type=TransactionType.SELL,
+        symbol_id=A.value,
+        trade_date=day,
+        quantity=Decimal(1),
+        price=Decimal(50),
+        amount=Decimal(50),
+        fees=Decimal(0),
+        source=TransactionSource.MANUAL,
+    )
+
+
+def _event[E: DomainEvent](cls: type[E], **fields: Any) -> E:
+    return cls(event_id=uuid4(), occurred_at=OCTOBER_15, **fields)  # type: ignore[call-arg]
+
+
+async def _publish(engine: AsyncEngine, schema: str, event: DomainEvent) -> None:
+    async with create_session_factory(engine)() as session, session.begin():
+        await OutboxEventPublisher(session, schema).publish(event)
+
+
+async def _latest_trigger(engine: AsyncEngine) -> str | None:
+    async with engine.connect() as conn:
+        return (
+            await conn.execute(
+                text(
+                    "SELECT trigger FROM withdrawal.plan_snapshot ORDER BY created_at DESC LIMIT 1"
+                )
+            )
+        ).scalar_one_or_none()
+
+
+def _in_current_year() -> list[tuple[str, str, DomainEvent]]:
+    day = date(2026, 10, 14)
+    imported = ImportedTransaction(
+        transaction_id=uuid4(),
+        type=TransactionType.SELL,
+        symbol_id=A.value,
+        trade_date=day,
+        quantity=Decimal(1),
+    )
+    return [
+        (
+            "portfolio",
+            "transactions-changed",
+            _event(TransactionRecorded, transaction=_snapshot(day)),
+        ),
+        (
+            "portfolio",
+            "transactions-changed",
+            _event(TransactionEdited, before=_snapshot(date(2025, 12, 1)), after=_snapshot(day)),
+        ),
+        (
+            "portfolio",
+            "transactions-changed",
+            _event(TransactionDeleted, transaction=_snapshot(day)),
+        ),
+        (
+            "portfolio",
+            "transactions-changed",
+            _event(
+                TransactionsImported,
+                import_id=uuid4(),
+                source=TransactionSource.DEGIRO_IMPORT,
+                transactions=(imported,),
+            ),
+        ),
+        (
+            "valuation",
+            "valuation-settings-changed",
+            _event(ValuationSettingsChanged, settings_version=2, changed=("weights",)),
+        ),
+    ]
+
+
+@pytest.mark.parametrize("index", range(5))
+async def test_each_input_event_stores_one_new_snapshot_with_its_trigger(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    portfolio: FakePortfolio,
+    dispatcher: Dispatcher,
+    clock: FixedClock,
+    index: int,
+):
+    await put(YEAR.format(2026), json={"target": "12000"})
+    clock.advance(timedelta(minutes=5))
+    portfolio.rows = [holding(A, "900", "45000.00")]  # the event's change shows in the inputs
+    schema, trigger, event = _in_current_year()[index]
+
+    await _publish(engine, schema, event)
+    await drain(dispatcher)
+
+    assert await _snapshot_count(engine) == 2
+    assert await _latest_trigger(engine) == trigger
+
+
+async def test_an_event_that_changes_nothing_stores_no_snapshot(
+    logged_in_client: AsyncClient, put: Put, engine: AsyncEngine, e3: None, dispatcher: Dispatcher
+):
+    await put(YEAR.format(2026), json={"target": "12000"})
+
+    for _schema, _trigger, event in _in_current_year():
+        await _publish(engine, _schema, event)
+        await drain(dispatcher)
+
+    assert await _snapshot_count(engine) == 1
+
+
+async def test_the_same_event_delivered_twice_gives_one_snapshot(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    portfolio: FakePortfolio,
+    dispatcher: Dispatcher,
+):
+    await put(YEAR.format(2026), json={"target": "12000"})
+    portfolio.rows = [holding(A, "900", "45000.00")]
+    event = _event(TransactionRecorded, transaction=_snapshot(date(2026, 10, 14)))
+
+    await _publish(engine, "portfolio", event)
+    await drain(dispatcher)
+    async with engine.begin() as conn:  # the outbox row is delivered again
+        await conn.execute(text("DELETE FROM withdrawal.inbox"))
+        await conn.execute(
+            text("UPDATE portfolio.outbox_delivery SET status = 'pending', next_attempt_at = now()")
+        )
+    await drain(dispatcher)
+
+    assert await _snapshot_count(engine) == 2
+
+
+async def test_a_transaction_in_another_year_does_not_recalculate(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    portfolio: FakePortfolio,
+    dispatcher: Dispatcher,
+):
+    await put(YEAR.format(2026), json={"target": "12000"})
+    portfolio.rows = [holding(A, "900", "45000.00")]
+    calls = portfolio.holdings_calls
+
+    await _publish(
+        engine, "portfolio", _event(TransactionRecorded, transaction=_snapshot(date(2025, 6, 1)))
+    )
+    await drain(dispatcher)
+
+    assert portfolio.holdings_calls == calls
+    assert await _snapshot_count(engine) == 1
