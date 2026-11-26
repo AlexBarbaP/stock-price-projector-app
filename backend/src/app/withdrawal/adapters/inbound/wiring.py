@@ -62,7 +62,6 @@ def build_daily_plan(
     return RecalculateDailyPlan(
         build_recalculate(session, portfolio, valuation, clock, ids, on_commit),
         snapshots,
-        snapshots,
         SqlPlanMonthAnnouncements(session),
         MarketdataCloseOnDay(marketdata),
         OutboxEventPublisher(session, SCHEMA, on_commit),

@@ -1,7 +1,7 @@
 """Outbound ports: storing Plan snapshots and reading them back."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
@@ -34,8 +34,8 @@ class PlanSnapshotRepository(Protocol):
         """The inputs fingerprint of the year's latest snapshot, or None without one."""
         ...
 
-    async def latest_plan_month(self, year: int) -> str | None:
-        """The plan month (`YYYY-MM`) of the year's latest snapshot, or None without one."""
+    async def latest_plan_date(self, year: int) -> date | None:
+        """The day the year's latest snapshot was planned as of, or None without one."""
         ...
 
     async def add(self, snapshot: PlanSnapshot) -> None: ...

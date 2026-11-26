@@ -161,15 +161,25 @@ class RecalculatePlan:
         self._ids = ids
 
     async def execute(
-        self, trigger: PlanTrigger, *, year: int | None = None, day: date | None = None
+        self,
+        trigger: PlanTrigger,
+        *,
+        year: int | None = None,
+        day: date | None = None,
+        not_before_latest: bool = False,
     ) -> UUID | None:
         """The new snapshot's ID; None when `year` is given and is not the current Withdrawal
         year, when the year has no target, or when the inputs did not change. `day` plans as of
-        that trading day (the daily recalculation of a catch-up) instead of today."""
+        that trading day (the daily recalculation of a catch-up) instead of today; with
+        `not_before_latest` it also returns None when the year's latest snapshot is planned as of
+        a later day (read under the lock), so a late event never moves the plan backwards."""
         today = day if day is not None else owner_today(self._clock)
         if year is not None and year != today.year:
             return None
         await self._snapshots.lock_year(today.year)
+        latest_day = await self._snapshots.latest_plan_date(today.year)
+        if not_before_latest and latest_day is not None and latest_day > today:
+            return None
         withdrawal_year = await self._years.get(today.year)  # once, after the lock
         if withdrawal_year is None:
             return None

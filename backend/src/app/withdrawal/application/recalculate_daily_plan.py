@@ -2,10 +2,11 @@
 
 Runs on `ValuationsRecalculated` of the daily job. Each trading day of a catch-up is planned as
 of that day; the plan reads live valuations, so days of one month give the same inputs
-fingerprint and the batch plans once per Plan month, oldest first. A month older than the
-year's latest snapshot is skipped, so a late event never moves the plan backwards. Only the
-latest day announces, and only when its month is later than the last announced one, so a rerun
-day, a redelivery or a settings rerun adds no second announcement.
+fingerprint and the batch plans once per Plan month, oldest first. A day earlier than the
+day the year's latest snapshot is planned as of is skipped (checked under the year's lock), so a
+late event never moves the plan backwards. Only the latest day announces, and only when its
+month is later than the last announced one, so a rerun day, a redelivery or a settings rerun
+adds no second announcement.
 """
 
 from collections.abc import Sequence
@@ -24,7 +25,6 @@ from app.withdrawal.application.ports.outbound.plan_month_announcements import (
 )
 from app.withdrawal.application.ports.outbound.plan_snapshots import (
     PlanSnapshotReader,
-    PlanSnapshotRepository,
 )
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
 from app.withdrawal.domain.limit_price import limit_hits
@@ -56,7 +56,6 @@ class RecalculateDailyPlan:
     def __init__(
         self,
         recalculate: RecalculatePlan,
-        snapshots: PlanSnapshotRepository,
         reader: PlanSnapshotReader,
         announcements: PlanMonthAnnouncements,
         closes: CloseOnDayReader,
@@ -65,7 +64,6 @@ class RecalculateDailyPlan:
         ids: IdGenerator,
     ) -> None:
         self._recalculate = recalculate
-        self._snapshots = snapshots
         self._reader = reader
         self._announcements = announcements
         self._closes = closes
@@ -78,10 +76,11 @@ class RecalculateDailyPlan:
         stored = 0
         for d in sorted(days, key=lambda d: d.trading_day):
             last_day_of_month[_plan_month(d.trading_day)] = d.trading_day
-        for month, day in last_day_of_month.items():
-            newest = await self._snapshots.latest_plan_month(day.year)
-            if newest is None or newest <= month:
-                stored += await self._recalculate.execute(PlanTrigger.DAILY, day=day) is not None
+        for day in last_day_of_month.values():
+            stored += (
+                await self._recalculate.execute(PlanTrigger.DAILY, day=day, not_before_latest=True)
+                is not None
+            )
         latest = [d for d in days if d.is_latest]
         announced = limits = 0
         if latest:

@@ -101,7 +101,7 @@ class Whole:
         self.prices = FakeMarketdata()
 
     @classmethod
-    async def build(cls, daily_chain: DailyChain) -> Whole:
+    async def build(cls, daily_chain: DailyChain, *, real_reads: bool = False) -> Whole:
         labels = ChainUnderTest(daily_chain)
         ids = await labels.symbols(3, last=MON)
         for symbol_id, name in zip(ids, ("Spike Fund", "Late Fund", "Held Fund"), strict=True):
@@ -110,14 +110,15 @@ class Whole:
         state = daily_chain.app.state
         whole = cls(daily_chain, ids)
         state.portfolio_api = FakePortfolio(rows=[holding(whole.held, "100", "5000.00")])
-        state.valuation_api = FakeValuation(
-            items={whole.held: window_valuation(whole.held, 40, "50")}
-        )
+        if not real_reads:  # else withdrawal reads the real valuation API and the stored closes
+            state.valuation_api = FakeValuation(
+                items={whole.held: window_valuation(whole.held, 40, "50")}
+            )
         daily_chain.with_subscriptions(
             withdrawal_subscriptions(
                 lambda: state.portfolio_api,
                 lambda: state.valuation_api,
-                lambda: whole.prices,
+                lambda: daily_chain.marketdata if real_reads else whole.prices,
                 lambda: state.longevity_cache,
                 state.ids,
                 lambda: None,
@@ -324,3 +325,40 @@ async def test_every_step_logs_one_metrics_line_under_the_job_correlation_id(
             assert not any(
                 word in key for word in ("amount", "price_", "quantity", "close", "holding")
             ), key
+
+
+async def test_the_limit_price_comes_from_real_valuations_and_the_close_from_the_stored_prices(
+    daily_chain: DailyChain,
+) -> None:
+    """Withdrawal's reads are the real valuation API and the stored daily closes; only the
+    portfolio is a fake (its holdings need no real transactions here)."""
+    whole = await Whole.build(daily_chain, real_reads=True)
+    whole.provider(NOV_25, {2: [NOV_25]})  # the held fund jumps: its close tops its high target
+
+    await whole.chain.run_job(WED_EVENING)
+
+    [message] = await whole.notifications("limit_price_reached")
+    async with whole.chain.engine.connect() as conn:
+        stored_close = (
+            await conn.execute(
+                text(
+                    "SELECT adjusted_close FROM marketdata.price_daily"
+                    " WHERE symbol_id = :id AND day = :day"
+                ),
+                {"id": whole.held.value, "day": NOV_25},
+            )
+        ).scalar_one()
+        [limit] = (
+            await conn.execute(
+                text(
+                    "SELECT DISTINCT s.limit_price FROM withdrawal.plan_sale s"
+                    " WHERE s.symbol_id = :id"
+                ),
+                {"id": whole.held.value},
+            )
+        ).scalars()
+    assert limit != Decimal("50.00")  # not the fake's target: valuation computed it
+    assert limit < stored_close
+    assert message == (
+        f"Held Fund closed at €{stored_close:,.2f}, above this month's limit €{limit:,.2f}."
+    )

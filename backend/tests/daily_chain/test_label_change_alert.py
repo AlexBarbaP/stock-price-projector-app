@@ -361,6 +361,16 @@ async def test_a_failed_batch_retried_wednesday_then_tuesday_never_moves_a_label
     ids = await chain.symbols(1)
     await chain.announced_tuesday(ids)
     await chain.wednesday(jump=ids)
+    # Tuesday's close changes between the runs, so a recomputed Tuesday differs from the stored
+    # one and a stale read of the board would write it over Wednesday's label.
+    async with chain.chain.engine.begin() as conn:
+        await conn.execute(
+            text(
+                "UPDATE marketdata.price_daily SET adjusted_close = 10"
+                " WHERE day = CAST(:tue AS date)"
+            ),
+            {"tue": TUE},
+        )
     real = recalculate_daily_labels.RecalculateDailyLabels.__call__
 
     async def failing_as_a_batch(

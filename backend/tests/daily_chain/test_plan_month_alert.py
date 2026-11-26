@@ -17,6 +17,7 @@ from sqlalchemy import text
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
 from app.notifications.application.commands.raise_notification import RaiseNotification
 from app.platform.events.outbox import OutboxEventPublisher
+from app.portfolio.application.api import TransactionType
 from app.ports.events import DomainEvent
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.api import RecalculationSource, ValuationsRecalculated
@@ -24,7 +25,13 @@ from app.withdrawal.adapters.inbound.events import subscriptions as withdrawal_s
 from tests.daily_chain.test_label_change_alert import ChainUnderTest
 from tests.support.daily_chain import WED, DailyChain
 from tests.support.n_plus_one import query_budget
-from tests.withdrawal.fakes import FakeMarketdata, FakePortfolio, FakeValuation, holding
+from tests.withdrawal.fakes import (
+    FakeMarketdata,
+    FakePortfolio,
+    FakeValuation,
+    cash_flow,
+    holding,
+)
 from tests.withdrawal.fakes import valuation as window_valuation
 
 FUND = SymbolId(UUID(int=0x3001))
@@ -227,6 +234,20 @@ async def test_a_late_event_of_an_earlier_month_does_not_move_the_plan_backwards
     await plan.publish(plan.recalculated(NOV_30, is_latest=False))
 
     assert await plan.snapshots() == [(DEC_1, "daily")]
+
+
+async def test_a_late_event_of_an_earlier_day_in_the_same_month_stores_no_cut_off_plan(
+    plan: PlanChain,
+) -> None:
+    """The plan of DEC_1 would miss the sale of DEC_2, so it must not be stored after DEC_3's."""
+    await plan.set_target()
+    portfolio = plan.chain.app.state.portfolio_api
+    portfolio.flows.append(cash_flow(DEC_2, TransactionType.SELL, "1000", FUND))
+    await plan.publish(plan.recalculated(DEC_3))
+
+    await plan.publish(plan.recalculated(DEC_1, is_latest=False))
+
+    assert await plan.snapshots() == [(DEC_3, "daily")]
 
 
 async def test_a_failure_after_the_plan_committed_keeps_it_and_the_alert_comes_on_retry(

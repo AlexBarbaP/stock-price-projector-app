@@ -36,65 +36,32 @@ class RaiseNotification:
         self._clock = clock
         self._ids = ids
 
-    async def __call__(
-        self,
-        kind: NotificationKind,
-        severity: Severity,
-        title: str,
-        message: str,
-        link: NotificationLink | None = None,
-        source_event_id: UUID | None = None,
-        dedup_key: str | None = None,
-    ) -> None:
-        """Does nothing when a notification for `source_event_id` or `dedup_key` already
+    async def __call__(self, request: NotificationRequest) -> None:
+        """Does nothing when a notification for its `source_event_id` or `dedup_key` already
         exists."""
-        if dedup_key is not None:
-            await self.raise_all(
-                [
-                    NotificationRequest(
-                        kind, severity, title, message, link, source_event_id, dedup_key
-                    )
-                ]
-            )
+        if request.dedup_key is not None:
+            await self.raise_all([request])
             return
-        if source_event_id is not None and await self._notifications.exists_for_source_event(
-            source_event_id
+        if request.source_event_id is not None and (
+            await self._notifications.exists_for_source_event(request.source_event_id)
         ):
             return
-        await self._notifications.add(
-            self._new(kind, severity, title, message, link, source_event_id)
-        )
+        await self._notifications.add(self._new(request))
 
     async def raise_all(self, requests: Sequence[NotificationRequest]) -> int:
         """Raise several in one statement; each whose source event ID or dedup key exists is
         skipped. The number raised."""
-        return await self._notifications.add_new(
-            [
-                self._new(
-                    r.kind, r.severity, r.title, r.message, r.link, r.source_event_id, r.dedup_key
-                )
-                for r in requests
-            ]
-        )
+        return await self._notifications.add_new([self._new(r) for r in requests])
 
-    def _new(
-        self,
-        kind: NotificationKind,
-        severity: Severity,
-        title: str,
-        message: str,
-        link: NotificationLink | None,
-        source_event_id: UUID | None,
-        dedup_key: str | None = None,
-    ) -> Notification:
+    def _new(self, request: NotificationRequest) -> Notification:
         return Notification.raised(
             id=self._ids.new_id(),
-            kind=kind,
-            severity=severity,
-            title=title,
-            message=message,
+            kind=request.kind,
+            severity=request.severity,
+            title=request.title,
+            message=request.message,
             created_at=self._clock.now(),
-            link=link,
-            source_event_id=source_event_id,
-            dedup_key=dedup_key,
+            link=request.link,
+            source_event_id=request.source_event_id,
+            dedup_key=request.dedup_key,
         )

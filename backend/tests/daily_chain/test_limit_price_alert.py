@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from sqlalchemy import text
 
+from app.shared_kernel.date_range import DateRange
 from app.valuation.application.api import RecalculationSource
 from tests.daily_chain.test_plan_month_alert import (
     DEC_1,
@@ -23,7 +24,8 @@ from tests.daily_chain.test_plan_month_alert import (
     PlanChain,
 )
 from tests.support.daily_chain import DailyChain
-from tests.withdrawal.fakes import symbol
+from tests.withdrawal.fakes import holding, symbol
+from tests.withdrawal.fakes import valuation as window_valuation
 
 KIND = "limit_price_reached"
 OTHER = symbol(0x3002)
@@ -88,6 +90,22 @@ async def test_a_close_equal_to_the_limit_counts_and_one_below_does_not(plan: Pl
     close(plan, NOV_27, "50.0000")
     await plan.publish(plan.recalculated(NOV_27))
     assert len(await limit_notifications(plan)) == 1
+
+
+async def test_two_symbols_are_checked_with_one_close_read(plan: PlanChain) -> None:
+    state = plan.chain.app.state
+    state.portfolio_api.rows = [holding(FUND, "100", "5000.00"), holding(OTHER, "100", "5000.00")]
+    state.valuation_api.items[OTHER] = window_valuation(OTHER, 40, "50")
+    close(plan, NOV_26, "55.0000")
+    close(plan, NOV_26, "56.0000", OTHER)
+
+    await plan.publish(plan.recalculated(NOV_26, symbols=(FUND, OTHER)))
+
+    assert len(await limit_notifications(plan)) == 2
+    day_reads = [
+        ids for ids, period in plan.prices.batch_calls if period == DateRange(NOV_26, NOV_26)
+    ]
+    assert [set(ids) for ids in day_reads] == [{FUND, OTHER}]  # one read for both Symbols
 
 
 async def test_a_symbol_not_suggested_this_month_raises_nothing(plan: PlanChain) -> None:

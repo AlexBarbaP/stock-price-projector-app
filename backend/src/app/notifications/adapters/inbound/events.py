@@ -4,6 +4,7 @@ Handlers run in the dispatcher's transaction on the `notifications` schema and n
 roll back the `HandlerContext` session. Titles and messages are never logged.
 """
 
+import calendar
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from datetime import datetime
@@ -65,20 +66,6 @@ _UNAVAILABLE_REASONS = {
     UnavailableReason.CIRCUIT_OPEN: "The market data provider keeps failing, so calls are paused.",
     UnavailableReason.BUDGET_EXHAUSTED: "The daily request budget for market data is used up.",
 }
-MONTH_NAMES = (
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-)
 DISPLAY_ZONE = ZoneInfo("Europe/Amsterdam")
 
 
@@ -97,11 +84,13 @@ async def _on_event_dead_lettered(event: EventDeadLettered, ctx: HandlerContext)
         f"failed after {event.attempts} attempts. Reference {short_reference(event.dead_event_id)}."
     )
     await _raise(ctx)(
-        NotificationKind.EVENT_DEAD_LETTERED,
-        Severity.ERROR,
-        DEAD_LETTER_TITLE,
-        message,
-        source_event_id=event.event_id,
+        NotificationRequest(
+            NotificationKind.EVENT_DEAD_LETTERED,
+            Severity.ERROR,
+            DEAD_LETTER_TITLE,
+            message,
+            source_event_id=event.event_id,
+        )
     )
 
 
@@ -157,7 +146,7 @@ def plan_month_started_request(event: PlanMonthStarted) -> NotificationRequest:
     linking to the Withdrawal plan. The key `month:<YYYY-MM>` is one per plan month, so a
     second event for the same month is a no-op and a later month is never swallowed."""
     year, month = (int(part) for part in event.plan_month.split("-"))
-    name = MONTH_NAMES[month - 1]
+    name = calendar.month_name[month]
     if event.month_amount is None or event.month_amount <= 0:
         outcome = "nothing to sell this month."
     else:
@@ -222,12 +211,14 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
         else:
             message += f" The update failed on {_local(event.occurred_at):%Y-%m-%d}."
         await _raise(ctx)(
-            NotificationKind.PRICE_UPDATE_FAILED,
-            Severity.WARNING,
-            PRICE_UPDATE_FAILED_TITLE,
-            message,
-            link=_failure_link(event.symbol_ids, summaries),
-            source_event_id=event.event_id,
+            NotificationRequest(
+                NotificationKind.PRICE_UPDATE_FAILED,
+                Severity.WARNING,
+                PRICE_UPDATE_FAILED_TITLE,
+                message,
+                link=_failure_link(event.symbol_ids, summaries),
+                source_event_id=event.event_id,
+            )
         )
 
     async def on_provider_unavailable(event: ProviderUnavailable, ctx: HandlerContext) -> None:
@@ -239,11 +230,13 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
                 f"It will be retried after {_local(event.until):%Y-%m-%d %H:%M} (Amsterdam time)."
             )
         await _raise(ctx)(
-            NotificationKind.PROVIDER_UNAVAILABLE,
-            Severity.WARNING,
-            PROVIDER_UNAVAILABLE_TITLE,
-            f"{reason} {retry}",
-            source_event_id=event.event_id,
+            NotificationRequest(
+                NotificationKind.PROVIDER_UNAVAILABLE,
+                Severity.WARNING,
+                PROVIDER_UNAVAILABLE_TITLE,
+                f"{reason} {retry}",
+                source_event_id=event.event_id,
+            )
         )
 
     async def on_valuation_labels_changed(

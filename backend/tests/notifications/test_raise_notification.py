@@ -29,12 +29,14 @@ async def test_it_raises_an_unread_notification():
     repo = InMemoryNotifications()
 
     await _raise_notification(repo)(
-        NotificationKind.EVENT_DEAD_LETTERED,
-        Severity.ERROR,
-        "Background task failed after retries",
-        "It failed.",
-        link=NotificationLink(LinkScreen.SETTINGS),
-        source_event_id=SOURCE,
+        NotificationRequest(
+            NotificationKind.EVENT_DEAD_LETTERED,
+            Severity.ERROR,
+            "Background task failed after retries",
+            "It failed.",
+            link=NotificationLink(LinkScreen.SETTINGS),
+            source_event_id=SOURCE,
+        )
     )
 
     [n] = repo.notifications
@@ -50,11 +52,13 @@ async def test_raising_twice_with_the_same_source_event_creates_one_notification
 
     for _ in range(2):
         await raise_(
-            NotificationKind.EVENT_DEAD_LETTERED,
-            Severity.ERROR,
-            "Title",
-            "Message",
-            source_event_id=SOURCE,
+            NotificationRequest(
+                NotificationKind.EVENT_DEAD_LETTERED,
+                Severity.ERROR,
+                "Title",
+                "Message",
+                source_event_id=SOURCE,
+            )
         )
 
     assert len(repo.notifications) == 1
@@ -66,11 +70,13 @@ async def test_different_source_events_each_raise_one():
 
     for n in (1, 2):
         await raise_(
-            NotificationKind.EVENT_DEAD_LETTERED,
-            Severity.ERROR,
-            "Title",
-            "Message",
-            source_event_id=UUID(int=n),
+            NotificationRequest(
+                NotificationKind.EVENT_DEAD_LETTERED,
+                Severity.ERROR,
+                "Title",
+                "Message",
+                source_event_id=UUID(int=n),
+            )
         )
 
     assert len(repo.notifications) == 2
@@ -81,7 +87,9 @@ async def test_without_a_source_event_every_call_raises():
     raise_ = _raise_notification(repo)
 
     for _ in range(2):
-        await raise_(NotificationKind.UNEXPECTED_ERROR, Severity.ERROR, "T", "M")
+        await raise_(
+            NotificationRequest(NotificationKind.UNEXPECTED_ERROR, Severity.ERROR, "T", "M")
+        )
 
     assert len(repo.notifications) == 2
 
@@ -92,12 +100,14 @@ async def test_raising_with_a_dedup_key_that_exists_is_a_no_op():
 
     for n in (1, 2):
         await raise_(
-            NotificationKind.VALUATION_LABEL_CHANGED,
-            Severity.INFO,
-            "Valuation label changed",
-            f"Fake World Fund: on price → overpriced (score +{n}).",
-            source_event_id=UUID(int=n),
-            dedup_key="label:fund:2026-11-25",
+            NotificationRequest(
+                NotificationKind.VALUATION_LABEL_CHANGED,
+                Severity.INFO,
+                "Valuation label changed",
+                f"Fake World Fund: on price → overpriced (score +{n}).",
+                source_event_id=UUID(int=n),
+                dedup_key="label:fund:2026-11-25",
+            )
         )
 
     [n] = repo.notifications
@@ -108,7 +118,11 @@ async def test_raising_with_a_dedup_key_that_exists_is_a_no_op():
 async def test_raising_many_skips_existing_keys_and_raises_the_rest():
     repo = InMemoryNotifications()
     raise_ = _raise_notification(repo)
-    await raise_(NotificationKind.VALUATION_LABEL_CHANGED, Severity.INFO, "T", "old", dedup_key="a")
+    await raise_(
+        NotificationRequest(
+            NotificationKind.VALUATION_LABEL_CHANGED, Severity.INFO, "T", "old", dedup_key="a"
+        )
+    )
 
     await raise_.raise_all(
         [

@@ -3,10 +3,10 @@ import {
   Bell,
   CalendarDays,
   CloudOff,
-  Target,
   OctagonAlert,
   RefreshCwOff,
   Scale,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 
