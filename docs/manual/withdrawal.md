@@ -181,7 +181,7 @@ The baseline asks: had you sold the same euros in equal monthly parts, each at t
 - A €0.00 sale is left out: it does not start the year's range, its quantity is not counted, and a year with only €0.00 sales has no item.
 - The closes are taken in the price series' own currency; a listing that is not in EUR is refused.
 
-The baseline uses adjusted closes, because those are the only closes stored. Your actual prices are the quoted ones. A fund's adjusted close for a past day falls with every later distribution or split, so a past year's baseline shifts slightly after each new distribution, and a distributing ETF can look better against its baseline than it was. Accumulating ETFs are barely affected. Whether to store quoted closes instead is an open owner question, shared with the Box 3 estimate.
+The baseline uses adjusted closes, because those are the only closes stored. Your actual prices are the quoted ones. A fund's adjusted close for a past day falls with every later distribution or split, so a past year's baseline drifts after each new distribution. Distributions bias the baseline low, so a distributing ETF can look better against its baseline than it was. A later split distorts the baseline badly (about +900% for a 1:10 split). Accumulating ETFs without splits are barely affected. Whether to use adjusted or quoted closes is an open owner question, shared with the Box 3 estimate.
 
 ### Baseline comparison panel
 
@@ -221,7 +221,7 @@ The Withdrawal plan screen shows a "Portfolio longevity" panel under the Baselin
 - The "What-if yearly target (€)" field tries another target without saving it. Type the amount the Dutch way (`30.000`, `30000` or `30000,50`; the same reader as the Settings fields); more than 2 decimals or a negative amount is refused with a message under the field. "Try target" shows the answer for that amount with the line "What-if, not saved."; the yearly target in Settings does not change and no snapshot is made. "Use saved target" appears while a what-if is active and returns to the saved target.
 - "Lifetime at each year's saved target" shows the yearly lifetime snapshots, latest year first, as a chart of median and pessimistic years per year. "Show as table" swaps it for a table with year, target, median and pessimistic ("50+ years" beyond the horizon); "Show as chart" swaps back. "Earlier years" loads the next page.
 - States: with no yearly target saved for the current year, the panel links to Settings with "Set a yearly target"; with fewer than 3 shared days of price history it says there is not enough price history; with nothing held the result is 0,0 years for both and the assumptions line is hidden; with no snapshots it says "No yearly snapshots yet."; a failed load shows an error line ("Could not load the longevity projection." or "Could not load the yearly snapshots.") for that part only.
-- Recording a sale on this screen refreshes the panel and the snapshots together with the plan, history and baseline.
+- Recording a sale on this screen refreshes the panel and the snapshots together with the plan, history and baseline. The lifetime snapshot list refreshes once more about 2 seconds later (best effort), because the snapshot is stored just after the plan. The horizon is shown in whole years.
 - The advice notice sits at the bottom: the projection is information, not advice.
 
 ## Problems
