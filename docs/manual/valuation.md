@@ -13,6 +13,7 @@ It runs the four models on the Symbol's stored closes and returns, for the chose
 - The Target source: what the suggested targets and score come from, by default the Consensus. If the Default model has no value, the answer falls back and carries notices saying so.
 - `history`: the closes in the analysis period.
 - `bands`: low, fair and high lines from the last price date to the end of the sell window, per model and for the Target source.
+- `thresholds`: the stored Label thresholds (`lower` and `upper`) the label was drawn with, so the screen can place the gauge ticks.
 - `data_age_seconds`: the Data age of the last close, counted from its Session close (17:30 Europe/Amsterdam), in whole seconds, never negative.
 
 Parameters:
@@ -55,7 +56,7 @@ While new numbers load, the previous ones stay in place and the summary, chart a
 
 ### Summary
 
-- A **label** (Overpriced, On price or Underpriced) with the Valuation score (a minus sign for negative values) and a gauge from -100 (cheap) to +100 (expensive). The two ticks mark the Label thresholds at -33 and +33. With no score the label reads "No label".
+- A **label** (Overpriced, On price or Underpriced) with the Valuation score (a minus sign for negative values) and a gauge from -100 (cheap) to +100 (expensive). The two ticks mark your stored Label thresholds (the projection's `thresholds`), and the numbers under the gauge show them. The label badge and the score marker use the label's colour, one for Overpriced, On price and Underpriced; the text always names the label. With no score the label reads "No label" in plain text.
 - **Suggested limit sell price**: the High target, with "by" the end of the sell window, then the Fair and Low targets. If the targets have no value you see "No targets for this window".
 - **Source line** under it: "Default model: <name>" when the Default model gave the targets, or "Consensus of N models" when they come from the Consensus. When the Default model had no value the line reads "Consensus of N models (fallback from <model>)", and a warning explains why.
 
@@ -77,6 +78,7 @@ The price history of the analysis period, then from "Today" (a vertical marker a
 
 ### Warnings and data age
 
+- While new numbers are being recalculated, the previous data age and warnings are hidden; they return with the new numbers.
 - Amber boxes above the summary list warnings: notices about the Target source (such as the fallback) and each model's own warnings.
 - A badge shows "Last close" with its age. It also shows **Stale** when the price data is stale, the same flag the Symbol header uses (see [Symbol screen](symbol-screen.md)); the screen applies no rule of its own.
 
@@ -103,21 +105,21 @@ The Valuation settings (Target source, weights, Label thresholds, Period suggest
 Open **Settings** and choose **Valuation**. The form shows the stored settings (or the defaults before the first save). One **Save** button at the bottom sends the whole form.
 
 - **Target source**: pick **Consensus** or **Default model**.
-  - With Consensus, four weight fields appear: Weight Trend channel, Weight Monte Carlo, Weight Record high and Weight Technical. A weight of 0 leaves that model out. Under Monte Carlo the hint reads "Targets only, weight 0 in the score".
+  - With Consensus, four weight fields appear: Weight Trend channel, Weight Monte Carlo, Weight Record high and Weight Technical. A weight of 0 leaves that model out. The Monte Carlo weight is shown as a disabled 0 whatever is stored, with the hint "Targets only, weight 0 in the score".
   - With Default model, the weight fields are hidden and a **Model** list lets you pick Trend channel, Monte Carlo, Record high or Technical. That model drives the label and the suggested targets.
 - **Label thresholds**: **Lower threshold** (between -100 and 0) and **Upper threshold** (between 0 and 100). Scores above the upper one read Overpriced, below the lower one Underpriced.
-- **Suggested period**: the rule that picks the analysis period for a sell window. Each row has "Window up to (days)" and a period (6M, 1Y, 3Y, 5Y, 10Y or MAX); **Longer windows** sets the period used beyond the last row. The days must grow from row to row.
+- **Suggested period**: the rule that picks the analysis period for a sell window. Each row has "Window up to (days)" and a period (6M, 1Y, 3Y, 5Y, 10Y or MAX) and a **Remove** button (named "Remove period step N" for screen readers); **Add period step** appends a row, with period MAX and an empty number of days to fill in; **Longer windows** sets the period used beyond the last row. The days must grow from row to row.
 - **Model parameters**: Trend channel k, Monte Carlo paths, Bollinger length, Bollinger width, RSI length and Moving average length.
 - **Minimum data points**: one field per model, the number of closes it needs before it warns of too little data.
 
-Numbers can be typed with a decimal comma (2,5) or a point. Text that is not a number shows "Enter a number such as 2,5" under the field. When the API refuses a value (for example only Monte Carlo weighted, or a threshold out of range), its message appears under that field; a message that fits no field appears in red above the Save button. Nothing is stored when a check fails. After a successful save a "Settings saved" message appears at the bottom right; close it with its x button.
+Numbers can be typed with a decimal comma (2,5) or a point. Text that is not a number shows "Enter a number such as 2,5" under the field. When the API refuses a value (for example only Monte Carlo weighted, or a threshold out of range), its message appears under that field; a message that fits no field (a whole-form error) appears as a plain message above the Save button. A field's error clears as soon as you edit that field, and all period-step errors clear when you remove a step. Nothing is stored when a check fails. After a successful save a "Settings saved" message appears at the bottom right; close it with its x button.
 
 What a save changes:
 
 - Target source, weights, thresholds and the suggested-period rule apply at once to the projections you see, with no recompute.
 - Model parameters and minimum data points make the affected models recompute on the next projection.
 
-The Symbol page refreshes its numbers and suggested period after a save. The gauge on the Symbol page still draws its two ticks at -33 and +33 whatever thresholds you save; it follows the saved thresholds in a later change. The label itself does use your thresholds.
+The Symbol page refreshes its numbers and suggested period after a save, and so does the Dashboard Valuation labels tile. The gauge ticks and the label both follow the thresholds you save.
 
 ### `GET /api/v1/valuation/settings`
 

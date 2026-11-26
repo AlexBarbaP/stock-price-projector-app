@@ -28,7 +28,7 @@ Four tiles exist so far, **Portfolio value**, **Valuation labels**, **Unread not
 
 **Valuation labels**:
 
-- One row per Symbol that has a Valuation label: the Symbol's name, its label (Overpriced, On price or Underpriced) and its Valuation score. The row is a link to that Symbol's page. See [Label board](valuation.md#label-board).
+- One row per Symbol that has a Valuation label: the Symbol's name, its label as a coloured badge (Overpriced, On price or Underpriced; the text always names the label) and its Valuation score. The row is a link to that Symbol's page. See [Label board](valuation.md#label-board).
 - A Symbol without a score is not listed, so there may be fewer rows than added Symbols.
 - It shows at most 100 rows (one request, the first page of the board).
 - Under the rows it shows the notice "Estimates based on historical prices, not investment advice."
