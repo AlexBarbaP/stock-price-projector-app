@@ -9,6 +9,8 @@ After each daily price update the app recalculates everything that depends on pr
 3. **Withdrawal**. Recalculates the Withdrawal plan, announces a new plan month, and checks the limit prices on the latest day. See [Withdrawal](withdrawal.md).
 4. **Notifications**. Turns the label changes, the new plan month and the limit hits into notifications. See [Notifications](notifications.md).
 
+The model calculations run off the main event loop, so the app stays responsive while the chain runs.
+
 Each step runs after the previous one has committed. If a later step fails, the earlier steps' results stay: your labels and plan are current even when an alert is missing.
 
 ## Catch-up

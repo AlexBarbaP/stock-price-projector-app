@@ -27,3 +27,7 @@ Spec 12 reacts to the daily price job: recalculate labels, precompute the projec
 ## Update 2026-11-26 (spec 12 ticket 08): settings reruns and the notifications `is_latest`
 
 A Valuation settings rerun logs a valuation `chain_step` line with `correlation_id` null, `source` "settings" and `settings_events` (the number of settings events in the pass), plus the usual counts. The notifications line carries `is_latest` true only for events that come from a daily job run, and null otherwise (for example a label change caused by a settings rerun).
+
+## Update 2026-11-26 (spec 12 ticket 10): model work off the event loop
+
+Model work in the chain runs in a compute executor, off the event loop, so requests stay responsive during the daily chain. See [ADR 0054](0054-pure-model-work-runs-in-a-compute-executor.md).
