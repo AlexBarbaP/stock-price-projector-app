@@ -165,6 +165,20 @@ Refusals record nothing:
 - The ledger changed while the sale was being recorded: 409; send it again.
 - No session: 401.
 
+## Baseline comparison
+
+The baseline asks: had you sold the same euros in equal monthly parts, each at the first trading-day close of the month, how would that compare with what you did? `GET /api/v1/withdrawal/baseline` answers it, one item per year that has sales, latest year first.
+
+- Paging: `cursor` and `limit` (default page size, at most the maximum page size). The cursor is a year: the next page holds strictly earlier years. A bad cursor or a `limit` outside 1 to the maximum is 422. No session: 401. A year with no sales has no item, and so does a sale dated after today.
+- Each year has `year`, `first_month` (the first month with a sale), `last_month` (December, or the current month for the current year), `symbols` and `totals`.
+- Per symbol (one entry per Symbol sold that year): `symbol_id`, `status`, `shares_sold`, `actual_average_price` and `actual_proceeds` (sells at their gross amount: quantity times price, fees left out), `baseline_average_price`, `baseline_proceeds`, `difference` (actual minus baseline; positive when your timing beat the baseline) and `difference_percent` (the difference as a percentage of the baseline proceeds). `baseline_months` lists each month's `month`, `close` and `amount`.
+- `status` is `compared`, or `no-closes` for a symbol with no close at all in the range. That symbol is shown with its actual proceeds, its baseline figures are null, and it is left out of the totals.
+- `missing_months` lists months in the range without a close, each with a `reason`: `not-yet` (the current month, before its first trading day) or `no-close` (a past month the stored prices do not cover).
+- `totals` sum the compared symbols only: `compared_symbol_ids`, `actual_proceeds`, `baseline_proceeds`, `difference` and `difference_percent` (null when there is nothing to compare against).
+- Rounding: money 2 decimals, prices 4, shares 6, percent 2.
+
+The baseline uses adjusted closes, because those are the only closes stored. Your actual prices are the quoted ones. A fund's adjusted close for a past day falls with every later distribution or split, so a past year's baseline shifts slightly after each new distribution, and a distributing ETF can look better against its baseline than it was. Accumulating ETFs are barely affected. Whether to store quoted closes instead is an open owner question, shared with the Box 3 estimate.
+
 ## Problems
 
 - A year outside 2000 to 2100, a negative target, a target with more than 2 decimals, or a multiplier outside 0 to 3 or with more than 2 decimals: 422 with the offending field named, nothing saved.
