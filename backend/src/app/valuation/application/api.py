@@ -58,6 +58,8 @@ class ValuationLabelChanged(DomainEvent):
     new_label: ValuationLabel
     score: int
     last_price_date: date
+    job_run_id: UUID | None = None
+    """The daily job run whose day announced it, for the step metrics' correlation ID."""
 
 
 class RecalculationSource(StrEnum):

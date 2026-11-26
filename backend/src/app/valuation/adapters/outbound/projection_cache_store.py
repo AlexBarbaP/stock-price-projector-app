@@ -9,9 +9,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import and_, delete, or_, select, tuple_
+from sqlalchemy import CursorResult, and_, delete, or_, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -147,11 +147,11 @@ class SqlProjectionCache:
                 .on_conflict_do_nothing()
             )
 
-    async def prune_older(self, latest: Mapping[SymbolId, date]) -> None:
+    async def prune_older(self, latest: Mapping[SymbolId, date]) -> int:
         if not latest:
-            return
+            return 0
         row = ProjectionCacheRow
-        await self._session.execute(
+        result = await self._session.execute(
             delete(row).where(
                 or_(
                     *(
@@ -161,3 +161,4 @@ class SqlProjectionCache:
                 )
             )
         )
+        return max(cast("CursorResult[Any]", result).rowcount, 0)

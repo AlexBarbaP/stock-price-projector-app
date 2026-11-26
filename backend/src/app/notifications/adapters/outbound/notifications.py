@@ -46,13 +46,15 @@ class SqlNotificationRepository:
         self._session.add(NotificationRow(**_columns(notification)))
         await self._session.flush()
 
-    async def add_new(self, notifications: Sequence[Notification]) -> None:
-        if notifications:
-            await self._session.execute(
-                insert(NotificationRow)
-                .values([_columns(n) for n in notifications])
-                .on_conflict_do_nothing()
-            )
+    async def add_new(self, notifications: Sequence[Notification]) -> int:
+        if not notifications:
+            return 0
+        result = await self._session.execute(
+            insert(NotificationRow)
+            .values([_columns(n) for n in notifications])
+            .on_conflict_do_nothing()
+        )
+        return max(cast("CursorResult[Any]", result).rowcount, 0)
 
     async def exists_for_source_event(self, source_event_id: UUID) -> bool:
         found = await self._session.scalar(

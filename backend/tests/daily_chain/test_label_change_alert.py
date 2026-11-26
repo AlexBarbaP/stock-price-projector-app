@@ -53,8 +53,8 @@ class ChainUnderTest:
         ]
         chain.with_subscriptions(subs)
 
-    async def symbols(self, count: int) -> list[SymbolId]:
-        """`count` Symbols with weekday closes from two years back up to Tuesday."""
+    async def symbols(self, count: int, last: date = TUE) -> list[SymbolId]:
+        """`count` Symbols with weekday closes from two years back up to `last` (Tuesday)."""
         ids = await self.chain.seed_symbols(count, last_run_day=None)
         async with self.chain.engine.begin() as conn:
             await conn.execute(
@@ -66,7 +66,7 @@ class ChainUnderTest:
                     " generate_series(CAST(:start AS date), CAST(:last AS date), '1 day') d"
                     " WHERE extract(isodow from d) < 6"
                 ),
-                {"start": HISTORY_START, "last": TUE},
+                {"start": HISTORY_START, "last": last},
             )
         return ids
 

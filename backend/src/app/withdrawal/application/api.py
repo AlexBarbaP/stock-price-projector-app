@@ -97,6 +97,8 @@ class PlanMonthStarted(DomainEvent):
     """`YYYY-MM`."""
     snapshot_id: UUID
     month_amount: Decimal | None
+    job_run_id: UUID | None = None
+    """The daily job run whose day announced it, for the step metrics' correlation ID."""
 
 
 class LimitPriceReached(DomainEvent):
@@ -112,3 +114,5 @@ class LimitPriceReached(DomainEvent):
     close: Decimal
     limit_price: Decimal
     price_date: date
+    job_run_id: UUID | None = None
+    """The daily job run whose day checked it, for the step metrics' correlation ID."""

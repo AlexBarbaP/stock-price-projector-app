@@ -60,11 +60,14 @@ class PricedDay:
 
 @dataclass(frozen=True, slots=True)
 class DailyRecalculation:
-    """What a call did: Symbol-days recalculated and failed, label changes announced."""
+    """What a call did: Symbol-days recalculated and failed, label changes announced, and the
+    projection cache entries written and pruned."""
 
     recalculated: int
     failed: int
     announced: int
+    cache_written: int = 0
+    cache_pruned: int = 0
 
 
 @dataclass(slots=True)
@@ -135,20 +138,25 @@ class RecalculateDailyLabels:
             if day.is_latest:
                 announcements = board.announce(day.symbol_ids)
                 announced += len(announcements)
-                events += [self._label_changed(a) for a in announcements]
+                events += [self._label_changed(a, day.job_run_id) for a in announcements]
                 latest.update({s: held[s] for s in done if s in held})
             events.append(self._recalculated(day, done, source))
         await self._board.save(board)
-        for failed in await self._precompute(latest, settings):
+        precomputed = await self._precompute(latest, settings)
+        for failed in precomputed.failures:
             failures.append(_Failure(failed.symbol_id, failed.error, ordered[-1].job_run_id))
         await self._events.publish_all(events)
         if failures:
             first = failures[0]
             reference = "settings" if first.job_run_id is None else str(first.job_run_id)
             await self._failures.report(first.error, SOURCE, reference)
-        return DailyRecalculation(recalculated, len(failures), announced)
+        return DailyRecalculation(
+            recalculated, len(failures), announced, precomputed.written, precomputed.pruned
+        )
 
-    def _label_changed(self, announcement: LabelAnnouncement) -> ValuationLabelChanged:
+    def _label_changed(
+        self, announcement: LabelAnnouncement, job_run_id: UUID | None
+    ) -> ValuationLabelChanged:
         return ValuationLabelChanged(
             event_id=self._ids.new_id(),
             occurred_at=self._clock.now(),
@@ -157,6 +165,7 @@ class RecalculateDailyLabels:
             new_label=announcement.change.new,
             score=announcement.score,
             last_price_date=announcement.last_price_date,
+            job_run_id=job_run_id,
         )
 
     def _recalculated(

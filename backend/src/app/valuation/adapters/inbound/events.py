@@ -17,6 +17,7 @@ from typing import Any
 
 from app.marketdata.application.api import DailyPricesUpdated, MarketdataApi, PricesUpdated
 from app.platform.events.outbox import OutboxEventPublisher
+from app.platform.step_metrics import step_metrics
 from app.ports.events import HandlerContext, Subscription, subscribe, subscribe_many
 from app.ports.ids import IdGenerator
 from app.shared_kernel.symbol_id import SymbolId
@@ -98,7 +99,24 @@ def subscriptions(
             )
             for e in events
         ]
-        await build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit)(days)
+        latest = max(days, key=lambda d: d.trading_day)
+        with step_metrics(
+            "valuation",
+            latest.job_run_id,
+            trading_day=latest.trading_day,
+            is_latest=latest.is_latest,
+        ) as metrics:
+            done = await build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit)(
+                days
+            )
+            metrics.set(
+                trading_days=len(days),
+                symbols_recalculated=done.recalculated,
+                symbols_failed=done.failed,
+                labels_announced=done.announced,
+                cache_entries_written=done.cache_written,
+                cache_entries_pruned=done.cache_pruned,
+            )
 
     return [
         subscribe_many(

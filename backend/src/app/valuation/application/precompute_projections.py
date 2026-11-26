@@ -43,6 +43,16 @@ class PrecomputeFailure:
     error: Exception
 
 
+@dataclass(frozen=True, slots=True)
+class PrecomputeResult:
+    """What a precompute did: the Symbols that failed, the cache entries put (an entry already
+    cached is kept as it is) and the older entries pruned."""
+
+    failures: list[PrecomputeFailure]
+    written: int
+    pruned: int
+
+
 class _WriteBuffer:
     """A `ProjectionCache` that never hits and collects what is put, for one flush."""
 
@@ -72,9 +82,9 @@ class PrecomputeProjections:
 
     async def __call__(
         self, held: Mapping[SymbolId, SymbolSeries], settings: ValuationSettings
-    ) -> list[PrecomputeFailure]:
+    ) -> PrecomputeResult:
         """Precompute every Symbol in `held`; a Symbol whose projection raises is skipped (its
-        old entries stay) and returned."""
+        old entries stay) and reported in the result."""
         failures: list[PrecomputeFailure] = []
         done: dict[SymbolId, date] = {}
         for symbol_id, series in held.items():
@@ -85,10 +95,11 @@ class PrecomputeProjections:
                 self._drop(symbol_id)
             else:
                 done[symbol_id] = series.series.last_date
+        written = len(self._buffer.entries)
         await self._cache.put_many(self._buffer.entries)
-        await self._cache.prune_older(done)
+        pruned = await self._cache.prune_older(done)
         self._buffer.entries.clear()
-        return failures
+        return PrecomputeResult(failures, written, pruned)
 
     async def _symbol(
         self, symbol_id: SymbolId, series: SymbolSeries, settings: ValuationSettings

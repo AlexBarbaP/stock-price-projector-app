@@ -10,6 +10,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from app.marketdata.application.api import MarketdataApi
+from app.platform.step_metrics import step_metrics
 from app.portfolio.application.api import (
     PortfolioApi,
     TransactionDeleted,
@@ -86,14 +87,28 @@ def subscriptions(
         (`ValuationSettingsChanged` already recalculates the plan) and the Symbol lists are
         ignored: a non-latest catch-up day may carry none."""
         days = [
-            RecalculatedDay(e.trading_day, e.is_latest)
+            RecalculatedDay(e.trading_day, e.is_latest, e.job_run_id)
             for e in events
             if e.source is RecalculationSource.DAILY
         ]
-        if days:
-            await build_daily_plan(
+        if not days:
+            return
+        latest = max(days, key=lambda d: d.trading_day)
+        with step_metrics(
+            "withdrawal",
+            latest.job_run_id,
+            trading_day=latest.trading_day,
+            is_latest=latest.is_latest,
+        ) as metrics:
+            done = await build_daily_plan(
                 ctx.session, portfolio(), valuation(), marketdata(), ctx.clock, ids, on_commit
             ).execute(days)
+            metrics.set(
+                trading_days=len(days),
+                plans_stored=done.plans_stored,
+                plan_months_announced=done.months_announced,
+                limit_prices_reached=done.limits_reached,
+            )
 
     return [
         subscribe_many(

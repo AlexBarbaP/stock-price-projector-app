@@ -65,10 +65,10 @@ class RaiseNotification:
             self._new(kind, severity, title, message, link, source_event_id)
         )
 
-    async def raise_all(self, requests: Sequence[NotificationRequest]) -> None:
+    async def raise_all(self, requests: Sequence[NotificationRequest]) -> int:
         """Raise several in one statement; each whose source event ID or dedup key exists is
-        skipped."""
-        await self._notifications.add_new(
+        skipped. The number raised."""
+        return await self._notifications.add_new(
             [
                 self._new(
                     r.kind, r.severity, r.title, r.message, r.link, r.source_event_id, r.dedup_key

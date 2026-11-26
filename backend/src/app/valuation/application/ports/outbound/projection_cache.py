@@ -25,7 +25,7 @@ class ProjectionCache(Protocol):
 class PrunableProjectionCache(ProjectionCache, Protocol):
     """The cache the daily precompute fills: it also evicts."""
 
-    async def prune_older(self, latest: Mapping[SymbolId, date]) -> None:
+    async def prune_older(self, latest: Mapping[SymbolId, date]) -> int:
         """Delete each Symbol's entries whose last price date is before its date in `latest`,
-        in one statement; other Symbols' entries stay."""
+        in one statement; other Symbols' entries stay. The number of entries deleted."""
         ...

@@ -5,6 +5,7 @@ roll back the `HandlerContext` session. Titles and messages are never logged.
 """
 
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -30,6 +31,7 @@ from app.notifications.domain.notification import (
     Severity,
 )
 from app.platform.ids import Uuid7Generator
+from app.platform.step_metrics import StepMetrics, step_metrics
 from app.ports.events import (
     EventDeadLettered,
     HandlerContext,
@@ -191,6 +193,20 @@ def limit_price_reached_request(
     )
 
 
+def _step(
+    events: Sequence[ValuationLabelChanged | PlanMonthStarted | LimitPriceReached],
+) -> AbstractContextManager[StepMetrics]:
+    """The metrics line of one notifications handler pass: the event type, the number of events
+    and the daily job run of the newest one."""
+    newest = events[-1]
+    return step_metrics(
+        "notifications",
+        newest.job_run_id,
+        event_type=type(newest).event_type,
+        events_received=len(events),
+    )
+
+
 def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
     async def on_price_update_failed(event: PriceUpdateFailed, ctx: HandlerContext) -> None:
         summaries = await marketdata.symbol_summaries([SymbolId(i) for i in event.symbol_ids])
@@ -229,23 +245,38 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
         events: Sequence[ValuationLabelChanged], ctx: HandlerContext
     ) -> None:
         # One name lookup and one insert for a whole pass, whatever the number of Symbols.
-        summaries = await marketdata.symbol_summaries(
-            list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
-        )
-        await _raise(ctx).raise_all([label_changed_request(e, summaries) for e in events])
+        with _step(events) as metrics:
+            summaries = await marketdata.symbol_summaries(
+                list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
+            )
+            metrics.set(
+                notifications_raised=await _raise(ctx).raise_all(
+                    [label_changed_request(e, summaries) for e in events]
+                )
+            )
 
     async def on_plan_months_started(
         events: Sequence[PlanMonthStarted], ctx: HandlerContext
     ) -> None:
-        await _raise(ctx).raise_all([plan_month_started_request(e) for e in events])
+        with _step(events) as metrics:
+            metrics.set(
+                notifications_raised=await _raise(ctx).raise_all(
+                    [plan_month_started_request(e) for e in events]
+                )
+            )
 
     async def on_limit_prices_reached(
         events: Sequence[LimitPriceReached], ctx: HandlerContext
     ) -> None:
-        summaries = await marketdata.symbol_summaries(
-            list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
-        )
-        await _raise(ctx).raise_all([limit_price_reached_request(e, summaries) for e in events])
+        with _step(events) as metrics:
+            summaries = await marketdata.symbol_summaries(
+                list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
+            )
+            metrics.set(
+                notifications_raised=await _raise(ctx).raise_all(
+                    [limit_price_reached_request(e, summaries) for e in events]
+                )
+            )
 
     return [
         subscribe_many(

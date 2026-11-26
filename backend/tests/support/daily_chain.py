@@ -30,6 +30,7 @@ from app.platform.settings import Settings
 from app.ports.events import HandlerContext, Subscription, subscribe
 from app.shared_kernel.symbol_id import SymbolId
 from tests.marketdata.fakes import FakeMarketDataProvider
+from tests.support.n_plus_one import query_budget
 
 # Wednesday 2026-11-25, 21:00 in Amsterdam: the 18:30 job time has passed.
 WEDNESDAY_EVENING = datetime(2026, 11, 25, 20, 0, tzinfo=UTC)
@@ -96,21 +97,25 @@ class DailyChain:
                     ),
                     {"day": last_run_day},
                 )
-            async with self.app.state.session_factory() as session, session.begin():
-                await SqlJobRunRepository(session).add(
-                    JobRun(
-                        SEEDED_RUN,
-                        JOB_DAILY_PRICES,
-                        last_run_day,
-                        JobRunStatus.SUCCEEDED,
-                        WEDNESDAY_EVENING,
-                        WEDNESDAY_EVENING,
-                        0,
-                        0,
-                        0,
-                    )
-                )
+            await self.record_run(last_run_day)
         return ids
+
+    async def record_run(self, day: date) -> None:
+        """A succeeded daily run for `day`: the next job run catches up from the day after."""
+        async with self.app.state.session_factory() as session, session.begin():
+            await SqlJobRunRepository(session).add(
+                JobRun(
+                    SEEDED_RUN,
+                    JOB_DAILY_PRICES,
+                    day,
+                    JobRunStatus.SUCCEEDED,
+                    WEDNESDAY_EVENING,
+                    WEDNESDAY_EVENING,
+                    0,
+                    0,
+                    0,
+                )
+            )
 
     async def _add_symbol(self, symbol_id: SymbolId) -> SymbolId:
         """A complete EUR Symbol straight into marketdata's table (test side)."""
@@ -135,9 +140,13 @@ class DailyChain:
         await self.drain()
 
     async def drain(self) -> None:
+        """Dispatcher passes until no work is left, each under its own N+1 budget (a pass polls
+        every outbox once per publisher; a chain is several passes deep)."""
         dispatcher = self.dispatcher()
-        while (await dispatcher.run_once()).work_done:
-            pass
+        while True:
+            with query_budget():
+                if not (await dispatcher.run_once()).work_done:
+                    return
 
     def dispatcher(self) -> Dispatcher:
         async def record(event: DailyPricesUpdated, _ctx: HandlerContext) -> None:
@@ -180,6 +189,13 @@ _TRUNCATE = (
 async def _reset(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         await conn.execute(text(_TRUNCATE))
+        # The one settings row survives a truncate; a test that changed it must not leak.
+        await conn.execute(
+            text(
+                "UPDATE withdrawal.withdrawal_settings"
+                " SET overpriced = 1.50, on_price = 0.75, underpriced = 0.00"
+            )
+        )
 
 
 @pytest.fixture
