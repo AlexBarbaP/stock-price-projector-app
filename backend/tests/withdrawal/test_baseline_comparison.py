@@ -72,7 +72,7 @@ def test_symbol_a_beats_the_equal_monthly_baseline_by_120_euros() -> None:
     assert a.missing_months == ()
 
 
-def test_symbol_b_beats_the_baseline_by_300_euros() -> None:
+def test_a_symbols_baseline_range_starts_at_its_own_first_sale_month() -> None:
     result = baseline_comparison(2025, [SALE_B], {B: CLOSES_B}, today=TODAY)
 
     assert result is not None

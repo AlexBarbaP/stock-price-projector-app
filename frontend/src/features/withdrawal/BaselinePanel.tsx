@@ -118,6 +118,11 @@ function YearBlock({ year, names }: { year: BaselineYearResponse; names: Names }
           </tr>
         </tbody>
       </table>
+      {year.symbols.some((s) => !t.compared_symbol_ids.includes(s.symbol_id)) && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Totals cover compared ETFs only; an ETF without closes is left out.
+        </p>
+      )}
       <Flagged year={year} names={names} />
     </div>
   );

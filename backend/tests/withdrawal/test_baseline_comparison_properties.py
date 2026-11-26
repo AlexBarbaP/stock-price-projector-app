@@ -9,7 +9,6 @@ from hypothesis import strategies as st
 
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.money import Money
-from app.shared_kernel.rounding import round_money
 from app.shared_kernel.symbol_id import SymbolId
 from app.withdrawal.domain.baseline_comparison import SaleInYear, baseline_comparison
 
@@ -62,7 +61,8 @@ def test_the_baseline_sells_each_symbols_actual_total_in_euros(
         assert symbol.actual_proceeds.amount == actual_total
         if symbol.baseline_months:
             sold = sum((m.amount.amount for m in symbol.baseline_months), Decimal(0))
-            assert round_money(sold) == round_money(actual_total)
+            # Exact but for the 28-digit division noise: no cent is lost to rounding.
+            assert abs(sold - actual_total) <= _TOLERANCE
 
 
 @given(sales(), first_closes)

@@ -815,6 +815,29 @@ describe("Record sale", () => {
       expect(cells).toEqual(["€ 98,50", "—", "€ 500,00", "—", "—", "—"]);
     });
 
+    it("labels the totals as covering compared ETFs only when one has no closes", async () => {
+      stubApi(plan(), [], [], undefined, [
+        baselineYear({
+          symbols: [
+            baselineSymbol(),
+            baselineSymbol({
+              symbol_id: "sym-2",
+              status: "no-closes",
+              baseline_average_price: null,
+              baseline_proceeds: null,
+              difference: null,
+              difference_percent: null,
+              actual_proceeds: "500.00",
+            }),
+          ],
+        }),
+      ]);
+      renderPlan();
+
+      const panel = await screen.findByRole("region", { name: /baseline comparison/i });
+      expect(await within(panel).findByText(/totals cover compared ETFs only/i)).toBeVisible();
+    });
+
     it("says there are no sales yet when no year has sales", async () => {
       stubApi(plan());
       renderPlan();

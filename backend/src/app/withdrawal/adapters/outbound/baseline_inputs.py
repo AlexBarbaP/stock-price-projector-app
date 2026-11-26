@@ -16,7 +16,10 @@ class PortfolioApiSaleHistory:
         self._portfolio = portfolio
 
     async def sales(self) -> Sequence[SaleInYear]:
-        """Sells at their gross amount (quantity x price, fees excluded)."""
+        """Sells at their gross amount (quantity x price, fees excluded).
+
+        A sale whose amount rounded to EUR 0.00 sold no euros the baseline could spread: skipped.
+        """
         return [
             SaleInYear(
                 flow.trade_date, flow.symbol_id, flow.quantity, Money(flow.gross_amount, EUR)
@@ -25,6 +28,7 @@ class PortfolioApiSaleHistory:
             if flow.type == TransactionType.SELL
             and flow.symbol_id is not None
             and flow.quantity is not None
+            and flow.gross_amount > 0
         ]
 
 

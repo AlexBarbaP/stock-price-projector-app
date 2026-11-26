@@ -3,7 +3,7 @@ fake `PortfolioApi` and `MarketdataApi`, a fixed clock. Expected values are Gril
 hand-worked example."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -234,6 +234,102 @@ async def test_years_page_latest_first_with_one_marketdata_call_per_page(
     assert second["next_cursor"] is None
     assert len(marketdata.calls) == 2
     assert all(len(ids) == 5 for ids, _ in marketdata.calls)
+
+
+async def test_the_first_close_of_a_month_wins_over_a_later_one(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [sell(date(2025, 6, 20), A, "10", "100")]
+    marketdata.closes = {A: [(date(2025, 6, 17), "70"), (date(2025, 6, 2), "80")]}
+
+    [item] = (await logged_in_client.get(BASELINE)).json()["items"]
+
+    a = by_symbol(item)[str(A.value)]
+    assert Decimal(str(a["baseline_average_price"])) == Decimal("80.0000")
+
+
+async def test_a_later_page_asks_marketdata_for_its_own_years_only(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [sell(date(y, 5, 5), A, "1", "100") for y in (2023, 2024, 2025)]
+    marketdata.closes = {A: [(date(y, 5, 2), "90") for y in (2023, 2024, 2025)]}
+
+    first = (await logged_in_client.get(BASELINE, params={"limit": 2})).json()
+    await logged_in_client.get(BASELINE, params={"limit": 2, "cursor": first["next_cursor"]})
+
+    assert [period for _, period in marketdata.calls] == [
+        DateRange(date(2024, 1, 1), date(2025, 12, 31)),
+        DateRange(date(2023, 1, 1), date(2023, 12, 31)),
+    ]
+
+
+async def test_sales_after_today_are_ignored(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 3, 10))
+    portfolio.flows = [
+        sell(date(2026, 2, 5), A, "10", "100"),
+        sell(date(2026, 3, 11), A, "5", "100"),
+        sell(date(2027, 1, 5), B, "5", "100"),
+    ]
+    marketdata.closes = {A: [(date(2026, 2, 2), "90")], B: [(date(2027, 1, 4), "90")]}
+
+    body = (await logged_in_client.get(BASELINE)).json()
+
+    [item] = body["items"]
+    assert item["year"] == 2026
+    assert list(by_symbol(item)) == [str(A.value)]
+    assert Decimal(str(by_symbol(item)[str(A.value)]["actual_proceeds"])) == Decimal("1000.00")
+
+
+async def test_sells_without_a_symbol_or_quantity_are_skipped(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [
+        sell(date(2025, 5, 5), A, "10", "100"),
+        replace(sell(date(2025, 5, 6), A, "1", "100"), symbol_id=None),
+        replace(sell(date(2025, 5, 7), A, "1", "100"), quantity=None),
+    ]
+    marketdata.closes = {A: [(date(2025, 5, 2), "90")]}
+
+    [item] = (await logged_in_client.get(BASELINE)).json()["items"]
+
+    assert Decimal(str(by_symbol(item)[str(A.value)]["actual_proceeds"])) == Decimal("1000.00")
+
+
+async def test_a_sale_that_rounds_to_zero_euros_does_not_break_the_baseline(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [
+        sell(date(2025, 5, 5), A, "10", "100"),
+        replace(sell(date(2025, 5, 6), B, "1", "100"), gross_amount=Decimal(0)),
+    ]
+    marketdata.closes = {A: [(date(2025, 5, 2), "90")], B: [(date(2025, 5, 2), "90")]}
+
+    r = await logged_in_client.get(BASELINE)
+
+    assert r.status_code == 200
+    [item] = r.json()["items"]
+    assert list(by_symbol(item)) == [str(A.value)]
 
 
 @pytest.mark.parametrize(
