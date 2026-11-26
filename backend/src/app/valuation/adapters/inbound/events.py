@@ -82,8 +82,8 @@ def subscriptions(
         # in it is valued once. The daily job's own events (a trading day is set) are left to
         # the daily recalculation, which values each day once, unless the Symbol has no entry.
         symbol_ids = list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
-        daily = {SymbolId(e.symbol_id) for e in events if e.trading_day is not None}
-        await build_refresh(ctx, marketdata)(symbol_ids, daily=daily)
+        owned_by_daily_run = {SymbolId(e.symbol_id) for e in events if e.trading_day is not None}
+        await build_refresh(ctx, marketdata)(symbol_ids, owned_by_daily_run=owned_by_daily_run)
 
     async def on_settings_changed(_event: ValuationSettingsChanged, ctx: HandlerContext) -> None:
         rerun = build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit)

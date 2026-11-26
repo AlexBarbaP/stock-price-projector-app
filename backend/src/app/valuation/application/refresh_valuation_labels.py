@@ -24,13 +24,13 @@ class RefreshValuationLabels:
         self._board = board
 
     async def __call__(
-        self, symbol_ids: Sequence[SymbolId], *, daily: Collection[SymbolId] = ()
+        self, symbol_ids: Sequence[SymbolId], *, owned_by_daily_run: Collection[SymbolId] = ()
     ) -> None:
-        """Refresh the Symbols. `daily` are those priced by the daily job, whose
+        """Refresh the Symbols. `owned_by_daily_run` are those priced by the daily job, whose
         `DailyPricesUpdated` recalculates each day: they are left to it unless they have no board
         entry yet (the catch-up of a Symbol priced before the board existed)."""
         board = await self._board.get()
-        todo = [s for s in symbol_ids if s not in daily or s not in board.entries]
+        todo = [s for s in symbol_ids if s not in owned_by_daily_run or s not in board.entries]
         if not todo:
             return
         valued = (await self._valuations(todo, BOARD_WINDOW)).items

@@ -85,6 +85,7 @@ async def test_a_catch_up_day_that_is_not_the_latest_writes_no_cache_entries(
     chain: ChainUnderTest,
 ) -> None:
     ids = await chain.symbols(2)
+    await chain.wednesday()  # both Symbols are priced after Tuesday: it is nobody's last date
 
     await chain.publish(chain.event(TUE, ids, is_latest=False))
 
@@ -105,6 +106,25 @@ async def test_a_symbol_priced_on_a_catch_up_day_but_not_the_latest_is_precomput
     await chain.publish(
         chain.event(TUE, [first, second], is_latest=False), chain.event(WED, [first])
     )
+
+    dates = await cached_dates(chain)
+    assert dates[first.value] == {WED}
+    assert dates[second.value] == {TUE}
+
+
+async def test_a_straggler_is_precomputed_when_the_days_arrive_in_separate_passes(
+    chain: ChainUnderTest,
+) -> None:
+    first, second = await chain.symbols(2)
+    await chain.wednesday()
+    async with chain.chain.engine.begin() as conn:  # the second Symbol has no Wednesday close
+        await conn.execute(
+            text("DELETE FROM marketdata.price_daily WHERE symbol_id = :id AND day = :day"),
+            {"id": second.value, "day": WED},
+        )
+
+    await chain.publish(chain.event(TUE, [first, second], is_latest=False))
+    await chain.publish(chain.event(WED, [first]))
 
     dates = await cached_dates(chain)
     assert dates[first.value] == {WED}

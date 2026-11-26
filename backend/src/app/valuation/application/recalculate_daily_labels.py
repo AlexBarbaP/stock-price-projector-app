@@ -4,8 +4,9 @@ For each priced trading day, oldest first, every listed Symbol's label and score
 window at its suggested period is recalculated from the closes up to that day only, and stored on
 the label board unless the stored price date is newer (never backwards). On the latest day of a
 run the net label changes are announced (`ValuationLabelChanged`) and the announced labels stored
-in the same transaction. The latest day's Symbols then get their sell-window projections
-precomputed into the cache, and each day publishes `ValuationsRecalculated` (after the precompute,
+in the same transaction. The latest day's Symbols, and on an earlier day those Symbols whose own
+last price date it is (stragglers), then get their sell-window projections precomputed into the
+cache, and each day publishes `ValuationsRecalculated` (after the precompute,
 so a consumer reads warm targets). `rerun` does the same after a settings change.
 
 One settings read, one price query, one board read and one board write for the whole batch of
@@ -136,7 +137,7 @@ class RecalculateDailyLabels:
             before = len(failures)
             done = _record_day(board, day, held, settings, failures)
             recalculated += len(done)
-            latest.update({s: held[s] for s in _to_precompute(day, ordered[-1], done) if s in held})
+            latest.update({s: held[s] for s in _to_precompute(day, held, done) if s in held})
             if day.is_latest:
                 # A Symbol that failed today keeps its stored label unannounced: it may date
                 # from an earlier day of the run.
@@ -186,14 +187,15 @@ class RecalculateDailyLabels:
         )
 
 
-def _to_precompute(day: PricedDay, last: PricedDay, done: Sequence[SymbolId]) -> list[SymbolId]:
-    """The day's Symbols to precompute: all on the latest day, and on an earlier day of a run that
-    ends on a latest day those that are not priced on it (their own last date)."""
+def _to_precompute(
+    day: PricedDay, held: Mapping[SymbolId, SymbolSeries], done: Sequence[SymbolId]
+) -> list[SymbolId]:
+    """The day's Symbols to precompute: all on a latest day, otherwise the stragglers, those
+    whose own last price date is this day. The rule needs no other day of the run, so it holds
+    when the days of a catch-up arrive in separate passes."""
     if day.is_latest:
         return list(done)
-    if last.is_latest and day is not last:
-        return [s for s in done if s not in last.symbol_ids]
-    return []
+    return [s for s in done if s in held and held[s].series.last_date == day.trading_day]
 
 
 def _record_day(

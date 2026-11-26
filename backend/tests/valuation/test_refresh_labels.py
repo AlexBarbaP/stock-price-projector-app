@@ -268,3 +268,17 @@ async def test_a_symbol_priced_before_valuation_subscribed_gets_an_entry_by_catc
     await _drain(_dispatcher(migrated_app))
 
     assert set(await _board(engine)) == {a.value}
+
+
+async def test_a_daily_priced_symbol_without_a_board_entry_still_gets_one(
+    engine: AsyncEngine, migrated_app: FastAPI
+) -> None:
+    a = await add_symbol_with_prices(engine, 0)
+    async with create_session_factory(engine)() as session, session.begin():
+        await OutboxEventPublisher(session, "marketdata").publish(
+            _prices_updated(a, 4).model_copy(update={"trading_day": LAST})
+        )
+
+    await _drain(_dispatcher(migrated_app))  # no DailyPricesUpdated in the pass
+
+    assert set(await _board(engine)) == {a.value}
