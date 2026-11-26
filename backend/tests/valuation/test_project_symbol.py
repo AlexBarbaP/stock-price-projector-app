@@ -98,33 +98,65 @@ async def test_the_residual_example_comes_back_as_decimal_four_places_with_score
     assert trend.score == 50
 
 
-async def test_every_model_is_listed_and_the_stubs_show_no_value_with_their_reason() -> None:
+async def test_every_model_is_listed_and_technical_has_no_value_on_four_closes() -> None:
     use_case, _ = _project()
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
     assert [m.model for m in projection.models] == list(ModelId)
-    built = (ModelId.TREND_CHANNEL, ModelId.TECHNICAL, ModelId.MONTE_CARLO)
-    stubs = [m for m in projection.models if m.model not in built]
-    assert all(m.targets is None and m.score is None for m in stubs)
-    assert all(m.no_value_reason == "not built yet" for m in stubs)
+    with_value = (ModelId.TREND_CHANNEL, ModelId.MONTE_CARLO, ModelId.RECORD_HIGH)
+    assert all(m.targets is not None for m in projection.models if m.model in with_value)
     technical = next(m for m in projection.models if m.model is ModelId.TECHNICAL)
     assert technical.targets is None and technical.score is None
     assert technical.no_value_reason is not None and "Bollinger" in technical.no_value_reason
 
 
-async def test_the_consensus_equals_the_trend_channel_alone() -> None:
-    # Monte Carlo weighs 0 here, so only the trend channel counts.
+async def test_the_record_high_model_scores_the_residual_example_at_its_record() -> None:
+    use_case, _ = _project()
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    record = next(m for m in projection.models if m.model is ModelId.RECORD_HIGH)
+    assert record.targets is not None
+    # No growth (first close = last close); median drawdown (1 - e^-0.2) / 2.
+    assert record.targets.low == Decimal("100.5004")
+    assert record.targets.fair == Decimal("110.5171")
+    assert record.targets.high == Decimal("110.5171")
+    assert record.score == 100
+
+
+async def test_the_consensus_averages_the_trend_channel_and_the_record_high() -> None:
+    # Monte Carlo weighs 0 here; technical has no value on four closes.
     settings = ValuationSettings(weights=ModelWeights({ModelId.MONTE_CARLO: 0.0}))
     use_case, _ = _project(settings=settings)
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
-    assert projection.consensus.models_used == (ModelId.TREND_CHANNEL,)
-    assert projection.consensus.score == 50
-    assert projection.consensus.targets == projection.models[0].targets
-    assert projection.target_source.targets == projection.models[0].targets
-    assert projection.target_source.score == 50
+    assert projection.consensus.models_used == (ModelId.TREND_CHANNEL, ModelId.RECORD_HIGH)
+    assert projection.consensus.score == 75
+    targets = projection.consensus.targets
+    assert targets is not None
+    assert (targets.low, targets.fair, targets.high) == (
+        Decimal("95.4921"),
+        Decimal("105.2585"),
+        Decimal("110.5171"),
+    )
+    assert projection.target_source.targets == targets
+    assert projection.target_source.score == 75
+
+
+async def test_monte_carlo_joins_the_consensus_targets_but_not_its_score() -> None:
+    use_case, _ = _project()
+
+    projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
+
+    assert projection.consensus.models_used == (
+        ModelId.TREND_CHANNEL,
+        ModelId.MONTE_CARLO,
+        ModelId.RECORD_HIGH,
+    )
+    # Scores: trend channel 50, record high 100; Monte Carlo has none.
+    assert projection.consensus.score == 75
 
 
 async def test_a_default_monte_carlo_gives_its_targets_and_the_consensus_score() -> None:
@@ -140,7 +172,7 @@ async def test_a_default_monte_carlo_gives_its_targets_and_the_consensus_score()
     assert monte_carlo.score is None
     assert monte_carlo.touch_probability is not None
     assert source.targets == monte_carlo.targets
-    assert source.score == 50
+    assert source.score == 75
     assert [n.kind for n in source.notices] == ["score_from_consensus"]
     assert "Monte Carlo (GBM)" in source.notices[0].text
 
@@ -170,7 +202,12 @@ async def test_bands_cover_each_model_with_targets_and_the_target_source() -> No
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
 
-    assert [b.model for b in projection.bands] == [ModelId.TREND_CHANNEL, ModelId.MONTE_CARLO, None]
+    assert [b.model for b in projection.bands] == [
+        ModelId.TREND_CHANNEL,
+        ModelId.MONTE_CARLO,
+        ModelId.RECORD_HIGH,
+        None,
+    ]
     band = projection.bands[0]
     assert (band.start_date, band.end_date) == (date(2026, 1, 8), date(2026, 1, 15))
     assert projection.window_end == date(2026, 1, 15)
@@ -180,7 +217,7 @@ async def test_bands_cover_each_model_with_targets_and_the_target_source() -> No
         Decimal("100.0000"),
         Decimal("110.5171"),
     )
-    assert projection.bands[2].model is None
+    assert projection.bands[3].model is None
 
 
 async def test_history_covers_exactly_the_resolved_period() -> None:

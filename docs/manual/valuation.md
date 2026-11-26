@@ -8,7 +8,7 @@ Two read-only endpoints project a Symbol's price to the end of a sell window. Ev
 
 It runs the four models on the Symbol's stored closes and returns, for the chosen analysis period and sell window:
 
-- One entry per model (trend channel, Monte Carlo, record high, technical) with its Target prices (low, fair, high), its Valuation score and any warning. The trend channel, Monte Carlo and the technical model are built; record high answers "not built yet" and has no value.
+- One entry per model (trend channel, Monte Carlo, record high, technical) with its Target prices (low, fair, high), its Valuation score and any warning. All four models are built.
 - The Consensus: the weighted average of the models that have a value, and which models it used.
 - The Target source: what the suggested targets and score come from, by default the Consensus. If the Default model has no value, the answer falls back and carries notices saying so.
 - `history`: the closes in the analysis period.
@@ -39,7 +39,7 @@ A model with too few closes for the period gives no value and a warning such as 
 
 ## On the Symbol page
 
-Open a Symbol from the Symbols list. The valuation sits under the price chart. Every figure comes from the projection endpoint above; the screen computes nothing itself. The trend channel, Monte Carlo and the technical model have values today. Record high shows "not built yet" until a later ticket of spec 08 adds it, so the Consensus uses the trend channel, Monte Carlo and technical for now.
+Open a Symbol from the Symbols list. The valuation sits under the price chart. Every figure comes from the projection endpoint above; the screen computes nothing itself. All four models (trend channel, Monte Carlo, record high and technical) have values today.
 
 ### Sell within and analysis period
 
@@ -59,7 +59,7 @@ While new numbers load, the previous ones stay in place and the summary, chart a
 
 One row per model with Low, Fair, High and Score, and a final highlighted row for the source of the targets.
 
-- A model with no value shows "No value" and the reason, for example "not built yet" or "have 4, need 250".
+- A model with no value shows "No value" and the reason, for example "have 4, need 250".
 - "adds targets only" under a model name means it gives targets to the Consensus but no score.
 - Monte Carlo shows targets and "Chance to touch high", never a score. Low, fair and high are the 10th, 50th and 90th percentiles of many simulated prices at the window end. The chance is the share of simulated paths that reach the High target at some step after today (today's price does not count). The same inputs always give the same numbers.
 
@@ -79,6 +79,16 @@ The price history of the analysis period, then from "Today" (a vertical marker a
 ### Not investment advice
 
 The page always ends with: "Estimates based on historical prices, not investment advice." The bands are model output from past prices, not a promise.
+
+## Record high model
+
+In plain words: it assumes the price keeps growing at the rate it grew over the analysis period (the compound yearly rate), and looks at how far below its record the price usually sits.
+
+- **Fair**: today's price grown at that rate to the end of the sell window.
+- **High**: the period's record high (or today's price if that is higher) grown the same way.
+- **Low**: Fair reduced by the median daily drawdown, the usual distance below the running record.
+- **Score**: from +100 (today's price is at a record, so expensive) down to -100 (as far below its record as the deepest dip of the period, so cheap). It is +100 if the price never fell in the period. The score ranks today's dip against the period's days: the share of days that dipped less than today.
+- It needs at least 2 closes; with fewer than the minimum it still answers but warns. It gives no value if the growth rate runs out of range.
 
 ## Settings
 

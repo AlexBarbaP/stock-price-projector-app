@@ -69,6 +69,7 @@ async def test_the_projection_has_four_model_entries(
     assert [b["model"] for b in body["bands"]] == [
         "trend_channel",
         "monte_carlo",
+        "record_high",
         "technical",
         None,
     ]

@@ -30,6 +30,15 @@ Task 08-15 (today's price anchor) and the milestone review add these conventions
 - **Rounding at the boundary.** Models keep unrounded floats. `ProjectSymbol` rounds target prices and the touch probability to 4 dp (`round_price`, half-even, via `Decimal`), and scores to whole numbers with Python's `round()`, which is half-even. The target source rounds its own score the same way before choosing its label. Rounding happens once, when a result becomes a view.
 - **`window` is bounded 1..260** on the HTTP adapter (weeks, months or years; outside the range is a 422). The sell window itself stays capped at 5 years.
 
+### Record high model
+
+Task 08-07 (spec 08, Grill Decisions 3 and 12). The model is deterministic and has no parameters.
+
+- **Growth.** g is the CAGR of the period, first to last close, with years = calendar days / 365.25. It is compounded over the sell window: growth factor (1+g)^t, t in horizon years.
+- **Targets.** Record high = max(period high, today's close); the maximum with today's close matters when a Custom period ends before the last price date. Fair = today's close x (1+g)^t. High = record high x (1+g)^t. Low = fair x (1 - median daily drawdown), where a daily drawdown is 1 - close / running maximum since the period start.
+- **Score.** 100 - 200 x F, with F = days with a drawdown below today's / days with a drawdown below the deepest, capped at 1. A record gives +100, the deepest drawdown or worse gives -100, and a period that never fell gives +100.
+- **Limits.** At least 2 closes (hard floor); fewer than the minimum points adds a too-few-data warning. If the exponent leaves a safe float range the result is no value with the score kept.
+
 ### Technical model
 
 Task 08-08 adds these conventions for the technical model.
