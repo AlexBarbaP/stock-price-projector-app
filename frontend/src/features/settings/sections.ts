@@ -3,6 +3,7 @@ import { AccountSection } from "./AccountSection";
 import { MarketDataSection } from "./MarketDataSection";
 import { TaxationSection } from "./TaxationSection";
 import { ValuationSection } from "./ValuationSection";
+import { WithdrawalSection } from "./WithdrawalSection";
 
 export type SettingsSection = {
   id: string;
@@ -17,5 +18,6 @@ export const settingsSections: SettingsSection[] = [
   { id: "account", title: "Account", order: 10, component: AccountSection },
   { id: "market-data", title: "Market data", order: 20, component: MarketDataSection },
   { id: "valuation", title: "Valuation", order: 60, component: ValuationSection },
+  { id: "withdrawal", title: "Withdrawal", order: 65, component: WithdrawalSection },
   { id: "taxation", title: "Taxation", order: 70, component: TaxationSection },
 ];
