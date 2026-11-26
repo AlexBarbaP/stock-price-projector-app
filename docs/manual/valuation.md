@@ -33,6 +33,10 @@ A model with too few closes for the period gives no value and a warning such as 
 - 422: the window is outside 1 week to 5 years, a preset is given together with `from` or `to`, only one of `from` and `to` is given, or the custom period ends after the last price date or holds no closes.
 - 401: no session.
 
+### Caching
+
+Projections are cached per model. A model is recomputed when the last price date, that model's parameters or its minimum points change. Weights, thresholds, target source, period rule and data age apply instantly, with no recompute.
+
 ## Suggested period
 
 `GET /api/v1/valuation/suggested-period?window=&window_unit=` returns `{ "period": "3Y" }`, the analysis period the Period suggestion rule gives for the window. By default up to 1 month gives 1Y, up to 6 months 3Y, up to 2 years 5Y, longer gives Max. An invalid window is a 422.

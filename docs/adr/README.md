@@ -50,3 +50,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0044](0044-valuation-model-conventions.md) | Valuation model conventions | accepted |
 | [0045](0045-monte-carlo-generator-and-seeding.md) | Monte Carlo generator and seeding | accepted |
 | [0046](0046-valuation-settings-document-and-no-op-update.md) | Valuation settings: one document row, and a no-change update publishes nothing | accepted |
+| [0047](0047-projection-cache-key-and-payload.md) | Projection cache key and payload | accepted |
