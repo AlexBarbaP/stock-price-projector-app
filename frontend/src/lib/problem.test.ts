@@ -44,4 +44,9 @@ describe("strayMessages", () => {
       "hidden field: bad",
     ]);
   });
+
+  it("shows the bare message for a whole-document problem (empty key)", () => {
+    const { fields } = problemMessages(validation(["body"]), "path");
+    expect(strayMessages(fields, new Set(), (k) => k)).toEqual(["bad body"]);
+  });
 });

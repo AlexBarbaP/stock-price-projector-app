@@ -160,6 +160,37 @@ describe("Valuation settings section", () => {
     expect(screen.queryByText("Too low")).toBeNull();
   });
 
+  it("shows a whole-document 422 message without a field prefix", async () => {
+    renderSection(() =>
+      json(
+        {
+          type: "about:blank",
+          title: "Unprocessable",
+          status: 422,
+          detail: "invalid",
+          instance: "/api/v1/valuation/settings",
+          errors: [
+            {
+              loc: ["body"],
+              msg: "period suggestion steps must be positive, strictly increasing",
+              type: "value_error",
+            },
+          ],
+        },
+        422,
+        "application/problem+json",
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add period step" }));
+    fireEvent.change(screen.getByLabelText("Window up to (days) 3"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      /^period suggestion steps must be positive, strictly increasing$/,
+    );
+  });
+
   it("invalidates the cached labels after a save", async () => {
     const { router } = renderSection();
     const { queryClient } = router.options.context;

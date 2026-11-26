@@ -147,7 +147,7 @@ function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
     (key) => key.replace(/[._]/g, " "),
   );
   const touch = (key: string) => {
-    setEdited((keys) => [...keys, key]);
+    setEdited((keys) => (keys.includes(key) ? keys : [...keys, key]));
     setRefused((keys) => keys.filter((k) => k !== key));
   };
   const formMessage = [api.form, ...stray].filter(Boolean).join(" ");
@@ -174,7 +174,7 @@ function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
   };
   const removeStep = (i: number) => {
     // Later steps move up, so the errors held for their old positions no longer apply.
-    setEdited((keys) => [...keys, ...form.steps.map((_, j) => stepKey(j))]);
+    setEdited((keys) => [...new Set([...keys, ...form.steps.map((_, j) => stepKey(j))])]);
     setRefused((keys) => keys.filter((k) => !k.startsWith("period_rule.steps.")));
     setForm({ ...form, steps: form.steps.filter((_, j) => j !== i) });
   };

@@ -23,11 +23,11 @@ function Gauge({
         aria-valuemax={100}
         aria-valuenow={score ?? undefined}
         aria-valuetext={score === null ? "No score" : `${formatScore(score)} ${label}`}
-        className="relative h-3 w-64 rounded-full bg-gradient-to-r from-emerald-200 via-slate-200 to-rose-200"
+        className="relative h-3 w-64 rounded-full bg-gradient-to-r from-label-underpriced/30 via-label-on-price/30 to-label-overpriced/30"
       >
-        {[thresholds.lower, thresholds.upper].map((value) => (
+        {[thresholds.lower, thresholds.upper].map((value, i) => (
           <span
-            key={value}
+            key={i}
             data-testid="gauge-threshold"
             className="absolute inset-y-0 w-px bg-foreground/40"
             style={{ left: at(value) }}

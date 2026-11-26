@@ -42,5 +42,5 @@ export function strayMessages(
 ): string[] {
   return Object.entries(fields)
     .filter(([field]) => !shown.has(field))
-    .map(([field, message]) => `${labelOf(field)}: ${message}`);
+    .map(([field, message]) => (field === "" ? message : `${labelOf(field)}: ${message}`));
 }
