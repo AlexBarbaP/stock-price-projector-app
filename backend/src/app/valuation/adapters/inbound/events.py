@@ -2,7 +2,8 @@
 
 Handlers run in the dispatcher's transaction on the `valuation` schema and never commit or roll
 back the `HandlerContext` session. The PricesUpdated subscription refreshes the label board and
-publishes nothing (Grill Decision 15); a settings change reruns the daily recalculation. The
+publishes nothing (Grill Decision 15); a settings change reruns the daily recalculation,
+once per pass. The
 PricesUpdated subscription catches up (ADR 0041), so a Symbol priced before it existed still
 gets a board entry. Redelivery is a no-op twice over: the inbox, and a refresh that finds no change.
 
@@ -18,7 +19,7 @@ from typing import Any
 from app.marketdata.application.api import DailyPricesUpdated, MarketdataApi, PricesUpdated
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.step_metrics import step_metrics
-from app.ports.events import HandlerContext, Subscription, subscribe, subscribe_many
+from app.ports.events import HandlerContext, Subscription, subscribe_many
 from app.ports.ids import IdGenerator
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.outbound.database import SCHEMA
@@ -85,9 +86,22 @@ def subscriptions(
         owned_by_daily_run = {SymbolId(e.symbol_id) for e in events if e.trading_day is not None}
         await build_refresh(ctx, marketdata)(symbol_ids, owned_by_daily_run=owned_by_daily_run)
 
-    async def on_settings_changed(_event: ValuationSettingsChanged, ctx: HandlerContext) -> None:
-        rerun = build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit)
-        await rerun.rerun(await marketdata.added_symbol_ids())
+    async def on_settings_changed(
+        events: Sequence[ValuationSettingsChanged], ctx: HandlerContext
+    ) -> None:
+        # One rerun for a whole pass: it reads the current settings, so every save of the pass
+        # is covered by it. No daily run exists, so the line has no correlation ID.
+        with step_metrics("valuation", None, source="settings") as metrics:
+            rerun = build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit)
+            done = await rerun.rerun(await marketdata.added_symbol_ids())
+            metrics.set(
+                settings_events=len(events),
+                symbols_recalculated=done.recalculated,
+                symbols_failed=done.failed,
+                labels_announced=done.announced,
+                cache_entries_written=done.cache_written,
+                cache_entries_pruned=done.cache_pruned,
+            )
 
     async def on_daily_prices_updated(
         events: Sequence[DailyPricesUpdated], ctx: HandlerContext
@@ -134,7 +148,9 @@ def subscriptions(
             on_prices_updated,
             catch_up=True,
         ),
-        subscribe(
+        # The name is the inbox identity: it no longer says "refresh" (the handler reruns the
+        # recalculation and precompute) but renaming it would replay delivered events.
+        subscribe_many(
             ValuationSettingsChanged,
             "valuation.refresh_labels_on_settings_changed",
             "valuation",

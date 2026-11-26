@@ -187,12 +187,13 @@ def _step(
 ) -> AbstractContextManager[StepMetrics]:
     """The metrics line of one notifications handler pass: the event type, the number of events,
     the daily job run of the newest one and, where the event carries it, its trading day. Only
-    events of a run's latest day are published, so `is_latest` is always true."""
+    events of a run's latest day are published, so `is_latest` is true for a daily run. An event
+    of a settings rerun has no job run and no run to be the latest of: `is_latest` is None."""
     newest = events[-1]
     fields: dict[str, MetricValue] = {
         "event_type": type(newest).event_type,
         "events_received": len(events),
-        "is_latest": True,
+        "is_latest": True if newest.job_run_id is not None else None,
     }
     if isinstance(newest, ValuationLabelChanged):
         fields["trading_day"] = newest.last_price_date

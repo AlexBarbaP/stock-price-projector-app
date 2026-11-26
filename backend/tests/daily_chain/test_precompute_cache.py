@@ -13,6 +13,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+import structlog.testing
 from httpx import AsyncClient
 from sqlalchemy import text
 
@@ -171,12 +172,53 @@ async def test_a_settings_change_misses_old_entries_and_its_rerun_fills_new_ones
     assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
 
     counting = CountingRunners(monkeypatch)
+    await project(logged_in_client, ids[0], SELL_WINDOW_PRESETS[0])
+    assert counting.ran  # before the rerun: the old entries miss under the new parameters
+    counting.ran.clear()
     await chain.chain.drain()
     assert counting.ran  # the rerun computed entries for the new parameters
     counting.ran.clear()
     for window in SELL_WINDOW_PRESETS:
         await project(logged_in_client, ids[0], window)
     assert counting.ran == []
+
+
+async def test_several_settings_saves_in_one_pass_cost_one_rerun(
+    chain: ChainUnderTest, logged_in_client: AsyncClient
+) -> None:
+    ids = await chain.symbols(2)
+    await chain.announced_tuesday(ids)
+    doc = await settings_document(logged_in_client)
+    for k in (2.0, 2.5, 3.0):
+        doc["parameters"]["trend_channel_k"] = k
+        assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
+    log = chain.chain.statements()
+
+    await chain.chain.drain()
+
+    assert log.count("from marketdata.price_daily") == 1
+
+
+async def test_a_settings_rerun_logs_a_valuation_step_and_a_notification_step_without_a_run(
+    chain: ChainUnderTest, logged_in_client: AsyncClient
+) -> None:
+    ids = await chain.symbols(1)
+    await chain.announced_tuesday(ids)
+    doc = await settings_document(logged_in_client)
+    doc["thresholds"] = {"lower": -1, "upper": 1}
+    assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
+
+    with structlog.testing.capture_logs() as logs:
+        await chain.chain.drain()
+
+    steps = [x for x in logs if x["event"] == "chain_step"]
+    [valuation] = [x for x in steps if x["step"] == "valuation"]
+    assert valuation["correlation_id"] is None
+    assert valuation["source"] == "settings"
+    assert valuation["labels_announced"] == 1
+    [notification] = [x for x in steps if x["step"] == "notifications"]
+    assert notification["is_latest"] is None  # no daily run: the claim would be false
+    assert notification["trading_day"] == TUE.isoformat()
 
 
 async def test_a_settings_change_that_flips_a_label_raises_one_notification(
