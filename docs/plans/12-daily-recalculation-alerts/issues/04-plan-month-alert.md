@@ -15,7 +15,7 @@
 
 - [ ] Seam 2: the new-month rule with hand-worked cases: same month, next month, a gap of several months (one, for the latest month), December → January, nothing announced yet.
 - [ ] Seam 1: `DailyPricesUpdated` for a day in a new month (fixed Clock) leads to a new plan snapshot and exactly one "New plan month" notification with the month name and amount; the next day in the same month adds none.
-- [ ] Seam 1: a catch-up from 28 Nov to 3 Dec stores one snapshot per trading day and one December notification.
+- [ ] Seam 1: a catch-up from 28 Nov to 3 Dec stores one snapshot per plan month (the inputs fingerprint hashes the month, ADR 0052), not per trading day, and one December notification (aligned at close).
 - [ ] Seam 1: the event delivered twice, and a `settings`-source `ValuationsRecalculated`, add no snapshot duplicate beyond spec 10's rules and no second notification.
 - [ ] Seam 1: no yearly target set: no snapshot error, no notification; after the target is set, the next daily run announces the month.
 - [ ] The plan recalculation reads valuations and holdings in batch (N+1 detector on the drain).

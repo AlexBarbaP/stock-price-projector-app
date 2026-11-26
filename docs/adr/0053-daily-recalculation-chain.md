@@ -31,3 +31,7 @@ A Valuation settings rerun logs a valuation `chain_step` line with `correlation_
 ## Update 2026-11-26 (spec 12 ticket 10): model work off the event loop
 
 Model work in the chain runs in a compute executor, off the event loop, so requests stay responsive during the daily chain. See [ADR 0054](0054-pure-model-work-runs-in-a-compute-executor.md).
+
+## Update 2026-11-26 (close of spec 12): one command, two aggregates
+
+`RecalculateDailyPlan` stores the plan snapshots and records the plan-month announcement in one command and one unit of work. This is a deliberate exception to "one command changes one aggregate": the announced month must move in the same transaction as the snapshot that starts it, or a failure between the two would announce a month twice or never. (aligned at close)
