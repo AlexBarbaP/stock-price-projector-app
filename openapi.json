@@ -3057,7 +3057,7 @@
         "type": "object"
       },
       "RecordSaleResponse": {
-        "description": "The plan as `GET /plan` returns it. `plan_pending` is true when the sale is recorded but\nthe plan could not be recalculated yet: `status` and the rest are then the latest stored plan\n(or `no-target` when none is stored) and the plan updates shortly.",
+        "description": "The plan as `GET /plan` returns it. `plan_pending` is true when the sale is recorded but\nthe plan could not be recalculated yet: `status` and the rest are then the latest stored plan\n(`ok` with no months when none is stored yet, `no-target` only without a target) and the plan\nupdates shortly.",
         "properties": {
           "created_at": {
             "anyOf": [

@@ -15,6 +15,7 @@ import structlog
 from app.shared_kernel.clock import Clock
 from app.withdrawal.application.get_current_plan import CurrentPlan, GetCurrentPlan, PlanStatus
 from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotReader
+from app.withdrawal.application.ports.outbound.repositories import WithdrawalYearReader
 from app.withdrawal.application.ports.outbound.sale_recorder import SaleRecorder, SaleToRecord
 from app.withdrawal.application.recalculate_plan import RecalculatePlan, owner_today
 from app.withdrawal.domain.plan_snapshot import PlanTrigger
@@ -37,6 +38,7 @@ class RecordSale:
         recalculate: RecalculatePlan,
         current_plan: GetCurrentPlan,
         snapshots: PlanSnapshotReader,
+        years: WithdrawalYearReader,
         clock: Clock,
         savepoint: Callable[[], AbstractAsyncContextManager[Any]],
     ) -> None:
@@ -44,6 +46,7 @@ class RecordSale:
         self._recalculate = recalculate
         self._current_plan = current_plan
         self._snapshots = snapshots
+        self._years = years
         self._clock = clock
         self._savepoint = savepoint
 
@@ -59,8 +62,14 @@ class RecordSale:
         return RecordedSale(await self._stored_plan(), plan_pending=True)
 
     async def _stored_plan(self) -> CurrentPlan:
+        """The latest stored plan. Never raises and never claims `no-target` while a target may
+        exist: with a target but no stored plan the status is `ok` and the snapshot is None."""
         year = owner_today(self._clock).year
-        snapshot = await self._snapshots.latest(year)
-        if snapshot is None:
-            return CurrentPlan(year, PlanStatus.NO_TARGET, None)
-        return CurrentPlan(year, PlanStatus.OK, snapshot)
+        try:
+            async with self._savepoint():
+                if await self._years.get(year) is None:
+                    return CurrentPlan(year, PlanStatus.NO_TARGET, None)
+                return CurrentPlan(year, PlanStatus.OK, await self._snapshots.latest(year))
+        except Exception as e:
+            log.warning("sale_stored_plan_failed", error_type=type(e).__name__)
+            return CurrentPlan(year, PlanStatus.OK, None)

@@ -21,7 +21,8 @@ class CurrentPlan:
     year: int
     status: PlanStatus
     snapshot: PlanSnapshot | None
-    """None exactly when the status is `no-target`."""
+    """None when the status is `no-target`; also None with `ok` only for a sale recorded while
+    no plan could be stored yet (`plan_pending`)."""
 
 
 class GetCurrentPlan:

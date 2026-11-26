@@ -265,6 +265,30 @@ async def test_a_failing_recalculation_after_the_sale_still_answers_201_with_pla
     assert await _snapshot_count(engine) == stored
 
 
+async def test_a_pending_plan_with_a_target_but_no_stored_plan_never_says_no_target(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    portfolio: FakePortfolio,
+    valuations: FakeValuation,
+):
+    await put(YEAR.format(2026), json={"target": "12000"})
+    async with engine.begin() as conn:
+        await conn.execute(text("DELETE FROM withdrawal.plan_snapshot"))
+    valuations.unavailable = True
+
+    r = await logged_in_client.post(SALES, json=SALE)
+
+    assert r.status_code == 201
+    body = r.json()
+    assert body["plan_pending"] is True
+    assert body["status"] == "ok"
+    assert body["snapshot_id"] is None
+    assert body["months"] == []
+    assert len(portfolio.sells) == 1
+
+
 async def test_two_concurrent_recalculations_store_one_snapshot(
     migrated_app: FastAPI,
     put: Put,

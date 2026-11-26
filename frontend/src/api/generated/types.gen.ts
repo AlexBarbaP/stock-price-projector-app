@@ -1710,7 +1710,8 @@ export type RecordSaleRequest = {
  *
  * The plan as `GET /plan` returns it. `plan_pending` is true when the sale is recorded but
  * the plan could not be recalculated yet: `status` and the rest are then the latest stored plan
- * (or `no-target` when none is stored) and the plan updates shortly.
+ * (`ok` with no months when none is stored yet, `no-target` only without a target) and the plan
+ * updates shortly.
  */
 export type RecordSaleResponse = {
     /**

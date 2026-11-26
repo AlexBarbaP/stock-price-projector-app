@@ -189,7 +189,7 @@ class PlanResponse(BaseModel):
     def of(cls, current: CurrentPlan) -> PlanResponse:
         snapshot = current.snapshot
         if snapshot is None:
-            return cls(status="no-target", year=current.year)
+            return cls(status=current.status.value, year=current.year)
         plan = snapshot.plan
         return cls(
             status="ok",
@@ -215,7 +215,8 @@ class PlanResponse(BaseModel):
 class RecordSaleResponse(PlanResponse):
     """The plan as `GET /plan` returns it. `plan_pending` is true when the sale is recorded but
     the plan could not be recalculated yet: `status` and the rest are then the latest stored plan
-    (or `no-target` when none is stored) and the plan updates shortly."""
+    (`ok` with no months when none is stored yet, `no-target` only without a target) and the plan
+    updates shortly."""
 
     plan_pending: bool = False
 
@@ -380,6 +381,7 @@ def _record_sale(
         recalculate,
         current,
         SqlPlanSnapshotRepository(session),
+        SqlWithdrawalYearRepository(session),
         state.clock,
         session.begin_nested,
     )

@@ -70,7 +70,12 @@ const historyItem = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function stubApi(body: unknown, history: unknown[] = [], older: unknown[] = []) {
+function stubApi(
+  body: unknown,
+  history: unknown[] = [],
+  older: unknown[] = [],
+  onSale?: (request: Request) => Response | Promise<Response>,
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -81,6 +86,7 @@ function stubApi(body: unknown, history: unknown[] = [], older: unknown[] = []) 
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
       if (key === "GET /api/v1/withdrawal/plan") return json(body);
+      if (key === "POST /api/v1/withdrawal/sales" && onSale) return onSale(request);
       if (key === "GET /api/v1/withdrawal/plan/history") {
         const cursor = new URL(request.url).searchParams.get("cursor");
         if (cursor === "c2") return json({ items: older, next_cursor: null });
@@ -215,5 +221,98 @@ describe("Withdrawal plan screen", () => {
     stubApi(plan());
     renderPlan();
     expect(await screen.findByText(/not investment advice/i)).toBeVisible();
+  });
+});
+
+describe("Record sale", () => {
+  const recorded = (over: Record<string, unknown> = {}) => ({
+    ...plan(),
+    plan_pending: false,
+    ...over,
+  });
+
+  async function openSheet() {
+    renderPlan();
+    const button = await screen.findByRole("button", { name: "Record sale of Example S&P 500" });
+    fireEvent.click(button);
+    const sheet = await screen.findByRole("dialog");
+    await within(sheet).findByRole("option", { name: "Example S&P 500" });
+    return sheet;
+  }
+
+  it("opens a sell sheet prefilled from the suggestion", async () => {
+    stubApi(plan());
+    const sheet = await openSheet();
+
+    expect(within(sheet).getByLabelText("Type")).toBeDisabled();
+    expect(within(sheet).getByLabelText("Type")).toHaveValue("sell");
+    expect(within(sheet).getByLabelText("Symbol")).toHaveValue("sym-1");
+    expect(within(sheet).getByLabelText("Quantity")).toHaveValue("20");
+    expect(within(sheet).getByLabelText("Price")).toHaveValue("98.4000");
+  });
+
+  it("sends the corrected values, says the plan is updated and refetches the plan", async () => {
+    const sent: unknown[] = [];
+    stubApi(plan(), [], [], async (request) => {
+      sent.push(await request.json());
+      return json(recorded(), 201);
+    });
+    const sheet = await openSheet();
+    const planGets = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([r]) => r instanceof Request && r.method === "GET" && r.url.endsWith("/withdrawal/plan"),
+        ).length;
+    const before = planGets();
+
+    fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-20" } });
+    fireEvent.change(within(sheet).getByLabelText("Price"), { target: { value: "98,10" } });
+    fireEvent.change(within(sheet).getByLabelText("Fees"), { target: { value: "2" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Sale recorded. Plan updated.");
+    expect(sent).toEqual([
+      { symbol_id: "sym-1", trade_date: "2026-11-20", quantity: "20", price: "98.10", fees: "2" },
+    ]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(planGets()).toBeGreaterThan(before));
+  });
+
+  it("says the plan will update shortly when it is pending", async () => {
+    stubApi(plan(), [], [], () => json(recorded({ plan_pending: true }), 201));
+    const sheet = await openSheet();
+
+    fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-20" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Sale recorded. The plan will update shortly.",
+    );
+  });
+
+  it("shows the oversell sentence in the sheet and keeps it open", async () => {
+    stubApi(plan(), [], [], () =>
+      json(
+        {
+          type: "negative-holding",
+          title: "Negative holding",
+          status: 422,
+          detail: "x",
+          held: "40.000000",
+          requested: "55.000000",
+          trade_date: "2026-11-20",
+        },
+        422,
+      ),
+    );
+    const sheet = await openSheet();
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      "You hold 40 shares on 20 nov 2026; you can't sell 55.",
+    );
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

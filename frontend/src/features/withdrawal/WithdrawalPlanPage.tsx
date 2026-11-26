@@ -1,6 +1,13 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import type { PlanHistoryItem, PlanMonthResponse, PlanResponse } from "@/api/generated";
+import {
+  recordWithdrawalSale,
+  type PlanHistoryItem,
+  type PlanMonthResponse,
+  type PlanResponse,
+  type SuggestedSaleResponse,
+} from "@/api/generated";
 import {
   getWithdrawalPlanOptions,
   listWithdrawalPlanHistoryInfiniteOptions,
@@ -10,6 +17,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
 import { ValuationLabelBadge } from "@/features/valuation/ValuationLabelBadge";
 import { ADVICE_NOTICE } from "@/features/valuation/labels";
+import { invalidateOperations } from "@/features/wallet/ledgerViews";
+import { TransactionFormSheet, type TransactionBody } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
 import {
   formatInstantDate,
@@ -21,6 +30,14 @@ import {
 import { NOTHING_TO_SELL_TEXT, SKIP_TEXT, TRIGGER_TEXT, monthName } from "./text";
 
 type Names = (symbolId: string) => string;
+type OnRecord = (sale: SuggestedSaleResponse) => void;
+
+/** Today as the date input's value (the owner's local day); the owner corrects it to the fill. */
+function todayInput(): string {
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
 
 const SETTINGS = { to: "/settings", search: { section: "withdrawal" } } as const;
 
@@ -64,7 +81,15 @@ function Progress({ plan }: { plan: PlanResponse }) {
   );
 }
 
-function Sales({ month, names }: { month: PlanMonthResponse; names: Names }) {
+function Sales({
+  month,
+  names,
+  onRecord,
+}: {
+  month: PlanMonthResponse;
+  names: Names;
+  onRecord: OnRecord;
+}) {
   return (
     <>
       {month.sales.map((sale) => (
@@ -73,7 +98,14 @@ function Sales({ month, names }: { month: PlanMonthResponse; names: Names }) {
           <span className="tabular-nums">
             {formatShares(sale.shares)} shares, limit {formatPrice(sale.limit_price)} (
             {formatMoney(sale.amount)})
-          </span>
+          </span>{" "}
+          <Button
+            variant="outline"
+            aria-label={`Record sale of ${names(sale.symbol_id)}`}
+            onClick={() => onRecord(sale)}
+          >
+            Record sale
+          </Button>
         </div>
       ))}
       {month.skipped.map((skip) => (
@@ -95,10 +127,12 @@ function MonthRow({
   month,
   plan,
   names,
+  onRecord,
 }: {
   month: PlanMonthResponse;
   plan: PlanResponse;
   names: Names;
+  onRecord: OnRecord;
 }) {
   const past = month.kind === "past";
   const current = month.kind === "current";
@@ -136,7 +170,7 @@ function MonthRow({
             )}
           </td>
           <td className="py-2">
-            <Sales month={month} names={names} />
+            <Sales month={month} names={names} onRecord={onRecord} />
           </td>
         </>
       )}
@@ -144,7 +178,15 @@ function MonthRow({
   );
 }
 
-function MonthTable({ plan, names }: { plan: PlanResponse; names: Names }) {
+function MonthTable({
+  plan,
+  names,
+  onRecord,
+}: {
+  plan: PlanResponse;
+  names: Names;
+  onRecord: OnRecord;
+}) {
   return (
     <table className="w-full text-sm" aria-label={`Monthly plan ${plan.year}`}>
       <thead>
@@ -157,7 +199,7 @@ function MonthTable({ plan, names }: { plan: PlanResponse; names: Names }) {
       </thead>
       <tbody>
         {(plan.months ?? []).map((m) => (
-          <MonthRow key={m.month} month={m} plan={plan} names={names} />
+          <MonthRow key={m.month} month={m} plan={plan} names={names} onRecord={onRecord} />
         ))}
       </tbody>
     </table>
@@ -255,6 +297,30 @@ export function WithdrawalPlanPage() {
     return s ? s.name : id;
   };
   const plan = query.data;
+  const queryClient = useQueryClient();
+  const [selling, setSelling] = useState<SuggestedSaleResponse | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function submit(body: TransactionBody) {
+    if (body.type !== "sell") return;
+    const { data } = await recordWithdrawalSale({
+      body: {
+        symbol_id: body.symbol_id,
+        trade_date: body.trade_date,
+        quantity: body.quantity,
+        price: body.price,
+        fees: body.fees,
+      },
+      throwOnError: true,
+    });
+    setNotice(
+      data.plan_pending
+        ? "Sale recorded. The plan will update shortly."
+        : "Sale recorded. Plan updated.",
+    );
+    await invalidateOperations(queryClient, ["getWithdrawalPlan", "listWithdrawalPlanHistory"]);
+  }
+
   return (
     <>
       <PageHeader
@@ -267,13 +333,33 @@ export function WithdrawalPlanPage() {
           Could not load the plan.
         </p>
       )}
+      {notice && (
+        <p role="status" className="mb-4 rounded-md border bg-card p-3 text-sm">
+          {notice}
+        </p>
+      )}
       {plan?.status === "no-target" && <NoTarget />}
       {plan?.status === "ok" && (
         <>
           <Progress plan={plan} />
-          <MonthTable plan={plan} names={names} />
+          <MonthTable plan={plan} names={names} onRecord={setSelling} />
           <History />
         </>
+      )}
+      {selling && (
+        <TransactionFormSheet
+          mode="add"
+          lockedType="sell"
+          initialValues={{
+            type: "sell",
+            symbol_id: selling.symbol_id,
+            quantity: selling.shares,
+            price: selling.limit_price,
+            trade_date: todayInput(),
+          }}
+          onSubmit={submit}
+          onClose={() => setSelling(null)}
+        />
       )}
       <Advice />
     </>
