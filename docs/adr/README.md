@@ -56,3 +56,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0050](0050-withdrawal-year-and-withdrawal-settings-as-two-aggregates.md) | Withdrawal year and Withdrawal settings as two aggregates | accepted |
 | [0051](0051-historical-targets-and-monte-carlo-backtest-sampling.md) | Historical targets and Monte Carlo backtest sampling | accepted |
 | [0052](0052-plan-snapshots-deduplicated-by-inputs-fingerprint.md) | Plan snapshots deduplicated by inputs fingerprint | accepted |
+| [0053](0053-daily-recalculation-chain.md) | Daily recalculation chain: per-day trigger, net-change catch-up, dedup keys, step metrics | accepted |
