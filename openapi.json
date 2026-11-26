@@ -171,6 +171,110 @@
         "title": "BandResponse",
         "type": "object"
       },
+      "BaselineMonthResponse": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "close": {
+            "title": "Close",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "close",
+          "amount"
+        ],
+        "title": "BaselineMonthResponse",
+        "type": "object"
+      },
+      "BaselineTotalsResponse": {
+        "description": "Sums over the compared Symbols only (`compared_symbol_ids`); a Symbol with no closes is\nleft out.",
+        "properties": {
+          "actual_proceeds": {
+            "title": "Actual Proceeds",
+            "type": "string"
+          },
+          "baseline_proceeds": {
+            "title": "Baseline Proceeds",
+            "type": "string"
+          },
+          "compared_symbol_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Compared Symbol Ids",
+            "type": "array"
+          },
+          "difference": {
+            "title": "Difference",
+            "type": "string"
+          },
+          "difference_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference Percent"
+          }
+        },
+        "required": [
+          "compared_symbol_ids",
+          "actual_proceeds",
+          "baseline_proceeds",
+          "difference",
+          "difference_percent"
+        ],
+        "title": "BaselineTotalsResponse",
+        "type": "object"
+      },
+      "BaselineYearResponse": {
+        "description": "One year with sales. The comparison range runs from `first_month` (the first month with\na sale) to December, or to the current month for the current year.",
+        "properties": {
+          "first_month": {
+            "title": "First Month",
+            "type": "integer"
+          },
+          "last_month": {
+            "title": "Last Month",
+            "type": "integer"
+          },
+          "symbols": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolBaselineResponse"
+            },
+            "title": "Symbols",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/BaselineTotalsResponse"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "first_month",
+          "last_month",
+          "symbols",
+          "totals"
+        ],
+        "title": "BaselineYearResponse",
+        "type": "object"
+      },
       "Box3EstimateLineResponse": {
         "description": "One Symbol held at the start of 1 January. Price, its date and value are null when the\nprice is missing. Shares 6 dp, price 4 dp (euro per share), value 2 dp.",
         "properties": {
@@ -674,6 +778,33 @@
           "content"
         ],
         "title": "CreateImportRequest",
+        "type": "object"
+      },
+      "CursorPage_BaselineYearResponse_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BaselineYearResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CursorPage[BaselineYearResponse]",
         "type": "object"
       },
       "CursorPage_LabelResponse_": {
@@ -1749,6 +1880,31 @@
           "technical"
         ],
         "title": "MinPointsBody",
+        "type": "object"
+      },
+      "MissingCloseReason": {
+        "enum": [
+          "not-yet",
+          "no-close"
+        ],
+        "title": "MissingCloseReason",
+        "type": "string"
+      },
+      "MissingMonthResponse": {
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/MissingCloseReason"
+          }
+        },
+        "required": [
+          "month",
+          "reason"
+        ],
+        "title": "MissingMonthResponse",
         "type": "object"
       },
       "ModelId": {
@@ -3483,6 +3639,109 @@
           "amount"
         ],
         "title": "SuggestedSaleResponse",
+        "type": "object"
+      },
+      "SymbolBaselineResponse": {
+        "description": "EUR amounts 2 dp, prices 4 dp, percent 2 dp. The baseline figures are null with status\n`no-closes`: the Symbol has no close in the range, so it stays out of the totals.",
+        "properties": {
+          "actual_average_price": {
+            "title": "Actual Average Price",
+            "type": "string"
+          },
+          "actual_proceeds": {
+            "title": "Actual Proceeds",
+            "type": "string"
+          },
+          "baseline_average_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Average Price"
+          },
+          "baseline_months": {
+            "items": {
+              "$ref": "#/components/schemas/BaselineMonthResponse"
+            },
+            "title": "Baseline Months",
+            "type": "array"
+          },
+          "baseline_proceeds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Proceeds"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "difference_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference Percent"
+          },
+          "missing_months": {
+            "items": {
+              "$ref": "#/components/schemas/MissingMonthResponse"
+            },
+            "title": "Missing Months",
+            "type": "array"
+          },
+          "shares_sold": {
+            "title": "Shares Sold",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "compared",
+              "no-closes"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "status",
+          "shares_sold",
+          "actual_average_price",
+          "actual_proceeds",
+          "baseline_average_price",
+          "baseline_proceeds",
+          "difference",
+          "difference_percent",
+          "baseline_months",
+          "missing_months"
+        ],
+        "title": "SymbolBaselineResponse",
         "type": "object"
       },
       "SymbolView": {
@@ -7049,6 +7308,78 @@
         "summary": "Get Projection",
         "tags": [
           "valuation"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/baseline": {
+      "get": {
+        "description": "One item per year with sales, latest first: each Symbol's actual average price and\nproceeds against the equal-monthly baseline at each month's First trading-day close, and\nthe year's totals over the compared Symbols.",
+        "operationId": "listWithdrawalBaseline",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPage_BaselineYearResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid cursor or limit"
+          }
+        },
+        "summary": "List Withdrawal Baseline",
+        "tags": [
+          "withdrawal"
         ]
       }
     },

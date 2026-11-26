@@ -99,6 +99,79 @@ export type BandResponse = {
 };
 
 /**
+ * BaselineMonthResponse
+ */
+export type BaselineMonthResponse = {
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * Close
+     */
+    close: string;
+    /**
+     * Month
+     */
+    month: number;
+};
+
+/**
+ * BaselineTotalsResponse
+ *
+ * Sums over the compared Symbols only (`compared_symbol_ids`); a Symbol with no closes is
+ * left out.
+ */
+export type BaselineTotalsResponse = {
+    /**
+     * Actual Proceeds
+     */
+    actual_proceeds: string;
+    /**
+     * Baseline Proceeds
+     */
+    baseline_proceeds: string;
+    /**
+     * Compared Symbol Ids
+     */
+    compared_symbol_ids: Array<string>;
+    /**
+     * Difference
+     */
+    difference: string;
+    /**
+     * Difference Percent
+     */
+    difference_percent: string | null;
+};
+
+/**
+ * BaselineYearResponse
+ *
+ * One year with sales. The comparison range runs from `first_month` (the first month with
+ * a sale) to December, or to the current month for the current year.
+ */
+export type BaselineYearResponse = {
+    /**
+     * First Month
+     */
+    first_month: number;
+    /**
+     * Last Month
+     */
+    last_month: number;
+    /**
+     * Symbols
+     */
+    symbols: Array<SymbolBaselineResponse>;
+    totals: BaselineTotalsResponse;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
  * Box3EstimateLineResponse
  *
  * One Symbol held at the start of 1 January. Price, its date and value are null when the
@@ -355,6 +428,20 @@ export type CreateImportRequest = {
      * Filename
      */
     filename: string;
+};
+
+/**
+ * CursorPage[BaselineYearResponse]
+ */
+export type CursorPageBaselineYearResponse = {
+    /**
+     * Items
+     */
+    items: Array<BaselineYearResponse>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
 };
 
 /**
@@ -995,6 +1082,22 @@ export type MinPointsBody = {
     record_high: MinPoints;
     technical: MinPoints;
     trend_channel: MinPoints;
+};
+
+/**
+ * MissingCloseReason
+ */
+export type MissingCloseReason = 'not-yet' | 'no-close';
+
+/**
+ * MissingMonthResponse
+ */
+export type MissingMonthResponse = {
+    /**
+     * Month
+     */
+    month: number;
+    reason: MissingCloseReason;
 };
 
 /**
@@ -1938,6 +2041,59 @@ export type SuggestedSaleResponse = {
      * Shares
      */
     shares: string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+};
+
+/**
+ * SymbolBaselineResponse
+ *
+ * EUR amounts 2 dp, prices 4 dp, percent 2 dp. The baseline figures are null with status
+ * `no-closes`: the Symbol has no close in the range, so it stays out of the totals.
+ */
+export type SymbolBaselineResponse = {
+    /**
+     * Actual Average Price
+     */
+    actual_average_price: string;
+    /**
+     * Actual Proceeds
+     */
+    actual_proceeds: string;
+    /**
+     * Baseline Average Price
+     */
+    baseline_average_price: string | null;
+    /**
+     * Baseline Months
+     */
+    baseline_months: Array<BaselineMonthResponse>;
+    /**
+     * Baseline Proceeds
+     */
+    baseline_proceeds: string | null;
+    /**
+     * Difference
+     */
+    difference: string | null;
+    /**
+     * Difference Percent
+     */
+    difference_percent: string | null;
+    /**
+     * Missing Months
+     */
+    missing_months: Array<MissingMonthResponse>;
+    /**
+     * Shares Sold
+     */
+    shares_sold: string;
+    /**
+     * Status
+     */
+    status: 'compared' | 'no-closes';
     /**
      * Symbol Id
      */
@@ -3939,6 +4095,44 @@ export type GetProjectionResponses = {
 };
 
 export type GetProjectionResponse = GetProjectionResponses[keyof GetProjectionResponses];
+
+export type ListWithdrawalBaselineData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/withdrawal/baseline';
+};
+
+export type ListWithdrawalBaselineErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid cursor or limit
+     */
+    422: ValidationProblem;
+};
+
+export type ListWithdrawalBaselineError = ListWithdrawalBaselineErrors[keyof ListWithdrawalBaselineErrors];
+
+export type ListWithdrawalBaselineResponses = {
+    /**
+     * Successful Response
+     */
+    200: CursorPageBaselineYearResponse;
+};
+
+export type ListWithdrawalBaselineResponse = ListWithdrawalBaselineResponses[keyof ListWithdrawalBaselineResponses];
 
 export type GetWithdrawalPlanData = {
     body?: never;

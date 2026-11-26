@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addSymbol, cancelImport, changePassword, confirmImport, createImport, deleteTransaction, editTransaction, getBox3Estimate, getHolding, getImport, getMarketDataSettings, getPerformance, getProjection, getRegistrationStatus, getSession, getSuggestedPeriod, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, getValuationSettings, getWithdrawalPlan, getWithdrawalSettings, getWithdrawalYear, listBox3Rates, listHoldings, listLabels, listNotifications, listSymbols, listTransactions, listWithdrawalPlanHistory, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, previewTransaction, putBox3Rates, putWithdrawalSettings, putWithdrawalYear, recordTransaction, recordWithdrawalSale, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, setProductMatch, suggestListings, updateMarketDataSettings, updateValuationSettings } from '../sdk.gen';
-import type { AddSymbolData, AddSymbolError, AddSymbolResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, ConfirmImportData, ConfirmImportError, ConfirmImportResponse, CreateImportData, CreateImportError, CreateImportResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetBox3EstimateData, GetBox3EstimateError, GetBox3EstimateResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetImportData, GetImportError, GetImportResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetPerformanceData, GetPerformanceError, GetPerformanceResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSuggestedPeriodData, GetSuggestedPeriodError, GetSuggestedPeriodResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, GetValuationSettingsData, GetValuationSettingsError, GetValuationSettingsResponse, GetWithdrawalPlanData, GetWithdrawalPlanError, GetWithdrawalPlanResponse, GetWithdrawalSettingsData, GetWithdrawalSettingsError, GetWithdrawalSettingsResponse, GetWithdrawalYearData, GetWithdrawalYearError, GetWithdrawalYearResponse, ListBox3RatesData, ListBox3RatesError, ListBox3RatesResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListLabelsData, ListLabelsError, ListLabelsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, ListWithdrawalPlanHistoryData, ListWithdrawalPlanHistoryError, ListWithdrawalPlanHistoryResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, PreviewTransactionData, PreviewTransactionError, PreviewTransactionResponse, PutBox3RatesData, PutBox3RatesError, PutBox3RatesResponse, PutWithdrawalSettingsData, PutWithdrawalSettingsError, PutWithdrawalSettingsResponse, PutWithdrawalYearData, PutWithdrawalYearError, PutWithdrawalYearResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RecordWithdrawalSaleData, RecordWithdrawalSaleError, RecordWithdrawalSaleResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, SetProductMatchData, SetProductMatchError, SetProductMatchResponse, SuggestListingsData, SuggestListingsError, SuggestListingsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse, UpdateValuationSettingsData, UpdateValuationSettingsError, UpdateValuationSettingsResponse } from '../types.gen';
+import { addSymbol, cancelImport, changePassword, confirmImport, createImport, deleteTransaction, editTransaction, getBox3Estimate, getHolding, getImport, getMarketDataSettings, getPerformance, getProjection, getRegistrationStatus, getSession, getSuggestedPeriod, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, getValuationSettings, getWithdrawalPlan, getWithdrawalSettings, getWithdrawalYear, listBox3Rates, listHoldings, listLabels, listNotifications, listSymbols, listTransactions, listWithdrawalBaseline, listWithdrawalPlanHistory, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, previewTransaction, putBox3Rates, putWithdrawalSettings, putWithdrawalYear, recordTransaction, recordWithdrawalSale, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, setProductMatch, suggestListings, updateMarketDataSettings, updateValuationSettings } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, ConfirmImportData, ConfirmImportError, ConfirmImportResponse, CreateImportData, CreateImportError, CreateImportResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetBox3EstimateData, GetBox3EstimateError, GetBox3EstimateResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetImportData, GetImportError, GetImportResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetPerformanceData, GetPerformanceError, GetPerformanceResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSuggestedPeriodData, GetSuggestedPeriodError, GetSuggestedPeriodResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, GetValuationSettingsData, GetValuationSettingsError, GetValuationSettingsResponse, GetWithdrawalPlanData, GetWithdrawalPlanError, GetWithdrawalPlanResponse, GetWithdrawalSettingsData, GetWithdrawalSettingsError, GetWithdrawalSettingsResponse, GetWithdrawalYearData, GetWithdrawalYearError, GetWithdrawalYearResponse, ListBox3RatesData, ListBox3RatesError, ListBox3RatesResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListLabelsData, ListLabelsError, ListLabelsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, ListWithdrawalBaselineData, ListWithdrawalBaselineError, ListWithdrawalBaselineResponse, ListWithdrawalPlanHistoryData, ListWithdrawalPlanHistoryError, ListWithdrawalPlanHistoryResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, PreviewTransactionData, PreviewTransactionError, PreviewTransactionResponse, PutBox3RatesData, PutBox3RatesError, PutBox3RatesResponse, PutWithdrawalSettingsData, PutWithdrawalSettingsError, PutWithdrawalSettingsResponse, PutWithdrawalYearData, PutWithdrawalYearError, PutWithdrawalYearResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RecordWithdrawalSaleData, RecordWithdrawalSaleError, RecordWithdrawalSaleResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, SetProductMatchData, SetProductMatchError, SetProductMatchResponse, SuggestListingsData, SuggestListingsError, SuggestListingsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse, UpdateValuationSettingsData, UpdateValuationSettingsError, UpdateValuationSettingsResponse } from '../types.gen';
 
 /**
  * Log In
@@ -1026,6 +1026,62 @@ export const getProjectionOptions = (options: Options<GetProjectionData>) => que
     },
     queryKey: getProjectionQueryKey(options)
 });
+
+export const listWithdrawalBaselineQueryKey = (options?: Options<ListWithdrawalBaselineData>) => createQueryKey('listWithdrawalBaseline', options);
+
+/**
+ * List Withdrawal Baseline
+ *
+ * One item per year with sales, latest first: each Symbol's actual average price and
+ * proceeds against the equal-monthly baseline at each month's First trading-day close, and
+ * the year's totals over the compared Symbols.
+ */
+export const listWithdrawalBaselineOptions = (options?: Options<ListWithdrawalBaselineData>) => queryOptions<ListWithdrawalBaselineResponse, ListWithdrawalBaselineError, ListWithdrawalBaselineResponse, ReturnType<typeof listWithdrawalBaselineQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listWithdrawalBaseline({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listWithdrawalBaselineQueryKey(options)
+});
+
+export const listWithdrawalBaselineInfiniteQueryKey = (options?: Options<ListWithdrawalBaselineData>): QueryKey<Options<ListWithdrawalBaselineData>> => createQueryKey('listWithdrawalBaseline', options, true);
+
+/**
+ * List Withdrawal Baseline
+ *
+ * One item per year with sales, latest first: each Symbol's actual average price and
+ * proceeds against the equal-monthly baseline at each month's First trading-day close, and
+ * the year's totals over the compared Symbols.
+ */
+export const listWithdrawalBaselineInfiniteOptions = (options?: Options<ListWithdrawalBaselineData>) => {
+    const opts = infiniteQueryOptions<ListWithdrawalBaselineResponse, ListWithdrawalBaselineError, InfiniteData<ListWithdrawalBaselineResponse>, QueryKey<Options<ListWithdrawalBaselineData>>, string | null | Pick<QueryKey<Options<ListWithdrawalBaselineData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListWithdrawalBaselineData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listWithdrawalBaseline({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listWithdrawalBaselineInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
 
 export const getWithdrawalPlanQueryKey = (options?: Options<GetWithdrawalPlanData>) => createQueryKey('getWithdrawalPlan', options);
 
