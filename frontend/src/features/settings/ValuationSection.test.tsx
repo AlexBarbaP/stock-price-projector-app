@@ -92,6 +92,20 @@ describe("Valuation settings section", () => {
     ]);
   });
 
+  it("reads a Dutch thousands point: 20.000 paths saves 20000", async () => {
+    const { puts } = renderSection();
+    fireEvent.change(await screen.findByLabelText("Monte Carlo paths"), {
+      target: { value: "20.000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Settings saved")).toBeVisible();
+    expect(puts).toEqual([
+      expect.objectContaining({
+        parameters: expect.objectContaining({ monte_carlo_paths: 20000 }),
+      }),
+    ]);
+  });
+
   it("shows the Monte Carlo weight as 0, not editable, and sends 0", async () => {
     const { puts } = renderSection();
     const weight = await screen.findByLabelText("Weight Monte Carlo");

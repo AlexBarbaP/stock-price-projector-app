@@ -14,6 +14,7 @@ import type {
 import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
+import { parseDecimalInput } from "@/lib/decimal";
 import { problemMessages, strayMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
 
@@ -63,8 +64,8 @@ function toForm(s: ValuationSettingsResponse): Form {
 }
 
 const parse = (value: string): number | null => {
-  const t = value.trim().replace(",", ".");
-  return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null;
+  const text = parseDecimalInput(value);
+  return text === null ? null : Number(text);
 };
 
 /** Builds the full document, or the keys whose text is not a number. */
@@ -139,6 +140,8 @@ function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
         "getProjection",
         "getSuggestedPeriod",
         "listLabels",
+        "getWithdrawalPlan",
+        "listWithdrawalPlanHistory",
       ]);
       setSaved(true);
     },

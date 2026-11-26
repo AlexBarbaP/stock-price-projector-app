@@ -119,6 +119,22 @@ describe("Taxation section", () => {
     });
   });
 
+  it("reads a Dutch thousands point in the allowance: 57.000 sends 57000", async () => {
+    let sent: { allowance_per_person?: string } = {};
+    renderSection([RATES_2025], async (request) => {
+      sent = (await request.json()) as typeof sent;
+      return json(RATES_2025);
+    });
+
+    fireEvent.change(await screen.findByLabelText("Allowance per person € 2025"), {
+      target: { value: "57.000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save 2025" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+    expect(sent.allowance_per_person).toBe("57000");
+  });
+
   it("adds a year", async () => {
     let sent: unknown;
     let url = "";

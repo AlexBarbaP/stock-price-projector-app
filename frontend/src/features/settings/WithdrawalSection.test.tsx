@@ -31,6 +31,7 @@ function renderSection(h: Handlers = {}) {
       const key = `${request.method} ${new URL(request.url).pathname}`;
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/system/status") return json({ status: "ok" });
+      if (key === "GET /api/v1/withdrawal/plan") return json({ year: YEAR, status: "no-target" });
       if (key === `GET /api/v1/withdrawal/years/${YEAR}`) return json(yearBody);
       if (key === "GET /api/v1/withdrawal/settings") return json({ scaling: SCALING });
       if (key === `PUT /api/v1/withdrawal/years/${YEAR}`) {
@@ -76,12 +77,23 @@ describe("Withdrawal settings section", () => {
     ]);
   });
 
-  it("prefills an unset target from the previous year's", async () => {
-    renderSection({
+  it("prefills an unset target from the previous year's and saves nothing on load", async () => {
+    const { calls } = renderSection({
       year: { year: YEAR, target: null, previous_target: "10000.00", dividends_count: true },
     });
     expect(await screen.findByLabelText("Yearly target (€)")).toHaveValue("10000,00");
     expect(screen.getByText(/last year's target/i)).toBeInTheDocument();
+    expect(calls).toEqual([]);
+  });
+
+  it("reads a Dutch thousands point: 12.000 saves 12000, not 12", async () => {
+    const { calls } = renderSection();
+    fireEvent.change(await screen.findByLabelText("Yearly target (€)"), {
+      target: { value: "12.000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save target" }));
+    expect(await screen.findByText("Settings saved")).toBeInTheDocument();
+    expect(calls[0]?.body).toEqual({ target: "12000", dividends_count: true });
   });
 
   it("saves the multipliers as a whole document", async () => {

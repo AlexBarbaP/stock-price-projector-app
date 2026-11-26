@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
+  getWithdrawalPlanOptions,
   getWithdrawalSettingsOptions,
   getWithdrawalSettingsQueryKey,
   getWithdrawalYearOptions,
@@ -12,6 +13,7 @@ import type { WithdrawalSettingsBodyOutput, WithdrawalYearResponse } from "@/api
 import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
+import { parseDecimalInput } from "@/lib/decimal";
 import { problemMessages, strayMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
 
@@ -27,12 +29,6 @@ const LABELS = [
 ] as const;
 
 const show = (value: string | number) => String(value).replace(".", ",");
-/** A decimal-comma number as the API's decimal string, or null when it is not a number. */
-const parse = (value: string): string | null => {
-  const t = value.trim().replace(",", ".");
-  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? t : null;
-};
-
 function TargetForm({ year, data }: { year: number; data: WithdrawalYearResponse }) {
   const queryClient = useQueryClient();
   const prefilled = data.target === null && data.previous_target !== null;
@@ -59,7 +55,7 @@ function TargetForm({ year, data }: { year: number; data: WithdrawalYearResponse
   function submit(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
-    const amount = parse(target);
+    const amount = parseDecimalInput(target);
     if (amount === null) {
       setRefused(true);
       return;
@@ -144,14 +140,16 @@ function MultipliersForm({ settings }: { settings: WithdrawalSettingsBodyOutput 
   function submit(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
-    const bad = LABELS.filter((l) => parse(values[l.key] ?? "") === null).map((l) => l.key);
+    const bad = LABELS.filter((l) => parseDecimalInput(values[l.key] ?? "") === null).map(
+      (l) => l.key,
+    );
     if (bad.length > 0) {
       setRefused(bad);
       return;
     }
     setRefused([]);
     setEdited([]);
-    const get = (key: string) => parse(values[key] ?? "") ?? "0";
+    const get = (key: string) => parseDecimalInput(values[key] ?? "") ?? "0";
     save.mutate({
       body: {
         scaling: {
@@ -179,7 +177,7 @@ function MultipliersForm({ settings }: { settings: WithdrawalSettingsBodyOutput 
             onChange={(e) => {
               setValues({ ...values, [l.key]: e.target.value });
               setRefused((keys) => keys.filter((k) => k !== l.key));
-              setEdited((keys) => [...keys, l.key]);
+              setEdited((keys) => (keys.includes(l.key) ? keys : [...keys, l.key]));
             }}
           />
         ))}
@@ -197,28 +195,44 @@ function MultipliersForm({ settings }: { settings: WithdrawalSettingsBodyOutput 
   );
 }
 
-/** Settings → Withdrawal: yearly target for the current year, dividends toggle, scaling multipliers. */
-export function WithdrawalSection() {
-  const year = new Date().getFullYear();
+function WithdrawalForms({ year }: { year: number }) {
   const yearQuery = useQuery(getWithdrawalYearOptions({ path: { year } }));
   const settings = useQuery(getWithdrawalSettingsOptions());
+  if (yearQuery.isError || settings.isError) return <LoadError />;
+  if (!yearQuery.data || !settings.data) return <Loading />;
+  return (
+    <>
+      <TargetForm year={year} data={yearQuery.data} />
+      <h4 className="mt-8 text-sm font-medium">Multipliers by portfolio label</h4>
+      <MultipliersForm settings={settings.data} />
+    </>
+  );
+}
+
+const LoadError = () => (
+  <p role="alert" className="mt-4 text-sm text-destructive">
+    Could not load the Withdrawal settings.
+  </p>
+);
+const Loading = () => <p className="mt-4 text-sm text-muted-foreground">Loading…</p>;
+
+/**
+ * Settings → Withdrawal: yearly target for the current year, dividends toggle, scaling multipliers.
+ * The current year comes from the plan (the server's clock), not the browser's.
+ */
+export function WithdrawalSection() {
+  const plan = useQuery(getWithdrawalPlanOptions());
   return (
     <section aria-labelledby="withdrawal-settings">
       <h3 id="withdrawal-settings" className="text-base font-medium">
         Withdrawal
       </h3>
-      {yearQuery.isError || settings.isError ? (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          Could not load the Withdrawal settings.
-        </p>
-      ) : !yearQuery.data || !settings.data ? (
-        <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
+      {plan.isError ? (
+        <LoadError />
+      ) : !plan.data ? (
+        <Loading />
       ) : (
-        <>
-          <TargetForm year={year} data={yearQuery.data} />
-          <h4 className="mt-8 text-sm font-medium">Multipliers by portfolio label</h4>
-          <MultipliersForm settings={settings.data} />
-        </>
+        <WithdrawalForms year={plan.data.year} />
       )}
     </section>
   );

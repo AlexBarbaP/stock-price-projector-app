@@ -10,16 +10,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { shift, toPercent } from "@/lib/format";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
+import { parseDecimalInput } from "@/lib/decimal";
 import { problemMessages, strayMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
 
+const AMOUNT_MESSAGE = "Enter an amount such as 1.234,50";
 const PERCENT_MESSAGE = "Enter a percentage such as 5,5";
 /** Plain decimal only (decimal comma or point). Null means refuse; empty passes to the API. */
 function toFraction(percent: string): string | null {
-  const text = percent.trim().replace(",", ".");
-  if (text === "") return "";
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) return null;
-  return shift(text, -2);
+  if (percent.trim() === "") return "";
+  const text = parseDecimalInput(percent);
+  return text === null ? null : shift(text, -2);
 }
 
 type Values = {
@@ -103,17 +104,25 @@ function RatesRow({
     if (isNew && existingYears.includes(Number(values.year))) {
       refused.year = `Rates for ${values.year} already exist. Edit that row instead.`;
     }
+    const allowance = parseDecimalInput(values.allowance);
+    if (allowance === null) refused.allowance_per_person = AMOUNT_MESSAGE;
     if (deemed === null) refused.deemed_return = PERCENT_MESSAGE;
     if (rate === null) refused.rate = PERCENT_MESSAGE;
     if (allocation === null) refused.owners_allocation = PERCENT_MESSAGE;
     setLocal(refused);
-    if (Object.keys(refused).length > 0 || deemed === null || rate === null || allocation === null)
+    if (
+      Object.keys(refused).length > 0 ||
+      deemed === null ||
+      rate === null ||
+      allocation === null ||
+      allowance === null
+    )
       return;
     save.mutate({
       path: { year: Number(values.year) },
       body: {
         deemed_return: deemed,
-        allowance_per_person: values.allowance.trim().replace(",", "."),
+        allowance_per_person: allowance,
         rate,
         fiscal_partner: values.partner,
         ...(allocation !== "" ? { owners_allocation: allocation } : {}),
