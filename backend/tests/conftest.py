@@ -15,6 +15,7 @@ from testcontainers.community.postgres import PostgresContainer
 from app.platform.app_factory import create_app
 from app.platform.migrate import run_migrations
 from app.platform.settings import Settings
+from tests.support.daily_chain import daily_chain as daily_chain  # fixture, any dir
 from tests.support.n_plus_one import query_budget
 from tests.support.timings import reported
 

@@ -30,7 +30,6 @@ from app.platform.settings import Settings
 from app.ports.events import HandlerContext, Subscription, subscribe
 from app.shared_kernel.symbol_id import SymbolId
 from tests.marketdata.fakes import FakeMarketDataProvider
-from tests.portfolio.conftest import add_tracked_symbol
 
 # Wednesday 2026-11-25, 21:00 in Amsterdam: the 18:30 job time has passed.
 WEDNESDAY_EVENING = datetime(2026, 11, 25, 20, 0, tzinfo=UTC)
@@ -84,7 +83,7 @@ class DailyChain:
         """`count` complete EUR Symbols. With `last_run_day`, each has a close that day and a
         succeeded run is recorded for it, so the next run catches up from the day after."""
         ids = [
-            await add_tracked_symbol(self.engine, SymbolId(UUID(int=0x2000 + n)), _ISIN, "XETR")
+            await self._add_symbol(SymbolId(UUID(int=0x2000 + n)))
             for n in range(first, first + count)
         ]
         if last_run_day is not None:
@@ -113,6 +112,19 @@ class DailyChain:
                 )
         return ids
 
+    async def _add_symbol(self, symbol_id: SymbolId) -> SymbolId:
+        """A complete EUR Symbol straight into marketdata's table (test side)."""
+        async with self.engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO marketdata.symbol (id, isin, exchange, ticker, name, currency,"
+                    " backfill_state) VALUES (:id, :isin, 'XETR', :ticker, 'Fake World Fund',"
+                    " 'EUR', 'complete')"
+                ),
+                {"id": symbol_id.value, "isin": _ISIN, "ticker": f"FAKE{symbol_id.value.int}.DE"},
+            )
+        return symbol_id
+
     def provider_history(self, first: date, last: date, close: str = "41.5000") -> None:
         self.provider = FakeMarketDataProvider(history=weekday_bars(first, last, close))
 
@@ -128,8 +140,8 @@ class DailyChain:
             pass
 
     def dispatcher(self) -> Dispatcher:
-        async def record(events: DailyPricesUpdated, _ctx: HandlerContext) -> None:
-            self.received.append(events)
+        async def record(event: DailyPricesUpdated, _ctx: HandlerContext) -> None:
+            self.received.append(event)
 
         recorder = subscribe(
             DailyPricesUpdated,
@@ -154,6 +166,7 @@ class DailyChain:
 
 _TRUNCATE = (
     "TRUNCATE marketdata.symbol, marketdata.price_daily, marketdata.job_run,"
+    " marketdata.quote, marketdata.market_data_settings, marketdata.request_budget,"
     " marketdata.outbox, marketdata.outbox_delivery, notifications.inbox"
 )
 
@@ -172,3 +185,4 @@ async def daily_chain(migrated_url: str) -> AsyncIterator[DailyChain]:
     yield DailyChain(app, engine, clock)
     await _reset(engine)
     await engine.dispose()
+    await app.state.engine.dispose()
