@@ -4,8 +4,8 @@ import { use as registerEcharts } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 import type { LifetimeSnapshotItem } from "@/api/generated";
-import { formatYears } from "@/lib/format";
 import { useEchart } from "@/lib/useEchart";
+import { lifetimeText } from "./text";
 
 registerEcharts([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
@@ -22,7 +22,16 @@ export default function LongevityChart({ snapshots }: { snapshots: LifetimeSnaps
       legend: { top: 0 },
       tooltip: {
         trigger: "axis",
-        valueFormatter: (value: number) => `${formatYears(String(value))} years`,
+        formatter: (params: { seriesName: string; dataIndex: number; axisValueLabel: string }[]) =>
+          [
+            params[0]?.axisValueLabel ?? "",
+            ...params.map((p) => {
+              const s = ordered[p.dataIndex];
+              if (!s) return p.seriesName;
+              const lifetime = p.seriesName === "Median" ? s.median : s.pessimistic;
+              return `${p.seriesName}: ${lifetimeText(lifetime, s.horizon_months)}`;
+            }),
+          ].join("<br/>"),
       },
       xAxis: { type: "category", data: ordered.map((s) => String(s.year)) },
       yAxis: { type: "value", name: "Years" },

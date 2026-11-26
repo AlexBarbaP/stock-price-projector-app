@@ -34,6 +34,17 @@ describe("LongevityChart", () => {
       ["Median", [28, 30.5]],
       ["Pessimistic", [19.5, 21]],
     ]);
-    expect(option.tooltip.valueFormatter(30.5)).toBe("30,5 years");
+  });
+
+  it("shows 50+ in the tooltip for a snapshot beyond the horizon", () => {
+    const beyond = snap(2026, "50.0", "21.0");
+    beyond.median.beyond_horizon = true;
+    render(<LongevityChart snapshots={[beyond, snap(2025, "28.0", "19.5")]} />);
+    const option = setOption.mock.calls[setOption.mock.calls.length - 1]?.[0];
+    const row = (seriesName: string, dataIndex: number, value: number) =>
+      option.tooltip.formatter([{ seriesName, dataIndex, value, axisValueLabel: "x" }]);
+    expect(row("Median", 1, 50)).toContain("50+ years");
+    expect(row("Median", 0, 28)).toContain("28,0 years");
+    expect(row("Pessimistic", 1, 21)).toContain("21,0 years");
   });
 });

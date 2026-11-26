@@ -1,11 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
-import type {
-  LifetimeSnapshotItem,
-  LongevityResponse,
-  ProjectedLifetimeResponse,
-} from "@/api/generated";
+import type { LifetimeSnapshotItem, LongevityResponse } from "@/api/generated";
 import {
   getWithdrawalLongevityOptions,
   listWithdrawalLifetimeSnapshotsInfiniteOptions,
@@ -13,22 +9,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatDate, formatFraction, formatMoney, formatYears } from "@/lib/format";
+import { parseDecimalInput } from "@/lib/decimal";
+import { formatDate, formatFraction, formatMoney } from "@/lib/format";
 import { AdviceNotice, SETTINGS_LINK } from "./PlanBits";
+import { lifetimeText } from "./text";
 
 const LongevityChart = lazy(() => import("./LongevityChart"));
 
-/** "50+ years" beyond the horizon, else the API's years to one decimal. */
-function lifetimeText(lifetime: ProjectedLifetimeResponse, horizonMonths: number) {
-  return lifetime.beyond_horizon
-    ? `${horizonMonths / 12}+ years`
-    : `${formatYears(lifetime.years)} years`;
-}
-
-/** A what-if amount typed with a decimal point or comma, as the plain decimal string the API takes. */
+/** A what-if amount typed the Dutch way, as the plain decimal string the API takes (at most 2 decimals). */
 function parseTarget(text: string): string | null {
-  const plain = text.trim().replace(",", ".");
-  return /^\d+(\.\d{1,2})?$/.test(plain) ? plain : null;
+  const plain = parseDecimalInput(text);
+  return plain !== null && /^\d+(\.\d{1,2})?$/.test(plain) ? plain : null;
 }
 
 function Result({ data }: { data: LongevityResponse }) {
@@ -101,6 +92,8 @@ function WhatIf({
           inputMode="decimal"
           value={text}
           onChange={(e) => setText(e.target.value)}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? "longevity-target-error" : undefined}
         />
       </label>
       <Button type="submit" variant="secondary">
@@ -120,7 +113,7 @@ function WhatIf({
         </Button>
       )}
       {invalid && (
-        <p role="alert" className="w-full text-sm text-destructive">
+        <p id="longevity-target-error" role="alert" className="w-full text-sm text-destructive">
           Enter a valid amount, for example 30000 or 30000,50.
         </p>
       )}

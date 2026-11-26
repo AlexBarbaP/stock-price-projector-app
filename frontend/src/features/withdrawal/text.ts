@@ -1,4 +1,10 @@
-import type { NothingToSellReason, PlanTrigger, SkipReason } from "@/api/generated";
+import type {
+  NothingToSellReason,
+  PlanTrigger,
+  ProjectedLifetimeResponse,
+  SkipReason,
+} from "@/api/generated";
+import { formatYears } from "@/lib/format";
 
 /** One readable sentence per reason the API gives for a month with no sale. */
 export const NOTHING_TO_SELL_TEXT: Record<NothingToSellReason, string> = {
@@ -31,3 +37,10 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 /** Month 1 to 12 as its English short name (D00: English text). */
 export const monthName = (month: number) => MONTHS[month - 1] ?? String(month);
+
+/** "50+ years" beyond the horizon, else the API's years to one decimal. */
+export function lifetimeText(lifetime: ProjectedLifetimeResponse, horizonMonths: number) {
+  return lifetime.beyond_horizon
+    ? `${horizonMonths / 12}+ years`
+    : `${formatYears(lifetime.years)} years`;
+}

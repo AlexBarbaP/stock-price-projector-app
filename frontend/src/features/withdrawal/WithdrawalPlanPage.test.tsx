@@ -147,6 +147,8 @@ const snapshot = (year: number, median: string, pessimistic: string, target = "2
 interface Outcomes {
   longevity?: (target: string | null) => unknown;
   snapshots?: unknown[];
+  snapshotsOlder?: unknown[];
+  snapshotsFail?: boolean;
 }
 
 function stubApi(
@@ -178,8 +180,16 @@ function stubApi(
         const target = new URL(request.url).searchParams.get("target");
         return json((outcomes.longevity ?? (() => longevity()))(target));
       }
-      if (key === "GET /api/v1/withdrawal/lifetime-snapshots")
-        return json({ items: outcomes.snapshots ?? [], next_cursor: null });
+      if (key === "GET /api/v1/withdrawal/lifetime-snapshots") {
+        if (outcomes.snapshotsFail) return json({ title: "boom" }, 500);
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        if (cursor === "s2")
+          return json({ items: outcomes.snapshotsOlder ?? [], next_cursor: null });
+        return json({
+          items: outcomes.snapshots ?? [],
+          next_cursor: outcomes.snapshotsOlder ? "s2" : null,
+        });
+      }
       if (key === "GET /api/v1/withdrawal/plan/history") {
         const cursor = new URL(request.url).searchParams.get("cursor");
         if (cursor === "c2") return json({ items: older, next_cursor: null });
@@ -606,6 +616,73 @@ describe("Record sale", () => {
       fireEvent.change(field, { target: { value: "30000,50" } });
       fireEvent.click(within(panel).getByRole("button", { name: "Try target" }));
       await waitFor(() => expect(targets).toEqual([null, "30000.50"]));
+    });
+
+    it.each([
+      ["30.000", "30000"],
+      ["1.234,56", "1234.56"],
+      ["12,5", "12.5"],
+    ])("reads %s as %s the Dutch way", async (typed, expected) => {
+      const targets: (string | null)[] = [];
+      stubApi(plan(), [], [], undefined, [], [], {
+        longevity: (target) => {
+          targets.push(target);
+          return longevity();
+        },
+      });
+      renderPlan();
+
+      const panel = await panelOf();
+      await within(panel).findByTestId("longevity-result");
+      fireEvent.change(within(panel).getByLabelText(/what-if yearly target/i), {
+        target: { value: typed },
+      });
+      fireEvent.click(within(panel).getByRole("button", { name: "Try target" }));
+      await waitFor(() => expect(targets).toEqual([null, expected]));
+    });
+
+    it("links the invalid amount message to the field", async () => {
+      stubApi(plan());
+      renderPlan();
+
+      const panel = await panelOf();
+      await within(panel).findByTestId("longevity-result");
+      const field = within(panel).getByLabelText(/what-if yearly target/i);
+      expect(field).not.toHaveAttribute("aria-invalid", "true");
+      fireEvent.change(field, { target: { value: "abc" } });
+      fireEvent.click(within(panel).getByRole("button", { name: "Try target" }));
+      const alert = await within(panel).findByRole("alert");
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(field).toHaveAttribute("aria-describedby", alert.id);
+    });
+
+    it("says it could not load the yearly snapshots", async () => {
+      stubApi(plan(), [], [], undefined, [], [], { snapshotsFail: true });
+      renderPlan();
+
+      expect(
+        await within(await panelOf()).findByText(/could not load the yearly snapshots/i),
+      ).toBeVisible();
+    });
+
+    it("loads earlier years on request", async () => {
+      stubApi(plan(), [], [], undefined, [], [], {
+        snapshots: [snapshot(2026, "30.5", "21.0")],
+        snapshotsOlder: [snapshot(2025, "28.0", "19.0")],
+      });
+      renderPlan();
+
+      const panel = await panelOf();
+      const chart = await within(panel).findByTestId("longevity-chart");
+      expect(chart).toHaveAttribute("data-years", "2026");
+      fireEvent.click(within(panel).getByRole("button", { name: "Earlier years" }));
+      await waitFor(() =>
+        expect(within(panel).getByTestId("longevity-chart")).toHaveAttribute(
+          "data-years",
+          "2026,2025",
+        ),
+      );
+      expect(within(panel).queryByRole("button", { name: "Earlier years" })).toBeNull();
     });
 
     it("lists the yearly snapshots in a table, with a chart and a table switch", async () => {
