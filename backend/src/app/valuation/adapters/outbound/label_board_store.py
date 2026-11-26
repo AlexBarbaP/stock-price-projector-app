@@ -132,7 +132,13 @@ class SqlLabelBoardReader:
         if not symbol_ids:
             return []
         query = (
-            select(LabelBoardRow)
+            select(
+                LabelBoardRow.symbol_id,
+                LabelBoardRow.label,
+                LabelBoardRow.score,
+                LabelBoardRow.period,
+                LabelBoardRow.last_price_date,
+            )
             .where(LabelBoardRow.symbol_id.in_([s.value for s in symbol_ids]))
             .order_by(LabelBoardRow.symbol_id)
         )
@@ -140,7 +146,7 @@ class SqlLabelBoardReader:
             query = query.where(LabelBoardRow.symbol_id > after.value)
         if limit is not None:
             query = query.limit(limit)
-        rows = (await self._session.execute(query)).scalars().all()
+        rows = (await self._session.execute(query)).all()
         return [
             SymbolLabelView(
                 SymbolId(r.symbol_id),

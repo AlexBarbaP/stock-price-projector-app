@@ -17,8 +17,9 @@ class ProjectionCache(Protocol):
         """The hits among `keys`, by model, in one read."""
         ...
 
-    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> None:
-        """Store the misses in one write; an existing key keeps its payload."""
+    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> int:
+        """Store the misses in one write; an existing key keeps its payload. The number of
+        entries inserted."""
         ...
 
 

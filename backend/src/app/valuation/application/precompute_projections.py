@@ -62,8 +62,9 @@ class _WriteBuffer:
     async def get_many(self, keys: Sequence[ModelCacheKey]) -> Mapping[ModelId, ModelResult]:
         return {}
 
-    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> None:
+    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> int:
         self.entries.update(entries)
+        return len(entries)
 
 
 class PrecomputeProjections:
@@ -95,8 +96,7 @@ class PrecomputeProjections:
                 self._drop(symbol_id)
             else:
                 done[symbol_id] = series.series.last_date
-        written = len(self._buffer.entries)
-        await self._cache.put_many(self._buffer.entries)
+        written = await self._cache.put_many(self._buffer.entries)
         pruned = await self._cache.prune_older(done)
         self._buffer.entries.clear()
         return PrecomputeResult(failures, written, pruned)

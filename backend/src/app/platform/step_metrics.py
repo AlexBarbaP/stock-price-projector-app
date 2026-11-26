@@ -3,8 +3,8 @@
 A step is a handler pass of the `valuation`, `withdrawal` or `notifications` module. Its line
 carries the step name, the daily job's correlation ID (from the event), the duration and counts;
 never an amount, price or quantity (Grill Decision 17). Fields are restricted to counts, flags,
-dates and names; no money type is accepted, and the whole-chain test scans every line's keys
-and values for amounts.
+dates and names. The annotation does not stop a caller passing a money amount as an int or str;
+the whole-chain test scans every line's keys and values for amounts.
 """
 
 import time

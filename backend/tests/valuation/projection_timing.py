@@ -78,8 +78,8 @@ class _ColdCache:
     async def get_many(self, keys: Sequence[ModelCacheKey]) -> Mapping[ModelId, ModelResult]:
         return {}
 
-    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> None:
-        return None
+    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> int:
+        return 0
 
 
 async def time_call[T](call: Callable[[], Awaitable[T]], budget: float) -> tuple[T, float]:

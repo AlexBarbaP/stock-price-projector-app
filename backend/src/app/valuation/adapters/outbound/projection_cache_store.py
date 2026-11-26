@@ -124,9 +124,9 @@ class SqlProjectionCache:
         )
         return {ModelId(m): from_payload(ModelId(m), payload) for m, payload in rows.all()}
 
-    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> None:
+    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> int:
         if not entries:
-            return
+            return 0
         values = [
             {
                 "symbol_id": k.symbol_id.value,
@@ -140,12 +140,15 @@ class SqlProjectionCache:
             }
             for k, result in entries.items()
         ]
+        inserted = 0
         for start in range(0, len(values), _INSERT_CHUNK):
-            await self._session.execute(
+            result = await self._session.execute(
                 insert(ProjectionCacheRow)
                 .values(values[start : start + _INSERT_CHUNK])
                 .on_conflict_do_nothing()
             )
+            inserted += max(cast("CursorResult[Any]", result).rowcount, 0)
+        return inserted
 
     async def prune_older(self, latest: Mapping[SymbolId, date]) -> int:
         if not latest:

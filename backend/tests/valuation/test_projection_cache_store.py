@@ -95,6 +95,15 @@ async def test_a_different_hash_or_date_misses_and_a_repeat_put_keeps_the_first(
     assert await cache.get_many([KEY]) == {ModelId.MONTE_CARLO: RESULT}
 
 
+async def test_put_many_returns_the_number_of_rows_inserted(session: AsyncSession) -> None:
+    cache = SqlProjectionCache(session)
+    tech_key = replace(KEY, model=ModelId.TECHNICAL, parameters_hash="b" * 64)
+
+    assert await cache.put_many({KEY: RESULT}) == 1
+    assert await cache.put_many({KEY: NO_VALUE, tech_key: NO_VALUE}) == 1  # KEY is kept
+    assert await cache.put_many({}) == 0
+
+
 async def test_two_identical_projection_requests_read_the_cache_and_run_no_model_second(
     symbols_client: AsyncClient,
     marketdata_engine: AsyncEngine,

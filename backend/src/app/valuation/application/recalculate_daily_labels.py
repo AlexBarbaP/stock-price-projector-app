@@ -133,13 +133,17 @@ class RecalculateDailyLabels:
         recalculated = announced = 0
         latest: dict[SymbolId, SymbolSeries] = {}
         for day in ordered:
+            before = len(failures)
             done = _record_day(board, day, held, settings, failures)
             recalculated += len(done)
+            latest.update({s: held[s] for s in _to_precompute(day, ordered[-1], done) if s in held})
             if day.is_latest:
-                announcements = board.announce(day.symbol_ids)
+                # A Symbol that failed today keeps its stored label unannounced: it may date
+                # from an earlier day of the run.
+                failed = {f.symbol_id for f in failures[before:]}
+                announcements = board.announce(s for s in day.symbol_ids if s not in failed)
                 announced += len(announcements)
                 events += [self._label_changed(a, day.job_run_id) for a in announcements]
-                latest.update({s: held[s] for s in done if s in held})
             events.append(self._recalculated(day, done, source))
         await self._board.save(board)
         precomputed = await self._precompute(latest, settings)
@@ -180,6 +184,16 @@ class RecalculateDailyLabels:
             source=source,
             job_run_id=day.job_run_id,
         )
+
+
+def _to_precompute(day: PricedDay, last: PricedDay, done: Sequence[SymbolId]) -> list[SymbolId]:
+    """The day's Symbols to precompute: all on the latest day, and on an earlier day of a run that
+    ends on a latest day those that are not priced on it (their own last date)."""
+    if day.is_latest:
+        return list(done)
+    if last.is_latest and day is not last:
+        return [s for s in done if s not in last.symbol_ids]
+    return []
 
 
 def _record_day(

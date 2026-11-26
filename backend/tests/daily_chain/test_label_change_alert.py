@@ -5,6 +5,7 @@ Every fake Symbol follows one gentle trend with a small wobble (on price); a fli
 closes 20% higher on Wednesday, which makes it overpriced.
 """
 
+from collections import Counter
 from collections.abc import AsyncIterator, Sequence
 from datetime import date, timedelta
 from typing import Any
@@ -152,6 +153,17 @@ class ChainUnderTest:
                 {"kind": kind},
             )
             return list(rows)
+
+    async def recalculated(self) -> dict[date, int]:
+        """Symbols listed by each `ValuationsRecalculated` event, by trading day."""
+        async with self.chain.engine.connect() as conn:
+            rows = await conn.execute(
+                text(
+                    "SELECT payload FROM valuation.outbox"
+                    " WHERE event_type = 'valuation.ValuationsRecalculated'"
+                )
+            )
+            return {date.fromisoformat(r[0]["trading_day"]): len(r[0]["symbol_ids"]) for r in rows}
 
     async def announcements(self) -> dict[UUID, tuple[str, date]]:
         async with self.chain.engine.connect() as conn:
@@ -411,3 +423,86 @@ async def test_a_label_returning_after_a_no_score_day_is_announced_against_the_l
     [(_title, message, *_rest)] = await chain.notifications()
     assert ": on price → overpriced (score +" in message
     assert (await chain.announcements())[returning.value] == ("overpriced", WED)
+
+
+async def test_a_daily_catch_up_runs_the_models_once_per_day_and_lists_every_symbol(
+    chain: ChainUnderTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = await chain.symbols(2)
+    await chain.publish(chain.event(FRIDAY, ids))
+    await chain.wednesday()
+    runs: Counter[date] = Counter()
+    real = window_valuations.model_runners
+
+    def counting(settings: ValuationSettings) -> dict[ModelId, ModelRunner]:
+        def wrap(run: ModelRunner) -> ModelRunner:
+            def runner(
+                series: PriceSeries, horizon: Horizon, min_points: int, rng: np.random.Generator
+            ) -> ModelResult:
+                runs[series.last_date] += 1
+                return run(series, horizon, min_points, rng)
+
+            return runner
+
+        return {model: wrap(run) for model, run in real(settings).items()}
+
+    monkeypatch.setattr(window_valuations, "model_runners", counting)
+    # The daily job publishes each Symbol's PricesUpdated (with its trading day) first.
+    priced = [
+        PricesUpdated(
+            event_id=UUID(int=(14 << 100) | n),
+            occurred_at=WEDNESDAY_EVENING - timedelta(minutes=1),
+            symbol_id=s.value,
+            trading_day=WED,
+            last_price_date=WED,
+        )
+        for n, s in enumerate(ids)
+    ]
+
+    await chain.publish(
+        *priced,
+        chain.event(MON, ids, is_latest=False),
+        chain.event(TUE, ids, is_latest=False),
+        chain.event(WED, ids),
+    )
+
+    assert set(runs) == {MON, TUE, WED}
+    assert len(set(runs.values())) == 1  # each day's models ran once, the latest day too
+    assert await chain.recalculated() == {FRIDAY: 2, MON: 2, TUE: 2, WED: 2}
+
+
+async def test_a_symbol_failing_on_the_latest_day_is_not_announced_from_an_older_day(
+    chain: ChainUnderTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = await chain.symbols(1)
+    async with chain.chain.engine.begin() as conn:
+        await conn.execute(
+            text(
+                "UPDATE marketdata.price_daily SET adjusted_close = adjusted_close * 1.2"
+                " WHERE day = CAST(:tue AS date)"
+            ),
+            {"tue": TUE},
+        )
+    await chain.publish(chain.event(FRIDAY, ids))  # announced as of Friday: on price
+    await chain.wednesday(jump=ids, close=BROKEN_CLOSE)
+    real = window_valuations.model_runners
+
+    def failing_on_the_broken_close(settings: ValuationSettings) -> dict[ModelId, ModelRunner]:
+        def wrap(run: ModelRunner) -> ModelRunner:
+            def runner(
+                series: PriceSeries, horizon: Horizon, min_points: int, rng: np.random.Generator
+            ) -> ModelResult:
+                if f"{series.last_close:.4f}" == BROKEN_CLOSE:
+                    raise RuntimeError("model blew up")
+                return run(series, horizon, min_points, rng)
+
+            return runner
+
+        return {model: wrap(run) for model, run in real(settings).items()}
+
+    monkeypatch.setattr(window_valuations, "model_runners", failing_on_the_broken_close)
+
+    await chain.publish(chain.event(TUE, ids, is_latest=False), chain.event(WED, ids))
+
+    assert await chain.notifications() == []
+    assert (await chain.announcements())[ids[0].value][1] == FRIDAY

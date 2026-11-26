@@ -79,9 +79,11 @@ class FakeCache:
         self.reads += 1
         return {k.model: self.stored[k] for k in keys if k in self.stored}
 
-    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> None:
+    async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> int:
         self.writes += 1
+        new = [k for k in entries if k not in self.stored]
         self.stored.update(entries)
+        return len(new)
 
 
 def _project(

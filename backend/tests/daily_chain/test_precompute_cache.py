@@ -6,6 +6,7 @@ A request is "served from the cache" when it runs no model: a counting wrapper o
 registry sees nothing (`CountingRunners`).
 """
 
+import json
 from collections.abc import AsyncIterator
 from datetime import date
 from typing import Any
@@ -88,6 +89,40 @@ async def test_a_catch_up_day_that_is_not_the_latest_writes_no_cache_entries(
     await chain.publish(chain.event(TUE, ids, is_latest=False))
 
     assert await cached_dates(chain) == {}
+
+
+async def test_a_symbol_priced_on_a_catch_up_day_but_not_the_latest_is_precomputed_at_its_last_date(
+    chain: ChainUnderTest,
+) -> None:
+    first, second = await chain.symbols(2)
+    await chain.wednesday()
+    async with chain.chain.engine.begin() as conn:  # the second Symbol has no Wednesday close
+        await conn.execute(
+            text("DELETE FROM marketdata.price_daily WHERE symbol_id = :id AND day = :day"),
+            {"id": second.value, "day": WED},
+        )
+
+    await chain.publish(
+        chain.event(TUE, [first, second], is_latest=False), chain.event(WED, [first])
+    )
+
+    dates = await cached_dates(chain)
+    assert dates[first.value] == {WED}
+    assert dates[second.value] == {TUE}
+
+
+async def test_a_repeated_day_reports_no_cache_entries_written(
+    chain: ChainUnderTest, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ids = await chain.symbols(1)
+    await chain.publish(chain.event(TUE, ids))
+
+    capsys.readouterr()
+    await chain.publish(chain.event(TUE, ids))  # another event, the entries already cached
+
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
+    [step] = [x for x in lines if x.get("step") == "valuation"]
+    assert step["cache_entries_written"] == 0
 
 
 async def test_the_next_days_run_prunes_older_entries_of_its_symbols_only(

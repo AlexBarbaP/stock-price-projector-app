@@ -13,7 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.platform.database import create_session_factory
-from app.valuation.adapters.outbound.label_board_store import SqlLabelBoardRepository
+from app.valuation.adapters.outbound.label_board_store import (
+    SqlLabelBoardReader,
+    SqlLabelBoardRepository,
+)
 from app.valuation.adapters.outbound.tables import LabelBoardRow
 from app.valuation.domain.analysis_period import PeriodPreset
 from app.valuation.domain.label_announcement import AnnouncedLabel
@@ -84,3 +87,29 @@ async def test_a_dropped_entry_keeps_its_announced_label_once_saved(engine: Asyn
 
     assert again.entries == {}
     assert again.announced == {FUND: AnnouncedLabel(ON, TUE)}
+
+
+async def test_a_label_read_after_a_save_in_the_same_session_sees_the_saved_label(
+    engine: AsyncEngine,
+) -> None:
+    factory = create_session_factory(engine)
+    async with factory() as session, session.begin():
+        board = ValuationLabelBoard()
+        board.record_day(TUE, {FUND: entry(ON, TUE)})
+        await SqlLabelBoardRepository(session).save(board)
+
+    async with factory() as session, session.begin():
+        reader = SqlLabelBoardReader(session)
+        # Rows an earlier handler of the pass loaded and still holds.
+        loaded: list[Any] = list((await session.execute(select(LabelBoardRow))).scalars())
+        [before] = await reader.read([FUND], after=None, limit=None)
+        repository = SqlLabelBoardRepository(session)
+        board = await repository.get()
+        board.record_day(WED, {FUND: entry(OVER, WED)})
+        await repository.save(board)
+
+        [after] = await reader.read([FUND], after=None, limit=None)
+
+    assert loaded
+    assert (before.label, after.label) == (ON, OVER)
+    assert after.last_price_date == WED

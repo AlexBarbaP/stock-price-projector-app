@@ -79,9 +79,11 @@ def subscriptions(
 
     async def on_prices_updated(events: Sequence[PricesUpdated], ctx: HandlerContext) -> None:
         # One batch for a whole pass (catch-up, the daily job); a Symbol priced more than once
-        # in it is valued once.
+        # in it is valued once. The daily job's own events (a trading day is set) are left to
+        # the daily recalculation, which values each day once, unless the Symbol has no entry.
         symbol_ids = list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
-        await build_refresh(ctx, marketdata)(symbol_ids)
+        daily = {SymbolId(e.symbol_id) for e in events if e.trading_day is not None}
+        await build_refresh(ctx, marketdata)(symbol_ids, daily=daily)
 
     async def on_settings_changed(_event: ValuationSettingsChanged, ctx: HandlerContext) -> None:
         rerun = build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit)

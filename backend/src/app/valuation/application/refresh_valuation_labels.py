@@ -1,11 +1,12 @@
 """Command: RefreshValuationLabels recalculates the label board for a set of Symbols.
 
 One batch price load, one save, no event (Grill Decision 15): spec 12 announces label changes.
+On a daily run the daily recalculation owns the board, so the models run once per day.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.ports.outbound.label_board_repository import LabelBoardRepository
@@ -22,12 +23,18 @@ class RefreshValuationLabels:
         self._valuations = valuations
         self._board = board
 
-    async def __call__(self, symbol_ids: Sequence[SymbolId]) -> None:
-        if not symbol_ids:
-            return
-        valued = (await self._valuations(symbol_ids, BOARD_WINDOW)).items
+    async def __call__(
+        self, symbol_ids: Sequence[SymbolId], *, daily: Collection[SymbolId] = ()
+    ) -> None:
+        """Refresh the Symbols. `daily` are those priced by the daily job, whose
+        `DailyPricesUpdated` recalculates each day: they are left to it unless they have no board
+        entry yet (the catch-up of a Symbol priced before the board existed)."""
         board = await self._board.get()
-        board.refresh({s: label_entry(valued.get(s)) for s in symbol_ids})
+        todo = [s for s in symbol_ids if s not in daily or s not in board.entries]
+        if not todo:
+            return
+        valued = (await self._valuations(todo, BOARD_WINDOW)).items
+        board.refresh({s: label_entry(valued.get(s)) for s in todo})
         await self._board.save(board)
 
 
