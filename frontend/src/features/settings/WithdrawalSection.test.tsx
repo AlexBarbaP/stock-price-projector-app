@@ -85,6 +85,7 @@ describe("Withdrawal settings section", () => {
     renderSection({ planFails: true });
     expect(await screen.findByLabelText("Yearly target (€)")).toHaveValue("12000,00");
     expect(await screen.findByLabelText("Overpriced multiplier")).toBeInTheDocument();
+    expect(screen.getByText(`Could not load the plan; showing ${YEAR}.`)).toBeInTheDocument();
   });
 
   it("prefills an unset target from the previous year's and saves nothing on load", async () => {

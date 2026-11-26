@@ -92,11 +92,19 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
     expect(target.ok()).toBeTruthy();
 
     // The month's amount is covered by the Steady Fund: the API's plan names it as a sale this month.
-    const planned = await (await api.get("/api/v1/withdrawal/plan")).json();
-    const month = (planned.months as { kind: string; sales: { symbol_id: string }[] }[]).find(
-      (m) => m.kind === "current",
-    );
-    expect(month?.sales.map((x) => x.symbol_id)).toContain(symbol?.id);
+    // A recalculation after the setup may be asynchronous on a reused stack, so poll for it.
+    await expect
+      .poll(
+        async () => {
+          const planned = await (await api.get("/api/v1/withdrawal/plan")).json();
+          const month = (
+            planned.months as { kind: string; sales: { symbol_id: string }[] }[] | undefined
+          )?.find((m) => m.kind === "current");
+          return month?.sales.map((x) => x.symbol_id) ?? [];
+        },
+        { timeout: 30_000 },
+      )
+      .toContain(symbol?.id);
 
     // The plan suggests a sale of the fund in the current month.
     await page.goto("/withdrawal-plan");

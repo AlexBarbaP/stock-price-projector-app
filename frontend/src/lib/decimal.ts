@@ -3,7 +3,7 @@
  * when the text is not a number. Rules:
  * - Spaces around the text are trimmed; a leading "-" is kept (the API decides on ranges).
  * - The comma is the decimal separator ("1,5" -> "1.5").
- * - Dots are thousands separators only in valid groups of three ("12.000" -> "12000",
+ * - Dots are thousands separators only in valid groups of three, the first starting 1-9 ("0.125" is a decimal) ("12.000" -> "12000",
  *   "1.234.567,89" -> "1234567.89"); with a comma present, any other dot is refused.
  * - Without a comma, one dot that is not a valid thousands group is a decimal point
  *   ("1.5" -> "1.5", "0.25" -> "0.25"); "1.500" is a thousands group and reads as 1500.
@@ -19,7 +19,7 @@ export function parseDecimalInput(text: string): string | null {
     if (integer === "" && fraction === "") return null;
     return `${sign}${integer === "" ? "0" : integer}${fraction === "" ? "" : `.${fraction}`}`;
   };
-  const GROUPED = /^\d{1,3}(\.\d{3})+$/;
+  const GROUPED = /^[1-9]\d{0,2}(\.\d{3})+$/;
   const PLAIN = /^\d*$/;
 
   const commas = body.split(",");

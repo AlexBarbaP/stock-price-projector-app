@@ -223,12 +223,18 @@ const Loading = () => <p className="mt-4 text-sm text-muted-foreground">Loadingâ
  */
 export function WithdrawalSection() {
   const plan = useQuery(getWithdrawalPlanOptions());
-  const year = plan.data?.year ?? (plan.isError ? new Date().getFullYear() : undefined);
+  const fallback = plan.isError && !plan.data;
+  const year = plan.data?.year ?? (fallback ? new Date().getFullYear() : undefined);
   return (
     <section aria-labelledby="withdrawal-settings">
       <h3 id="withdrawal-settings" className="text-base font-medium">
         Withdrawal
       </h3>
+      {fallback && year !== undefined && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Could not load the plan; showing {year}.
+        </p>
+      )}
       {year === undefined ? <Loading /> : <WithdrawalForms year={year} />}
     </section>
   );

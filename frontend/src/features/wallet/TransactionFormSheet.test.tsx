@@ -303,6 +303,20 @@ describe("TransactionFormSheet, edit and prefill", () => {
     });
   });
 
+  it("sends a fractional quantity typed with a dot as a decimal: 0.125 is not 125", async () => {
+    const sent = stubApi();
+    renderSheet();
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+    fill("Date", "2026-03-01");
+    fill("Symbol", "sym-1");
+    fill("Quantity", "0.125");
+    fill("Price", "80,00");
+    submit();
+
+    await waitFor(() => expect(sent.length).toBe(1));
+    expect(sent[0]?.body).toMatchObject({ quantity: "0.125", price: "80.00" });
+  });
+
   it("shows prefilled prices and quantities with a decimal comma", async () => {
     stubApi();
     renderSheet({

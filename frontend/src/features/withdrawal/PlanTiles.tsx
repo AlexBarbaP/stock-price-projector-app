@@ -62,16 +62,13 @@ export function MonthPlanTile({ onHasData }: TileProps) {
             {month.still_to_sell !== null && `, still to sell ${formatMoney(month.still_to_sell)}`}
           </p>
           {recording.notice && <p role="status">{recording.notice}</p>}
-          <div className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-2">
             {month.sales.map((sale) => (
-              <SaleLine
-                key={sale.symbol_id}
-                sale={sale}
-                name={name(sale.symbol_id)}
-                onRecord={recording.start}
-              />
+              <li key={sale.symbol_id}>
+                <SaleLine sale={sale} name={name(sale.symbol_id)} onRecord={recording.start} />
+              </li>
             ))}
-          </div>
+          </ul>
           {month.nothing_to_sell && <NothingToSell reason={month.nothing_to_sell} />}
         </>
       )}
