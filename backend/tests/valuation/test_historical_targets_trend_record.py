@@ -1,0 +1,254 @@
+"""Historical targets of the trend channel and record high models against the live `run`."""
+
+import time
+from collections.abc import Callable
+from datetime import date, timedelta
+
+import numpy as np
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from app.shared_kernel.date_range import DateRange
+from app.valuation.domain.accuracy import EvaluationPlan, HistoricalTargets, evaluation_plan
+from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
+from app.valuation.domain.historical_targets.common import Values
+from app.valuation.domain.historical_targets.record_high import historical_targets_record_high
+from app.valuation.domain.historical_targets.trend_channel import (
+    historical_targets_trend_channel,
+)
+from app.valuation.domain.horizon import Horizon
+from app.valuation.domain.model_result import ModelResult
+from app.valuation.domain.models import record_high, trend_channel
+from app.valuation.domain.models.record_high import RecordHighParams
+from app.valuation.domain.models.trend_channel import TrendChannelParams
+from app.valuation.domain.price_series import PriceSeries
+from app.valuation.domain.sell_window import SellWindow
+
+type LiveRun = Callable[[PriceSeries, Horizon], ModelResult]
+
+PERIODS = [
+    AnalysisPeriod.of(PeriodPreset.THREE_YEARS),
+    AnalysisPeriod.of(PeriodPreset.ONE_YEAR),
+    AnalysisPeriod.of(PeriodPreset.MAX),
+]
+WINDOWS = [SellWindow.weeks(1), SellWindow.months(3), SellWindow.years(1)]
+SAMPLE = 50
+TOLERANCE = 1e-9
+
+
+def _rng() -> np.random.Generator:
+    return np.random.Generator(np.random.PCG64(0))
+
+
+def _weekdays(start: date, count: int) -> list[date]:
+    days: list[date] = []
+    day = start
+    while len(days) < count:
+        if day.weekday() < 5:
+            days.append(day)
+        day += timedelta(days=1)
+    return days
+
+
+def _random_walk(count: int = 600, seed: int = 7) -> PriceSeries:
+    steps = np.random.Generator(np.random.PCG64(seed)).normal(0.0003, 0.012, count)
+    return PriceSeries.of(_weekdays(date(2023, 1, 2), count), 100.0 * np.exp(np.cumsum(steps)))
+
+
+def _sampled(plan: EvaluationPlan) -> list[int]:
+    """Every evaluation date of a short plan, else 50 spread over it plus the last."""
+    if len(plan) <= SAMPLE:
+        return list(range(len(plan)))
+    return sorted({*np.linspace(0, len(plan) - 1, SAMPLE).astype(int).tolist(), len(plan) - 1})
+
+
+def _live(
+    series: PriceSeries, plan: EvaluationPlan, window: SellWindow, live: LiveRun, at: int
+) -> tuple[float, float, float, float]:
+    """The live model on evaluation date `at`'s trailing slice: low, fair, high, score."""
+    index = int(plan.indices[at])
+    start = int(plan.trailing_start_index[at])
+    trailing = PriceSeries(series.dates[start : index + 1], series.closes[start : index + 1])
+    horizon = Horizon.of(window, series.dates[index], float(series.closes[index]))
+    result = live(trailing, horizon)
+    nan = float("nan")
+    score = nan if result.score is None else result.score
+    if result.targets is None:
+        return nan, nan, nan, score
+    return result.targets.low, result.targets.fair, result.targets.high, score
+
+
+def _assert_matches_live(
+    series: PriceSeries,
+    plan: EvaluationPlan,
+    window: SellWindow,
+    targets: HistoricalTargets,
+    live: LiveRun,
+) -> None:
+    assert len(targets) == len(plan)
+    assert targets.score is not None
+    for at in _sampled(plan):
+        expected = _live(series, plan, window, live, at)
+        actual = (targets.low[at], targets.fair[at], targets.high[at], targets.score[at])
+        np.testing.assert_allclose(
+            actual, expected, rtol=TOLERANCE, atol=TOLERANCE, err_msg=f"evaluation date {at}"
+        )
+
+
+def _trend_live(params: TrendChannelParams) -> LiveRun:
+    return lambda trailing, horizon: trend_channel.run(trailing, horizon, params, 250, _rng())
+
+
+@pytest.mark.parametrize("period", PERIODS, ids=str)
+@pytest.mark.parametrize("window", WINDOWS, ids=str)
+def test_trend_channel_targets_equal_the_live_model_on_each_trailing_slice(
+    period: AnalysisPeriod, window: SellWindow
+) -> None:
+    series = _random_walk()
+    plan = evaluation_plan(series, period, window, trend_channel.HARD_FLOOR)
+    params = TrendChannelParams(k=1.5)
+
+    targets = historical_targets_trend_channel(series, plan, window, params, _rng())
+
+    _assert_matches_live(series, plan, window, targets, _trend_live(params))
+
+
+def _daily(start: date, closes: list[float]) -> PriceSeries:
+    return PriceSeries.of([start + timedelta(days=i) for i in range(len(closes))], closes)
+
+
+def test_trend_channel_extends_a_pure_exponential_to_each_window_end_with_no_width() -> None:
+    # Ticket 08-02's series: 100 x e^(0.0002 d), one close per calendar day.
+    series = _daily(date(2024, 1, 1), [100 * float(np.exp(0.0002 * d)) for d in range(400)])
+    window = SellWindow.months(3)
+    plan = evaluation_plan(series, AnalysisPeriod.of(PeriodPreset.MAX), window, 3)
+
+    targets = historical_targets_trend_channel(series, plan, window, TrendChannelParams(), _rng())
+
+    window_end_days = [
+        (window.end_date(series.dates[int(i)]) - series.dates[0]).days for i in plan.indices
+    ]
+    extended = 100 * np.exp(0.0002 * np.array(window_end_days, dtype=np.float64))
+    assert len(plan) > 300
+    np.testing.assert_allclose(targets.fair, extended, rtol=1e-9)
+    np.testing.assert_array_equal(targets.low, targets.fair)
+    np.testing.assert_array_equal(targets.high, targets.fair)
+    assert targets.score is not None
+    assert not np.any(targets.score)
+
+
+def _record_live(trailing: PriceSeries, horizon: Horizon) -> ModelResult:
+    return record_high.run(trailing, horizon, RecordHighParams(), 250, _rng())
+
+
+@pytest.mark.parametrize("period", PERIODS, ids=str)
+@pytest.mark.parametrize("window", WINDOWS, ids=str)
+def test_record_high_targets_equal_the_live_model_on_each_trailing_slice(
+    period: AnalysisPeriod, window: SellWindow
+) -> None:
+    series = _random_walk()
+    plan = evaluation_plan(series, period, window, record_high.HARD_FLOOR)
+
+    targets = historical_targets_record_high(series, plan, window, RecordHighParams(), _rng())
+
+    _assert_matches_live(series, plan, window, targets, _record_live)
+
+
+def test_record_high_on_the_last_evaluation_date_matches_the_worked_five_close_example() -> None:
+    # Ticket 08-07's yearly closes 2020..2024; a close on 2028-01-01 completes 2024's 4Y window.
+    dates = [date(2020 + i, 1, 1) for i in range(5)] + [date(2028, 1, 1)]
+    series = PriceSeries.of(dates, [100.0, 200.0, 150.0, 120.0, 146.41, 175.0])
+    window = SellWindow.years(4)
+    plan = evaluation_plan(series, AnalysisPeriod.of(PeriodPreset.MAX), window, 2)
+
+    targets = historical_targets_record_high(series, plan, window, RecordHighParams(), _rng())
+
+    assert plan.indices.tolist() == [1, 2, 3, 4]
+    assert targets.score is not None
+    last = (targets.fair[-1], targets.high[-1], targets.low[-1], targets.score[-1])
+    assert [round(float(v), 4) for v in last] == [214.3589, 292.82, 160.7692, -50.0]
+
+
+type Historical = Callable[[PriceSeries, EvaluationPlan, SellWindow], HistoricalTargets]
+
+HISTORICAL: dict[str, tuple[Historical, int]] = {
+    "trend_channel": (
+        lambda s, p, w: historical_targets_trend_channel(s, p, w, TrendChannelParams(), _rng()),
+        trend_channel.HARD_FLOOR,
+    ),
+    "record_high": (
+        lambda s, p, w: historical_targets_record_high(s, p, w, RecordHighParams(), _rng()),
+        record_high.HARD_FLOOR,
+    ),
+}
+# Max trails every date from the first close; the custom ten days trail each date by ten days.
+LOOK_AHEAD_PERIODS = [
+    AnalysisPeriod.of(PeriodPreset.MAX),
+    AnalysisPeriod.custom(DateRange(date(2026, 1, 21), date(2026, 1, 30))),
+]
+
+
+def _as_rows(targets: HistoricalTargets) -> list[Values]:
+    assert targets.score is not None
+    return [targets.low, targets.fair, targets.high, targets.score]
+
+
+@pytest.mark.parametrize("model", HISTORICAL)
+@pytest.mark.parametrize("period", LOOK_AHEAD_PERIODS, ids=str)
+@given(
+    closes=st.lists(st.floats(1.0, 1_000.0), min_size=40, max_size=70),
+    changed=st.integers(0, 69),
+    new_close=st.floats(1.0, 1_000.0),
+)
+def test_changing_a_close_changes_no_targets_of_earlier_evaluation_dates(
+    model: str, period: AnalysisPeriod, closes: list[float], changed: int, new_close: float
+) -> None:
+    historical, hard_floor = HISTORICAL[model]
+    window = SellWindow.weeks(1)
+    series = _daily(date(2026, 1, 1), closes)
+    altered = list(closes)
+    altered[changed % len(closes)] = new_close
+    plan = evaluation_plan(series, period, window, hard_floor)
+    earlier = plan.indices < changed % len(closes)
+
+    before = historical(series, plan, window)
+    after = historical(_daily(date(2026, 1, 1), altered), plan, window)
+
+    for row_before, row_after in zip(_as_rows(before), _as_rows(after), strict=True):
+        np.testing.assert_array_equal(row_before[earlier], row_after[earlier])
+
+
+def test_thirty_years_of_closes_take_both_models_well_inside_the_projection_budget() -> None:
+    # Loose: ticket 09-04's P1 timing test is the binding one.
+    series = _random_walk(count=7_800)
+    window = SellWindow.years(5)
+    plan = evaluation_plan(series, AnalysisPeriod.of(PeriodPreset.MAX), window, 3)
+
+    started = time.perf_counter()
+    historical_targets_trend_channel(series, plan, window, TrendChannelParams(), _rng())
+    historical_targets_record_high(series, plan, window, RecordHighParams(), _rng())
+    elapsed = time.perf_counter() - started
+
+    assert len(plan) > 6_000
+    assert elapsed < 0.3
+
+
+@pytest.mark.parametrize("model", HISTORICAL)
+def test_dates_below_the_hard_floor_have_no_targets_and_no_score_like_the_live_model(
+    model: str,
+) -> None:
+    historical, _ = HISTORICAL[model]
+    live = _record_live if model == "record_high" else _trend_live(TrendChannelParams())
+    series = _daily(
+        date(2026, 1, 1), [100.0, 104.0, 101.0, 99.0, 103.0, 102.0, 105.0, 104.0, 106.0]
+    )
+    window = SellWindow.weeks(1)
+    plan = evaluation_plan(series, AnalysisPeriod.of(PeriodPreset.MAX), window, hard_floor=1)
+
+    targets = historical(series, plan, window)
+
+    assert targets.score is not None
+    assert np.isnan(targets.fair[0])
+    assert np.isnan(targets.score[0])
+    _assert_matches_live(series, plan, window, targets, live)
