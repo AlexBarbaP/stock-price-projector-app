@@ -14,11 +14,33 @@ from pydantic import BaseModel, ConfigDict
 from app.ports.events import DomainEvent
 from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
 
-__all__ = ["PlanRecalculated", "PlanTrigger", "PlannedSale", "WithdrawalApi"]
+__all__ = [
+    "PlanRecalculated",
+    "PlanTrigger",
+    "PlannedSale",
+    "ValuationScalingSet",
+    "WithdrawalApi",
+    "YearlyTargetSet",
+]
 
 
 class WithdrawalApi(Protocol):
     """Placeholder for the withdrawal module's published interface."""
+
+
+class YearlyTargetSet(DomainEvent):
+    """The owner saved a Withdrawal year's Yearly target or dividends flag. No amounts.
+    The withdrawal module itself recalculates the plan on it (`target-changed`)."""
+
+    event_type: ClassVar[str] = "withdrawal.YearlyTargetSet"
+    year: int
+
+
+class ValuationScalingSet(DomainEvent):
+    """The owner saved the Valuation scaling multipliers. No values. The withdrawal module
+    itself recalculates the plan on it (`scaling-changed`)."""
+
+    event_type: ClassVar[str] = "withdrawal.ValuationScalingSet"
 
 
 class PlannedSale(BaseModel):

@@ -56,6 +56,7 @@ from app.valuation.adapters.inbound.api import SqlValuationApi
 from app.valuation.adapters.inbound.events import subscriptions as valuation_subscriptions
 from app.valuation.adapters.inbound.http import router as valuation_router
 from app.valuation.adapters.inbound.settings_http import router as valuation_settings_router
+from app.withdrawal.adapters.inbound.events import subscriptions as withdrawal_subscriptions
 from app.withdrawal.adapters.inbound.http import router as withdrawal_router
 
 
@@ -94,14 +95,25 @@ def collected_event_publishers() -> list[str]:
 
 
 def collected_event_subscriptions(
-    queue_backfill: Callable[[UUID], None], marketdata: MarketdataApi
+    queue_backfill: Callable[[UUID], None],
+    marketdata: MarketdataApi,
+    app_state: Any,
 ) -> list[Subscription[Any]]:
-    """Every module's `subscriptions()` from its `adapters/inbound/events.py`."""
+    """Every module's `subscriptions()` from its `adapters/inbound/events.py`.
+
+    `app_state` is read when a handler runs (the portfolio and valuation interfaces, the
+    dispatcher's wake-up), since those are built after the dispatcher."""
     return [
         *marketdata_subscriptions(queue_backfill),
         *notifications_subscriptions(marketdata),
         *taxation_subscriptions(),
         *valuation_subscriptions(marketdata),
+        *withdrawal_subscriptions(
+            lambda: app_state.portfolio_api,
+            lambda: app_state.valuation_api,
+            app_state.ids,
+            lambda: app_state.dispatcher.wake(),
+        ),
     ]
 
 
@@ -180,7 +192,9 @@ def create_app(
         collected_event_publishers() if event_publishers is None else event_publishers,
         (
             collected_event_subscriptions(
-                app.state.market_data_scheduler.queue_backfill, app.state.marketdata_api
+                app.state.market_data_scheduler.queue_backfill,
+                app.state.marketdata_api,
+                app.state,
             )
             if event_subscriptions is None
             else event_subscriptions

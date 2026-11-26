@@ -1121,7 +1121,8 @@ export const getWithdrawalSettingsOptions = (options?: Options<GetWithdrawalSett
 /**
  * Put Withdrawal Settings
  *
- * Saving the multipliers recalculates the current year's plan (`scaling-changed`).
+ * Saving the multipliers recalculates the current year's plan soon after, from the
+ * `ValuationScalingSet` event (trigger `scaling-changed`).
  */
 export const putWithdrawalSettingsMutation = (options?: Partial<Options<PutWithdrawalSettingsData>>): UseMutationOptions<PutWithdrawalSettingsResponse, PutWithdrawalSettingsError, Options<PutWithdrawalSettingsData>> => {
     const mutationOptions: UseMutationOptions<PutWithdrawalSettingsResponse, PutWithdrawalSettingsError, Options<PutWithdrawalSettingsData>> = {
@@ -1160,7 +1161,8 @@ export const getWithdrawalYearOptions = (options: Options<GetWithdrawalYearData>
 /**
  * Put Withdrawal Year
  *
- * Saving the current year's target recalculates its plan (trigger `target-changed`).
+ * Saving the current year's target recalculates its plan soon after, from the
+ * `YearlyTargetSet` event (trigger `target-changed`).
  */
 export const putWithdrawalYearMutation = (options?: Partial<Options<PutWithdrawalYearData>>): UseMutationOptions<PutWithdrawalYearResponse, PutWithdrawalYearError, Options<PutWithdrawalYearData>> => {
     const mutationOptions: UseMutationOptions<PutWithdrawalYearResponse, PutWithdrawalYearError, Options<PutWithdrawalYearData>> = {

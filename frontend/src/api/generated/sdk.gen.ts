@@ -418,7 +418,8 @@ export const getWithdrawalSettings = <ThrowOnError extends boolean = false>(opti
 /**
  * Put Withdrawal Settings
  *
- * Saving the multipliers recalculates the current year's plan (`scaling-changed`).
+ * Saving the multipliers recalculates the current year's plan soon after, from the
+ * `ValuationScalingSet` event (trigger `scaling-changed`).
  */
 export const putWithdrawalSettings = <ThrowOnError extends boolean = false>(options: Options<PutWithdrawalSettingsData, ThrowOnError>): RequestResult<PutWithdrawalSettingsResponses, PutWithdrawalSettingsErrors, ThrowOnError> => (options.client ?? client).put<PutWithdrawalSettingsResponses, PutWithdrawalSettingsErrors, ThrowOnError>({
     url: '/api/v1/withdrawal/settings',
@@ -439,7 +440,8 @@ export const getWithdrawalYear = <ThrowOnError extends boolean = false>(options:
 /**
  * Put Withdrawal Year
  *
- * Saving the current year's target recalculates its plan (trigger `target-changed`).
+ * Saving the current year's target recalculates its plan soon after, from the
+ * `YearlyTargetSet` event (trigger `target-changed`).
  */
 export const putWithdrawalYear = <ThrowOnError extends boolean = false>(options: Options<PutWithdrawalYearData, ThrowOnError>): RequestResult<PutWithdrawalYearResponses, PutWithdrawalYearErrors, ThrowOnError> => (options.client ?? client).put<PutWithdrawalYearResponses, PutWithdrawalYearErrors, ThrowOnError>({
     url: '/api/v1/withdrawal/years/{year}',

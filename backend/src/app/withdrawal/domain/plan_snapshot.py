@@ -20,7 +20,8 @@ class PlanTrigger(StrEnum):
     SCALING_CHANGED = "scaling-changed"
     VALUATION_SETTINGS_CHANGED = "valuation-settings-changed"
     FIRST_VIEW = "first-view"
-    """The plan was asked for and the Withdrawal year had no snapshot yet."""
+    """The plan was asked for and no snapshot exists for the current plan month yet (none for
+    the year, or the latest is from an earlier month)."""
 
 
 @dataclass(frozen=True, slots=True)

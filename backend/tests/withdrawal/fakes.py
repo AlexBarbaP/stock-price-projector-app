@@ -75,10 +75,13 @@ class FakePortfolio:
     rows: list[HoldingRow] = field(default_factory=list[HoldingRow])
     flows: list[CashFlow] = field(default_factory=list[CashFlow])
     holdings_calls: int = 0
+    unavailable: bool = False
     cash_flow_periods: list[DateRange | None] = field(default_factory=list[DateRange | None])
 
     async def holdings(self) -> HoldingsView:
         self.holdings_calls += 1
+        if self.unavailable:
+            raise RuntimeError("portfolio unavailable (test)")
         totals = HoldingsTotals(_ZERO, _ZERO, _ZERO, None, _ZERO, _ZERO, _ZERO)
         return HoldingsView(self.rows, totals, None, None, False)
 

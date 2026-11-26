@@ -1,5 +1,5 @@
-"""Query: the current Withdrawal year's latest Plan snapshot (computed and stored on first
-view), or `no-target` while the year has no Yearly target."""
+"""Query: the current Withdrawal year's latest Plan snapshot, computed and stored when the year
+has none for the current plan month yet, or `no-target` while the year has no Yearly target."""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -38,11 +38,13 @@ class GetCurrentPlan:
         self._clock = clock
 
     async def __call__(self) -> CurrentPlan:
-        year = owner_today(self._clock).year
+        today = owner_today(self._clock)
+        year = today.year
         if await self._years.get(year) is None:
             return CurrentPlan(year, PlanStatus.NO_TARGET, None)
         snapshot = await self._snapshots.latest(year)
-        if snapshot is None:
+        if snapshot is None or snapshot.plan_month != f"{today:%Y-%m}":
+            # None yet, or made in an earlier month: never serve last month as the current one.
             await self._recalculate.execute(PlanTrigger.FIRST_VIEW)
             snapshot = await self._snapshots.latest(year)
         if snapshot is None:  # pragma: no cover - a year with a target always gets one

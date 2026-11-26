@@ -4,7 +4,7 @@ current Withdrawal plan and its history."""
 from __future__ import annotations
 
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -12,12 +12,14 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import BaseModel, Field
 
 from app.platform.database import DbSession
+from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, CursorPage
 from app.platform.problems import ProblemError, ValidationProblem, invalid_cursor_problem
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money
 from app.withdrawal.adapters.inbound.wiring import build_recalculate
+from app.withdrawal.adapters.outbound.database import SCHEMA
 from app.withdrawal.adapters.outbound.plan_snapshots import SqlPlanSnapshotRepository
 from app.withdrawal.adapters.outbound.stores import (
     SqlWithdrawalSettingsRepository,
@@ -229,9 +231,13 @@ def _eur(money: Money) -> Decimal:
     return round_money(money.amount)
 
 
+_MULTIPLIER_STEP = Decimal(1).scaleb(-MULTIPLIER_DP)
+
+
 def _shown(multiplier: Decimal) -> Decimal:
-    """Always two decimals, so a write and the read after it look the same."""
-    return round_money(multiplier)
+    """A multiplier (not money) with always two decimals, so a write and the read after it
+    look the same."""
+    return multiplier.quantize(_MULTIPLIER_STEP, rounding=ROUND_HALF_EVEN)
 
 
 def _settings_body(settings: WithdrawalSettingsView) -> WithdrawalSettingsBody:
@@ -256,16 +262,32 @@ def _get_year(session: DbSession) -> GetWithdrawalYear:
     return GetWithdrawalYear(SqlWithdrawalYearRepository(session))
 
 
-def _set_target(session: DbSession) -> SetYearlyTarget:
-    return SetYearlyTarget(SqlWithdrawalYearRepository(session))
+def _publisher(request: Request, session: DbSession) -> OutboxEventPublisher:
+    return OutboxEventPublisher(session, SCHEMA, request.app.state.dispatcher.wake)
+
+
+def _set_target(
+    request: Request,
+    session: DbSession,
+    events: Annotated[OutboxEventPublisher, Depends(_publisher)],
+) -> SetYearlyTarget:
+    state = request.app.state
+    return SetYearlyTarget(SqlWithdrawalYearRepository(session), events, state.clock, state.ids)
 
 
 def _get_settings(session: DbSession) -> GetWithdrawalSettings:
     return GetWithdrawalSettings(SqlWithdrawalSettingsRepository(session))
 
 
-def _set_scaling(session: DbSession) -> SetValuationScaling:
-    return SetValuationScaling(SqlWithdrawalSettingsRepository(session))
+def _set_scaling(
+    request: Request,
+    session: DbSession,
+    events: Annotated[OutboxEventPublisher, Depends(_publisher)],
+) -> SetValuationScaling:
+    state = request.app.state
+    return SetValuationScaling(
+        SqlWithdrawalSettingsRepository(session), events, state.clock, state.ids
+    )
 
 
 def _recalculate(request: Request, session: DbSession) -> RecalculatePlan:
@@ -310,15 +332,14 @@ async def put_withdrawal_year(
     year: YearPath,
     body: WithdrawalYearRequest,
     command: Annotated[SetYearlyTarget, Depends(_set_target)],
-    recalculate: Annotated[RecalculatePlan, Depends(_recalculate)],
     query: Annotated[GetWithdrawalYear, Depends(_get_year)],
 ) -> WithdrawalYearResponse:
-    """Saving the current year's target recalculates its plan (trigger `target-changed`)."""
+    """Saving the current year's target recalculates its plan soon after, from the
+    `YearlyTargetSet` event (trigger `target-changed`)."""
     try:
         await command(year=year, target=body.target, dividends_count=body.dividends_count)
     except InvalidValueError as e:
         raise _unprocessable(e, "target") from e
-    await recalculate.execute(PlanTrigger.TARGET_CHANGED, year=year)
     return WithdrawalYearResponse.of(await query(year))
 
 
@@ -333,15 +354,14 @@ async def get_withdrawal_settings(
 async def put_withdrawal_settings(
     body: WithdrawalSettingsBody,
     command: Annotated[SetValuationScaling, Depends(_set_scaling)],
-    recalculate: Annotated[RecalculatePlan, Depends(_recalculate)],
     query: Annotated[GetWithdrawalSettings, Depends(_get_settings)],
 ) -> WithdrawalSettingsBody:
-    """Saving the multipliers recalculates the current year's plan (`scaling-changed`)."""
+    """Saving the multipliers recalculates the current year's plan soon after, from the
+    `ValuationScalingSet` event (trigger `scaling-changed`)."""
     try:
         await command(**body.scaling.model_dump())
     except InvalidValueError as e:
         raise _unprocessable(e, "scaling") from e
-    await recalculate.execute(PlanTrigger.SCALING_CHANGED)
     return _settings_body(await query())
 
 

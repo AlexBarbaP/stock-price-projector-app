@@ -135,6 +135,8 @@ async def test_the_year_endpoints_need_a_session(client: AsyncClient):
     assert (await client.get(YEAR.format(2026))).status_code == 401
     assert (await client.put(YEAR.format(2026), json={"target": "1"})).status_code == 401
     assert (await client.get(SETTINGS)).status_code == 401
+    assert (await client.get("/api/v1/withdrawal/plan")).status_code == 401
+    assert (await client.get("/api/v1/withdrawal/plan/history")).status_code == 401
 
 
 async def test_the_settings_start_at_the_seeded_defaults(

@@ -2,21 +2,26 @@
 Postgres, fake `PortfolioApi` and `ValuationApi`, a fixed clock. Expected values are the
 spec's hand-worked examples E3 and E4."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.platform.clock import FixedClock
+from app.platform.events.dispatcher import Dispatcher
+from app.platform.ids import Uuid7Generator
+from app.platform.settings import Settings
 from app.portfolio.application.api import TransactionType
 from app.shared_kernel.currency import Currency
 from app.valuation.application.api import SellWindow
+from app.withdrawal.adapters.inbound.events import subscriptions
+from tests.support.n_plus_one import query_budget
 from tests.withdrawal.fakes import FakePortfolio, FakeValuation, cash_flow, holding, symbol
 from tests.withdrawal.fakes import valuation as window_valuation
 
@@ -38,7 +43,7 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient) -> AsyncItera
         await conn.execute(
             text("TRUNCATE withdrawal.withdrawal_year, withdrawal.plan_snapshot CASCADE")
         )
-        await conn.execute(text("TRUNCATE withdrawal.outbox CASCADE"))
+        await conn.execute(text("TRUNCATE withdrawal.outbox, withdrawal.inbox CASCADE"))
         await conn.execute(
             text(
                 "UPDATE withdrawal.withdrawal_settings "
@@ -70,6 +75,42 @@ def clock(migrated_app: FastAPI) -> FixedClock:
     return fixed
 
 
+type Put = Callable[..., Awaitable[Response]]
+
+
+@pytest.fixture
+def dispatcher(
+    migrated_app: FastAPI, portfolio: FakePortfolio, valuations: FakeValuation, clock: FixedClock
+) -> Dispatcher:
+    """The withdrawal subscriptions on the fakes and the fixed clock."""
+    return Dispatcher(
+        migrated_app.state.session_factory,
+        clock,
+        Settings(db_password="test"),
+        ["withdrawal"],
+        subscriptions(lambda: portfolio, lambda: valuations, Uuid7Generator(), lambda: None),
+    )
+
+
+async def drain(dispatcher: Dispatcher) -> None:
+    while True:
+        with query_budget():
+            if not (await dispatcher.run_once()).work_done:
+                return
+
+
+@pytest.fixture
+def put(logged_in_client: AsyncClient, dispatcher: Dispatcher) -> Put:
+    """PUT, then deliver the events it published (the plan recalculates in the handler)."""
+
+    async def put_and_dispatch(url: str, json: dict[str, Any]) -> Response:
+        r = await logged_in_client.put(url, json=json)
+        await drain(dispatcher)
+        return r
+
+    return put_and_dispatch
+
+
 @pytest.fixture
 def e3(portfolio: FakePortfolio, valuations: FakeValuation, clock: FixedClock) -> None:
     """E3: target 12,000, 9,000 sold before October, A 1,000 shares at 50, score +60, high 50."""
@@ -90,12 +131,13 @@ def _sales(month: dict[str, Any]) -> list[tuple[str, Decimal, Decimal]]:
 
 async def test_e3_overpriced_plan_through_the_api(
     logged_in_client: AsyncClient,
+    put: Put,
     engine: AsyncEngine,
     e3: None,
     portfolio: FakePortfolio,
     valuations: FakeValuation,
 ):
-    assert (await logged_in_client.put(YEAR.format(2026), json={"target": "12000"})).is_success
+    assert (await put(YEAR.format(2026), json={"target": "12000"})).is_success
 
     r = await logged_in_client.get(PLAN)
 
@@ -132,6 +174,7 @@ async def test_e3_overpriced_plan_through_the_api(
 
 async def test_e4_ordering_exhausted_holdings_limit_rounding_and_underpriced_skip(
     logged_in_client: AsyncClient,
+    put: Put,
     engine: AsyncEngine,
     portfolio: FakePortfolio,
     valuations: FakeValuation,
@@ -150,7 +193,7 @@ async def test_e4_ordering_exhausted_holdings_limit_rounding_and_underpriced_ski
         B: window_valuation(B, 40, "41.999"),
         C: window_valuation(C, -50, "39.00"),
     }
-    await logged_in_client.put(YEAR.format(2025), json={"target": "12000.00"})
+    await put(YEAR.format(2025), json={"target": "12000.00"})
 
     body = (await logged_in_client.get(PLAN)).json()
 
@@ -188,9 +231,9 @@ async def test_no_target_answers_200_with_no_months_and_stores_nothing(
 
 
 async def test_a_target_for_another_year_does_not_recalculate(
-    logged_in_client: AsyncClient, engine: AsyncEngine, e3: None, portfolio: FakePortfolio
+    logged_in_client: AsyncClient, put: Put, engine: AsyncEngine, e3: None, portfolio: FakePortfolio
 ):
-    await logged_in_client.put(YEAR.format(2027), json={"target": "5000"})
+    await put(YEAR.format(2027), json={"target": "5000"})
 
     assert portfolio.holdings_calls == 0
     assert await _snapshot_count(engine) == 0
@@ -213,11 +256,11 @@ async def test_the_first_view_computes_and_stores_a_snapshot(
 
 
 async def test_the_same_inputs_twice_store_one_snapshot_and_one_event(
-    logged_in_client: AsyncClient, engine: AsyncEngine, e3: None
+    logged_in_client: AsyncClient, put: Put, engine: AsyncEngine, e3: None
 ):
-    await logged_in_client.put(YEAR.format(2026), json={"target": "12000"})
-    await logged_in_client.put(YEAR.format(2026), json={"target": "12000"})
-    await logged_in_client.put(
+    await put(YEAR.format(2026), json={"target": "12000"})
+    await put(YEAR.format(2026), json={"target": "12000"})
+    await put(
         SETTINGS, json={"scaling": {"overpriced": "1.5", "on_price": "0.75", "underpriced": "0"}}
     )
 
@@ -226,9 +269,9 @@ async def test_the_same_inputs_twice_store_one_snapshot_and_one_event(
 
 
 async def test_plan_recalculated_is_in_the_outbox_with_the_current_month_sales(
-    logged_in_client: AsyncClient, engine: AsyncEngine, e3: None
+    logged_in_client: AsyncClient, put: Put, engine: AsyncEngine, e3: None
 ):
-    await logged_in_client.put(YEAR.format(2026), json={"target": "12000"})
+    await put(YEAR.format(2026), json={"target": "12000"})
     plan = (await logged_in_client.get(PLAN)).json()
 
     [(event_type, payload)] = await _outbox_events(engine)
@@ -245,15 +288,15 @@ async def test_plan_recalculated_is_in_the_outbox_with_the_current_month_sales(
 
 
 async def test_a_scaling_change_recalculates_and_history_lists_latest_first(
-    logged_in_client: AsyncClient, engine: AsyncEngine, e3: None, clock: FixedClock
+    logged_in_client: AsyncClient, put: Put, engine: AsyncEngine, e3: None, clock: FixedClock
 ):
-    await logged_in_client.put(YEAR.format(2026), json={"target": "12000"})
+    await put(YEAR.format(2026), json={"target": "12000"})
     clock.advance(timedelta(minutes=5))
-    await logged_in_client.put(
+    await put(
         SETTINGS, json={"scaling": {"overpriced": "1", "on_price": "0.75", "underpriced": "0"}}
     )
     clock.advance(timedelta(minutes=5))
-    await logged_in_client.put(YEAR.format(2026), json={"target": "13000"})
+    await put(YEAR.format(2026), json={"target": "13000"})
 
     plan = (await logged_in_client.get(PLAN)).json()
     first_page = (await logged_in_client.get(HISTORY, params={"limit": 2})).json()
@@ -282,17 +325,16 @@ async def test_an_invalid_history_cursor_is_a_422_problem(
 
 async def test_dividends_count_only_when_the_flag_is_on(
     logged_in_client: AsyncClient,
+    put: Put,
     engine: AsyncEngine,
     e3: None,
     portfolio: FakePortfolio,
 ):
     portfolio.flows.append(cash_flow(date(2026, 4, 1), TransactionType.DIVIDEND, "1000.00", A))
 
-    await logged_in_client.put(YEAR.format(2026), json={"target": "12000"})
+    await put(YEAR.format(2026), json={"target": "12000"})
     on = (await logged_in_client.get(PLAN)).json()
-    await logged_in_client.put(
-        YEAR.format(2026), json={"target": "12000", "dividends_count": False}
-    )
+    await put(YEAR.format(2026), json={"target": "12000", "dividends_count": False})
     off = (await logged_in_client.get(PLAN)).json()
 
     assert Decimal(on["summary"]["withdrawn_so_far"]) == Decimal(10000)
@@ -301,13 +343,14 @@ async def test_dividends_count_only_when_the_flag_is_on(
 
 async def test_a_high_target_outside_euro_gives_no_limit_price(
     logged_in_client: AsyncClient,
+    put: Put,
     engine: AsyncEngine,
     e3: None,
     valuations: FakeValuation,
 ):
     valuations.items = {A: window_valuation(A, 60, "50", currency=Currency("USD"))}
 
-    await logged_in_client.put(YEAR.format(2026), json={"target": "12000"})
+    await put(YEAR.format(2026), json={"target": "12000"})
     october = (await logged_in_client.get(PLAN)).json()["months"][9]
 
     assert october["sales"] == []
@@ -315,12 +358,12 @@ async def test_a_high_target_outside_euro_gives_no_limit_price(
 
 
 async def test_months_follow_the_amsterdam_date(
-    logged_in_client: AsyncClient, engine: AsyncEngine, e3: None, clock: FixedClock
+    logged_in_client: AsyncClient, put: Put, engine: AsyncEngine, e3: None, clock: FixedClock
 ):
     # 22:30 UTC on 30 September is already 1 October in Amsterdam (CEST, UTC+2).
     clock.advance(datetime(2026, 9, 30, 22, 30, tzinfo=UTC) - OCTOBER_15)
 
-    await logged_in_client.put(YEAR.format(2026), json={"target": "12000"})
+    await put(YEAR.format(2026), json={"target": "12000"})
     body = (await logged_in_client.get(PLAN)).json()
 
     assert body["plan_month"] == "2026-10"
@@ -329,6 +372,7 @@ async def test_months_follow_the_amsterdam_date(
 
 async def test_ten_held_symbols_are_read_in_one_batch_without_n_plus_one(
     logged_in_client: AsyncClient,
+    put: Put,
     engine: AsyncEngine,
     portfolio: FakePortfolio,
     valuations: FakeValuation,
@@ -338,7 +382,7 @@ async def test_ten_held_symbols_are_read_in_one_batch_without_n_plus_one(
     portfolio.rows = [holding(s, "100", "5000.00") for s in held]
     valuations.items = {s: window_valuation(s, 50 + n, "50.00") for n, s in enumerate(held)}
 
-    await logged_in_client.put(YEAR.format(2026), json={"target": "60000"})
+    await put(YEAR.format(2026), json={"target": "60000"})
     body = (await logged_in_client.get(PLAN)).json()
 
     assert body["status"] == "ok"
@@ -358,6 +402,54 @@ async def _snapshot_count(engine: AsyncEngine) -> int:
 async def _outbox_events(engine: AsyncEngine) -> list[tuple[str, dict[str, Any]]]:
     async with engine.connect() as conn:
         rows = await conn.execute(
-            text("SELECT event_type, payload FROM withdrawal.outbox ORDER BY occurred_at")
+            text(
+                "SELECT event_type, payload FROM withdrawal.outbox"
+                " WHERE event_type = 'withdrawal.PlanRecalculated' ORDER BY occurred_at"
+            )
         )
         return [(r[0], r[1]) for r in rows]
+
+
+async def test_a_target_put_recalculates_only_when_its_event_is_dispatched(
+    logged_in_client: AsyncClient, engine: AsyncEngine, e3: None, dispatcher: Dispatcher
+):
+    r = await logged_in_client.put(YEAR.format(2026), json={"target": "12000"})
+
+    assert r.status_code == 200
+    assert await _snapshot_count(engine) == 0
+    await drain(dispatcher)
+    assert await _snapshot_count(engine) == 1
+    assert (await logged_in_client.get(PLAN)).json()["trigger"] == "target-changed"
+
+
+async def test_a_failed_recalculation_keeps_the_saved_target(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    portfolio: FakePortfolio,
+):
+    portfolio.unavailable = True
+
+    r = await put(YEAR.format(2026), json={"target": "12000"})
+
+    assert r.status_code == 200
+    assert await _snapshot_count(engine) == 0
+    assert Decimal((await logged_in_client.get(YEAR.format(2026))).json()["target"]) == 12000
+
+
+async def test_a_new_month_recomputes_instead_of_serving_last_months_plan(
+    logged_in_client: AsyncClient, put: Put, engine: AsyncEngine, e3: None, clock: FixedClock
+):
+    await put(YEAR.format(2026), json={"target": "12000"})
+    october = (await logged_in_client.get(PLAN)).json()
+    clock.advance(datetime(2026, 11, 2, 9, 0, tzinfo=UTC) - OCTOBER_15)
+
+    november = (await logged_in_client.get(PLAN)).json()
+
+    assert october["plan_month"] == "2026-10"
+    assert november["plan_month"] == "2026-11"
+    assert november["trigger"] == "first-view"
+    assert november["months"][9]["kind"] == "past"
+    assert november["months"][10]["kind"] == "current"
+    assert await _snapshot_count(engine) == 2

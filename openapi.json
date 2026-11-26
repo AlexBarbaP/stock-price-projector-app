@@ -6852,7 +6852,7 @@
         ]
       },
       "put": {
-        "description": "Saving the multipliers recalculates the current year's plan (`scaling-changed`).",
+        "description": "Saving the multipliers recalculates the current year's plan soon after, from the\n`ValuationScalingSet` event (trigger `scaling-changed`).",
         "operationId": "putWithdrawalSettings",
         "requestBody": {
           "content": {
@@ -6957,7 +6957,7 @@
         ]
       },
       "put": {
-        "description": "Saving the current year's target recalculates its plan (trigger `target-changed`).",
+        "description": "Saving the current year's target recalculates its plan soon after, from the\n`YearlyTargetSet` event (trigger `target-changed`).",
         "operationId": "putWithdrawalYear",
         "parameters": [
           {

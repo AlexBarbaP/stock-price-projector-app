@@ -1,0 +1,47 @@
+"""Event subscriptions of the withdrawal module, collected by `app.platform.app_factory`.
+
+The target and scaling commands publish `YearlyTargetSet` / `ValuationScalingSet`; these
+handlers recalculate the plan in the dispatcher's transaction, so a failed recalculation never
+loses the saved target or multipliers (ADR 0018). Redelivery is a no-op twice over: the inbox,
+and the inputs fingerprint.
+"""
+
+from collections.abc import Callable
+from typing import Any
+
+from app.portfolio.application.api import PortfolioApi
+from app.ports.events import HandlerContext, Subscription, subscribe
+from app.ports.ids import IdGenerator
+from app.valuation.application.api import ValuationApi
+from app.withdrawal.adapters.inbound.wiring import build_recalculate
+from app.withdrawal.application.api import ValuationScalingSet, YearlyTargetSet
+from app.withdrawal.application.recalculate_plan import RecalculatePlan
+from app.withdrawal.domain.plan_snapshot import PlanTrigger
+
+MODULE = "withdrawal"
+
+
+def subscriptions(
+    portfolio: Callable[[], PortfolioApi],
+    valuation: Callable[[], ValuationApi],
+    ids: IdGenerator,
+    on_commit: Callable[[], None],
+) -> list[Subscription[Any]]:
+    """`portfolio` and `valuation` are read on each call, so the app (or a test) can set them
+    after the dispatcher is built."""
+
+    def recalculate(ctx: HandlerContext) -> RecalculatePlan:
+        return build_recalculate(ctx.session, portfolio(), valuation(), ctx.clock, ids, on_commit)
+
+    async def on_target_set(event: YearlyTargetSet, ctx: HandlerContext) -> None:
+        await recalculate(ctx).execute(PlanTrigger.TARGET_CHANGED, year=event.year)
+
+    async def on_scaling_set(_event: ValuationScalingSet, ctx: HandlerContext) -> None:
+        await recalculate(ctx).execute(PlanTrigger.SCALING_CHANGED)
+
+    return [
+        subscribe(YearlyTargetSet, "withdrawal.recalculate_on_target_set", MODULE, on_target_set),
+        subscribe(
+            ValuationScalingSet, "withdrawal.recalculate_on_scaling_set", MODULE, on_scaling_set
+        ),
+    ]
