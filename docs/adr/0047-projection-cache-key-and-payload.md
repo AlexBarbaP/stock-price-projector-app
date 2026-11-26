@@ -22,3 +22,10 @@ There is no eviction. A `RESULT_VERSION` bump (made when a model's maths or the 
 - Known gap: if past closes are rewritten while the last price date stays the same, a stale result is served. Grill Decision 1 accepted this; the fix is to bump `RESULT_VERSION` or truncate the table.
 - Changing the `AnalysisPeriod` or `SellWindow` string forms only causes misses.
 - Orphaned rows accumulate until the table is truncated; acceptable for one user.
+
+## Update 2026-11-26: accuracy in the cached result (spec 09 ticket 04)
+
+- `ModelResult` (`domain/model_result.py`) carries an optional `accuracy` (an `AccuracyResult`; `None` when the projection was made without the accuracy check). Each model's accuracy is part of its cached payload, so a cache hit returns it with no backtest.
+- `RESULT_VERSION` (`domain/projection_cache.py`) is now 3: results with accuracy. `RESULT_VERSION_WITHOUT_ACCURACY = -RESULT_VERSION` is the version of results made without it (`ProjectSymbol` with `include_accuracy=False`). Tying the two means one bump moves both, and they can never collide. The old version-2 rows are orphaned like any other old version.
+- The target source's accuracy is computed per request and never cached, for the same reason as weights and target source (they are not in the key). When the Default model gives its own targets, its cached accuracy is read and no backtest runs. When the Consensus is the source, the historical targets of every weighted model run for each request: about 45 ms of backtests even when all four models hit the cache.
+- Backtests of fresh (cache-missed) models run in the same pass, on one evaluation plan; each model's accuracy then drops dates below its own hard floor.

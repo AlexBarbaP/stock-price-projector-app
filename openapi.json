@@ -1,6 +1,88 @@
 {
   "components": {
     "schemas": {
+      "AccuracyResponse": {
+        "description": "How the targets fared on past evaluation dates in the period, for the same window.\n\n`measured`: hit rate (0 to 1), signed median error and median absolute error (ratios,\n4 dp) over `samples` dates. `not_enough_history`: fewer than 20 dates; `samples` says how\nmany. `not_applicable`: no targets for this window; `reason` says why.",
+        "properties": {
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          },
+          "median_abs_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Abs Error"
+          },
+          "median_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Error"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "samples": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Samples"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccuracyStatus"
+          }
+        },
+        "required": [
+          "status",
+          "hit_rate",
+          "median_error",
+          "median_abs_error",
+          "samples",
+          "reason"
+        ],
+        "title": "AccuracyResponse",
+        "type": "object"
+      },
+      "AccuracyStatus": {
+        "enum": [
+          "measured",
+          "not_enough_history",
+          "not_applicable"
+        ],
+        "title": "AccuracyStatus",
+        "type": "string"
+      },
       "AddSymbolRequest": {
         "properties": {
           "exchange": {
@@ -1681,6 +1763,9 @@
       },
       "ModelProjectionResponse": {
         "properties": {
+          "accuracy": {
+            "$ref": "#/components/schemas/AccuracyResponse"
+          },
           "model": {
             "$ref": "#/components/schemas/ModelId"
           },
@@ -1746,7 +1831,8 @@
           "score",
           "no_value_reason",
           "warnings",
-          "touch_probability"
+          "touch_probability",
+          "accuracy"
         ],
         "title": "ModelProjectionResponse",
         "type": "object"
@@ -3258,6 +3344,9 @@
       },
       "TargetSourceResponse": {
         "properties": {
+          "accuracy": {
+            "$ref": "#/components/schemas/AccuracyResponse"
+          },
           "default_model": {
             "anyOf": [
               {
@@ -3312,7 +3401,8 @@
           "targets",
           "score",
           "label",
-          "notices"
+          "notices",
+          "accuracy"
         ],
         "title": "TargetSourceResponse",
         "type": "object"

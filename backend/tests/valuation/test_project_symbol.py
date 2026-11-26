@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
+import numpy as np
 import pytest
 
 from app.platform.clock import FixedClock
@@ -20,13 +21,16 @@ from app.valuation.application.errors import (
 )
 from app.valuation.application.ports.outbound.price_series_source import SymbolSeries
 from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
-from app.valuation.application.results import TargetsView
+from app.valuation.application.results import AccuracyStatus, AccuracyView, Projection, TargetsView
+from app.valuation.domain.accuracy import Measured
+from app.valuation.domain.accuracy_check import check_accuracy
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
 from app.valuation.domain.consensus import ModelWeights
 from app.valuation.domain.model_result import ModelId, ModelResult, WarningKind
 from app.valuation.domain.models.trend_channel import TrendChannelParams
 from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.projection_cache import ModelCacheKey
+from app.valuation.domain.seed import derive_seed
 from app.valuation.domain.sell_window import SellWindow
 from app.valuation.domain.target_source import DefaultModel
 from app.valuation.domain.valuation import LabelThresholds
@@ -498,3 +502,204 @@ async def test_all_four_models_join_the_consensus_and_monte_carlo_adds_its_targe
     )
     # Monte Carlo gives no score, so the score is the mean of -61, -62 and -29 either way.
     assert full.consensus.score == left_out.consensus.score == -51
+
+
+# Accuracy (spec 09): per model, for the target source, cached with the model results.
+
+
+def _wobbly(days: int) -> PriceSeries:
+    """`days` daily closes rising 0.05 a day with a sine wobble."""
+    closes = [100 + 0.05 * i + 3 * math.sin(i / 7) for i in range(days)]
+    return PriceSeries.of([START + timedelta(days=i) for i in range(days)], closes)
+
+
+def _accuracy_of(projection: Projection, model: ModelId) -> AccuracyView:
+    accuracy = next(m for m in projection.models if m.model is model).accuracy
+    assert accuracy is not None
+    return accuracy
+
+
+async def test_every_model_with_targets_measures_its_accuracy() -> None:
+    use_case, _ = _project(series=_wobbly_year())
+
+    projection = await use_case.execute(SYMBOL, MAX, SellWindow.months(1))
+
+    for model in ModelId:
+        accuracy = _accuracy_of(projection, model)
+        assert accuracy.status is AccuracyStatus.MEASURED, model
+        assert accuracy.samples is not None and accuracy.samples >= 20
+        assert accuracy.hit_rate is not None and Decimal(0) <= accuracy.hit_rate <= Decimal(1)
+        assert accuracy.median_error is not None and accuracy.median_abs_error is not None
+        assert accuracy.median_error.as_tuple().exponent == -4
+        assert accuracy.reason is None
+    # 300 daily closes from 2026-01-05 to 10-31, Max period, 1-month window: the 269 dates
+    # Jan 5 ... Sep 30 have their window end on or before Oct 31. The trend channel needs 3
+    # trailing closes (Jan 5 and 6 drop out: 267), technical 200 (Jul 23 ... Sep 30: 70).
+    assert _accuracy_of(projection, ModelId.TREND_CHANNEL).samples == 267
+    assert _accuracy_of(projection, ModelId.TECHNICAL).samples == 70
+
+
+async def test_technical_accuracy_is_not_applicable_for_a_one_year_window() -> None:
+    use_case, _ = _project(series=_wobbly(800))
+
+    projection = await use_case.execute(SYMBOL, MAX, SellWindow.years(1))
+
+    technical = _accuracy_of(projection, ModelId.TECHNICAL)
+    assert technical.status is AccuracyStatus.NOT_APPLICABLE
+    assert technical.reason == "No targets for windows over 3 months"
+    assert (technical.hit_rate, technical.samples) == (None, None)
+    assert _accuracy_of(projection, ModelId.TREND_CHANNEL).status is AccuracyStatus.MEASURED
+
+
+async def test_a_six_month_period_cannot_test_a_five_year_window() -> None:
+    use_case, _ = _project(series=_wobbly(800))
+
+    projection = await use_case.execute(
+        SYMBOL, AnalysisPeriod.of(PeriodPreset.SIX_MONTHS), SellWindow.years(5)
+    )
+
+    for model in (ModelId.TREND_CHANNEL, ModelId.MONTE_CARLO, ModelId.RECORD_HIGH):
+        accuracy = _accuracy_of(projection, model)
+        assert accuracy.status is AccuracyStatus.NOT_ENOUGH_HISTORY
+        assert accuracy.samples == 0
+        assert accuracy.hit_rate is None and accuracy.median_error is None
+    source = projection.target_source.accuracy
+    assert source is not None and source.status is AccuracyStatus.NOT_ENOUGH_HISTORY
+
+
+async def test_a_short_sample_reports_its_count() -> None:
+    use_case, _ = _project(series=_wobbly(800))
+
+    projection = await use_case.execute(
+        SYMBOL, AnalysisPeriod.of(PeriodPreset.SIX_MONTHS), SellWindow.weeks(25)
+    )
+
+    # The last close is 2028-03-14; the period starts 2027-09-15. Dates up to 2027-09-21 have
+    # their 25-week window (175 days) end on or before it: Sep 15 ... 21, seven dates.
+    trend = _accuracy_of(projection, ModelId.TREND_CHANNEL)
+    assert (trend.status, trend.samples) == (AccuracyStatus.NOT_ENOUGH_HISTORY, 7)
+
+
+ONLY_TREND = ModelWeights(
+    {ModelId.MONTE_CARLO: 0.0, ModelId.RECORD_HIGH: 0.0, ModelId.TECHNICAL: 0.0}
+)
+
+
+async def test_the_consensus_target_source_measures_the_consensus_targets() -> None:
+    # A consensus of the trend channel alone has the trend channel's targets on every date.
+    use_case, _ = _project(series=_wobbly_year(), settings=ValuationSettings(weights=ONLY_TREND))
+
+    projection = await use_case.execute(SYMBOL, MAX, SellWindow.months(1))
+
+    source = projection.target_source.accuracy
+    assert source is not None and source.status is AccuracyStatus.MEASURED
+    assert source == _accuracy_of(projection, ModelId.TREND_CHANNEL)
+
+
+async def test_the_full_consensus_differs_from_each_model() -> None:
+    use_case, _ = _project(series=_wobbly_year())
+
+    projection = await use_case.execute(SYMBOL, MAX, SellWindow.months(1))
+
+    source = projection.target_source.accuracy
+    assert source is not None and source.status is AccuracyStatus.MEASURED
+    # The consensus has targets once the record high does (2 trailing closes): one more date.
+    assert source.samples == 268
+    assert all(source != _accuracy_of(projection, m) for m in ModelId)
+
+
+async def test_a_default_model_target_source_takes_that_models_accuracy() -> None:
+    settings = ValuationSettings(target_source=DefaultModel(ModelId.RECORD_HIGH))
+    use_case, _ = _project(series=_wobbly_year(), settings=settings)
+
+    projection = await use_case.execute(SYMBOL, MAX, SellWindow.months(1))
+
+    assert projection.target_source.accuracy == _accuracy_of(projection, ModelId.RECORD_HIGH)
+
+
+async def test_a_default_model_without_targets_takes_the_consensus_accuracy() -> None:
+    # Technical gives no targets for a 4-month window: targets, and so accuracy, come from the
+    # consensus, here the trend channel alone (technical's weight counts for nothing).
+    weights = ModelWeights({ModelId.MONTE_CARLO: 0.0, ModelId.RECORD_HIGH: 0.0})
+    settings = ValuationSettings(target_source=DefaultModel(ModelId.TECHNICAL), weights=weights)
+    use_case, _ = _project(series=_wobbly(600), settings=settings)
+
+    projection = await use_case.execute(SYMBOL, MAX, SellWindow.months(4))
+
+    assert next(n.kind for n in projection.target_source.notices) == "targets_from_consensus"
+    assert _accuracy_of(projection, ModelId.TECHNICAL).status is AccuracyStatus.NOT_APPLICABLE
+    source = projection.target_source.accuracy
+    assert source is not None and source.status is AccuracyStatus.MEASURED
+    assert source == _accuracy_of(projection, ModelId.TREND_CHANNEL)
+
+
+async def test_monte_carlo_accuracy_uses_the_backtest_seed() -> None:
+    series = _wobbly_year()
+    window = SellWindow.months(1)
+    use_case, _ = _project(series=series)
+
+    projection = await use_case.execute(SYMBOL, MAX, window)
+
+    seed = derive_seed(SYMBOL, MAX, window, series.last_date, salt="backtest")
+    check = check_accuracy(
+        series,
+        MAX,
+        window,
+        ValuationSettings().parameters,
+        [ModelId.MONTE_CARLO],
+        np.random.default_rng(seed),
+    )
+    expected = check.model_accuracy(ModelId.MONTE_CARLO)
+    assert isinstance(expected, Measured)
+    monte_carlo = _accuracy_of(projection, ModelId.MONTE_CARLO)
+    assert monte_carlo.samples == expected.samples
+    assert monte_carlo.hit_rate == round(Decimal(expected.hit_rate), 4)
+    assert monte_carlo.median_error == round(Decimal(expected.median_error), 4)
+
+
+async def test_identical_inputs_give_identical_accuracy_without_the_cache() -> None:
+    first, _ = _project(series=_wobbly_year())
+    second, _ = _project(series=_wobbly_year())
+
+    one = await first.execute(SYMBOL, MAX, SellWindow.months(1))
+    two = await second.execute(SYMBOL, MAX, SellWindow.months(1))
+
+    assert one.models == two.models
+    assert one.target_source == two.target_source
+
+
+async def test_without_accuracy_nothing_is_measured_and_the_entries_are_kept_apart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runners = CountingRunners(monkeypatch)
+    cache = FakeCache()
+    use_case, _ = _project(series=_wobbly_year(), cache=cache)
+
+    bare = await use_case.execute(SYMBOL, MAX, SellWindow.months(1), include_accuracy=False)
+    assert all(m.accuracy is None for m in bare.models)
+    assert bare.target_source.accuracy is None
+    runners.ran.clear()
+
+    full = await use_case.execute(SYMBOL, MAX, SellWindow.months(1))
+
+    assert sorted(runners.ran) == sorted(ModelId)
+    assert all(m.accuracy is not None for m in full.models)
+    assert len({k.result_version for k in cache.stored}) == 2
+    assert len(cache.stored) == 2 * len(ModelId)
+    runners.ran.clear()
+    again = await use_case.execute(SYMBOL, MAX, SellWindow.months(1), include_accuracy=False)
+    assert runners.ran == []
+    assert again == bare
+
+
+async def test_cached_accuracy_comes_back_equal(monkeypatch: pytest.MonkeyPatch) -> None:
+    runners = CountingRunners(monkeypatch)
+    cache = FakeCache()
+    use_case, _ = _project(series=_wobbly_year(), cache=cache)
+    first = await use_case.execute(SYMBOL, MAX, SellWindow.months(1))
+    runners.ran.clear()
+
+    again = await use_case.execute(SYMBOL, MAX, SellWindow.months(1))
+
+    assert runners.ran == []
+    assert again == first

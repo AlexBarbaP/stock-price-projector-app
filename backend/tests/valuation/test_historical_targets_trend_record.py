@@ -252,3 +252,87 @@ def test_dates_below_the_hard_floor_have_no_targets_and_no_score_like_the_live_m
     assert np.isnan(targets.fair[0])
     assert np.isnan(targets.score[0])
     _assert_matches_live(series, plan, window, targets, live)
+
+
+def _near_flat(count: int = 7_800, wiggle: float = 1e-7, seed: int = 3) -> PriceSeries:
+    """Closes of 100 with a relative wiggle of `wiggle`: residual spread far below 1e-6."""
+    noise = np.random.Generator(np.random.PCG64(seed)).normal(0.0, wiggle, count)
+    return PriceSeries.of(_weekdays(date(1996, 1, 1), count), 100.0 * np.exp(noise))
+
+
+@pytest.mark.parametrize("wiggle", [0.0, 1e-7], ids=["flat", "near-flat"])
+def test_a_thirty_year_flat_or_near_flat_series_takes_the_trend_channel_well_inside_budget(
+    wiggle: float,
+) -> None:
+    # Before ticket 09-04 every date of such a series re-ran the live model: 7.5 s.
+    series = _near_flat(wiggle=wiggle)
+    window = SellWindow.years(5)
+    plan = evaluation_plan(series, AnalysisPeriod.of(PeriodPreset.MAX), window, 3)
+
+    started = time.perf_counter()
+    historical_targets_trend_channel(series, plan, window, TrendChannelParams(), _rng())
+    elapsed = time.perf_counter() - started
+
+    assert len(plan) > 6_000
+    assert elapsed < 0.1
+
+
+@pytest.mark.parametrize("wiggle", [0.0, 1e-7, 1e-5], ids=["flat", "1e-7", "1e-5"])
+@pytest.mark.parametrize("period", PERIODS, ids=str)
+def test_trend_channel_on_a_near_flat_series_equals_the_live_model(
+    wiggle: float, period: AnalysisPeriod
+) -> None:
+    series = _near_flat(count=600, wiggle=wiggle)
+    window = SellWindow.months(3)
+    plan = evaluation_plan(series, period, window, trend_channel.HARD_FLOOR)
+    params = TrendChannelParams(k=1.5)
+
+    targets = historical_targets_trend_channel(series, plan, window, params, _rng())
+
+    # A log close carries ~1e-15 of rounding, so even the live score (residual / sigma x 50)
+    # is only good to about 50 x 1e-13 / sigma here; the targets still match to 1e-9.
+    score_tolerance = max(TOLERANCE, 50 * 1e-13 / wiggle) if wiggle else TOLERANCE
+    assert targets.score is not None
+    for at in _sampled(plan):
+        low, fair, high, score = _live(series, plan, window, _trend_live(params), at)
+        np.testing.assert_allclose(
+            (targets.low[at], targets.fair[at], targets.high[at]),
+            (low, fair, high),
+            rtol=TOLERANCE,
+            err_msg=f"evaluation date {at}",
+        )
+        np.testing.assert_allclose(targets.score[at], score, atol=score_tolerance)
+
+
+def test_trend_channel_extends_a_thirty_year_exponential_quickly_with_no_width() -> None:
+    days = _weekdays(date(1996, 1, 1), 7_800)
+    offsets = np.array([(d - days[0]).days for d in days], dtype=np.float64)
+    series = PriceSeries.of(days, 50.0 * np.exp(0.0002 * offsets))
+    window = SellWindow.years(1)
+    plan = evaluation_plan(series, AnalysisPeriod.of(PeriodPreset.MAX), window, 3)
+
+    started = time.perf_counter()
+    targets = historical_targets_trend_channel(series, plan, window, TrendChannelParams(), _rng())
+    elapsed = time.perf_counter() - started
+
+    np.testing.assert_array_equal(targets.high, targets.fair)
+    assert targets.score is not None
+    assert not np.any(targets.score)
+    assert elapsed < 0.1
+
+
+def test_trend_channel_on_a_series_that_turns_flat_equals_the_live_model() -> None:
+    # Two years of a random walk, then two flat years: late one-year slices are exact fits
+    # while their blocks' reference lines still lean on the walk.
+    walk = _random_walk(count=520).closes
+    closes = np.concatenate((walk, np.full(520, walk[-1])))
+    series = PriceSeries.of(_weekdays(date(2020, 1, 6), len(closes)), closes)
+    window = SellWindow.weeks(1)
+    plan = evaluation_plan(series, AnalysisPeriod.of(PeriodPreset.ONE_YEAR), window, 3)
+    params = TrendChannelParams()
+
+    targets = historical_targets_trend_channel(series, plan, window, params, _rng())
+
+    assert targets.score is not None
+    assert np.count_nonzero(targets.score == 0) > 100
+    _assert_matches_live(series, plan, window, targets, _trend_live(params))

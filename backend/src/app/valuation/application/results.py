@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from enum import StrEnum
 
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
@@ -37,6 +38,27 @@ class WarningView:
     text: str
 
 
+class AccuracyStatus(StrEnum):
+    MEASURED = "measured"
+    NOT_ENOUGH_HISTORY = "not_enough_history"
+    NOT_APPLICABLE = "not_applicable"
+
+
+@dataclass(frozen=True, slots=True)
+class AccuracyView:
+    """An accuracy result at the boundary: ratios as Decimal at 4 dp (spec 09, Grill Decision 11).
+
+    Measured: hit rate, median error, median absolute error and samples. Not enough history:
+    samples only. Not applicable: the reason only."""
+
+    status: AccuracyStatus
+    hit_rate: Decimal | None = None
+    median_error: Decimal | None = None
+    median_abs_error: Decimal | None = None
+    samples: int | None = None
+    reason: str | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class ModelProjection:
     model: ModelId
@@ -46,6 +68,8 @@ class ModelProjection:
     warnings: tuple[WarningView, ...]
     touch_probability: Decimal | None
     """Monte Carlo only: the chance of touching the high target, 4 dp."""
+    accuracy: AccuracyView | None = None
+    """None when the projection was made without the accuracy check."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +94,9 @@ class TargetSourceProjection:
     score: int | None
     label: ValuationLabel | None
     notices: tuple[NoticeView, ...]
+    accuracy: AccuracyView | None = None
+    """The consensus's accuracy, or the default model's (the consensus's when its targets fell
+    back); None when the projection was made without the accuracy check."""
 
 
 @dataclass(frozen=True, slots=True)

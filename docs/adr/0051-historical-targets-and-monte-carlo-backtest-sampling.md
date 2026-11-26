@@ -38,3 +38,15 @@ Spec 09 (model accuracy) backtests each valuation model: for every evaluation da
 - Known gap: the sigma < 1e-6 fallback in the trend channel is O(n^2) on flat series. It is left to ticket 04.
 - If P1 fails later, switch Monte Carlo to the weekly stride; this needs no change to the stream rule.
 - No manual change: nothing here is user-facing yet.
+
+## Update 2026-11-26: faster backtests (spec 09 ticket 04)
+
+Ticket 04 wires the backtests into the projection, so P1 now covers them. Three changes keep every evaluation date sampled (no weekly stride) and leave the decisions above in force:
+
+- **Trend channel.** The sigma < 1e-6 per-date fallback to the live model is gone (it was O(n^2) on flat series, the known gap above). `historical_targets/trend_channel.py` now subtracts a reference line in blocks of 128 dates: each block removes the exact fit of its first trailing slice, so the residual spread is computed on small numbers. A spread is trusted only when it is well clear of the rounding bound of the sums; a spread surely below the tolerance becomes 0; only dates that cannot be decided run the live model. The reference uses data up to the block's first date, so there is no look-ahead. Flat and near-flat 30-year series take about 20 ms (they took 7.5 s).
+- **Monte Carlo.** `historical_targets/order_statistics.py` draws only the six order statistics the percentiles need (ranks 100/101, 500/501 and 900/901 of 1,000). It draws uniform order statistics by sequential Beta draws and maps them through the normal quantile (AS 241, equal to `statistics.NormalDist.inv_cdf`). The distribution is the same as sorting 1,000 normal draws (tested against sorted draws). The stream rule and seed are unchanged.
+- **Sell window.** `SellWindow.end_dates` (`domain/sell_window.py`) is vectorised for the evaluation plan and the historical targets.
+
+Measured P1 timings (projection with accuracy for all four models and the target source, 30-year series): 10,000 paths 0.19 s, 50,000 paths 0.80 s, near-flat series 0.19 s. Before the faster order statistics the 50,000-path case left about 6% headroom (0.88 to 0.92 s).
+
+The "Known gap" in Consequences is closed. `MAX_PATHS` is not lowered.

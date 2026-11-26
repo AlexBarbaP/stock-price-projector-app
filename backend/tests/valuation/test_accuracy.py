@@ -8,6 +8,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.errors import InvalidValueError
 from app.valuation.domain.accuracy import (
     HistoricalTargets,
     Measured,
@@ -15,7 +16,10 @@ from app.valuation.domain.accuracy import (
     evaluation_plan,
     score_accuracy,
 )
+from app.valuation.domain.accuracy_check import consensus_historical_targets
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
+from app.valuation.domain.consensus import ModelWeights
+from app.valuation.domain.model_result import ModelId
 from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.sell_window import SellWindow
 
@@ -216,3 +220,66 @@ def test_hits_match_the_highest_close_in_each_window(closes: list[float]) -> Non
     assert isinstance(reached, Measured)
     assert isinstance(missed, Measured)
     assert (reached.hit_rate, missed.hit_rate) == (1.0, 0.0)
+
+
+@pytest.mark.parametrize("fair", [0.0, -110.0])
+def test_a_fair_target_at_or_below_zero_is_refused(fair: float) -> None:
+    series = _rising()
+    plan = evaluation_plan(series, MAX, ONE_WEEK, hard_floor=1)
+
+    with pytest.raises(InvalidValueError, match="fair targets must be above 0"):
+        score_accuracy(
+            series, plan, _targets(high=[106.0, 109.0, 108.0], fair=[110.0, fair, 112.2])
+        )
+
+
+def test_a_plan_made_for_a_longer_series_is_refused() -> None:
+    plan = evaluation_plan(_rising(), MAX, ONE_WEEK, hard_floor=1)
+    shorter = PriceSeries(_rising().dates[:5], _rising().closes[:5])
+
+    with pytest.raises(InvalidValueError, match="evaluation plan does not fit the series"):
+        score_accuracy(shorter, plan, _rising_targets())
+
+
+def _from_highs(high: list[float]) -> HistoricalTargets:
+    """Low, fair and high from one list: low = high - 20, fair = high - 10."""
+    values = np.array(high)
+    return HistoricalTargets(high=values, fair=values - 10, low=values - 20)
+
+
+def test_the_consensus_of_historical_targets_averages_and_reweights_per_date() -> None:
+    nan = float("nan")
+    per_model = {
+        ModelId.TREND_CHANNEL: _from_highs([100.0, 110.0]),
+        ModelId.RECORD_HIGH: _from_highs([120.0, nan]),
+    }
+
+    agreed = consensus_historical_targets(per_model, ModelWeights())
+
+    # Equal weights: date 0 is the mean of 100 and 120; date 1 has only the trend channel.
+    assert agreed.high.tolist() == [110.0, 110.0]
+    assert agreed.fair.tolist() == [100.0, 100.0]
+    assert agreed.low.tolist() == [90.0, 90.0]
+
+
+def test_the_consensus_leaves_out_zero_weights_and_dates_no_model_covers() -> None:
+    nan = float("nan")
+    per_model = {
+        ModelId.TREND_CHANNEL: _from_highs([100.0, nan, 100.0]),
+        ModelId.MONTE_CARLO: _from_highs([200.0, nan, 400.0]),
+        ModelId.RECORD_HIGH: _from_highs([900.0, nan, 900.0]),
+    }
+    weights = ModelWeights({ModelId.MONTE_CARLO: 3.0, ModelId.RECORD_HIGH: 0.0})
+
+    agreed = consensus_historical_targets(per_model, weights)
+
+    # Weights 1 and 3: (100 + 3 x 200) / 4 = 175 and (100 + 3 x 400) / 4 = 325.
+    assert agreed.high[0] == 175.0
+    assert np.isnan(agreed.high[1]) and np.isnan(agreed.fair[1]) and np.isnan(agreed.low[1])
+    assert agreed.high[2] == 325.0
+    assert agreed.score is None
+
+
+def test_the_consensus_of_no_models_has_no_targets() -> None:
+    with pytest.raises(InvalidValueError, match="at least one model"):
+        consensus_historical_targets({}, ModelWeights())

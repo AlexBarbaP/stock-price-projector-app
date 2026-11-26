@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.outbound.projection_cache_store import SqlProjectionCache
+from app.valuation.domain.accuracy import Measured, NotApplicable, NotEnoughHistory
 from app.valuation.domain.model_result import ModelId, ModelResult, ModelWarning
 from app.valuation.domain.projection_cache import ModelCacheKey
 from app.valuation.domain.valuation import TargetPrices
@@ -61,6 +62,25 @@ async def test_a_result_version_mismatch_misses(session: AsyncSession) -> None:
     await cache.put_many({KEY: RESULT})
 
     assert await cache.get_many([replace(KEY, result_version=KEY.result_version + 1)]) == {}
+
+
+async def test_each_accuracy_result_round_trips_with_its_model_result(
+    session: AsyncSession,
+) -> None:
+    cache = SqlProjectionCache(session)
+    entries = {
+        KEY: replace(RESULT, accuracy=Measured(0.625, -0.0312, 0.05, 240)),
+        replace(KEY, model=ModelId.TECHNICAL): replace(
+            NO_VALUE, accuracy=NotApplicable("No targets for windows over 3 months")
+        ),
+        replace(KEY, model=ModelId.RECORD_HIGH): ModelResult(
+            ModelId.RECORD_HIGH, TargetPrices(1.0, 2.0, 3.0), accuracy=NotEnoughHistory(7)
+        ),
+    }
+
+    await cache.put_many(entries)
+
+    assert await cache.get_many(list(entries)) == {k.model: r for k, r in entries.items()}
 
 
 async def test_a_different_hash_or_date_misses_and_a_repeat_put_keeps_the_first(

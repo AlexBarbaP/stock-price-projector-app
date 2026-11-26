@@ -95,7 +95,7 @@ def evaluation_plan(
     hi = int(np.searchsorted(days, np.datetime64(resolved.end, "D"), side="right"))
     candidates = np.arange(lo, hi, dtype=np.int64)
     candidate_dates = series.dates[lo:hi]
-    window_ends = _as_days([window.end_date(day) for day in candidate_dates])
+    window_ends = window.end_dates(days[lo:hi])
     window_end = np.searchsorted(days, window_ends, side="right").astype(np.int64) - 1
     trailing_start = np.searchsorted(
         days, _trailing_starts(series, period, candidate_dates), side="left"
@@ -221,7 +221,11 @@ def score_accuracy(
         raise InvalidValueError(f"minimum sample count must be at least 1, got {min_samples}")
     if len(targets) != len(plan):
         raise InvalidValueError("historical targets must have one entry per evaluation date")
+    if len(plan) and int(plan.window_end_index.max()) >= len(series):
+        raise InvalidValueError("the evaluation plan does not fit the series: made for another")
     usable = ~(np.isnan(targets.high) | np.isnan(targets.fair))
+    if bool(np.any(targets.fair[usable] <= 0)):
+        raise InvalidValueError("fair targets must be above 0 (or NaN for no target)")
     samples = int(np.count_nonzero(usable))
     if samples < min_samples:
         return NotEnoughHistory(samples)

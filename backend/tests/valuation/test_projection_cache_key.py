@@ -7,7 +7,11 @@ from app.valuation.domain.model_result import ModelId
 from app.valuation.domain.models.monte_carlo import MonteCarloParams
 from app.valuation.domain.models.technical import TechnicalParams
 from app.valuation.domain.models.trend_channel import TrendChannelParams
-from app.valuation.domain.projection_cache import parameters_hash
+from app.valuation.domain.projection_cache import (
+    RESULT_VERSION,
+    RESULT_VERSION_WITHOUT_ACCURACY,
+    parameters_hash,
+)
 from app.valuation.domain.valuation import LabelThresholds
 from app.valuation.domain.valuation_settings import ModelParameters, ValuationSettings
 
@@ -60,3 +64,9 @@ def test_weights_and_thresholds_are_not_part_of_any_hash() -> None:
 
     for model in ModelId:
         assert parameters_hash(changed, model) == parameters_hash(base, model)
+
+
+def test_entries_with_and_without_accuracy_never_share_a_result_version() -> None:
+    # One source of truth: a bump of RESULT_VERSION moves both, and they always differ.
+    assert RESULT_VERSION_WITHOUT_ACCURACY == -RESULT_VERSION
+    assert RESULT_VERSION_WITHOUT_ACCURACY != RESULT_VERSION

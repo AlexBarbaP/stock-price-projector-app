@@ -56,17 +56,16 @@ def _bands(closes: Closes, ends: Indices, params: TechnicalParams) -> tuple[Valu
 
 
 def _wilder_averages(values: Values, plan: EvaluationPlan, length: int) -> Values:
-    """Per date: Wilder's average of `values` (one per change) over its trailing slice."""
+    """Per date: Wilder's average of `values` (one per change) over its trailing slice; NaN
+    everywhere when the series holds fewer changes than `length` (no slice can seed it)."""
+    if len(values) < length:
+        return np.full(len(plan), math.nan)
     factor = (length - 1) / length
     smoothed = np.zeros(len(values) + 1)
     for k, value in enumerate(values.tolist()):
         smoothed[k + 1] = factor * smoothed[k] + (1 - factor) * value
     first = np.clip(plan.trailing_start_index, 0, max(len(values) - length, 0))
-    seeds = (
-        sliding_window_view(values, length)[first].mean(axis=1)
-        if len(values) >= length
-        else np.full(len(first), math.nan)
-    )
+    seeds = sliding_window_view(values, length)[first].mean(axis=1)
     steps = np.maximum(plan.indices - first - length, 0)
     return factor**steps * (seeds - smoothed[first + length]) + smoothed[plan.indices]
 

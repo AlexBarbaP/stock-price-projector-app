@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 
+import numpy as np
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -97,3 +98,24 @@ def test_any_valid_window_ends_after_its_base_date(window: SellWindow, start: da
     assert end > start
     assert end - start <= timedelta(days=5 * 366)
     assert window.nominal_days <= 5 * 365.25
+
+
+@pytest.mark.parametrize(
+    "window",
+    [
+        SellWindow.weeks(1),
+        SellWindow.weeks(26),
+        SellWindow.months(1),
+        SellWindow.months(3),
+        SellWindow.years(1),
+        SellWindow.years(5),
+    ],
+    ids=str,
+)
+def test_end_dates_of_many_days_equal_each_days_end_date(window: SellWindow) -> None:
+    # Every day of 2023 to 2025: month ends, 29 February 2024 and its anniversaries.
+    days = [date(2023, 1, 1) + timedelta(days=i) for i in range(3 * 365 + 1)]
+
+    ends = window.end_dates(np.array(days, dtype="datetime64[D]"))
+
+    assert ends.tolist() == [window.end_date(day) for day in days]

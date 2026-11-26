@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.shared_kernel.errors import InvalidValueError
+from app.valuation.domain.accuracy import AccuracyResult
 from app.valuation.domain.valuation import SCORE_LIMIT, TargetPrices
 
 
@@ -54,7 +55,10 @@ class ModelWarning:
 
 @dataclass(frozen=True, slots=True)
 class ModelResult:
-    """Targets optional, score optional; a model without targets says why."""
+    """Targets optional, score optional; a model without targets says why.
+
+    `accuracy` is the model's accuracy result for the same period and window, None when the
+    projection was made without the accuracy check."""
 
     model: ModelId
     targets: TargetPrices | None
@@ -62,6 +66,7 @@ class ModelResult:
     no_value_reason: str | None = None
     warnings: tuple[ModelWarning, ...] = ()
     touch_probability: float | None = None
+    accuracy: AccuracyResult | None = None
 
     def __post_init__(self) -> None:
         if self.targets is None and not self.no_value_reason:

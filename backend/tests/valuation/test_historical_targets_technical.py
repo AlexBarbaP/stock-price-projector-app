@@ -119,3 +119,14 @@ def test_a_dates_targets_use_no_close_after_it(cut: int, later: list[float]) -> 
     pairs = ((before.low, after.low), (before.fair, after.fair), (before.high, after.high))
     for a, b in (*pairs, (before.score, after.score)):
         np.testing.assert_array_equal(a[:kept], b[:kept])
+
+
+def test_a_series_shorter_than_the_rsi_length_has_no_targets_and_no_score() -> None:
+    series = _seeded_series(count=10)
+
+    targets = _historical(series, MAX, SellWindow.weeks(1))
+
+    assert isinstance(targets, HistoricalTargets)
+    assert len(targets) > 0
+    assert np.all(np.isnan(targets.fair))
+    assert targets.score is not None and np.all(np.isnan(targets.score))

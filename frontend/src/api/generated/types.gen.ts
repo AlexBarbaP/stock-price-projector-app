@@ -5,6 +5,44 @@ export type ClientOptions = {
 };
 
 /**
+ * AccuracyResponse
+ *
+ * How the targets fared on past evaluation dates in the period, for the same window.
+ *
+ * `measured`: hit rate (0 to 1), signed median error and median absolute error (ratios,
+ * 4 dp) over `samples` dates. `not_enough_history`: fewer than 20 dates; `samples` says how
+ * many. `not_applicable`: no targets for this window; `reason` says why.
+ */
+export type AccuracyResponse = {
+    /**
+     * Hit Rate
+     */
+    hit_rate: string | null;
+    /**
+     * Median Abs Error
+     */
+    median_abs_error: string | null;
+    /**
+     * Median Error
+     */
+    median_error: string | null;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Samples
+     */
+    samples: number | null;
+    status: AccuracyStatus;
+};
+
+/**
+ * AccuracyStatus
+ */
+export type AccuracyStatus = 'measured' | 'not_enough_history' | 'not_applicable';
+
+/**
  * AddSymbolRequest
  */
 export type AddSymbolRequest = {
@@ -968,6 +1006,7 @@ export type ModelId = 'trend_channel' | 'monte_carlo' | 'record_high' | 'technic
  * ModelProjectionResponse
  */
 export type ModelProjectionResponse = {
+    accuracy: AccuracyResponse;
     model: ModelId;
     /**
      * Model Name
@@ -1840,6 +1879,7 @@ export type SystemStatus = {
  * TargetSourceResponse
  */
 export type TargetSourceResponse = {
+    accuracy: AccuracyResponse;
     default_model: ModelId | null;
     label: ValuationLabel | null;
     /**

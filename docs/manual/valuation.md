@@ -11,6 +11,7 @@ It runs the four models on the Symbol's stored closes and returns, for the chose
 - One entry per model (trend channel, Monte Carlo, record high, technical) with its Target prices (low, fair, high), its Valuation score and any warning. All four models are built.
 - The Consensus: the weighted average of the models that have a value, and which models it used.
 - The Target source: what the suggested targets and score come from, by default the Consensus. If the Default model has no value, the answer falls back and carries notices saying so.
+- `accuracy`, on each model and on the Target source: how the targets fared on past dates in the analysis period, for the same sell window (see below).
 - `history`: the closes in the analysis period.
 - `bands`: low, fair and high lines from the last price date to the end of the sell window, per model and for the Target source.
 - `currency`: the Symbol's currency (ISO 4217), the currency of the targets, bands and history.
@@ -35,9 +36,19 @@ A model with too few closes for its hard floor gives no value and a reason such 
 - 422: the window is outside 1 week to 5 years, a preset is given together with `from` or `to`, only one of `from` and `to` is given, or the custom period ends after the last price date or holds no closes.
 - 401: no session.
 
+### Accuracy
+
+Each model entry and the target source carry an `accuracy` object with `status`:
+
+- `measured`: `hit_rate` (share of past dates on which the price reached the high target within the window, 0 to 1), `median_error` (signed: negative means the fair target was too high) and `median_abs_error`, all ratios rounded to 4 decimal places, and `samples` (the number of dates scored).
+- `not_enough_history`: fewer than 20 past dates could be scored; `samples` says how many. The rates are empty.
+- `not_applicable`: the model gives no targets for this window, with a `reason`. The technical model gives none for windows over 3 months, so it always reads not applicable there.
+
+The target source's accuracy is that of the Default model when it gives its own targets, and otherwise that of the Consensus. It is computed on every request; the models' accuracy is cached with their results.
+
 ### Caching
 
-Projections are cached per model. A model is recomputed when the last price date, that model's parameters or its minimum points change. Weights, thresholds, target source, period rule and data age apply instantly, with no recompute.
+Projections are cached per model. A model is recomputed when the last price date, that model's parameters or its minimum points change. Weights, thresholds, target source, period rule and data age apply instantly, with no recompute. The target source's accuracy is the exception: it is recomputed on every request (about 45 ms of backtests when the Consensus is the source), because the weights are not in the cache key.
 
 ## Suggested period
 

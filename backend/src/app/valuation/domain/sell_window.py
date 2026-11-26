@@ -12,7 +12,12 @@ from datetime import date, timedelta
 from enum import StrEnum
 from typing import ClassVar
 
+import numpy as np
+from numpy.typing import NDArray
+
 from app.shared_kernel.errors import InvalidValueError
+
+type Days = NDArray[np.datetime64]
 
 DAYS_PER_YEAR = 365.25
 DAYS_PER_MONTH = DAYS_PER_YEAR / 12
@@ -80,6 +85,20 @@ class SellWindow:
             return from_date + timedelta(weeks=self.amount)
         months = self.amount * (12 if self.unit is WindowUnit.YEARS else 1)
         return add_months(from_date, months)
+
+    def end_dates(self, from_dates: Days) -> Days:
+        """`end_date` of every day in `from_dates` (datetime64[D]), without a per-day loop."""
+        if self.unit is WindowUnit.WEEKS:
+            return from_dates + np.timedelta64(7 * self.amount, "D")
+        months = self.amount * (12 if self.unit is WindowUnit.YEARS else 1)
+        month_start = from_dates.astype("datetime64[M]")
+        day_offset = from_dates - month_start.astype("datetime64[D]")
+        target = month_start + np.timedelta64(months, "M")
+        target_first = target.astype("datetime64[D]")
+        target_last = (target + np.timedelta64(1, "M")).astype("datetime64[D]") - np.timedelta64(
+            1, "D"
+        )
+        return np.minimum(target_first + day_offset, target_last)
 
     def __str__(self) -> str:
         return f"{self.amount}{self.unit.value}"

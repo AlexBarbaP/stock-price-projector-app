@@ -37,6 +37,8 @@ from app.valuation.application.errors import (
 from app.valuation.application.label_queries import ListLabels, NamedLabel
 from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
 from app.valuation.application.results import (
+    AccuracyStatus,
+    AccuracyView,
     Band,
     ConsensusProjection,
     ModelProjection,
@@ -96,6 +98,42 @@ class WarningResponse(BaseModel):
         return cls(kind=view.kind, have=view.have, need=view.need, text=view.text)
 
 
+def _measured(view: AccuracyView | None) -> AccuracyView:
+    """The endpoint always asks for accuracy (`include_accuracy` defaults to True), so every
+    view carries one; None here is a programming error, not a request error."""
+    if view is None:
+        raise RuntimeError("the projection was made without the accuracy check")
+    return view
+
+
+class AccuracyResponse(BaseModel):
+    """How the targets fared on past evaluation dates in the period, for the same window.
+
+    `measured`: hit rate (0 to 1), signed median error and median absolute error (ratios,
+    4 dp) over `samples` dates. `not_enough_history`: fewer than 20 dates; `samples` says how
+    many. `not_applicable`: no targets for this window; `reason` says why."""
+
+    status: AccuracyStatus
+    hit_rate: Decimal | None
+    """Share of evaluation dates on which the high target was reached within the window."""
+    median_error: Decimal | None
+    """Median of (close at window end - fair target) / fair target; negative: too high."""
+    median_abs_error: Decimal | None
+    samples: int | None
+    reason: str | None
+
+    @classmethod
+    def of(cls, view: AccuracyView) -> AccuracyResponse:
+        return cls(
+            status=view.status,
+            hit_rate=view.hit_rate,
+            median_error=view.median_error,
+            median_abs_error=view.median_abs_error,
+            samples=view.samples,
+            reason=view.reason,
+        )
+
+
 class ModelProjectionResponse(BaseModel):
     model: ModelId
     model_name: str
@@ -107,6 +145,7 @@ class ModelProjectionResponse(BaseModel):
     warnings: list[WarningResponse]
     touch_probability: Decimal | None
     """Monte Carlo only: chance of touching the high target, 4 dp."""
+    accuracy: AccuracyResponse
 
     @classmethod
     def of(cls, view: ModelProjection) -> ModelProjectionResponse:
@@ -118,6 +157,7 @@ class ModelProjectionResponse(BaseModel):
             no_value_reason=view.no_value_reason,
             warnings=[WarningResponse.of(w) for w in view.warnings],
             touch_probability=view.touch_probability,
+            accuracy=AccuracyResponse.of(_measured(view.accuracy)),
         )
 
 
@@ -152,6 +192,9 @@ class TargetSourceResponse(BaseModel):
     score: int | None
     label: ValuationLabel | None
     notices: list[NoticeResponse]
+    accuracy: AccuracyResponse
+    """The consensus's accuracy, or the default model's (the consensus's when its targets
+    came from the consensus)."""
 
 
 class BandResponse(BaseModel):
@@ -233,6 +276,7 @@ class ProjectionResponse(BaseModel):
                 score=source.score,
                 label=source.label,
                 notices=[NoticeResponse.of(n) for n in source.notices],
+                accuracy=AccuracyResponse.of(_measured(source.accuracy)),
             ),
             thresholds=ThresholdsBody(
                 lower=projection.thresholds.lower, upper=projection.thresholds.upper

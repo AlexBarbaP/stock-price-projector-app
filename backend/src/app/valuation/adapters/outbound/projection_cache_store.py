@@ -14,20 +14,64 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.valuation.adapters.outbound.tables import ProjectionCacheRow
+from app.valuation.domain.accuracy import (
+    AccuracyResult,
+    Measured,
+    NotApplicable,
+    NotEnoughHistory,
+)
 from app.valuation.domain.model_result import ModelId, ModelResult, ModelWarning, WarningKind
 from app.valuation.domain.projection_cache import ModelCacheKey
 from app.valuation.domain.valuation import TargetPrices
 
 
+def _accuracy_payload(accuracy: AccuracyResult | None) -> dict[str, Any] | None:
+    match accuracy:
+        case None:
+            return None
+        case Measured():
+            return {
+                "status": "measured",
+                "hit_rate": accuracy.hit_rate,
+                "median_error": accuracy.median_error,
+                "median_abs_error": accuracy.median_abs_error,
+                "samples": accuracy.samples,
+            }
+        case NotEnoughHistory():
+            return {"status": "not_enough_history", "samples": accuracy.samples}
+        case NotApplicable():
+            return {"status": "not_applicable", "reason": accuracy.reason}
+
+
+def _accuracy(payload: dict[str, Any] | None) -> AccuracyResult | None:
+    if payload is None:
+        return None
+    status = payload["status"]
+    if status == "measured":
+        return Measured(
+            hit_rate=payload["hit_rate"],
+            median_error=payload["median_error"],
+            median_abs_error=payload["median_abs_error"],
+            samples=payload["samples"],
+        )
+    if status == "not_enough_history":
+        return NotEnoughHistory(payload["samples"])
+    return NotApplicable(payload["reason"])
+
+
 def to_payload(result: ModelResult) -> dict[str, Any]:
+    """The result as JSON; `accuracy` is present only when the result carries one."""
     targets = result.targets
-    return {
+    payload: dict[str, Any] = {
         "targets": None if targets is None else [targets.low, targets.fair, targets.high],
         "score": result.score,
         "no_value_reason": result.no_value_reason,
         "warnings": [[w.kind.value, w.have, w.need] for w in result.warnings],
         "touch_probability": result.touch_probability,
     }
+    if result.accuracy is not None:
+        payload["accuracy"] = _accuracy_payload(result.accuracy)
+    return payload
 
 
 def from_payload(model: ModelId, payload: dict[str, Any]) -> ModelResult:
@@ -41,6 +85,7 @@ def from_payload(model: ModelId, payload: dict[str, Any]) -> ModelResult:
             ModelWarning(WarningKind(k), model, have, need) for k, have, need in payload["warnings"]
         ),
         touch_probability=payload["touch_probability"],
+        accuracy=_accuracy(payload.get("accuracy")),
     )
 
 

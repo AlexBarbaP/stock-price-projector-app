@@ -21,11 +21,8 @@ def series_days(series: PriceSeries) -> Days:
 
 def window_end_days(series: PriceSeries, plan: EvaluationPlan, window: SellWindow) -> Days:
     """Calendar days after the series' first date of each evaluation date's window end."""
-    first = np.datetime64(series.dates[0], "D")
-    ends = np.array(
-        [window.end_date(series.dates[int(i)]) for i in plan.indices], dtype="datetime64[D]"
-    )
-    return (ends - first).astype(np.int64)
+    dates = np.array(series.dates, dtype="datetime64[D]")
+    return (window.end_dates(dates[plan.indices]) - dates[0]).astype(np.int64)
 
 
 def horizon_years(days: Days, plan: EvaluationPlan, end_days: Days) -> Values:

@@ -17,8 +17,14 @@ from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.domain.model_result import ModelId
 from app.valuation.domain.valuation_settings import ValuationSettings
 
-RESULT_VERSION = 2
-"""Bump when a model's maths or the payload shape changes; older entries then miss."""
+RESULT_VERSION = 3
+"""Bump when a model's maths or the payload shape changes; older entries then miss. Entries
+with the accuracy result (spec 09) use this version."""
+
+RESULT_VERSION_WITHOUT_ACCURACY = -RESULT_VERSION
+"""Entries made without the accuracy check (their payload has no accuracy): the negated
+version, so one bump moves both and neither ever answers the other's requests. Rows from
+before spec 09 (version 2) are orphaned like any older version."""
 
 
 def _model_parameters(settings: ValuationSettings, model: ModelId) -> dict[str, Any]:

@@ -3,9 +3,12 @@
 Accuracy reads only the end-of-window percentiles, so each path on a date is one exact GBM draw
 of the log price at the window end, N(mu * n, sigma^2 * n) with n that date's weekday steps,
 instead of n daily steps (spec 09, Grill Decision 2). Drift and volatility come from the date's
-trailing log returns through cumulative sums. One injected generator draws every date's paths
-in date order; low / fair / high are the 10th / 50th / 90th percentiles of the terminal price,
-interpolated exactly as `numpy.percentile` interpolates the live model's terminal prices.
+trailing log returns through cumulative sums. Low / fair / high are the 10th / 50th / 90th
+percentiles of the terminal price, interpolated exactly as `numpy.percentile` interpolates the
+live model's terminal prices. Only the order statistics that interpolation reads are drawn,
+straight from their exact joint distribution, instead of sorting `BACKTEST_PATHS` draws per date:
+the same distribution at a fraction of the cost. One injected generator draws them for every
+date at once, rank by rank.
 """
 
 from __future__ import annotations
@@ -18,15 +21,13 @@ from numpy.typing import NDArray
 from app.valuation.domain.accuracy import EvaluationPlan, HistoricalTargets, Indices, Values
 from app.valuation.domain.gbm import VOLATILITY_TOLERANCE
 from app.valuation.domain.historical_targets.common import window_end_days
+from app.valuation.domain.historical_targets.order_statistics import normal_order_statistics
 from app.valuation.domain.models.monte_carlo import HARD_FLOOR, PERCENTILES, MonteCarloParams
 from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.sell_window import SellWindow
 
 # Paths per evaluation date in the backtest; live targets keep the settings' count (10,000).
 BACKTEST_PATHS = 1_000
-# Evaluation dates drawn at once: bounds memory to _DATE_BLOCK x BACKTEST_PATHS floats. Draws run
-# in C order, so the stream (and every result) is the same whatever the block size.
-_DATE_BLOCK = 256
 
 
 def _interpolation(paths: int) -> tuple[Indices, Indices, Values]:
@@ -68,15 +69,13 @@ def _terminal_order_statistics(
     rng: np.random.Generator, dates: int, lower: Indices, upper: Indices
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Per date and percentile: the lower and upper order statistic of its standard normals."""
-    kth = np.unique(np.concatenate((lower, upper)))
-    low_z = np.empty((dates, len(lower)), dtype=np.float64)
-    high_z = np.empty((dates, len(lower)), dtype=np.float64)
-    for first in range(0, dates, _DATE_BLOCK):
-        block = min(_DATE_BLOCK, dates - first)
-        draws = np.partition(rng.standard_normal((block, BACKTEST_PATHS)), kth, axis=1)
-        low_z[first : first + block] = draws[:, lower]
-        high_z[first : first + block] = draws[:, upper]
-    return low_z, high_z
+    ranks = np.unique(np.concatenate((lower, upper)))
+    drawn = normal_order_statistics(rng, dates, BACKTEST_PATHS, ranks + 1)
+    column = {int(rank): j for j, rank in enumerate(ranks)}
+    return (
+        drawn[:, [column[int(k)] for k in lower]],
+        drawn[:, [column[int(k)] for k in upper]],
+    )
 
 
 def historical_targets_monte_carlo(

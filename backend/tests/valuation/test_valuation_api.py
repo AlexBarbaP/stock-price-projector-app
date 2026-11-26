@@ -254,3 +254,60 @@ async def test_a_live_projection_publishes_no_label_event(
             )
         ).scalar_one()
     assert count == 0
+
+
+async def test_each_model_and_the_target_source_carry_accuracy_from_one_price_query(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    with statements() as seen:
+        r = await symbols_client.get(
+            PROJECTION.format(symbol_id), params={"window": 1, "window_unit": "months"}
+        )
+
+    assert r.status_code == 200
+    assert len([sql for sql in seen if "price_daily" in sql]) == 1
+    body = r.json()
+    for entry in [*body["models"], body["target_source"]]:
+        accuracy = entry["accuracy"]
+        assert accuracy["status"] == "measured"
+        assert accuracy["reason"] is None
+        assert accuracy["samples"] >= 20
+        for ratio in ("hit_rate", "median_error", "median_abs_error"):
+            assert len(accuracy[ratio].split(".")[1]) == 4, (ratio, accuracy[ratio])
+        assert 0 <= float(accuracy["hit_rate"]) <= 1
+
+
+async def test_technical_accuracy_is_not_applicable_for_a_one_year_window(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id), params={"window": 1, "window_unit": "years", "period": "MAX"}
+    )
+
+    technical = r.json()["models"][3]["accuracy"]
+    assert technical == {
+        "status": "not_applicable",
+        "hit_rate": None,
+        "median_error": None,
+        "median_abs_error": None,
+        "samples": None,
+        "reason": "No targets for windows over 3 months",
+    }
+
+
+async def test_a_short_period_has_not_enough_history_for_a_long_window(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id), params={"window": 5, "window_unit": "years", "period": "6M"}
+    )
+
+    trend = r.json()["models"][0]["accuracy"]
+    assert (trend["status"], trend["samples"], trend["hit_rate"]) == ("not_enough_history", 0, None)
+    assert r.json()["target_source"]["accuracy"]["status"] == "not_enough_history"

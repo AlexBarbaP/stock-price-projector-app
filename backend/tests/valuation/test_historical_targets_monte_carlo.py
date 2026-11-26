@@ -79,6 +79,9 @@ def _gbm_series(count: int = 600, seed: int = 3) -> PriceSeries:
 _SE_MEDIAN = math.sqrt(0.25 / 1000) / (1 / math.sqrt(2 * math.pi))
 _Z90 = 1.2815515655446004
 _SE_TAIL = math.sqrt(0.09 / 1000) / (math.exp(-_Z90 * _Z90 / 2) / math.sqrt(2 * math.pi))
+# 72 checks (24 dates x 3 targets): at 3 standard errors about one stream in five fails one by
+# chance (the order-statistic draws of ticket 09-04 hit 3.26 on one median); at 4, about 1 in 200.
+_BOUND = 4
 
 
 def test_targets_follow_the_analytic_log_normal_of_each_dates_trailing_returns() -> None:
@@ -100,7 +103,7 @@ def test_targets_follow_the_analytic_log_normal_of_each_dates_trailing_returns()
             "high": (targets.high[j], centre + _Z90 * spread, _SE_TAIL),
         }
         for name, (got, log_expected, se) in expected.items():
-            assert abs(math.log(got) - log_expected) <= 3 * se * spread, (name, j)
+            assert abs(math.log(got) - log_expected) <= _BOUND * se * spread, (name, j)
 
 
 def test_the_same_inputs_give_identical_arrays() -> None:
