@@ -1,0 +1,31 @@
+# 0048. Label board and who announces label changes
+
+- **Status:** accepted
+- **Date:** 2026-11-26
+
+## Context
+
+The Dashboard labels tile (spec 08 ticket 13) and other modules need each added Symbol's current label cheaply, without running four models per request. Spec 12 will announce label changes (`ValuationLabelChanged`, for Notifications) from its daily recalculation. Spec 08 must therefore store labels now without becoming a second source of announcements. Grill Decisions 15 and 18 of spec 08 cover this; see ADR 0041 (catch-up subscriptions), ADR 0045 (seeding) and ADR 0047 (projection cache).
+
+## Decision
+
+**Board.** The `ValuationLabelBoard` aggregate (`valuation.label_board`, migration `0004`) stores, per added Symbol, the current label and score for the 1-month window at its suggested period, with the last price date. It is refreshed by `RefreshValuationLabels`:
+
+- on `marketdata.PricesUpdated`, for that Symbol; the subscription uses `catch_up=True` so Symbols priced before the board existed get an entry. The handler reads current prices and settings, not the event payload, so replays are idempotent and an unchanged board writes nothing;
+- on `valuation.ValuationSettingsChanged`, for every added Symbol (its own outbox, no catch-up needed).
+
+**No events from the board.** Refreshing the board and live projections raise no events. `ValuationLabelChanged` (`symbol_id`, `old_label`, `new_label`, `score`, `last_price_date`) is defined in the published interface but is announced later by spec 12, not by spec 08.
+
+**No score, no entry.** A Symbol with no score (too little data) or no prices has no entry; a stale label would be wrong. So `GET /labels` and `current_labels` do not return a row for every added Symbol, and the Dashboard tile (ticket 13) must not expect one. Consequence for spec 12: its "announced label" would live on this row, and deleting the row on a temporary no-score loses it, so a reappearance looks like a first label (`old_label` empty). Spec 12 may prefer a nullable label to deletion.
+
+**Window valuations skip the projection cache.** `window_valuations` (batch, one price query, no per-Symbol queries) runs the models directly with the same seed, period slice and model order as the live projection, so a board label equals the one the Symbol screen shows at the suggested period. A per-Symbol cache read would repeat one query shape per Symbol (N+1). The cache's `get_many` now rejects keys of mixed Symbols.
+
+**Currency.** Targets are `Money` at 4 dp in the currency read from Marketdata's price series, not assumed.
+
+## Consequences
+
+- The Dashboard and specs 10 and 12 read labels and targets from one place with one price query.
+- Every settings change runs all models for all added Symbols in one handler (Monte Carlo included); cost grows with the path count. Moving models off the event loop is a leftover.
+- The pipeline (slice, seed, runners, consensus, target source) exists in both `ProjectSymbol` and `window_valuations`; they must stay in step.
+- The first dispatch after landing replays older `PricesUpdated` events once (a one-off cost).
+- Spec 12 owns announcements and the announced-label field.

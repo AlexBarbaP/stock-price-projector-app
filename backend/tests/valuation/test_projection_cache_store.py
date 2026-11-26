@@ -92,3 +92,10 @@ async def test_two_identical_projection_requests_read_the_cache_and_run_no_model
     assert first.status_code == second.status_code == 200
     assert runners.ran == []
     assert second.json()["models"] == first.json()["models"]
+
+
+async def test_get_many_refuses_keys_of_different_symbols(session: AsyncSession) -> None:
+    other = replace(KEY, symbol_id=SymbolId(uuid4()))
+
+    with pytest.raises(ValueError, match="one Symbol"):
+        await SqlProjectionCache(session).get_many([KEY, other])

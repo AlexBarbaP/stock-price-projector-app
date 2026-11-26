@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addSymbol, cancelImport, changePassword, confirmImport, createImport, deleteTransaction, editTransaction, getBox3Estimate, getHolding, getImport, getMarketDataSettings, getPerformance, getProjection, getRegistrationStatus, getSession, getSuggestedPeriod, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, getValuationSettings, listBox3Rates, listHoldings, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, previewTransaction, putBox3Rates, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, setProductMatch, suggestListings, updateMarketDataSettings, updateValuationSettings } from '../sdk.gen';
-import type { AddSymbolData, AddSymbolError, AddSymbolResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, ConfirmImportData, ConfirmImportError, ConfirmImportResponse, CreateImportData, CreateImportError, CreateImportResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetBox3EstimateData, GetBox3EstimateError, GetBox3EstimateResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetImportData, GetImportError, GetImportResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetPerformanceData, GetPerformanceError, GetPerformanceResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSuggestedPeriodData, GetSuggestedPeriodError, GetSuggestedPeriodResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, GetValuationSettingsData, GetValuationSettingsError, GetValuationSettingsResponse, ListBox3RatesData, ListBox3RatesError, ListBox3RatesResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, PreviewTransactionData, PreviewTransactionError, PreviewTransactionResponse, PutBox3RatesData, PutBox3RatesError, PutBox3RatesResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, SetProductMatchData, SetProductMatchError, SetProductMatchResponse, SuggestListingsData, SuggestListingsError, SuggestListingsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse, UpdateValuationSettingsData, UpdateValuationSettingsError, UpdateValuationSettingsResponse } from '../types.gen';
+import { addSymbol, cancelImport, changePassword, confirmImport, createImport, deleteTransaction, editTransaction, getBox3Estimate, getHolding, getImport, getMarketDataSettings, getPerformance, getProjection, getRegistrationStatus, getSession, getSuggestedPeriod, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, getValuationSettings, listBox3Rates, listHoldings, listLabels, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, previewTransaction, putBox3Rates, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, setProductMatch, suggestListings, updateMarketDataSettings, updateValuationSettings } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, ConfirmImportData, ConfirmImportError, ConfirmImportResponse, CreateImportData, CreateImportError, CreateImportResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetBox3EstimateData, GetBox3EstimateError, GetBox3EstimateResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetImportData, GetImportError, GetImportResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetPerformanceData, GetPerformanceError, GetPerformanceResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSuggestedPeriodData, GetSuggestedPeriodError, GetSuggestedPeriodResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, GetValuationSettingsData, GetValuationSettingsError, GetValuationSettingsResponse, ListBox3RatesData, ListBox3RatesError, ListBox3RatesResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListLabelsData, ListLabelsError, ListLabelsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, PreviewTransactionData, PreviewTransactionError, PreviewTransactionResponse, PutBox3RatesData, PutBox3RatesError, PutBox3RatesResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, SetProductMatchData, SetProductMatchError, SetProductMatchResponse, SuggestListingsData, SuggestListingsError, SuggestListingsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse, UpdateValuationSettingsData, UpdateValuationSettingsError, UpdateValuationSettingsResponse } from '../types.gen';
 
 /**
  * Log In
@@ -894,6 +894,58 @@ export const editTransactionMutation = (options?: Partial<Options<EditTransactio
         }
     };
     return mutationOptions;
+};
+
+export const listLabelsQueryKey = (options?: Options<ListLabelsData>) => createQueryKey('listLabels', options);
+
+/**
+ * List Labels
+ *
+ * The label board: each added Symbol's current label and score, with its name.
+ */
+export const listLabelsOptions = (options?: Options<ListLabelsData>) => queryOptions<ListLabelsResponse, ListLabelsError, ListLabelsResponse, ReturnType<typeof listLabelsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listLabels({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listLabelsQueryKey(options)
+});
+
+export const listLabelsInfiniteQueryKey = (options?: Options<ListLabelsData>): QueryKey<Options<ListLabelsData>> => createQueryKey('listLabels', options, true);
+
+/**
+ * List Labels
+ *
+ * The label board: each added Symbol's current label and score, with its name.
+ */
+export const listLabelsInfiniteOptions = (options?: Options<ListLabelsData>) => {
+    const opts = infiniteQueryOptions<ListLabelsResponse, ListLabelsError, InfiniteData<ListLabelsResponse>, QueryKey<Options<ListLabelsData>>, string | null | Pick<QueryKey<Options<ListLabelsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListLabelsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listLabels({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listLabelsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
 };
 
 export const getValuationSettingsQueryKey = (options?: Options<GetValuationSettingsData>) => createQueryKey('getValuationSettings', options);

@@ -12,18 +12,28 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from app.platform.database import DbSession
-from app.platform.problems import ProblemDetails, ProblemError, ValidationProblem
+from app.platform.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, CursorPage
+from app.platform.problems import (
+    ProblemDetails,
+    ProblemError,
+    ValidationProblem,
+    invalid_cursor_problem,
+)
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.adapters.outbound.label_board_store import SqlLabelBoardReader
 from app.valuation.adapters.outbound.marketdata_prices import MarketdataPriceSeries
+from app.valuation.adapters.outbound.marketdata_symbols import MarketdataSymbolCatalog
 from app.valuation.adapters.outbound.projection_cache_store import SqlProjectionCache
 from app.valuation.adapters.outbound.settings_store import SqlValuationSettingsRepository
 from app.valuation.application.errors import (
+    InvalidCursorError,
     InvalidPeriodError,
     NoPricesError,
     SymbolNotFoundError,
 )
+from app.valuation.application.label_queries import ListLabels, NamedLabel
 from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
 from app.valuation.application.results import (
     Band,
@@ -327,3 +337,52 @@ async def get_suggested_period(
 ) -> SuggestedPeriodResponse:
     """The analysis period the rule suggests for a sell window."""
     return SuggestedPeriodResponse(period=await suggest.execute(_window(window, window_unit)))
+
+
+class LabelResponse(BaseModel):
+    """A Symbol's current label for the 1-month window's suggested period."""
+
+    symbol_id: UUID
+    name: str
+    label: ValuationLabel
+    score: int
+    """-100 (underpriced) to +100 (overpriced)."""
+    period: PeriodPreset
+    last_price_date: dt.date
+
+    @classmethod
+    def of(cls, item: NamedLabel) -> LabelResponse:
+        view = item.label
+        return cls(
+            symbol_id=view.symbol_id.value,
+            name=item.name,
+            label=view.label,
+            score=view.score,
+            period=view.period,
+            last_price_date=view.last_price_date,
+        )
+
+
+def _list_labels(request: Request, session: DbSession) -> ListLabels:
+    return ListLabels(
+        SqlLabelBoardReader(session), MarketdataSymbolCatalog(request.app.state.marketdata_api)
+    )
+
+
+@router.get(
+    "/labels",
+    responses={422: {"model": ValidationProblem, "description": "Invalid cursor or limit"}},
+)
+async def list_labels(
+    query: Annotated[ListLabels, Depends(_list_labels)],
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+) -> CursorPage[LabelResponse]:
+    """The label board: each added Symbol's current label and score, with its name."""
+    try:
+        page = await query(cursor=cursor, limit=limit)
+    except InvalidCursorError as e:
+        raise invalid_cursor_problem() from e
+    return CursorPage[LabelResponse](
+        items=[LabelResponse.of(i) for i in page.items], next_cursor=page.next_cursor
+    )

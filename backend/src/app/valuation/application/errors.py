@@ -11,3 +11,7 @@ class NoPricesError(Exception):
 
 class InvalidPeriodError(Exception):
     """The analysis period ends after the last price date or holds no closes."""
+
+
+class InvalidCursorError(Exception):
+    """The page cursor was not produced by this API."""

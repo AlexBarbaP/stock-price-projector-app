@@ -320,6 +320,20 @@ export type CreateImportRequest = {
 };
 
 /**
+ * CursorPage[LabelResponse]
+ */
+export type CursorPageLabelResponse = {
+    /**
+     * Items
+     */
+    items: Array<LabelResponse>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+};
+
+/**
  * CursorPage[NotificationView]
  */
 export type CursorPageNotificationView = {
@@ -734,6 +748,32 @@ export type ImportSuggestionsResponse = {
      * Products
      */
     products: Array<ListingSuggestionResponse>;
+};
+
+/**
+ * LabelResponse
+ *
+ * A Symbol's current label for the 1-month window's suggested period.
+ */
+export type LabelResponse = {
+    label: ValuationLabel;
+    /**
+     * Last Price Date
+     */
+    last_price_date: string;
+    /**
+     * Name
+     */
+    name: string;
+    period: PeriodPreset;
+    /**
+     * Score
+     */
+    score: number;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
 };
 
 /**
@@ -3246,6 +3286,44 @@ export type EditTransactionResponses = {
 };
 
 export type EditTransactionResponse = EditTransactionResponses[keyof EditTransactionResponses];
+
+export type ListLabelsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/valuation/labels';
+};
+
+export type ListLabelsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid cursor or limit
+     */
+    422: ValidationProblem;
+};
+
+export type ListLabelsError = ListLabelsErrors[keyof ListLabelsErrors];
+
+export type ListLabelsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CursorPageLabelResponse;
+};
+
+export type ListLabelsResponse = ListLabelsResponses[keyof ListLabelsResponses];
 
 export type GetValuationSettingsData = {
     body?: never;

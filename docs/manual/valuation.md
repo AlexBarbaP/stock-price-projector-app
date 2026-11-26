@@ -1,6 +1,6 @@
 # Valuation
 
-Two read-only endpoints project a Symbol's price to the end of a sell window. Every call needs a logged-in session. The Symbol page shows the same numbers on screen (see [On the Symbol page](#on-the-symbol-page)).
+Read-only endpoints project a Symbol's price to the end of a sell window. Every call needs a logged-in session. The Symbol page shows the same numbers on screen (see [On the Symbol page](#on-the-symbol-page)).
 
 ## Projection
 
@@ -140,3 +140,24 @@ Replaces the whole document: send every field, there are no partial updates. It 
 - A PUT that changes nothing keeps the version and publishes no event.
 - A PUT that changes something raises `settings_version` by one and publishes `ValuationSettingsChanged` (version and changed section names) in the same transaction. Section names: `target_source`, `weights`, `thresholds`, `parameters`, `period_rule`, `min_points`.
 - 401 without a session.
+
+## Label board
+
+The label board stores each added Symbol's current label and score for the 1-month window, at the period suggested for it. It is refreshed when new prices arrive (also for Symbols priced before the board existed) and after any Valuation settings change. Refreshing it announces nothing; label-change announcements come with spec 12.
+
+### `GET /api/v1/valuation/labels`
+
+Lists the board, one item per added Symbol that has a label. Needs a session (401 without one).
+
+- Items: `symbol_id`, `name`, `label` (overpriced, on price or underpriced), `score` (-100 to 100), `period` (the analysis period used) and `last_price_date`.
+- Only added Symbols appear; a removed Symbol disappears.
+- A Symbol with too little data for a score, or without prices, has no item. Do not expect one row per added Symbol.
+- Cursor pagination: `cursor` and `limit` (default and maximum 100), with `next_cursor`. A bad cursor or a limit outside 1 to 100 returns 422.
+
+### Published interface for other modules
+
+Other modules (Withdrawal, the daily recalculation, the Dashboard) use the `ValuationApi` in `app.valuation.application.api`:
+
+- `window_valuations(symbol_ids, window)`: score, label, targets (Money, 4 dp, in the Symbol's currency), period, last price date, window end and notices per Symbol, plus the stored thresholds. One batch call and one price query; a Symbol without prices is absent. It does not use the projection cache and gives the same numbers as the Symbol page.
+- `current_labels()`: the board, as above.
+- `simulate_gbm(request)`: seeded monthly GBM paths from the given daily values' drift and volatility.

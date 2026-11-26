@@ -190,3 +190,23 @@ async def test_both_endpoints_need_a_session(migrated_app: FastAPI):
     assert projection.status_code == 401
     assert suggested.status_code == 401
     assert projection.headers["content-type"].startswith(PROBLEM)
+
+
+async def test_a_live_projection_publishes_no_label_event(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id), params={"window": 1, "window_unit": "months"}
+    )
+
+    assert r.status_code == 200
+    async with marketdata_engine.connect() as conn:
+        count = (
+            await conn.execute(
+                text("SELECT count(*) FROM valuation.outbox WHERE event_type = :t"),
+                {"t": "valuation.ValuationLabelChanged"},
+            )
+        ).scalar_one()
+    assert count == 0

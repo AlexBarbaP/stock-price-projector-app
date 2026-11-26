@@ -52,6 +52,8 @@ from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 from app.taxation.adapters.inbound.events import subscriptions as taxation_subscriptions
 from app.taxation.adapters.inbound.http import router as box3_router
+from app.valuation.adapters.inbound.api import SqlValuationApi
+from app.valuation.adapters.inbound.events import subscriptions as valuation_subscriptions
 from app.valuation.adapters.inbound.http import router as valuation_router
 from app.valuation.adapters.inbound.settings_http import router as valuation_settings_router
 
@@ -98,6 +100,7 @@ def collected_event_subscriptions(
         *marketdata_subscriptions(queue_backfill),
         *notifications_subscriptions(marketdata),
         *taxation_subscriptions(),
+        *valuation_subscriptions(marketdata),
     ]
 
 
@@ -183,6 +186,7 @@ def create_app(
         ),
         ids=app.state.ids,
     )
+    app.state.valuation_api = SqlValuationApi(app.state.session_factory, app.state.marketdata_api)
     app.state.portfolio_api = SqlPortfolioApi(
         app.state.session_factory,
         app.state.marketdata_api,

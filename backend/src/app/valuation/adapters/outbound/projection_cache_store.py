@@ -6,6 +6,7 @@ The primary key is the cache key. There is no eviction; a result version bump or
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 from sqlalchemy import select, tuple_
@@ -51,6 +52,12 @@ class SqlProjectionCache:
         if not keys:
             return {}
         first = keys[0]
+        if any(
+            replace(k, model=first.model, parameters_hash="")
+            != replace(first, model=first.model, parameters_hash="")
+            for k in keys
+        ):
+            raise ValueError("get_many reads the models of one Symbol, period, window and date")
         row = ProjectionCacheRow
         rows = await self._session.execute(
             select(row.model, row.payload).where(

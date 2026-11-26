@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
 from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.domain.analysis_period import PeriodPreset
 from app.valuation.domain.model_result import ModelId
 from app.valuation.domain.sell_window import SellWindow
-from app.valuation.domain.valuation import ValuationLabel
+from app.valuation.domain.valuation import LabelThresholds, ValuationLabel
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,3 +98,42 @@ class Projection:
     target_source: TargetSourceProjection
     history: tuple[tuple[date, Decimal], ...]
     bands: tuple[Band, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class WindowValuation:
+    """One Symbol's valuation for a sell window, from the period the settings suggest for it.
+
+    The targets are Money at 4 dp in the Symbol's currency; all are None, with the score and
+    label, when the models give no value."""
+
+    symbol_id: SymbolId
+    period: PeriodPreset
+    last_price_date: date
+    window_end: date
+    score: int | None
+    label: ValuationLabel | None
+    high_target: Money | None
+    low_target: Money | None
+    fair_target: Money | None
+    notices: tuple[NoticeView, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class WindowValuations:
+    """`items` has no entry for a Symbol without stored prices. `thresholds` are the stored
+    ones, for callers that map their own score to a label."""
+
+    items: Mapping[SymbolId, WindowValuation]
+    thresholds: LabelThresholds
+
+
+@dataclass(frozen=True, slots=True)
+class SymbolLabelView:
+    """A label board entry: the Symbol's label and score for the 1-month window's period."""
+
+    symbol_id: SymbolId
+    label: ValuationLabel
+    score: int
+    period: PeriodPreset
+    last_price_date: date

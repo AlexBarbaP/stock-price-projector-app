@@ -594,6 +594,33 @@
         "title": "CreateImportRequest",
         "type": "object"
       },
+      "CursorPage_LabelResponse_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LabelResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CursorPage[LabelResponse]",
+        "type": "object"
+      },
       "CursorPage_NotificationView_": {
         "properties": {
           "items": {
@@ -1303,6 +1330,45 @@
           "products"
         ],
         "title": "ImportSuggestionsResponse",
+        "type": "object"
+      },
+      "LabelResponse": {
+        "description": "A Symbol's current label for the 1-month window's suggested period.",
+        "properties": {
+          "label": {
+            "$ref": "#/components/schemas/ValuationLabel"
+          },
+          "last_price_date": {
+            "format": "date",
+            "title": "Last Price Date",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodPreset"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "name",
+          "label",
+          "score",
+          "period",
+          "last_price_date"
+        ],
+        "title": "LabelResponse",
         "type": "object"
       },
       "LatestPriceView": {
@@ -5698,6 +5764,78 @@
         "summary": "Edit Transaction",
         "tags": [
           "transactions"
+        ]
+      }
+    },
+    "/api/v1/valuation/labels": {
+      "get": {
+        "description": "The label board: each added Symbol's current label and score, with its name.",
+        "operationId": "listLabels",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPage_LabelResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid cursor or limit"
+          }
+        },
+        "summary": "List Labels",
+        "tags": [
+          "valuation"
         ]
       }
     },

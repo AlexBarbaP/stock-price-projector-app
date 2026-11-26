@@ -35,3 +35,15 @@ class ProjectionCacheRow(Base):
     last_price_date: Mapped[date] = mapped_column(Date, primary_key=True)
     result_version: Mapped[int] = mapped_column(Integer, primary_key=True)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class LabelBoardRow(Base):
+    """One entry of the label board: a Symbol's label and score for the 1-month window."""
+
+    __tablename__ = "label_board"
+
+    symbol_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    label: Mapped[str] = mapped_column(String)
+    score: Mapped[int] = mapped_column(Integer)
+    period: Mapped[str] = mapped_column(String)
+    last_price_date: Mapped[date] = mapped_column(Date)
