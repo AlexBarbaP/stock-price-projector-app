@@ -179,6 +179,20 @@ The baseline asks: had you sold the same euros in equal monthly parts, each at t
 
 The baseline uses adjusted closes, because those are the only closes stored. Your actual prices are the quoted ones. A fund's adjusted close for a past day falls with every later distribution or split, so a past year's baseline shifts slightly after each new distribution, and a distributing ETF can look better against its baseline than it was. Accumulating ETFs are barely affected. Whether to store quoted closes instead is an open owner question, shared with the Box 3 estimate.
 
+### Baseline comparison panel
+
+The Withdrawal plan screen shows the comparison under the plan, as a "Baseline comparison" panel. It appears whether or not a yearly target is set, because the baseline compares your recorded sales and does not use the target. All figures come from the API; the screen calculates nothing.
+
+- A chart at the top shows, per year, your total proceeds next to the baseline proceeds. "Show as table" swaps it for a table of the same totals; "Show as chart" swaps back.
+- Below it, each year has its own table with one row per ETF: actual and baseline average price, actual and baseline proceeds, the difference in euros and in percent, and a Total row. A positive difference means your timing beat the baseline. A value that does not exist is shown as an em dash.
+- The current year is partial: its heading reads for example "Mar to Nov 2026 (so far)", and only the months up to now count.
+- A month without a first-trading-day close is flagged under the year's table, naming the ETF and the month: "not yet" for the current month before its first trading day, or "no close" for a past month the stored prices do not cover.
+- An ETF with no close at all in the range shows its actual figures and dashes for the baseline, and is left out of the Total row.
+- With no sales at all the panel says "No sales yet, so there is nothing to compare." If earlier years have sales but the current year has none, a line "<year>: no sales yet, so there is nothing to compare." appears above the earlier years.
+- The panel loads the latest years first; "Earlier years" loads the next page.
+- Recording a sale on this screen refreshes the panel together with the plan and history.
+- The advice notice sits at the bottom: the comparison is information, not advice.
+
 ## Longevity
 
 How long your current holdings can pay a yearly target, as equal monthly withdrawals. It is a projection from past price history, not a promise.

@@ -39,7 +39,11 @@ export function useRecordSale() {
         ? "Sale recorded. The plan will update shortly."
         : "Sale recorded. Plan updated.",
     );
-    await invalidateOperations(queryClient, ["getWithdrawalPlan", "listWithdrawalPlanHistory"]);
+    await invalidateOperations(queryClient, [
+      "getWithdrawalPlan",
+      "listWithdrawalPlanHistory",
+      "listWithdrawalBaseline",
+    ]);
   }
 
   return { selling, notice, start, submit, close: () => setSelling(null) };

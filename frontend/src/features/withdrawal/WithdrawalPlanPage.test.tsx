@@ -20,6 +20,42 @@ const month = (m: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+vi.mock("./BaselineChart", () => ({
+  default: ({ years }: { years: { year: number }[] }) => (
+    <div data-testid="baseline-chart" data-years={years.map((y) => y.year).join(",")} />
+  ),
+}));
+
+const baselineSymbol = (over: Record<string, unknown> = {}) => ({
+  symbol_id: "sym-1",
+  status: "compared",
+  shares_sold: "40",
+  actual_average_price: "98.5000",
+  actual_proceeds: "3940.00",
+  baseline_average_price: "96.0000",
+  baseline_proceeds: "3840.00",
+  difference: "100.00",
+  difference_percent: "2.60",
+  baseline_months: [{ month: 1, close: "96.0000", amount: "3840.00" }],
+  missing_months: [],
+  ...over,
+});
+
+const baselineYear = (over: Record<string, unknown> = {}) => ({
+  year: 2025,
+  first_month: 1,
+  last_month: 12,
+  symbols: [baselineSymbol()],
+  totals: {
+    compared_symbol_ids: ["sym-1"],
+    actual_proceeds: "3940.00",
+    baseline_proceeds: "3840.00",
+    difference: "100.00",
+    difference_percent: "2.60",
+  },
+  ...over,
+});
+
 const sale = { symbol_id: "sym-1", shares: "20", limit_price: "98.4000", amount: "1968.00" };
 
 function plan(over: Record<string, unknown> = {}) {
@@ -75,6 +111,8 @@ function stubApi(
   history: unknown[] = [],
   older: unknown[] = [],
   onSale?: (request: Request) => Response | Promise<Response>,
+  baseline: unknown[] = [],
+  baselineOlder: unknown[] = [],
 ) {
   vi.stubGlobal(
     "fetch",
@@ -87,6 +125,11 @@ function stubApi(
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
       if (key === "GET /api/v1/withdrawal/plan") return json(body);
       if (key === "POST /api/v1/withdrawal/sales" && onSale) return onSale(request);
+      if (key === "GET /api/v1/withdrawal/baseline") {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        if (cursor === "2026") return json({ items: baselineOlder, next_cursor: null });
+        return json({ items: baseline, next_cursor: baselineOlder.length ? "2026" : null });
+      }
       if (key === "GET /api/v1/withdrawal/plan/history") {
         const cursor = new URL(request.url).searchParams.get("cursor");
         if (cursor === "c2") return json({ items: older, next_cursor: null });
@@ -180,7 +223,7 @@ describe("Withdrawal plan screen", () => {
     const link = screen.getByRole("link", { name: "Set a target in Settings" });
     expect(link).toHaveAttribute("href", "/settings?section=withdrawal");
     expect(screen.queryByRole("table", { name: /monthly plan/i })).toBeNull();
-    expect(screen.getByText(/not investment advice/i)).toBeVisible();
+    expect(screen.getAllByText(/not investment advice/i).length).toBeGreaterThan(0);
   });
 
   it("lists the plan history with what triggered each entry", async () => {
@@ -258,6 +301,15 @@ describe("Record sale", () => {
       return json(recorded(), 201);
     });
     const sheet = await openSheet();
+    const baselineGets = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([r]) =>
+            r instanceof Request && r.method === "GET" && r.url.includes("/withdrawal/baseline"),
+        ).length;
+    await waitFor(() => expect(baselineGets()).toBeGreaterThan(0));
+    const baselineBefore = baselineGets();
     const planGets = () =>
       vi
         .mocked(fetch)
@@ -277,6 +329,7 @@ describe("Record sale", () => {
     ]);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(planGets()).toBeGreaterThan(before));
+    await waitFor(() => expect(baselineGets()).toBeGreaterThan(baselineBefore));
   });
 
   it("says the plan will update shortly when it is pending", async () => {
@@ -325,5 +378,115 @@ describe("Record sale", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Record sale of Example S&P 500" }));
 
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  describe("baseline panel", () => {
+    it("shows each year per symbol: actual vs baseline, the difference and the totals", async () => {
+      stubApi(plan(), [], [], undefined, [baselineYear()]);
+      renderPlan();
+
+      const panel = await screen.findByRole("region", { name: /baseline comparison/i });
+      const year = await within(panel).findByRole("table", { name: /baseline 2025/i });
+      const row = (await within(year).findByText("Example S&P 500")).closest("tr")!;
+      expect(within(row).getByText("€ 98,50")).toBeVisible();
+      expect(within(row).getByText("€ 96,00")).toBeVisible();
+      expect(within(row).getByText("€ 3.940,00")).toBeVisible();
+      expect(within(row).getByText("€ 3.840,00")).toBeVisible();
+      expect(within(row).getByText("€ +100,00")).toBeVisible();
+      expect(within(row).getByText("+2,60%")).toBeVisible();
+      const totals = within(year).getByRole("row", { name: /total/i });
+      expect(within(totals).getByText("€ 3.940,00")).toBeVisible();
+      expect(within(totals).getByText("€ +100,00")).toBeVisible();
+      expect(await within(panel).findByTestId("baseline-chart")).toHaveAttribute(
+        "data-years",
+        "2025",
+      );
+      expect(within(panel).getByText(/not investment advice/i)).toBeVisible();
+    });
+
+    it("marks a partial current year and flags months without a close", async () => {
+      stubApi(plan(), [], [], undefined, [
+        baselineYear({
+          year: 2026,
+          first_month: 3,
+          last_month: 11,
+          symbols: [
+            baselineSymbol({
+              missing_months: [
+                { month: 6, reason: "no-close" },
+                { month: 11, reason: "not-yet" },
+              ],
+            }),
+            baselineSymbol({
+              symbol_id: "sym-2",
+              status: "no-closes",
+              baseline_average_price: null,
+              baseline_proceeds: null,
+              difference: null,
+              difference_percent: null,
+              actual_proceeds: "500.00",
+            }),
+          ],
+        }),
+      ]);
+      renderPlan();
+
+      const panel = await screen.findByRole("region", { name: /baseline comparison/i });
+      expect(await within(panel).findByText(/Mar to Nov 2026/)).toBeVisible();
+      expect(within(panel).getByText(/so far/i)).toBeVisible();
+      expect(within(panel).getByText(/Jun: no close stored/)).toBeVisible();
+      expect(within(panel).getByText(/Nov: first trading day not reached yet/)).toBeVisible();
+      const bond = (await within(panel).findByText("Example Bond ETF")).closest("tr")!;
+      expect(within(bond).getByText("€ 500,00")).toBeVisible();
+      expect(within(bond).getByText(/no closes/i)).toBeVisible();
+      const cells = within(bond)
+        .getAllByRole("cell")
+        .map((c) => c.textContent?.replace(/\u00a0/g, " "));
+      expect(cells).toEqual(["€ 98,50", "—", "€ 500,00", "—", "—", "—"]);
+    });
+
+    it("says there are no sales yet when no year has sales", async () => {
+      stubApi(plan());
+      renderPlan();
+
+      const panel = await screen.findByRole("region", { name: /baseline comparison/i });
+      expect(await within(panel).findByText(/no sales yet/i)).toBeVisible();
+      expect(within(panel).queryByTestId("baseline-chart")).toBeNull();
+      expect(within(panel).getByText(/not investment advice/i)).toBeVisible();
+    });
+
+    it("says the current year has no sales yet when only earlier years do", async () => {
+      stubApi(plan(), [], [], undefined, [baselineYear()]);
+      renderPlan();
+
+      const panel = await screen.findByRole("region", { name: /baseline comparison/i });
+      expect(await within(panel).findByText(/2026: no sales yet/i)).toBeVisible();
+      expect(await within(panel).findByRole("table", { name: /baseline 2025/i })).toBeVisible();
+    });
+
+    it("shows the panel when no yearly target is set", async () => {
+      stubApi({ status: "no-target", year: 2026 }, [], [], undefined, [baselineYear()]);
+      renderPlan();
+
+      const panel = await screen.findByRole("region", { name: /baseline comparison/i });
+      expect(await within(panel).findByRole("table", { name: /baseline 2025/i })).toBeVisible();
+    });
+
+    it("offers the chart as a table and loads earlier years", async () => {
+      stubApi(plan(), [], [], undefined, [baselineYear({ year: 2026 })], [baselineYear()]);
+      renderPlan();
+
+      const panel = await screen.findByRole("region", { name: /baseline comparison/i });
+      expect(await within(panel).findByTestId("baseline-chart")).toBeInTheDocument();
+      fireEvent.click(within(panel).getByRole("button", { name: /show as table/i }));
+      expect(within(panel).queryByTestId("baseline-chart")).toBeNull();
+      const summary = within(panel).getByRole("table", { name: /baseline by year/i });
+      expect(within(summary).getByText("2026")).toBeVisible();
+      fireEvent.click(within(panel).getByRole("button", { name: /show as chart/i }));
+      expect(await within(panel).findByTestId("baseline-chart")).toBeInTheDocument();
+
+      fireEvent.click(within(panel).getByRole("button", { name: /earlier years/i }));
+      expect(await within(panel).findByRole("table", { name: /baseline 2025/i })).toBeVisible();
+    });
   });
 });
