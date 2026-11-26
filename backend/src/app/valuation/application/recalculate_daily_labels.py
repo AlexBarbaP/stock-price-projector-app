@@ -4,7 +4,9 @@ For each priced trading day, oldest first, every listed Symbol's label and score
 window at its suggested period is recalculated from the closes up to that day only, and stored on
 the label board unless the stored price date is newer (never backwards). On the latest day of a
 run the net label changes are announced (`ValuationLabelChanged`) and the announced labels stored
-in the same transaction. Each day then publishes `ValuationsRecalculated`.
+in the same transaction. The latest day's Symbols then get their sell-window projections
+precomputed into the cache, and each day publishes `ValuationsRecalculated` (after the precompute,
+so a consumer reads warm targets). `rerun` does the same after a settings change.
 
 One settings read, one price query, one board read and one board write for the whole batch of
 days, whatever the number of Symbols. A Symbol whose calculation raises is skipped and counted;
@@ -36,6 +38,7 @@ from app.valuation.application.ports.outbound.price_series_source import (
 from app.valuation.application.ports.outbound.valuation_settings_repository import (
     ValuationSettingsReader,
 )
+from app.valuation.application.precompute_projections import PrecomputeProjections
 from app.valuation.application.refresh_valuation_labels import BOARD_WINDOW, label_entry
 from app.valuation.application.window_valuations import as_of, value_window
 from app.valuation.domain.label_announcement import LabelAnnouncement
@@ -52,7 +55,7 @@ class PricedDay:
     trading_day: date
     symbol_ids: tuple[SymbolId, ...]
     is_latest: bool
-    job_run_id: UUID
+    job_run_id: UUID | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +71,7 @@ class DailyRecalculation:
 class _Failure:
     symbol_id: SymbolId
     error: Exception
-    job_run_id: UUID
+    job_run_id: UUID | None
 
 
 class RecalculateDailyLabels:
@@ -78,6 +81,7 @@ class RecalculateDailyLabels:
         settings: ValuationSettingsReader,
         board: LabelBoardRepository,
         events: EventPublisher,
+        precompute: PrecomputeProjections,
         failures: FailureReporter,
         clock: Clock,
         ids: IdGenerator,
@@ -86,6 +90,7 @@ class RecalculateDailyLabels:
         self._settings = settings
         self._board = board
         self._events = events
+        self._precompute = precompute
         self._failures = failures
         self._clock = clock
         self._ids = ids
@@ -97,10 +102,33 @@ class RecalculateDailyLabels:
         symbol_ids = list(dict.fromkeys(s for d in ordered for s in d.symbol_ids))
         settings = await self._settings.get()
         held = await self._prices.full_series_batch(symbol_ids)
+        return await self._process(ordered, held, settings, RecalculationSource.DAILY)
+
+    async def rerun(self, symbol_ids: Sequence[SymbolId]) -> DailyRecalculation:
+        """The recalculation after a settings change: each Symbol as of its own latest price
+        date (one latest day per distinct date), then the same announcement and precompute."""
+        if not symbol_ids:
+            return DailyRecalculation(0, 0, 0)
+        settings = await self._settings.get()
+        held = await self._prices.full_series_batch(symbol_ids)
+        by_date: dict[date, list[SymbolId]] = {}
+        for symbol_id, series in held.items():
+            by_date.setdefault(series.series.last_date, []).append(symbol_id)
+        days = [PricedDay(day, tuple(ids), True, None) for day, ids in sorted(by_date.items())]
+        return await self._process(days, held, settings, RecalculationSource.SETTINGS)
+
+    async def _process(
+        self,
+        ordered: Sequence[PricedDay],
+        held: Mapping[SymbolId, SymbolSeries],
+        settings: ValuationSettings,
+        source: RecalculationSource,
+    ) -> DailyRecalculation:
         board = await self._board.get()
         events: list[DomainEvent] = []
         failures: list[_Failure] = []
         recalculated = announced = 0
+        latest: dict[SymbolId, SymbolSeries] = {}
         for day in ordered:
             done = _record_day(board, day, held, settings, failures)
             recalculated += len(done)
@@ -108,8 +136,11 @@ class RecalculateDailyLabels:
                 announcements = board.announce(day.symbol_ids)
                 announced += len(announcements)
                 events += [self._label_changed(a) for a in announcements]
-            events.append(self._recalculated(day, done))
+                latest.update({s: held[s] for s in done if s in held})
+            events.append(self._recalculated(day, done, source))
         await self._board.save(board)
+        for failed in await self._precompute(latest, settings):
+            failures.append(_Failure(failed.symbol_id, failed.error, ordered[-1].job_run_id))
         await self._events.publish_all(events)
         if failures:
             first = failures[0]
@@ -127,14 +158,16 @@ class RecalculateDailyLabels:
             last_price_date=announcement.last_price_date,
         )
 
-    def _recalculated(self, day: PricedDay, done: Sequence[SymbolId]) -> ValuationsRecalculated:
+    def _recalculated(
+        self, day: PricedDay, done: Sequence[SymbolId], source: RecalculationSource
+    ) -> ValuationsRecalculated:
         return ValuationsRecalculated(
             event_id=self._ids.new_id(),
             occurred_at=self._clock.now(),
             trading_day=day.trading_day,
             symbol_ids=[s.value for s in done],
             is_latest=day.is_latest,
-            source=RecalculationSource.DAILY,
+            source=source,
             job_run_id=day.job_run_id,
         )
 

@@ -213,6 +213,21 @@ class ProjectSymbol:
         ending after the last price date or holding no closes)."""
         settings = await self._settings.get()
         held = await self._prices.full_series(symbol_id)
+        return await self.project_loaded(
+            symbol_id, held, settings, period, window, include_accuracy
+        )
+
+    async def project_loaded(
+        self,
+        symbol_id: SymbolId,
+        held: SymbolSeries,
+        settings: ValuationSettings,
+        period: AnalysisPeriod | None,
+        window: SellWindow,
+        include_accuracy: bool = True,
+    ) -> Projection:
+        """`execute` for a caller that has the series and the settings already (a batch such
+        as the daily precompute reads them once for many projections)."""
         series = held.series
         period = period or AnalysisPeriod.of(settings.period_rule.suggest(window))
         try:

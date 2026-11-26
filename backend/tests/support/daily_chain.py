@@ -170,7 +170,7 @@ _TRUNCATE = (
     " marketdata.outbox, marketdata.outbox_delivery, notifications.inbox,"
     " notifications.notification, notifications.outbox, notifications.outbox_delivery,"
     " valuation.label_board, valuation.label_announcement, valuation.outbox,"
-    " valuation.outbox_delivery, valuation.inbox,"
+    " valuation.outbox_delivery, valuation.inbox, valuation.projection_cache,"
     " valuation.valuation_settings"
 )
 

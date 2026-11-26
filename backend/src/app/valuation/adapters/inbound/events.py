@@ -1,13 +1,14 @@
 """Event subscriptions of the valuation module, collected by `app.platform.app_factory`.
 
 Handlers run in the dispatcher's transaction on the `valuation` schema and never commit or roll
-back the `HandlerContext` session. The PricesUpdated and settings subscriptions refresh the label
-board and publish nothing (Grill Decision 15). The PricesUpdated subscription catches up (ADR
-0041), so a Symbol priced before it existed still gets a board entry. Redelivery is a no-op
-twice over: the inbox, and a refresh that finds no change.
+back the `HandlerContext` session. The PricesUpdated subscription refreshes the label board and
+publishes nothing (Grill Decision 15); a settings change reruns the daily recalculation. The
+PricesUpdated subscription catches up (ADR 0041), so a Symbol priced before it existed still
+gets a board entry. Redelivery is a no-op twice over: the inbox, and a refresh that finds no change.
 
 The DailyPricesUpdated subscription is the daily recalculation (spec 12): it announces label
-changes and publishes `ValuationsRecalculated`. It does not catch up, so old trading days are
+changes, precomputes the sell-window projections and publishes `ValuationsRecalculated`. It does
+not catch up, so old trading days are
 never replayed as alerts. A pass's events go in one batch call, oldest trading day first.
 """
 
@@ -22,12 +23,15 @@ from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.outbound.database import SCHEMA
 from app.valuation.adapters.outbound.label_board_store import SqlLabelBoardRepository
 from app.valuation.adapters.outbound.marketdata_prices import MarketdataPriceSeries
+from app.valuation.adapters.outbound.projection_cache_store import SqlProjectionCache
 from app.valuation.adapters.outbound.settings_store import SqlValuationSettingsRepository
 from app.valuation.application.api import ValuationSettingsChanged
 from app.valuation.application.ports.outbound.failure_reporter import FailureReporter
+from app.valuation.application.precompute_projections import PrecomputeProjections
 from app.valuation.application.recalculate_daily_labels import PricedDay, RecalculateDailyLabels
 from app.valuation.application.refresh_valuation_labels import RefreshValuationLabels
 from app.valuation.application.window_valuations import GetWindowValuations
+from app.valuation.domain.sell_window import SellWindow
 
 
 def build_refresh(ctx: HandlerContext, marketdata: MarketdataApi) -> RefreshValuationLabels:
@@ -46,11 +50,16 @@ def build_daily_recalculation(
     ids: IdGenerator,
     on_commit: Callable[[], None],
 ) -> RecalculateDailyLabels:
+    prices = MarketdataPriceSeries(marketdata)
+    settings = SqlValuationSettingsRepository(ctx.session)
     return RecalculateDailyLabels(
-        MarketdataPriceSeries(marketdata),
-        SqlValuationSettingsRepository(ctx.session),
+        prices,
+        settings,
         SqlLabelBoardRepository(ctx.session),
         OutboxEventPublisher(ctx.session, SCHEMA, on_commit),
+        PrecomputeProjections(
+            prices, settings, SqlProjectionCache(ctx.session), ctx.clock, SellWindow.PRESETS
+        ),
         failures,
         ctx.clock,
         ids,
@@ -74,7 +83,8 @@ def subscriptions(
         await build_refresh(ctx, marketdata)(symbol_ids)
 
     async def on_settings_changed(_event: ValuationSettingsChanged, ctx: HandlerContext) -> None:
-        await build_refresh(ctx, marketdata)(await marketdata.added_symbol_ids())
+        rerun = build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit)
+        await rerun.rerun(await marketdata.added_symbol_ids())
 
     async def on_daily_prices_updated(
         events: Sequence[DailyPricesUpdated], ctx: HandlerContext

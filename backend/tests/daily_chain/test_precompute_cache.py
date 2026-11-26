@@ -1,0 +1,164 @@
+"""Seam 1 of spec 12 ticket 03: the latest `DailyPricesUpdated` fills the projection cache with
+every sell-window preset at its suggested period, accuracy included; older entries are pruned;
+a settings change reruns labels and the precompute.
+
+A request is "served from the cache" when it runs no model: a counting wrapper over the model
+registry sees nothing (`CountingRunners`).
+"""
+
+from collections.abc import AsyncIterator
+from datetime import date
+from typing import Any
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import text
+
+from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.application.api import SELL_WINDOW_PRESETS
+from app.valuation.domain.sell_window import SellWindow
+from tests.daily_chain.test_label_change_alert import ChainUnderTest
+from tests.support.daily_chain import TUE, WED, DailyChain
+from tests.valuation.counting_runners import CountingRunners
+
+PROJECTION = "/api/v1/valuation/symbols/{}/projection"
+SETTINGS = "/api/v1/valuation/settings"
+UNITS = {"W": "weeks", "M": "months", "Y": "years"}
+
+
+@pytest.fixture
+async def chain(daily_chain: DailyChain) -> AsyncIterator[ChainUnderTest]:
+    yield ChainUnderTest(daily_chain)
+
+
+async def project(client: AsyncClient, symbol_id: SymbolId, window: SellWindow) -> dict[str, Any]:
+    response = await client.get(
+        PROJECTION.format(symbol_id.value),
+        params={"window": window.amount, "window_unit": UNITS[window.unit.value]},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def cached_dates(chain: ChainUnderTest) -> dict[Any, set[date]]:
+    async with chain.chain.engine.connect() as conn:
+        rows = await conn.execute(
+            text("SELECT symbol_id, last_price_date FROM valuation.projection_cache")
+        )
+        out: dict[Any, set[date]] = {}
+        for symbol_id, day in rows:
+            out.setdefault(symbol_id, set()).add(day)
+        return out
+
+
+async def settings_document(client: AsyncClient) -> dict[str, Any]:
+    doc = (await client.get(SETTINGS)).json()
+    del doc["settings_version"]
+    return doc
+
+
+async def test_after_the_latest_day_every_preset_is_served_from_the_cache_with_accuracy(
+    chain: ChainUnderTest, logged_in_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = await chain.symbols(2)
+    await chain.wednesday()
+    await chain.publish(chain.event(WED, ids))
+
+    counting = CountingRunners(monkeypatch)
+    for symbol_id in ids:
+        for window in SELL_WINDOW_PRESETS:
+            body = await project(logged_in_client, symbol_id, window)
+            assert body["last_price_date"] == WED.isoformat()
+            assert all(m["accuracy"] is not None for m in body["models"])
+    assert counting.ran == []
+
+
+async def test_a_catch_up_day_that_is_not_the_latest_writes_no_cache_entries(
+    chain: ChainUnderTest,
+) -> None:
+    ids = await chain.symbols(2)
+
+    await chain.publish(chain.event(TUE, ids, is_latest=False))
+
+    assert await cached_dates(chain) == {}
+
+
+async def test_the_next_days_run_prunes_older_entries_of_its_symbols_only(
+    chain: ChainUnderTest,
+) -> None:
+    ids = await chain.symbols(2)
+    first, second = ids
+    await chain.publish(chain.event(TUE, ids))
+    assert set(map(frozenset, (await cached_dates(chain)).values())) == {frozenset({TUE})}
+    await chain.wednesday()
+
+    await chain.publish(chain.event(WED, [first]))
+
+    dates = await cached_dates(chain)
+    assert dates[first.value] == {WED}
+    assert dates[second.value] == {TUE}
+
+
+async def test_a_settings_change_misses_old_entries_and_its_rerun_fills_new_ones(
+    chain: ChainUnderTest, logged_in_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = await chain.symbols(1)
+    await chain.announced_tuesday(ids)
+    doc = await settings_document(logged_in_client)
+    doc["parameters"]["trend_channel_k"] = 2.0
+    assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
+
+    counting = CountingRunners(monkeypatch)
+    await chain.chain.drain()
+    assert counting.ran  # the rerun computed entries for the new parameters
+    counting.ran.clear()
+    for window in SELL_WINDOW_PRESETS:
+        await project(logged_in_client, ids[0], window)
+    assert counting.ran == []
+
+
+async def test_a_settings_change_that_flips_a_label_raises_one_notification(
+    chain: ChainUnderTest, logged_in_client: AsyncClient
+) -> None:
+    ids = await chain.symbols(1)
+    await chain.announced_tuesday(ids)
+    doc = await settings_document(logged_in_client)
+    doc["thresholds"] = {"lower": -1, "upper": 1}
+    assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
+
+    await chain.chain.drain()
+
+    [(_, message, *_rest)] = await chain.notifications()
+    assert " → " in message
+    await chain.chain.drain()
+    assert len(await chain.notifications()) == 1
+
+
+async def test_two_label_changes_on_one_price_date_each_raise_a_notification(
+    chain: ChainUnderTest, logged_in_client: AsyncClient
+) -> None:
+    ids = await chain.symbols(1)
+    await chain.announced_tuesday(ids)
+    doc = await settings_document(logged_in_client)
+    default = doc["thresholds"]
+    doc["thresholds"] = {"lower": -1, "upper": 1}
+    assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
+    await chain.chain.drain()  # on price -> flipped
+    doc["thresholds"] = default
+    assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
+
+    await chain.chain.drain()  # flipped -> on price, the same price date
+
+    assert len(await chain.notifications()) == 2
+
+
+async def test_the_precompute_reads_the_series_once_for_all_symbols_and_presets(
+    chain: ChainUnderTest,
+) -> None:
+    ids = await chain.symbols(4)
+    await chain.wednesday()
+    log = chain.chain.statements()
+
+    await chain.publish(chain.event(WED, ids))
+
+    assert log.count("from marketdata.price_daily") == 1

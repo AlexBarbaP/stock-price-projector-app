@@ -1,18 +1,22 @@
 """SQLAlchemy `ProjectionCache` on the caller's session: one JSONB row per model result.
 
-The primary key is the cache key. There is no eviction; a result version bump orphans old rows.
+The primary key is the cache key. The only eviction is `prune_older` (the daily
+precompute); a result
+version bump orphans old rows.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from datetime import date
 from typing import Any
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import and_, delete, or_, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.outbound.tables import ProjectionCacheRow
 from app.valuation.domain.accuracy import (
     AccuracyResult,
@@ -89,6 +93,9 @@ def from_payload(model: ModelId, payload: dict[str, Any]) -> ModelResult:
     )
 
 
+_INSERT_CHUNK = 2000  # 8 bind parameters a row stay far under the driver's limit
+
+
 class SqlProjectionCache:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -134,6 +141,24 @@ class SqlProjectionCache:
             }
             for k, result in entries.items()
         ]
+        for start in range(0, len(values), _INSERT_CHUNK):
+            await self._session.execute(
+                insert(ProjectionCacheRow)
+                .values(values[start : start + _INSERT_CHUNK])
+                .on_conflict_do_nothing()
+            )
+
+    async def prune_older(self, latest: Mapping[SymbolId, date]) -> None:
+        if not latest:
+            return
+        row = ProjectionCacheRow
         await self._session.execute(
-            insert(ProjectionCacheRow).values(values).on_conflict_do_nothing()
+            delete(row).where(
+                or_(
+                    *(
+                        and_(row.symbol_id == symbol_id.value, row.last_price_date < day)
+                        for symbol_id, day in latest.items()
+                    )
+                )
+            )
         )

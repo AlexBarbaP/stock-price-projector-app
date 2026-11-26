@@ -4,8 +4,10 @@ Only model results are cached; data age, consensus and target source are compute
 """
 
 from collections.abc import Mapping, Sequence
+from datetime import date
 from typing import Protocol
 
+from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.domain.model_result import ModelId, ModelResult
 from app.valuation.domain.projection_cache import ModelCacheKey
 
@@ -17,4 +19,13 @@ class ProjectionCache(Protocol):
 
     async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> None:
         """Store the misses in one write; an existing key keeps its payload."""
+        ...
+
+
+class PrunableProjectionCache(ProjectionCache, Protocol):
+    """The cache the daily precompute fills: it also evicts."""
+
+    async def prune_older(self, latest: Mapping[SymbolId, date]) -> None:
+        """Delete each Symbol's entries whose last price date is before its date in `latest`,
+        in one statement; other Symbols' entries stay."""
         ...
