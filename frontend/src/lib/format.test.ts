@@ -7,6 +7,7 @@ import {
   formatPrice,
   formatRatio,
   formatShares,
+  formatYears,
   formatSignedMoney,
   formatSignedPercent,
   formatSignedRatio,
@@ -104,5 +105,12 @@ describe("formatRatio and formatSignedRatio", () => {
   ])("shows %s as %s, signed %s, with no space before the percent sign", (v, plain, signed) => {
     expect(formatRatio(v)).toBe(plain);
     expect(formatSignedRatio(v)).toBe(signed);
+  });
+});
+
+describe("formatYears", () => {
+  it("shows the API years with one decimal in Dutch", () => {
+    expect(formatYears("12.3")).toBe("12,3");
+    expect(formatYears("10")).toBe("10,0");
   });
 });

@@ -25,6 +25,7 @@ import {
   WithdrawnOfTarget,
 } from "./PlanBits";
 import { BaselinePanel } from "./BaselinePanel";
+import { LongevityPanel } from "./LongevityPanel";
 import { sheetValues, useRecordSale } from "./useRecordSale";
 import { SKIP_TEXT, TRIGGER_TEXT, monthName } from "./text";
 
@@ -304,6 +305,7 @@ export function WithdrawalPlanPage() {
         </>
       )}
       {plan && <BaselinePanel names={names} year={plan.year} />}
+      {plan && <LongevityPanel />}
       {selling && (
         <TransactionFormSheet
           mode="add"

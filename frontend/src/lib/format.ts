@@ -174,3 +174,12 @@ const multiplier = new Intl.NumberFormat(LOCALE, {
 
 /** Display only: a withdrawal multiplier the API sent ("1.50") as "×1,5". */
 export const formatMultiplier = (value: string) => `×${multiplier.format(Number(value))}`;
+
+const yearsFormat = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  roundingMode: "halfEven",
+});
+
+/** Display only: years the API already worked out to 1 decimal ("12.3" becomes "12,3"). */
+export const formatYears = (years: string) => yearsFormat.format(Number(years));

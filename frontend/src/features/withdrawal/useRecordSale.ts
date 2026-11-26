@@ -43,6 +43,8 @@ export function useRecordSale() {
       "getWithdrawalPlan",
       "listWithdrawalPlanHistory",
       "listWithdrawalBaseline",
+      "getWithdrawalLongevity",
+      "listWithdrawalLifetimeSnapshots",
     ]);
   }
 

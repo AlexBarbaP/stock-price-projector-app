@@ -106,6 +106,49 @@ const historyItem = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+vi.mock("./LongevityChart", () => ({
+  default: ({ snapshots }: { snapshots: { year: number }[] }) => (
+    <div data-testid="longevity-chart" data-years={snapshots.map((x) => x.year).join(",")} />
+  ),
+}));
+
+const lifetime = (years: string, over: Record<string, unknown> = {}) => ({
+  years,
+  months: Math.round(Number(years) * 12),
+  beyond_horizon: false,
+  ...over,
+});
+
+const longevity = (over: Record<string, unknown> = {}) => ({
+  status: "ok",
+  target: "24000.00",
+  what_if: false,
+  median: lifetime("30.5"),
+  pessimistic: lifetime("21.0"),
+  paths: 10000,
+  pessimistic_percentile: 10,
+  horizon_months: 600,
+  history_start: "2005-03-14",
+  last_price_date: "2026-11-25",
+  drift_annual: "0.0612",
+  volatility_annual: "0.1534",
+  ...over,
+});
+
+const snapshot = (year: number, median: string, pessimistic: string, target = "24000.00") => ({
+  year,
+  target,
+  horizon_months: 600,
+  computed_at: "2026-11-01T10:00:00Z",
+  median: lifetime(median),
+  pessimistic: lifetime(pessimistic),
+});
+
+interface Outcomes {
+  longevity?: (target: string | null) => unknown;
+  snapshots?: unknown[];
+}
+
 function stubApi(
   body: unknown,
   history: unknown[] = [],
@@ -113,6 +156,7 @@ function stubApi(
   onSale?: (request: Request) => Response | Promise<Response>,
   baseline: unknown[] = [],
   baselineOlder: unknown[] = [],
+  outcomes: Outcomes = {},
 ) {
   vi.stubGlobal(
     "fetch",
@@ -130,6 +174,12 @@ function stubApi(
         if (cursor === "2026") return json({ items: baselineOlder, next_cursor: null });
         return json({ items: baseline, next_cursor: baselineOlder.length ? "2026" : null });
       }
+      if (key === "GET /api/v1/withdrawal/longevity") {
+        const target = new URL(request.url).searchParams.get("target");
+        return json((outcomes.longevity ?? (() => longevity()))(target));
+      }
+      if (key === "GET /api/v1/withdrawal/lifetime-snapshots")
+        return json({ items: outcomes.snapshots ?? [], next_cursor: null });
       if (key === "GET /api/v1/withdrawal/plan/history") {
         const cursor = new URL(request.url).searchParams.get("cursor");
         if (cursor === "c2") return json({ items: older, next_cursor: null });
@@ -310,6 +360,18 @@ describe("Record sale", () => {
         ).length;
     await waitFor(() => expect(baselineGets()).toBeGreaterThan(0));
     const baselineBefore = baselineGets();
+    const longevityGets = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([r]) =>
+            r instanceof Request &&
+            r.method === "GET" &&
+            (r.url.includes("/withdrawal/longevity") ||
+              r.url.includes("/withdrawal/lifetime-snapshots")),
+        ).length;
+    await waitFor(() => expect(longevityGets()).toBeGreaterThan(1));
+    const longevityBefore = longevityGets();
     const planGets = () =>
       vi
         .mocked(fetch)
@@ -330,6 +392,7 @@ describe("Record sale", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(planGets()).toBeGreaterThan(before));
     await waitFor(() => expect(baselineGets()).toBeGreaterThan(baselineBefore));
+    await waitFor(() => expect(longevityGets()).toBeGreaterThan(longevityBefore));
   });
 
   it("says the plan will update shortly when it is pending", async () => {
@@ -378,6 +441,236 @@ describe("Record sale", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Record sale of Example S&P 500" }));
 
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  describe("longevity panel", () => {
+    const panelOf = () => screen.findByRole("region", { name: /portfolio longevity/i });
+    const flat = (el: HTMLElement) => (el.textContent ?? "").replaceAll("\u00a0", " ");
+
+    it("says how long the portfolio lasts at the target, with the assumptions and the notice", async () => {
+      stubApi(plan(), [], [], undefined, [], [], { longevity: () => longevity() });
+      renderPlan();
+
+      const panel = await panelOf();
+      const result = await within(panel).findByTestId("longevity-result");
+      expect(flat(result)).toBe(
+        "At € 24.000,00 a year, the portfolio is projected to last about 30,5 years (median), 21,0 years (pessimistic, 10th percentile).",
+      );
+      const assumptions = within(panel).getByTestId("longevity-assumptions");
+      expect(flat(assumptions)).toBe(
+        "10.000 simulated paths over the Max period of price history, from 14 mrt 2005 to 25 nov 2026, with a 50-year horizon. Annual drift 6,12%, volatility 15,34%.",
+      );
+      expect(within(panel).getByText(/not investment advice/i)).toBeVisible();
+    });
+
+    it("shows 50+ years for a result beyond the horizon", async () => {
+      stubApi(plan(), [], [], undefined, [], [], {
+        longevity: () =>
+          longevity({
+            median: lifetime("50.0", { beyond_horizon: true }),
+            pessimistic: lifetime("42.5"),
+          }),
+      });
+      renderPlan();
+
+      const result = await within(await panelOf()).findByTestId("longevity-result");
+      expect(flat(result)).toBe(
+        "At € 24.000,00 a year, the portfolio is projected to last about 50+ years (median), 42,5 years (pessimistic, 10th percentile).",
+      );
+    });
+
+    it("asks for a target when none is set", async () => {
+      stubApi(plan(), [], [], undefined, [], [], {
+        longevity: () =>
+          longevity({
+            status: "no-target",
+            target: null,
+            median: null,
+            pessimistic: null,
+            history_start: null,
+            last_price_date: null,
+            drift_annual: null,
+            volatility_annual: null,
+          }),
+      });
+      renderPlan();
+
+      const panel = await panelOf();
+      expect(await within(panel).findByRole("link", { name: "Set a yearly target" })).toBeVisible();
+      expect(flat(panel)).toContain("Set a yearly target to see how long the portfolio lasts.");
+      expect(within(panel).queryByTestId("longevity-result")).toBeNull();
+      expect(within(panel).getByText(/not investment advice/i)).toBeVisible();
+    });
+
+    it("says when there is not enough price history", async () => {
+      stubApi(plan(), [], [], undefined, [], [], {
+        longevity: () =>
+          longevity({
+            status: "no-history",
+            median: null,
+            pessimistic: null,
+            history_start: null,
+            last_price_date: null,
+            drift_annual: null,
+            volatility_annual: null,
+          }),
+      });
+      renderPlan();
+
+      const panel = await panelOf();
+      expect(await within(panel).findByText(/not enough price history/i)).toBeVisible();
+      expect(within(panel).queryByTestId("longevity-result")).toBeNull();
+    });
+
+    it("shows 0,0 years without assumptions when nothing is held", async () => {
+      stubApi(plan(), [], [], undefined, [], [], {
+        longevity: () =>
+          longevity({
+            median: lifetime("0.0"),
+            pessimistic: lifetime("0.0"),
+            history_start: null,
+            last_price_date: null,
+            drift_annual: null,
+            volatility_annual: null,
+          }),
+      });
+      renderPlan();
+
+      const panel = await panelOf();
+      const result = await within(panel).findByTestId("longevity-result");
+      expect(flat(result)).toContain("last about 0,0 years (median), 0,0 years (pessimistic");
+      expect(within(panel).queryByTestId("longevity-assumptions")).toBeNull();
+    });
+
+    it("tries a what-if target through the query only, and clears it again", async () => {
+      const targets: (string | null)[] = [];
+      stubApi(plan(), [], [], undefined, [], [], {
+        longevity: (target) => {
+          targets.push(target);
+          return target === null
+            ? longevity()
+            : longevity({
+                target: "30000.00",
+                what_if: true,
+                median: lifetime("22.0"),
+                pessimistic: lifetime("15.5"),
+              });
+        },
+      });
+      renderPlan();
+
+      const panel = await panelOf();
+      await within(panel).findByTestId("longevity-result");
+      fireEvent.change(within(panel).getByLabelText(/what-if yearly target/i), {
+        target: { value: "30000" },
+      });
+      fireEvent.click(within(panel).getByRole("button", { name: "Try target" }));
+
+      await waitFor(() =>
+        expect(flat(within(panel).getByTestId("longevity-result"))).toContain(
+          "At € 30.000,00 a year, the portfolio is projected to last about 22,0 years (median), 15,5 years",
+        ),
+      );
+      expect(targets).toEqual([null, "30000"]);
+      expect(within(panel).getByText(/what-if, not saved/i)).toBeVisible();
+      const writes = vi
+        .mocked(fetch)
+        .mock.calls.filter(([r]) => r instanceof Request && r.method !== "GET");
+      expect(writes).toEqual([]);
+
+      fireEvent.click(within(panel).getByRole("button", { name: "Use saved target" }));
+      await waitFor(() =>
+        expect(flat(within(panel).getByTestId("longevity-result"))).toContain("€ 24.000,00"),
+      );
+      expect(within(panel).queryByText(/what-if, not saved/i)).toBeNull();
+    });
+
+    it("accepts a decimal comma and refuses text without asking the API", async () => {
+      const targets: (string | null)[] = [];
+      stubApi(plan(), [], [], undefined, [], [], {
+        longevity: (target) => {
+          targets.push(target);
+          return longevity();
+        },
+      });
+      renderPlan();
+
+      const panel = await panelOf();
+      await within(panel).findByTestId("longevity-result");
+      const field = within(panel).getByLabelText(/what-if yearly target/i);
+      fireEvent.change(field, { target: { value: "abc" } });
+      fireEvent.click(within(panel).getByRole("button", { name: "Try target" }));
+      expect(await within(panel).findByRole("alert")).toHaveTextContent(/valid amount/i);
+      expect(targets).toEqual([null]);
+
+      fireEvent.change(field, { target: { value: "30000,50" } });
+      fireEvent.click(within(panel).getByRole("button", { name: "Try target" }));
+      await waitFor(() => expect(targets).toEqual([null, "30000.50"]));
+    });
+
+    it("lists the yearly snapshots in a table, with a chart and a table switch", async () => {
+      stubApi(plan(), [], [], undefined, [], [], {
+        snapshots: [snapshot(2026, "30.5", "21.0"), snapshot(2025, "50.0", "18.0", "20000.00")],
+      });
+      renderPlan();
+
+      const panel = await panelOf();
+      expect(await within(panel).findByTestId("longevity-chart")).toHaveAttribute(
+        "data-years",
+        "2026,2025",
+      );
+      fireEvent.click(within(panel).getByRole("button", { name: "Show as table" }));
+      const table = await within(panel).findByRole("table", { name: /lifetime by year/i });
+      const rows = within(table).getAllByRole("row");
+      const cells = (row: HTMLElement) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((c) => flat(c));
+      expect(
+        within(rows[0])
+          .getAllByRole("columnheader")
+          .map((h) => h.textContent),
+      ).toEqual(["Year", "Target", "Median", "Pessimistic"]);
+      expect(within(rows[1]).getByRole("rowheader")).toHaveTextContent("2026");
+      expect(cells(rows[1])).toEqual(["€ 24.000,00", "30,5 years", "21,0 years"]);
+      expect(within(rows[2]).getByRole("rowheader")).toHaveTextContent("2025");
+      expect(cells(rows[2])).toEqual(["€ 20.000,00", "50,0 years", "18,0 years"]);
+    });
+
+    it("marks a snapshot beyond the horizon as 50+ years", async () => {
+      const beyond = snapshot(2026, "50.0", "30.0");
+      beyond.median.beyond_horizon = true;
+      stubApi(plan(), [], [], undefined, [], [], { snapshots: [beyond] });
+      renderPlan();
+
+      const panel = await panelOf();
+      fireEvent.click(await within(panel).findByRole("button", { name: "Show as table" }));
+      const table = await within(panel).findByRole("table", { name: /lifetime by year/i });
+      expect(flat(within(table).getAllByRole("row")[1])).toContain("50+ years");
+    });
+
+    it("says there are no snapshots yet when none are stored", async () => {
+      stubApi(plan(), [], [], undefined, [], [], { snapshots: [] });
+      renderPlan();
+
+      const panel = await panelOf();
+      expect(await within(panel).findByText(/no yearly snapshots yet/i)).toBeVisible();
+      expect(within(panel).queryByRole("button", { name: /show as/i })).toBeNull();
+      expect(within(panel).queryByTestId("longevity-chart")).toBeNull();
+    });
+
+    it("says it could not load the longevity", async () => {
+      stubApi(plan(), [], [], undefined, [], [], {
+        longevity: () => {
+          throw new Error("boom");
+        },
+      });
+      renderPlan();
+
+      expect(await within(await panelOf()).findByRole("alert")).toHaveTextContent(
+        /could not load the longevity projection/i,
+      );
+    });
   });
 
   describe("baseline panel", () => {
