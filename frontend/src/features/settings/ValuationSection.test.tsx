@@ -191,6 +191,38 @@ describe("Valuation settings section", () => {
     );
   });
 
+  it.each([
+    [["body", "weights"], "Weights: weights must add up to 100"],
+    [["body", "thresholds"], "Thresholds: lower must be below upper"],
+    [["body", "period_rule"], "Suggested period: steps must increase"],
+    [["body", "min_points", "technical"], "Minimum data points Technical: too few"],
+  ])("labels the whole-document error at %j", async (loc, expected) => {
+    const msg = expected.split(": ")[1];
+    renderSection(() =>
+      json(
+        {
+          type: "about:blank",
+          title: "Unprocessable",
+          status: 422,
+          detail: "invalid",
+          instance: "/api/v1/valuation/settings",
+          errors: [{ loc, msg, type: "value_error" }],
+        },
+        422,
+        "application/problem+json",
+      ),
+    );
+    await screen.findByLabelText("Lower threshold");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await screen.findByText(new RegExp(msg));
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/period rule|min points|period_rule|min_points/);
+    if (loc[1] !== "min_points") {
+      expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+    }
+  });
+
   it("invalidates the cached labels after a save", async () => {
     const { router } = renderSection();
     const { queryClient } = router.options.context;

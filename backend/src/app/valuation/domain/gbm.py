@@ -16,8 +16,7 @@ from numpy.typing import NDArray
 
 from app.shared_kernel.errors import InvalidValueError
 
-# The most paths one simulation may run; the Monte Carlo model, its settings and the published
-# `simulate_gbm` all share it.
+# The most paths `simulate_gbm` may run. The Monte Carlo model and its settings cap lower (50,000).
 MAX_PATHS = 100_000
 # A log-return spread below this is rounding noise from an exact exponential: no volatility.
 VOLATILITY_TOLERANCE = 1e-9

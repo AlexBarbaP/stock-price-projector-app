@@ -17,7 +17,7 @@ from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.domain.model_result import ModelId
 from app.valuation.domain.valuation_settings import ValuationSettings
 
-RESULT_VERSION = 1
+RESULT_VERSION = 2
 """Bump when a model's maths or the payload shape changes; older entries then miss."""
 
 

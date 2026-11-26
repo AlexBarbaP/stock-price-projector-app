@@ -112,6 +112,16 @@ function toBody(form: Form): { body: ValuationSettingsBody } | { refused: string
   return refused.length > 0 ? { refused } : { body };
 }
 
+/** Human labels for whole-document errors, which have no field of their own in the form. */
+const DOCUMENT_LABELS: Record<string, string> = {
+  weights: "Weights",
+  thresholds: "Thresholds",
+  period_rule: "Suggested period",
+};
+const labelOfField = (key: string) =>
+  DOCUMENT_LABELS[key] ??
+  (key.split(".")[0] === "period_rule" ? "Suggested period" : key.replace(/[._]/g, " "));
+
 const stepKey = (i: number) => `period_rule.steps.${i}.max_days`;
 
 function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
@@ -144,7 +154,7 @@ function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
   const stray = strayMessages(
     Object.fromEntries(Object.entries(api.fields).filter(([key]) => !edited.includes(key))),
     shown,
-    (key) => key.replace(/[._]/g, " "),
+    labelOfField,
   );
   const touch = (key: string) => {
     setEdited((keys) => (keys.includes(key) ? keys : [...keys, key]));
