@@ -17,7 +17,7 @@ from app.valuation.application.errors import InvalidPeriodError
 from app.valuation.application.ports.outbound.price_series_source import PriceSeriesSource
 from app.valuation.application.ports.outbound.projection_cache import ProjectionCache
 from app.valuation.application.ports.outbound.valuation_settings_repository import (
-    ValuationSettingsRepository,
+    ValuationSettingsReader,
 )
 from app.valuation.application.results import (
     Band,
@@ -32,8 +32,14 @@ from app.valuation.application.results import (
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
 from app.valuation.domain.consensus import ConsensusResult, consensus
 from app.valuation.domain.horizon import Horizon
-from app.valuation.domain.model_result import ModelResult
-from app.valuation.domain.models import REGISTRY
+from app.valuation.domain.model_result import ModelId, ModelResult
+from app.valuation.domain.models import (
+    ModelRunner,
+    monte_carlo,
+    record_high,
+    technical,
+    trend_channel,
+)
 from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.seed import derive_seed
 from app.valuation.domain.sell_window import SellWindow
@@ -94,13 +100,24 @@ _OWNER_ZONE = ZoneInfo("Europe/Amsterdam")
 _SESSION_CLOSE = time(17, 30)
 
 
+def _runners(settings: ValuationSettings) -> dict[ModelId, ModelRunner]:
+    """The four models with the stored parameters bound, in registry order."""
+    p = settings.parameters
+    return {
+        ModelId.TREND_CHANNEL: lambda s, h, m, r: trend_channel.run(s, h, p.trend_channel, m, r),
+        ModelId.MONTE_CARLO: lambda s, h, m, r: monte_carlo.run(s, h, p.monte_carlo, m, r),
+        ModelId.RECORD_HIGH: lambda s, h, m, r: record_high.run(s, h, p.record_high, m, r),
+        ModelId.TECHNICAL: lambda s, h, m, r: technical.run(s, h, p.technical, m, r),
+    }
+
+
 class ProjectSymbol:
     """Live projection of a Symbol for a period and a sell window."""
 
     def __init__(
         self,
         prices: PriceSeriesSource,
-        settings: ValuationSettingsRepository,
+        settings: ValuationSettingsReader,
         cache: ProjectionCache,
         clock: Clock,
     ) -> None:
@@ -151,7 +168,7 @@ class ProjectSymbol:
         rng = np.random.default_rng(derive_seed(symbol_id, period, window, series.last_date))
         results = tuple(
             run(in_period, horizon, settings.min_points[model], rng)
-            for model, run in REGISTRY.items()
+            for model, run in _runners(settings).items()
         )
         agreed = consensus(results, settings.weights)
         resolved_source = resolve_target_source(
@@ -205,7 +222,7 @@ def _bands(
 class SuggestPeriod:
     """The analysis period the settings' rule suggests for a sell window."""
 
-    def __init__(self, settings: ValuationSettingsRepository) -> None:
+    def __init__(self, settings: ValuationSettingsReader) -> None:
         self._settings = settings
 
     async def execute(self, window: SellWindow) -> PeriodPreset:

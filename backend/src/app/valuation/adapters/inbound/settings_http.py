@@ -1,0 +1,210 @@
+"""HTTP adapter of the valuation module: the valuation settings (a full document)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Annotated, TypedDict
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field
+
+from app.platform.database import DbSession
+from app.platform.events.outbox import OutboxEventPublisher
+from app.platform.problems import ProblemError, ValidationProblem
+from app.shared_kernel.errors import InvalidValueError
+from app.valuation.adapters.outbound.settings_store import SqlValuationSettingsRepository
+from app.valuation.application.get_valuation_settings import GetValuationSettings
+from app.valuation.application.update_valuation_settings import UpdateValuationSettings
+from app.valuation.domain.analysis_period import PeriodPreset, PeriodSuggestionRule
+from app.valuation.domain.consensus import MAX_WEIGHT, ModelWeights
+from app.valuation.domain.model_result import ModelId
+from app.valuation.domain.models.monte_carlo import MonteCarloParams
+from app.valuation.domain.models.record_high import RecordHighParams
+from app.valuation.domain.models.technical import TechnicalParams
+from app.valuation.domain.models.trend_channel import TrendChannelParams
+from app.valuation.domain.target_source import Consensus, DefaultModel, TargetSource
+from app.valuation.domain.valuation import LabelThresholds
+from app.valuation.domain.valuation_settings import (
+    MAX_PATHS,
+    MIN_INDICATOR_LENGTH,
+    MIN_PATHS,
+    ModelParameters,
+    ValuationSettings,
+)
+
+# Needs a session: mounted on `api_v1`, which carries `require_session`.
+router = APIRouter(prefix="/valuation/settings", tags=["valuation"])
+
+type Weight = Annotated[float, Field(ge=0, le=MAX_WEIGHT, allow_inf_nan=False)]
+type MinPoints = Annotated[int, Field(ge=1)]
+
+
+class Sections(TypedDict):
+    """The keyword arguments of `UpdateValuationSettings`."""
+
+    target_source: TargetSource
+    weights: ModelWeights
+    thresholds: LabelThresholds
+    parameters: ModelParameters
+    period_rule: PeriodSuggestionRule
+    min_points: Mapping[ModelId, int]
+
+
+class WeightsBody(BaseModel):
+    """Weight of each model in the consensus, 0 to 1000; 0 leaves a model out."""
+
+    trend_channel: Weight
+    monte_carlo: Weight
+    record_high: Weight
+    technical: Weight
+
+
+class ThresholdsBody(BaseModel):
+    """Scores above `upper` are overpriced, below `lower` underpriced."""
+
+    lower: int
+    upper: int
+
+
+class TechnicalParamsBody(BaseModel):
+    bollinger_length: int = Field(ge=MIN_INDICATOR_LENGTH)
+    bollinger_width: float = Field(ge=0, allow_inf_nan=False)
+    rsi_length: int = Field(ge=MIN_INDICATOR_LENGTH)
+    moving_average_length: int = Field(ge=MIN_INDICATOR_LENGTH)
+
+
+class ParametersBody(BaseModel):
+    trend_channel_k: float = Field(gt=0, allow_inf_nan=False)
+    """Channel half-width in sigmas."""
+    monte_carlo_paths: int = Field(ge=MIN_PATHS, le=MAX_PATHS)
+    technical: TechnicalParamsBody
+
+
+class PeriodStepBody(BaseModel):
+    max_days: float = Field(gt=0, allow_inf_nan=False)
+    """Sell windows up to this many days get `period`."""
+    period: PeriodPreset
+
+
+class PeriodRuleBody(BaseModel):
+    """Steps in strictly increasing `max_days`; a longer window gets `longer`."""
+
+    steps: list[PeriodStepBody]
+    longer: PeriodPreset
+
+
+class MinPointsBody(BaseModel):
+    """Closes below which a model carries a too-few-data warning."""
+
+    trend_channel: MinPoints
+    monte_carlo: MinPoints
+    record_high: MinPoints
+    technical: MinPoints
+
+
+class ValuationSettingsBody(BaseModel):
+    default_model: ModelId | None
+    """The model whose targets and score drive the label; null for the consensus."""
+    weights: WeightsBody
+    thresholds: ThresholdsBody
+    parameters: ParametersBody
+    period_rule: PeriodRuleBody
+    min_points: MinPointsBody
+
+    @classmethod
+    def of(cls, settings: ValuationSettings) -> ValuationSettingsBody:
+        return _document(settings)
+
+    def to_domain(self) -> Sections:
+        """The sections for `UpdateValuationSettings`; raises `InvalidValueError`."""
+        tech = self.parameters.technical
+        return {
+            "target_source": (
+                Consensus() if self.default_model is None else DefaultModel(self.default_model)
+            ),
+            "weights": ModelWeights({m: getattr(self.weights, m.value) for m in ModelId}),
+            "thresholds": LabelThresholds(self.thresholds.lower, self.thresholds.upper),
+            "parameters": ModelParameters(
+                trend_channel=TrendChannelParams(k=self.parameters.trend_channel_k),
+                monte_carlo=MonteCarloParams(paths=self.parameters.monte_carlo_paths),
+                record_high=RecordHighParams(),
+                technical=TechnicalParams(**tech.model_dump()),
+            ),
+            "period_rule": PeriodSuggestionRule(
+                steps=tuple((s.max_days, s.period) for s in self.period_rule.steps),
+                longer=self.period_rule.longer,
+            ),
+            "min_points": {m: getattr(self.min_points, m.value) for m in ModelId},
+        }
+
+
+class ValuationSettingsResponse(ValuationSettingsBody):
+    settings_version: int
+    """Goes up by one on every change; 0 until the first save."""
+
+
+def _document(settings: ValuationSettings) -> ValuationSettingsResponse:
+    source = settings.target_source
+    tech = settings.parameters.technical
+    rule = settings.period_rule
+    return ValuationSettingsResponse(
+        default_model=source.model_id if isinstance(source, DefaultModel) else None,
+        weights=WeightsBody(**{m.value: settings.weights.of(m) for m in ModelId}),
+        thresholds=ThresholdsBody(lower=settings.thresholds.lower, upper=settings.thresholds.upper),
+        parameters=ParametersBody(
+            trend_channel_k=settings.parameters.trend_channel.k,
+            monte_carlo_paths=settings.parameters.monte_carlo.paths,
+            technical=TechnicalParamsBody(
+                bollinger_length=tech.bollinger_length,
+                bollinger_width=tech.bollinger_width,
+                rsi_length=tech.rsi_length,
+                moving_average_length=tech.moving_average_length,
+            ),
+        ),
+        period_rule=PeriodRuleBody(
+            steps=[PeriodStepBody(max_days=d, period=p) for d, p in rule.steps],
+            longer=rule.longer,
+        ),
+        min_points=MinPointsBody(**{m.value: n for m, n in settings.min_points.items()}),
+        settings_version=settings.settings_version,
+    )
+
+
+def _get(session: DbSession) -> GetValuationSettings:
+    return GetValuationSettings(SqlValuationSettingsRepository(session))
+
+
+def _update(request: Request, session: DbSession) -> UpdateValuationSettings:
+    return UpdateValuationSettings(
+        SqlValuationSettingsRepository(session),
+        OutboxEventPublisher(session, "valuation", request.app.state.dispatcher.wake),
+        request.app.state.clock,
+        request.app.state.ids,
+    )
+
+
+@router.get("")
+async def get_valuation_settings(
+    query: Annotated[GetValuationSettings, Depends(_get)],
+) -> ValuationSettingsResponse:
+    return _document(await query())
+
+
+@router.put(
+    "",
+    responses={422: {"model": ValidationProblem, "description": "Invalid settings"}},
+)
+async def update_valuation_settings(
+    body: ValuationSettingsBody,
+    command: Annotated[UpdateValuationSettings, Depends(_update)],
+) -> ValuationSettingsResponse:
+    """Replace the whole document. Changing nothing publishes nothing."""
+    try:
+        settings = await command(**body.to_domain())
+    except InvalidValueError as e:
+        raise ProblemError(
+            422,
+            "Request validation failed.",
+            errors=[{"loc": ["body"], "msg": str(e), "type": "value_error"}],
+        ) from e
+    return _document(settings)

@@ -92,4 +92,26 @@ In plain words: it assumes the price keeps growing at the rate it grew over the 
 
 ## Settings
 
-The Valuation settings (Target source, weights, Label thresholds, Period suggestion rule, minimum points per model) are fixed defaults for now; they become editable in a later ticket.
+The Valuation settings (Target source, weights, Label thresholds, Period suggestion rule, model parameters, minimum points per model) are stored and editable through the API. There is no screen for them yet. Until the first save the defaults apply, and the next projection uses whatever is stored.
+
+### `GET /api/v1/valuation/settings`
+
+Returns the whole document and `settings_version`. Before the first save it returns the defaults at version 0. Needs a session (401 without one).
+
+Fields:
+
+- `default_model`: the model that drives the label, or `null` for the Consensus.
+- `weights`: `trend_channel`, `monte_carlo`, `record_high`, `technical`, each 0 to 1000 (0 leaves a model out). At least one weight other than Monte Carlo must be above 0.
+- `thresholds`: `lower` and `upper`. Scores above `upper` are overpriced, below `lower` underpriced. `lower` must be between -100 and 0 and `upper` between 0 and 100.
+- `parameters`: `trend_channel_k` (above 0), `monte_carlo_paths` (1,000 to 100,000) and `technical` (`bollinger_length`, `bollinger_width`, `rsi_length`, `moving_average_length`; lengths at least 2).
+- `period_rule`: `steps` (each `max_days` and `period`, in strictly increasing `max_days`) and `longer` for longer windows.
+- `min_points`: closes each model needs before it carries a too-few-data warning.
+
+### `PUT /api/v1/valuation/settings`
+
+Replaces the whole document: send every field, there are no partial updates. It returns the stored document.
+
+- An invalid document returns a 422 problem (`application/problem+json`) naming the reason, for example only Monte Carlo weighted, a weight above 1000, or fewer Monte Carlo paths than 1,000. Nothing is stored.
+- A PUT that changes nothing keeps the version and publishes no event.
+- A PUT that changes something raises `settings_version` by one and publishes `ValuationSettingsChanged` (version and changed section names) in the same transaction. Section names: `target_source`, `weights`, `thresholds`, `parameters`, `period_rule`, `min_points`.
+- 401 without a session.

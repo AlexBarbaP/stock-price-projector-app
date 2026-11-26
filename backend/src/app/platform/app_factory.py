@@ -53,6 +53,7 @@ from app.shared_kernel.clock import Clock
 from app.taxation.adapters.inbound.events import subscriptions as taxation_subscriptions
 from app.taxation.adapters.inbound.http import router as box3_router
 from app.valuation.adapters.inbound.http import router as valuation_router
+from app.valuation.adapters.inbound.settings_http import router as valuation_settings_router
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -86,7 +87,7 @@ def api_v1_router(*routers: APIRouter) -> APIRouter:
 def collected_event_publishers() -> list[str]:
     """Modules whose schema has event tables (`create_event_tables`); the dispatcher reads their
     outboxes. A module adds itself here with the migration that creates its tables."""
-    return ["marketdata", "notifications", "portfolio", "taxation"]
+    return ["marketdata", "notifications", "portfolio", "taxation", "valuation"]
 
 
 def collected_event_subscriptions(
@@ -215,6 +216,7 @@ def create_app(
             performance_router,
             box3_router,
             valuation_router,
+            valuation_settings_router,
         )
     )
     app.add_middleware(CorrelationIdMiddleware)

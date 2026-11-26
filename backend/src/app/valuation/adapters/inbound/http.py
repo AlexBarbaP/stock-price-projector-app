@@ -11,12 +11,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
+from app.platform.database import DbSession
 from app.platform.problems import ProblemDetails, ProblemError, ValidationProblem
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.symbol_id import SymbolId
-from app.valuation.adapters.outbound.defaults import DefaultValuationSettings, NoProjectionCache
+from app.valuation.adapters.outbound.defaults import NoProjectionCache
 from app.valuation.adapters.outbound.marketdata_prices import MarketdataPriceSeries
+from app.valuation.adapters.outbound.settings_store import SqlValuationSettingsRepository
 from app.valuation.application.errors import (
     InvalidPeriodError,
     NoPricesError,
@@ -225,17 +227,17 @@ class SuggestedPeriodResponse(BaseModel):
     period: PeriodPreset
 
 
-def _project(request: Request) -> ProjectSymbol:
+def _project(request: Request, session: DbSession) -> ProjectSymbol:
     return ProjectSymbol(
         MarketdataPriceSeries(request.app.state.marketdata_api),
-        DefaultValuationSettings(),
+        SqlValuationSettingsRepository(session),
         NoProjectionCache(),
         request.app.state.clock,
     )
 
 
-def _suggest(request: Request) -> SuggestPeriod:
-    return SuggestPeriod(DefaultValuationSettings())
+def _suggest(session: DbSession) -> SuggestPeriod:
+    return SuggestPeriod(SqlValuationSettingsRepository(session))
 
 
 def _invalid(field: str, msg: str) -> ProblemError:

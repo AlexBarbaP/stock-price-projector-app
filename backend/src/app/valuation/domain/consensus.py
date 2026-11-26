@@ -11,18 +11,22 @@ from app.valuation.domain.model_result import ModelId, ModelResult
 from app.valuation.domain.valuation import TargetPrices, ValuationScore
 
 DEFAULT_WEIGHT = 1.0
+MAX_WEIGHT = 1000.0
+"""Cap on a weight: a huge finite weight would overflow the weighted sums into NaN."""
 
 
 class ModelWeights:
-    """Weight per model, each >= 0; a model not named weighs 1.0."""
+    """Weight per model, each within 0..`MAX_WEIGHT`; a model not named weighs 1.0."""
 
     __slots__ = ("_weights",)
 
     def __init__(self, weights: Mapping[ModelId, float] | None = None) -> None:
         given = dict(weights or {})
         for model, weight in given.items():
-            if not math.isfinite(weight) or weight < 0:
-                raise InvalidValueError(f"weight of {model.display_name} must be finite and >= 0")
+            if not math.isfinite(weight) or not 0 <= weight <= MAX_WEIGHT:
+                raise InvalidValueError(
+                    f"weight of {model.display_name} must be between 0 and {MAX_WEIGHT:g}"
+                )
         self._weights = {model: given.get(model, DEFAULT_WEIGHT) for model in ModelId}
 
     def of(self, model: ModelId) -> float:

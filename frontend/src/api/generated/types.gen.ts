@@ -891,6 +891,20 @@ export type MarketDataSettingsBody = {
  */
 export type MatchState = 'matched' | 'ambiguous' | 'missing' | 'non-eur';
 
+export type MinPoints = number;
+
+/**
+ * MinPointsBody
+ *
+ * Closes below which a model carries a too-few-data warning.
+ */
+export type MinPointsBody = {
+    monte_carlo: MinPoints;
+    record_high: MinPoints;
+    technical: MinPoints;
+    trend_channel: MinPoints;
+};
+
 /**
  * ModelId
  */
@@ -1038,6 +1052,21 @@ export type NotificationView = {
 };
 
 /**
+ * ParametersBody
+ */
+export type ParametersBody = {
+    /**
+     * Monte Carlo Paths
+     */
+    monte_carlo_paths: number;
+    technical: TechnicalParamsBody;
+    /**
+     * Trend Channel K
+     */
+    trend_channel_k: number;
+};
+
+/**
  * ParsedProductResponse
  */
 export type ParsedProductResponse = {
@@ -1175,6 +1204,30 @@ export type PeriodResponse = {
      * Start
      */
     start: string;
+};
+
+/**
+ * PeriodRuleBody
+ *
+ * Steps in strictly increasing `max_days`; a longer window gets `longer`.
+ */
+export type PeriodRuleBody = {
+    longer: PeriodPreset;
+    /**
+     * Steps
+     */
+    steps: Array<PeriodStepBody>;
+};
+
+/**
+ * PeriodStepBody
+ */
+export type PeriodStepBody = {
+    /**
+     * Max Days
+     */
+    max_days: number;
+    period: PeriodPreset;
 };
 
 /**
@@ -1536,6 +1589,44 @@ export type TargetsResponse = {
 };
 
 /**
+ * TechnicalParamsBody
+ */
+export type TechnicalParamsBody = {
+    /**
+     * Bollinger Length
+     */
+    bollinger_length: number;
+    /**
+     * Bollinger Width
+     */
+    bollinger_width: number;
+    /**
+     * Moving Average Length
+     */
+    moving_average_length: number;
+    /**
+     * Rsi Length
+     */
+    rsi_length: number;
+};
+
+/**
+ * ThresholdsBody
+ *
+ * Scores above `upper` are overpriced, below `lower` underpriced.
+ */
+export type ThresholdsBody = {
+    /**
+     * Lower
+     */
+    lower: number;
+    /**
+     * Upper
+     */
+    upper: number;
+};
+
+/**
  * TransactionListItem
  *
  * A row of the list: the stored values plus the Symbol's name and ticker.
@@ -1725,6 +1816,34 @@ export type ValidationProblem = {
 export type ValuationLabel = 'overpriced' | 'on_price' | 'underpriced';
 
 /**
+ * ValuationSettingsBody
+ */
+export type ValuationSettingsBody = {
+    default_model: ModelId | null;
+    min_points: MinPointsBody;
+    parameters: ParametersBody;
+    period_rule: PeriodRuleBody;
+    thresholds: ThresholdsBody;
+    weights: WeightsBody;
+};
+
+/**
+ * ValuationSettingsResponse
+ */
+export type ValuationSettingsResponse = {
+    default_model: ModelId | null;
+    min_points: MinPointsBody;
+    parameters: ParametersBody;
+    period_rule: PeriodRuleBody;
+    /**
+     * Settings Version
+     */
+    settings_version: number;
+    thresholds: ThresholdsBody;
+    weights: WeightsBody;
+};
+
+/**
  * WarningResponse
  */
 export type WarningResponse = {
@@ -1744,6 +1863,20 @@ export type WarningResponse = {
      * Text
      */
     text: string;
+};
+
+export type Weight = number;
+
+/**
+ * WeightsBody
+ *
+ * Weight of each model in the consensus, 0 to 1000; 0 leaves a model out.
+ */
+export type WeightsBody = {
+    monte_carlo: Weight;
+    record_high: Weight;
+    technical: Weight;
+    trend_channel: Weight;
 };
 
 /**
@@ -3113,6 +3246,60 @@ export type EditTransactionResponses = {
 };
 
 export type EditTransactionResponse = EditTransactionResponses[keyof EditTransactionResponses];
+
+export type GetValuationSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/valuation/settings';
+};
+
+export type GetValuationSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetValuationSettingsError = GetValuationSettingsErrors[keyof GetValuationSettingsErrors];
+
+export type GetValuationSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValuationSettingsResponse;
+};
+
+export type GetValuationSettingsResponse = GetValuationSettingsResponses[keyof GetValuationSettingsResponses];
+
+export type UpdateValuationSettingsData = {
+    body: ValuationSettingsBody;
+    path?: never;
+    query?: never;
+    url: '/api/v1/valuation/settings';
+};
+
+export type UpdateValuationSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid settings
+     */
+    422: ValidationProblem;
+};
+
+export type UpdateValuationSettingsError = UpdateValuationSettingsErrors[keyof UpdateValuationSettingsErrors];
+
+export type UpdateValuationSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValuationSettingsResponse;
+};
+
+export type UpdateValuationSettingsResponse = UpdateValuationSettingsResponses[keyof UpdateValuationSettingsResponses];
 
 export type GetSuggestedPeriodData = {
     body?: never;

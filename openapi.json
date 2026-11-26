@@ -1547,6 +1547,35 @@
         "title": "MatchState",
         "type": "string"
       },
+      "MinPoints": {
+        "minimum": 1.0,
+        "type": "integer"
+      },
+      "MinPointsBody": {
+        "description": "Closes below which a model carries a too-few-data warning.",
+        "properties": {
+          "monte_carlo": {
+            "$ref": "#/components/schemas/MinPoints"
+          },
+          "record_high": {
+            "$ref": "#/components/schemas/MinPoints"
+          },
+          "technical": {
+            "$ref": "#/components/schemas/MinPoints"
+          },
+          "trend_channel": {
+            "$ref": "#/components/schemas/MinPoints"
+          }
+        },
+        "required": [
+          "trend_channel",
+          "monte_carlo",
+          "record_high",
+          "technical"
+        ],
+        "title": "MinPointsBody",
+        "type": "object"
+      },
       "ModelId": {
         "enum": [
           "trend_channel",
@@ -1810,6 +1839,31 @@
         "title": "NotificationView",
         "type": "object"
       },
+      "ParametersBody": {
+        "properties": {
+          "monte_carlo_paths": {
+            "maximum": 100000.0,
+            "minimum": 1000.0,
+            "title": "Monte Carlo Paths",
+            "type": "integer"
+          },
+          "technical": {
+            "$ref": "#/components/schemas/TechnicalParamsBody"
+          },
+          "trend_channel_k": {
+            "exclusiveMinimum": 0.0,
+            "title": "Trend Channel K",
+            "type": "number"
+          }
+        },
+        "required": [
+          "trend_channel_k",
+          "monte_carlo_paths",
+          "technical"
+        ],
+        "title": "ParametersBody",
+        "type": "object"
+      },
       "ParsedProductResponse": {
         "properties": {
           "currency": {
@@ -2060,6 +2114,45 @@
           "end"
         ],
         "title": "PeriodResponse",
+        "type": "object"
+      },
+      "PeriodRuleBody": {
+        "description": "Steps in strictly increasing `max_days`; a longer window gets `longer`.",
+        "properties": {
+          "longer": {
+            "$ref": "#/components/schemas/PeriodPreset"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodStepBody"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "longer"
+        ],
+        "title": "PeriodRuleBody",
+        "type": "object"
+      },
+      "PeriodStepBody": {
+        "properties": {
+          "max_days": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Days",
+            "type": "number"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodPreset"
+          }
+        },
+        "required": [
+          "max_days",
+          "period"
+        ],
+        "title": "PeriodStepBody",
         "type": "object"
       },
       "PriceSeriesView": {
@@ -2702,6 +2795,57 @@
         "title": "TargetsResponse",
         "type": "object"
       },
+      "TechnicalParamsBody": {
+        "properties": {
+          "bollinger_length": {
+            "minimum": 2.0,
+            "title": "Bollinger Length",
+            "type": "integer"
+          },
+          "bollinger_width": {
+            "minimum": 0.0,
+            "title": "Bollinger Width",
+            "type": "number"
+          },
+          "moving_average_length": {
+            "minimum": 2.0,
+            "title": "Moving Average Length",
+            "type": "integer"
+          },
+          "rsi_length": {
+            "minimum": 2.0,
+            "title": "Rsi Length",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bollinger_length",
+          "bollinger_width",
+          "rsi_length",
+          "moving_average_length"
+        ],
+        "title": "TechnicalParamsBody",
+        "type": "object"
+      },
+      "ThresholdsBody": {
+        "description": "Scores above `upper` are overpriced, below `lower` underpriced.",
+        "properties": {
+          "lower": {
+            "title": "Lower",
+            "type": "integer"
+          },
+          "upper": {
+            "title": "Upper",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lower",
+          "upper"
+        ],
+        "title": "ThresholdsBody",
+        "type": "object"
+      },
       "TransactionListItem": {
         "description": "A row of the list: the stored values plus the Symbol's name and ticker.",
         "properties": {
@@ -3039,6 +3183,89 @@
         "title": "ValuationLabel",
         "type": "string"
       },
+      "ValuationSettingsBody": {
+        "properties": {
+          "default_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min_points": {
+            "$ref": "#/components/schemas/MinPointsBody"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/ParametersBody"
+          },
+          "period_rule": {
+            "$ref": "#/components/schemas/PeriodRuleBody"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/ThresholdsBody"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/WeightsBody"
+          }
+        },
+        "required": [
+          "default_model",
+          "weights",
+          "thresholds",
+          "parameters",
+          "period_rule",
+          "min_points"
+        ],
+        "title": "ValuationSettingsBody",
+        "type": "object"
+      },
+      "ValuationSettingsResponse": {
+        "properties": {
+          "default_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min_points": {
+            "$ref": "#/components/schemas/MinPointsBody"
+          },
+          "parameters": {
+            "$ref": "#/components/schemas/ParametersBody"
+          },
+          "period_rule": {
+            "$ref": "#/components/schemas/PeriodRuleBody"
+          },
+          "settings_version": {
+            "title": "Settings Version",
+            "type": "integer"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/ThresholdsBody"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/WeightsBody"
+          }
+        },
+        "required": [
+          "default_model",
+          "weights",
+          "thresholds",
+          "parameters",
+          "period_rule",
+          "min_points",
+          "settings_version"
+        ],
+        "title": "ValuationSettingsResponse",
+        "type": "object"
+      },
       "WarningResponse": {
         "properties": {
           "have": {
@@ -3065,6 +3292,36 @@
           "text"
         ],
         "title": "WarningResponse",
+        "type": "object"
+      },
+      "Weight": {
+        "maximum": 1000.0,
+        "minimum": 0.0,
+        "type": "number"
+      },
+      "WeightsBody": {
+        "description": "Weight of each model in the consensus, 0 to 1000; 0 leaves a model out.",
+        "properties": {
+          "monte_carlo": {
+            "$ref": "#/components/schemas/Weight"
+          },
+          "record_high": {
+            "$ref": "#/components/schemas/Weight"
+          },
+          "technical": {
+            "$ref": "#/components/schemas/Weight"
+          },
+          "trend_channel": {
+            "$ref": "#/components/schemas/Weight"
+          }
+        },
+        "required": [
+          "trend_channel",
+          "monte_carlo",
+          "record_high",
+          "technical"
+        ],
+        "title": "WeightsBody",
         "type": "object"
       },
       "WindowUnitParam": {
@@ -5441,6 +5698,87 @@
         "summary": "Edit Transaction",
         "tags": [
           "transactions"
+        ]
+      }
+    },
+    "/api/v1/valuation/settings": {
+      "get": {
+        "operationId": "getValuationSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Get Valuation Settings",
+        "tags": [
+          "valuation"
+        ]
+      },
+      "put": {
+        "description": "Replace the whole document. Changing nothing publishes nothing.",
+        "operationId": "updateValuationSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValuationSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid settings"
+          }
+        },
+        "summary": "Update Valuation Settings",
+        "tags": [
+          "valuation"
         ]
       }
     },

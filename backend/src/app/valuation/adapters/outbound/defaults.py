@@ -1,16 +1,8 @@
-"""In-code defaults until the settings and cache tickets (09 and 10) add the real adapters."""
+"""In-code `ProjectionCache` until ticket 10 adds the real one."""
 
 from __future__ import annotations
 
 from app.valuation.application.results import Projection
-from app.valuation.domain.valuation_settings import ValuationSettings
-
-
-class DefaultValuationSettings:
-    """`ValuationSettingsRepository`: always the default settings."""
-
-    async def get(self) -> ValuationSettings:
-        return ValuationSettings()
 
 
 class NoProjectionCache:
