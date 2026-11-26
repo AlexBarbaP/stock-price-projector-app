@@ -1053,7 +1053,7 @@ export const listWithdrawalPlanHistoryQueryKey = (options?: Options<ListWithdraw
 /**
  * List Withdrawal Plan History
  *
- * The current year's plan snapshots, latest first.
+ * A year's plan snapshots, latest first; `year` defaults to the current year.
  */
 export const listWithdrawalPlanHistoryOptions = (options?: Options<ListWithdrawalPlanHistoryData>) => queryOptions<ListWithdrawalPlanHistoryResponse, ListWithdrawalPlanHistoryError, ListWithdrawalPlanHistoryResponse, ReturnType<typeof listWithdrawalPlanHistoryQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1073,7 +1073,7 @@ export const listWithdrawalPlanHistoryInfiniteQueryKey = (options?: Options<List
 /**
  * List Withdrawal Plan History
  *
- * The current year's plan snapshots, latest first.
+ * A year's plan snapshots, latest first; `year` defaults to the current year.
  */
 export const listWithdrawalPlanHistoryInfiniteOptions = (options?: Options<ListWithdrawalPlanHistoryData>) => {
     const opts = infiniteQueryOptions<ListWithdrawalPlanHistoryResponse, ListWithdrawalPlanHistoryError, InfiniteData<ListWithdrawalPlanHistoryResponse>, QueryKey<Options<ListWithdrawalPlanHistoryData>>, string | null | Pick<QueryKey<Options<ListWithdrawalPlanHistoryData>>[0], 'body' | 'headers' | 'path' | 'query'>>(

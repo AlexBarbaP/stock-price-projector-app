@@ -3977,6 +3977,10 @@ export type ListWithdrawalPlanHistoryData = {
          * Limit
          */
         limit?: number;
+        /**
+         * Year
+         */
+        year?: number | null;
     };
     url: '/api/v1/withdrawal/plan/history';
 };

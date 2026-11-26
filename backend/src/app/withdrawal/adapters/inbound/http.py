@@ -26,6 +26,7 @@ from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money, round_quantity
 from app.shared_kernel.symbol_id import SymbolId
 from app.withdrawal.adapters.inbound.wiring import build_recalculate
+from app.withdrawal.adapters.outbound.best_effort import SavepointScope
 from app.withdrawal.adapters.outbound.database import SCHEMA
 from app.withdrawal.adapters.outbound.plan_snapshots import SqlPlanSnapshotRepository
 from app.withdrawal.adapters.outbound.sale_recorder import PortfolioApiSaleRecorder
@@ -203,7 +204,7 @@ class PlanResponse(BaseModel):
                 withdrawn_so_far=_eur(plan.withdrawn_so_far),
                 projected_year_end=_eur(plan.projected_year_end),
                 shortfall=_eur(plan.shortfall),
-                progress=progress_of(plan.withdrawn_so_far, plan.target),
+                progress=current.progress,
             ),
             portfolio_score=plan.portfolio_score,
             portfolio_label=plan.portfolio_label,
@@ -272,17 +273,6 @@ class PlanHistoryItem(BaseModel):
 
 def _eur(money: Money) -> Decimal:
     return round_money(money.amount)
-
-
-_PROGRESS_STEP = Decimal("0.0001")
-
-
-def progress_of(withdrawn: Money, target: Money) -> Decimal | None:
-    """The share of the target already withdrawn, for the progress bar (0 to 1, 4 dp)."""
-    if target.amount <= 0:
-        return None
-    ratio = min(max(withdrawn.amount, Decimal(0)) / target.amount, Decimal(1))
-    return ratio.quantize(_PROGRESS_STEP, rounding=ROUND_HALF_EVEN)
 
 
 _MULTIPLIER_STEP = Decimal(1).scaleb(-MULTIPLIER_DP)
@@ -383,7 +373,7 @@ def _record_sale(
         SqlPlanSnapshotRepository(session),
         SqlWithdrawalYearRepository(session),
         state.clock,
-        session.begin_nested,
+        SavepointScope(session),
     )
 
 
@@ -474,10 +464,11 @@ async def list_withdrawal_plan_history(
     query: Annotated[GetPlanHistory, Depends(_plan_history)],
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
+    year: Annotated[int | None, Query(ge=MIN_YEAR, le=MAX_YEAR)] = None,
 ) -> CursorPage[PlanHistoryItem]:
-    """The current year's plan snapshots, latest first."""
+    """A year's plan snapshots, latest first; `year` defaults to the current year."""
     try:
-        page = await query(cursor=cursor, limit=limit)
+        page = await query(cursor=cursor, limit=limit, year=year)
     except InvalidCursorError as e:
         raise invalid_cursor_problem() from e
     return CursorPage[PlanHistoryItem](

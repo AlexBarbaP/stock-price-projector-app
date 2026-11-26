@@ -1,5 +1,5 @@
-"""Query: the current Withdrawal year's Plan snapshots, latest first, keyset-paginated on
-(created_at, id)."""
+"""Query: a Withdrawal year's (default: the current one) Plan snapshots, latest first,
+keyset-paginated on (created_at, id)."""
 
 import base64
 import binascii
@@ -44,10 +44,12 @@ class GetPlanHistory:
         self._snapshots = snapshots
         self._clock = clock
 
-    async def __call__(self, *, cursor: str | None, limit: int) -> PlanHistoryPage:
+    async def __call__(
+        self, *, cursor: str | None, limit: int, year: int | None = None
+    ) -> PlanHistoryPage:
         """Raises `InvalidCursorError` for a cursor this query did not produce."""
         after = None if cursor is None else decode_cursor(cursor)
-        year = owner_today(self._clock).year
+        year = owner_today(self._clock).year if year is None else year
         rows = await self._snapshots.history(year, after, limit + 1)
         items = rows[:limit]
         has_more = len(rows) > limit

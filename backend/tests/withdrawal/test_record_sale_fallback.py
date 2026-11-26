@@ -38,9 +38,10 @@ class _Failing:
         raise RuntimeError("database gone")
 
 
-@asynccontextmanager
-async def _savepoint() -> AsyncGenerator[None]:
-    yield
+class _Scope:
+    @asynccontextmanager
+    async def scope(self) -> AsyncGenerator[None]:
+        yield
 
 
 async def test_when_even_the_stored_plan_cannot_be_read_the_sale_still_answers_pending() -> None:
@@ -53,7 +54,7 @@ async def test_when_even_the_stored_plan_cannot_be_read_the_sale_still_answers_p
         failing,
         failing,
         FixedClock(datetime(2026, 11, 26, 12, tzinfo=UTC)),
-        _savepoint,
+        _Scope(),
     )
 
     recorded = await use_case(

@@ -406,7 +406,7 @@ export const getWithdrawalPlan = <ThrowOnError extends boolean = false>(options?
 /**
  * List Withdrawal Plan History
  *
- * The current year's plan snapshots, latest first.
+ * A year's plan snapshots, latest first; `year` defaults to the current year.
  */
 export const listWithdrawalPlanHistory = <ThrowOnError extends boolean = false>(options?: Options<ListWithdrawalPlanHistoryData, ThrowOnError>): RequestResult<ListWithdrawalPlanHistoryResponses, ListWithdrawalPlanHistoryErrors, ThrowOnError> => (options?.client ?? client).get<ListWithdrawalPlanHistoryResponses, ListWithdrawalPlanHistoryErrors, ThrowOnError>({ url: '/api/v1/withdrawal/plan/history', ...options });
 

@@ -46,6 +46,7 @@ from app.withdrawal.domain.plan import (
     plan_withdrawals,
 )
 from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
+from app.withdrawal.domain.withdrawal_year import WithdrawalYear
 
 OWNER_ZONE = ZoneInfo("Europe/Amsterdam")
 """The owner's time zone: the Withdrawal year and its months are Amsterdam days."""
@@ -165,12 +166,11 @@ class RecalculatePlan:
         today = owner_today(self._clock)
         if year is not None and year != today.year:
             return None
-        if await self._years.get(today.year) is None:
-            return None
         await self._snapshots.lock_year(today.year)
-        inputs = await self._inputs(today)
-        if inputs is None:  # pragma: no cover - the year existed above
+        withdrawal_year = await self._years.get(today.year)  # once, after the lock
+        if withdrawal_year is None:
             return None
+        inputs = await self._inputs(today, withdrawal_year)
         fingerprint = inputs_fingerprint(inputs)
         if fingerprint == await self._snapshots.latest_fingerprint(today.year):
             return None
@@ -185,10 +185,7 @@ class RecalculatePlan:
         await self._events.publish(PlanRecalculated.of(snapshot, self._ids.new_id()))
         return snapshot.snapshot_id
 
-    async def _inputs(self, today: date) -> PlanInputs | None:
-        withdrawal_year = await self._years.get(today.year)
-        if withdrawal_year is None:
-            return None
+    async def _inputs(self, today: date, withdrawal_year: WithdrawalYear) -> PlanInputs:
         settings = await self._settings.get()
         held = await self._portfolio.held_etfs()
         withdrawals = await self._portfolio.withdrawals(DateRange(date(today.year, 1, 1), today))

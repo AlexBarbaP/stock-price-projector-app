@@ -21,7 +21,9 @@ One `run_once()`:
    removed again. A conflict means the effect already committed: the handler is skipped and the
    delivery still counts as done (Grill Decision 9). A subscription with `handle_many` gets all
    its newly inboxed deliveries in one call in one savepoint; if that call raises, each event is
-   handled alone in its own savepoint, so per-event outcomes are as for a per-event handler.
+   handled alone in its own savepoint, so per-event outcomes are as for a per-event handler,
+   until `BATCH_FALLBACK_FAILURES` of them have failed: the rest then fail with the batch's error
+   without a call and are due again after their backoff.
 4. **Record.** Per publisher, one transaction marks each delivery delivered, retried after its
    backoff (counted from the failure time), or dead. The UPDATE only touches a delivery still
    `pending` with the `attempts` it was collected at, so a second dispatcher that handled the same
@@ -70,6 +72,9 @@ from app.platform.settings import Settings
 from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, Subscription
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
+
+BATCH_FALLBACK_FAILURES = 3
+"""Events of a failed batch that may fail alone before the others are not retried this pass."""
 
 log = structlog.get_logger("events")
 
@@ -440,9 +445,37 @@ class Dispatcher:
                 events=len(loaded),
                 error=type(e).__name__,
             )
-            return outcomes + [await self._handle(session, due, event) for due, event in loaded]
+            error_kind = type(e).__name__
+            return outcomes + await self._retry_alone(session, loaded, error_kind)
         at = self._clock.now()
         return outcomes + [_Outcome(due, None, at) for due, _ in loaded]
+
+    async def _retry_alone(
+        self, session: AsyncSession, loaded: list[tuple[_Due, DomainEvent]], batch_error: str
+    ) -> list[_Outcome]:
+        """After a failed batch, handle each event alone so a poison event does not hold back the
+        rest. Bounded: once `BATCH_FALLBACK_FAILURES` events have failed alone, the cause is
+        taken to hit every event, and the others are not handled this pass; they fail with the
+        batch's error class (one attempt, backoff) and are due again, so one cause costs a
+        bounded number of handler calls per pass instead of one per event."""
+        outcomes: list[_Outcome] = []
+        failures = 0
+        for position, (due, event) in enumerate(loaded):
+            if failures >= BATCH_FALLBACK_FAILURES:
+                skipped = loaded[position:]
+                log.warning(
+                    "events.batch_fallback_stopped",
+                    handler=due.handler_name,
+                    events=len(skipped),
+                    error=batch_error,
+                )
+                at = self._clock.now()
+                outcomes += [_Outcome(d, batch_error, at) for d, _ in skipped]
+                break
+            outcome = await self._handle(session, due, event)
+            failures += outcome.error_kind is not None
+            outcomes.append(outcome)
+        return outcomes
 
     async def _handle(
         self, session: AsyncSession, due: _Due, event: DomainEvent | None = None

@@ -392,3 +392,33 @@ def test_a_reached_target_suggests_nothing() -> None:
     dec = plan_withdrawals(inputs).months[11]
     assert dec.nothing_to_sell is NothingToSellReason.TARGET_REACHED
     assert dec.amount == eur("0.00")
+
+
+def test_a_reached_target_says_so_even_without_a_valuation() -> None:
+    inputs = PlanInputs(
+        today=date(2026, 12, 10),
+        target=eur("10000"),
+        withdrawn=(WithdrawnInMonth(month=11, sales=eur("11000")),),
+        dividends_count=True,
+        holdings=(),
+        thresholds=LabelThresholds(),
+        scaling=ValuationScaling(),
+    )
+
+    assert plan_withdrawals(inputs).months[11].nothing_to_sell is NothingToSellReason.TARGET_REACHED
+
+
+def test_a_remainder_that_rounds_to_zero_is_not_scaled_to_zero_or_underpriced() -> None:
+    inputs = PlanInputs(
+        today=date(2026, 12, 10),
+        target=eur("9000.01"),
+        withdrawn=(WithdrawnInMonth(month=11, sales=eur("9000")),),
+        dividends_count=True,
+        holdings=(etf_a(0),),
+        thresholds=LabelThresholds(),
+        scaling=ValuationScaling(on_price=Decimal("0.4")),
+    )
+
+    dec = plan_withdrawals(inputs).months[11]
+    assert dec.amount == eur("0.00")
+    assert dec.nothing_to_sell is NothingToSellReason.MONTH_COVERED

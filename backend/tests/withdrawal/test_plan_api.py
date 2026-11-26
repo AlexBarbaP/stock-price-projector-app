@@ -242,6 +242,22 @@ async def test_a_scaling_change_recalculates_and_history_lists_latest_first(
     assert second_page["next_cursor"] is None
 
 
+async def test_history_reads_another_year_with_the_year_parameter(
+    logged_in_client: AsyncClient, put: Put, engine: AsyncEngine, e3: None, clock: FixedClock
+):
+    await put(YEAR.format(2026), json={"target": "12000"})
+    # Back to December of the year before: 2025 is the current year, 2026 another one.
+    clock.advance(datetime(2025, 12, 10, 10, 0, tzinfo=UTC) - OCTOBER_15)
+
+    this_year = (await logged_in_client.get(HISTORY)).json()
+    other = (await logged_in_client.get(HISTORY, params={"year": 2026})).json()
+    invalid = await logged_in_client.get(HISTORY, params={"year": 1})
+
+    assert this_year["items"] == []
+    assert [i["trigger"] for i in other["items"]] == ["target-changed"]
+    assert invalid.status_code == 422
+
+
 async def test_an_invalid_history_cursor_is_a_422_problem(
     logged_in_client: AsyncClient, engine: AsyncEngine
 ):
@@ -582,7 +598,7 @@ async def test_a_burst_of_events_of_one_type_recalculates_once(
 def test_progress_is_capped_at_one_and_null_without_a_target() -> None:
     from app.shared_kernel.currency import Currency
     from app.shared_kernel.money import Money
-    from app.withdrawal.adapters.inbound.http import progress_of
+    from app.withdrawal.application.get_current_plan import progress_of
 
     def eur(amount: str) -> Money:
         return Money(Decimal(amount), Currency("EUR"))

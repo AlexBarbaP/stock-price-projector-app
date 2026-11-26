@@ -385,6 +385,7 @@ class _MonthState:
     """`R`: what is still to withdraw this year at the start of the month."""
     amount: Money
     still_to_sell: Money
+    multiplier: Decimal | None
 
 
 def _nothing_reason(
@@ -392,11 +393,11 @@ def _nothing_reason(
 ) -> NothingToSellReason | None:
     if allocation.sales:
         return None
-    if label is None:
-        return NothingToSellReason.NO_VALUATION
     if state.remaining.amount == 0:
         return NothingToSellReason.TARGET_REACHED
-    if state.amount.amount == 0:
+    if label is None:
+        return NothingToSellReason.NO_VALUATION
+    if state.amount.amount == 0 and state.multiplier == 0:
         if label is ValuationLabel.UNDERPRICED:
             return NothingToSellReason.PORTFOLIO_UNDERPRICED
         return NothingToSellReason.SCALED_TO_ZERO
@@ -454,7 +455,7 @@ def plan_withdrawals(inputs: PlanInputs) -> Plan:
     for k in range(current, DECEMBER + 1):
         withdrawn_now = withdrawn[k]
         amount = _month_amount(remaining, multiplier, DECEMBER + 1 - k)
-        state = _MonthState(remaining, amount, _clamp_zero(amount - withdrawn_now))
+        state = _MonthState(remaining, amount, _clamp_zero(amount - withdrawn_now), multiplier)
         allocation = _allocate(state.still_to_sell, ordered, shares_left)
         month = PlanMonth(
             month=k,

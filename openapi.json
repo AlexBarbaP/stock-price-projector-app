@@ -7086,7 +7086,7 @@
     },
     "/api/v1/withdrawal/plan/history": {
       "get": {
-        "description": "The current year's plan snapshots, latest first.",
+        "description": "A year's plan snapshots, latest first; `year` defaults to the current year.",
         "operationId": "listWithdrawalPlanHistory",
         "parameters": [
           {
@@ -7115,6 +7115,24 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
             }
           }
         ],

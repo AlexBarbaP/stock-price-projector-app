@@ -3,17 +3,18 @@
 `withdrawal` never writes the portfolio. The portfolio commits the sell in its own unit of work;
 everything after it is best-effort in a savepoint, so a failure never answers an error for a
 sale that is already recorded. The per-year lock in `RecalculatePlan` and the inputs fingerprint
-let the recalculation here and the later `TransactionRecorded` delivery store one snapshot."""
+let the recalculation here and the later `TransactionRecorded` delivery store one snapshot.
+Whichever of the two takes the lock first stores it, so the snapshot's trigger is
+`sale-recorded` or, when the dispatcher wins that race, `transactions-changed`; the plan is the
+same either way (decision: documented, not forced)."""
 
-from collections.abc import Callable
-from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any
 
 import structlog
 
 from app.shared_kernel.clock import Clock
 from app.withdrawal.application.get_current_plan import CurrentPlan, GetCurrentPlan, PlanStatus
+from app.withdrawal.application.ports.outbound.best_effort import BestEffortScope
 from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotReader
 from app.withdrawal.application.ports.outbound.repositories import WithdrawalYearReader
 from app.withdrawal.application.ports.outbound.sale_recorder import SaleRecorder, SaleToRecord
@@ -40,7 +41,7 @@ class RecordSale:
         snapshots: PlanSnapshotReader,
         years: WithdrawalYearReader,
         clock: Clock,
-        savepoint: Callable[[], AbstractAsyncContextManager[Any]],
+        best_effort: BestEffortScope,
     ) -> None:
         self._sales = sales
         self._recalculate = recalculate
@@ -48,12 +49,12 @@ class RecordSale:
         self._snapshots = snapshots
         self._years = years
         self._clock = clock
-        self._savepoint = savepoint
+        self._best_effort = best_effort
 
     async def __call__(self, sale: SaleToRecord) -> RecordedSale:
         await self._sales.record(sale)
         try:
-            async with self._savepoint():
+            async with self._best_effort.scope():
                 await self._recalculate.execute(PlanTrigger.SALE_RECORDED)
                 return RecordedSale(await self._current_plan(), plan_pending=False)
         except Exception as e:
@@ -66,7 +67,7 @@ class RecordSale:
         exist: with a target but no stored plan the status is `ok` and the snapshot is None."""
         year = owner_today(self._clock).year
         try:
-            async with self._savepoint():
+            async with self._best_effort.scope():
                 if await self._years.get(year) is None:
                     return CurrentPlan(year, PlanStatus.NO_TARGET, None)
                 return CurrentPlan(year, PlanStatus.OK, await self._snapshots.latest(year))

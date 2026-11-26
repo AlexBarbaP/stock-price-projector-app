@@ -792,6 +792,32 @@ async def test_a_batch_whose_events_all_fail_runs_no_repeated_dispatcher_stateme
     assert report == DispatchReport(retried=12)
 
 
+async def test_a_failing_batch_stops_retrying_events_alone_after_a_few_failures(
+    engine: AsyncEngine, clock: FixedClock
+):
+    """One cause failing every event costs the batch call plus a bounded number of single-event
+    calls, not one per event; the events not retried alone fail this pass and are due again."""
+    calls: list[int] = []
+
+    async def broken(events: Sequence[ThingRecorded], ctx: HandlerContext) -> None:
+        calls.append(len(events))
+        raise FlakyError("batch handler broke")
+
+    await _publish(engine, *(_event(n) for n in range(1, 13)))
+    dispatcher = _dispatcher(
+        engine, clock, subscribe_many(ThingRecorded, "sub.batch", SUBSCRIBER, broken)
+    )
+
+    report = await dispatcher.run_once()
+
+    assert report == DispatchReport(retried=12)
+    assert calls == [12, 1, 1, 1]
+    calls.clear()
+    clock.advance(timedelta(minutes=5))
+    assert await dispatcher.run_once() == DispatchReport(retried=12)  # all due again, same bound
+    assert calls == [12, 1, 1, 1]
+
+
 async def _corrupt_payloads(engine: AsyncEngine, *numbers: int) -> None:
     outbox = tables_for(PUBLISHER).outbox
     async with AsyncSession(engine) as session, session.begin():
