@@ -61,7 +61,7 @@ Both are estimates and carry the advice notice (F35). The longevity simulation i
   - Baseline comparison per year (a list, cursor-paginated).
   - Longevity projection for the current target, or for an optional what-if target passed as a query parameter.
 - **UI:** a baseline panel (table per year, plus a chart with a table alternative, Q9) and a longevity panel on the Withdrawal plan screen, each with the F35 notice. No calculation in the UI (A11).
-- **Cache:** longevity results are cached, keyed on (holdings fingerprint, target, parameters, last price date).
+- **Cache:** longevity results are cached, keyed on (holdings fingerprint, target, parameters, price history stamp: first day, last day and row count per Symbol, from marketdata's `price_history_stamps`; the cache is owned by the app) (changed in cleanup task 11-07).
 
 ## Testing Decisions
 
@@ -69,7 +69,7 @@ Both are estimates and carry the advice notice (F35). The longevity simulation i
 - **Seam 1 (proposed — confirm in grill):** the pure baseline function. Worked examples: three sales in one year at known prices against known first-trading-day closes, with expected averages computed by hand. A year with no sales. Sales in only some months.
 - **Seam 2 (proposed — confirm in grill):** the pure longevity function with a fixed seed. Worked example with zero volatility, where depletion years can be computed exactly (for example, €100k at 0% drift with a €10k target gives 10 years). Then sanity checks with volatility.
 - **Property-based (Hypothesis):**
-  - baseline total proceeds equal the sum of its monthly sales;
+  - the euros sold in the baseline equal the actual euros sold that year (each month sells the same euro amount at that month's first trading-day close), within Decimal precision;
   - pessimistic ≤ median;
   - a higher target never lengthens the median lifetime;
   - zero holdings give 0 years;
@@ -112,7 +112,7 @@ Grilled on 2026-11-23. These override conflicting lines above.
 3. **Pessimistic case (Q3).** The 10th percentile of years lasted.
 4. **Paths and horizon (Q4).** 10,000 paths, a 50-year (600-month) horizon; a result beyond it shows "50+ years".
 5. **Correlation (Q5).** Longevity simulates **one GBM on the combined portfolio**: the daily value series Σ (current shares × adjusted close) over the common history of the held symbols (from the latest first close among them), not per-ETF paths. Drift and volatility come from that series' daily log returns. The per-symbol wording in Implementation Decisions is replaced.
-6. **Withdrawal timing (Q6).** Monthly withdrawals of target ÷ 12. Each simulated month withdraws first, then grows. A withdrawal is paid in full when the value is at least the withdrawal minus €0.01 (float tolerance); years lasted = full monthly withdrawals paid ÷ 12, shown to 1 decimal (half-even) (proposed — owner to confirm at plan review).
+6. **Withdrawal timing (Q6).** Monthly withdrawals of target ÷ 12. Each simulated month grows first, then withdraws. A withdrawal is paid only if the value before it is at least the withdrawal (exact, no tolerance). The result per path is the months paid in full, capped at the horizon, with `beyond_horizon` when months equals the horizon; years lasted = months paid ÷ 12, shown to 1 decimal (half-even) (aligned at close with ADR 0045; decision recorded during task 11-03).
 7. **GBM reuse.** `withdrawal` calls `valuation`'s published seeded GBM primitive (`ValuationApi.simulate_gbm`, see the plan's Contracts section) with the combined series, start value, monthly withdrawal, path count, horizon and seed. It never imports `valuation.domain`. The seed is derived from (holdings fingerprint, target, paths, horizon, last price date): the first 8 bytes of a SHA-256, so the same inputs give the same result (proposed — owner to confirm at plan review).
 8. **Percentiles.** Nearest rank on the per-path months paid, sorted ascending, a non-depleted path counting as beyond the horizon: the p-th percentile is element ⌈p × N⌉ − 1 (0-based). Example: 10 paths paying 12, 24, …, 120 months → pessimistic 12 months = 1.0 year, median element 4 = 60 months = 5.0 years.
 9. **Baseline definition (decided while slicing).** "Same total" means the same euros. For each symbol, the baseline sells `T_s ÷ M` euros in each month of the comparison range at that month's first trading-day close, so it would have sold Σ (`T_s ÷ M` ÷ close) shares; its **average price** is `T_s` ÷ those shares. **Baseline proceeds** = the owner's actual shares × the baseline average price (what the owner's shares would have fetched under the baseline), so the difference is in euros. Actual proceeds and average price are gross (quantity × price, fees excluded on both sides) (proposed — owner to confirm at plan review). The total row sums proceeds; average prices are per symbol only.
@@ -130,7 +130,7 @@ Grilled on 2026-11-23. These override conflicting lines above.
     - No holdings → 0 years.
     - Combined series: A 10 shares with closes d1 €100, d2 €110, d3 €121; B 5 shares with closes from d2: €200, €220 → common history d2–d3, values €2,100 and €2,310.
 14. **Test seams.** Seam 1: the pure baseline function in `withdrawal.domain` (examples above, properties). Seam 2: the pure longevity functions in `withdrawal.domain` (combined series, seed, percentiles, years lasted) plus the `ProjectLongevity` use case with fake `portfolio` and `marketdata` interfaces and the **real** in-process `ValuationApi.simulate_gbm` (the examples above). Seam 3: the HTTP API against a real database. The P1 timing test includes the longevity projection (10,000 paths, 600 months) on the 30-year fake series.
-15. **Cache and snapshot (decided while slicing).** The longevity result is cached in process (LRU) keyed on (holdings fingerprint, target, paths, horizon, last price date); no cache table. The yearly lifetime snapshot is a `LifetimeSnapshot` aggregate per year in the `withdrawal` schema, refreshed by `withdrawal`'s own handler on `PlanRecalculated` at the saved target (latest value of the year wins). A what-if target is never stored (proposed — owner to confirm at plan review).
+15. **Cache and snapshot (decided while slicing).** The longevity result is cached in process (LRU) keyed on (holdings fingerprint, target, paths, horizon, price history stamp: first day, last day and row count per Symbol, from marketdata's `price_history_stamps`; the cache is owned by the app) (changed in cleanup task 11-07); no cache table. The yearly lifetime snapshot is a `LifetimeSnapshot` aggregate per year in the `withdrawal` schema, refreshed by `withdrawal`'s own handler on `PlanRecalculated` at the saved target (latest value of the year wins). A what-if target is never stored (proposed — owner to confirm at plan review).
 
 ## Further Notes
 
