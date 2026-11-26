@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import { AccountSection } from "./AccountSection";
 import { MarketDataSection } from "./MarketDataSection";
 import { TaxationSection } from "./TaxationSection";
+import { ValuationSection } from "./ValuationSection";
 
 export type SettingsSection = {
   id: string;
@@ -15,5 +16,6 @@ export type SettingsSection = {
 export const settingsSections: SettingsSection[] = [
   { id: "account", title: "Account", order: 10, component: AccountSection },
   { id: "market-data", title: "Market data", order: 20, component: MarketDataSection },
+  { id: "valuation", title: "Valuation", order: 60, component: ValuationSection },
   { id: "taxation", title: "Taxation", order: 70, component: TaxationSection },
 ];
