@@ -15,7 +15,9 @@ from app.valuation.domain.models.trend_channel import TrendChannelParams, run
 from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.sell_window import SellWindow
 
-RNG = np.random.Generator(np.random.PCG64(0))
+
+def _rng() -> np.random.Generator:
+    return np.random.Generator(np.random.PCG64(0))
 
 
 def _daily(start: date, closes: list[float]) -> PriceSeries:
@@ -26,7 +28,7 @@ def _run(
     series: PriceSeries, window: SellWindow, *, k: float = 1.0, min_points: int = 250
 ) -> ModelResult:
     horizon = Horizon.of(window, series.last_date, series.last_close)
-    return run(series, horizon, TrendChannelParams(k=k), min_points, RNG)
+    return run(series, horizon, TrendChannelParams(k=k), min_points, _rng())
 
 
 def test_a_pure_exponential_extends_the_series_with_a_zero_width_channel() -> None:
@@ -76,9 +78,27 @@ def test_a_period_ending_early_scores_todays_close_not_the_periods_last_close() 
     period = _daily(date(2026, 1, 1), [100.0 + d for d in range(9)])
     horizon = Horizon.of(SellWindow.weeks(1), date(2026, 1, 10), 200.0)
 
-    result = run(period, horizon, TrendChannelParams(), 250, RNG)
+    result = run(period, horizon, TrendChannelParams(), 250, _rng())
 
     assert result.score == 100
+
+
+def test_a_perfect_fit_with_todays_close_far_off_the_trend_scores_the_cap() -> None:
+    # An exact exponential has no spread (sigma 0); any real distance from it is beyond 1 sigma.
+    closes = [100 * float(np.exp(0.0002 * d)) for d in range(1000)]
+    period = _daily(date(2024, 1, 1), closes)
+    last = period.last_date
+    above = run(
+        period, Horizon.of(SellWindow.weeks(1), last, 150.0), TrendChannelParams(), 250, _rng()
+    )
+    below = run(
+        period, Horizon.of(SellWindow.weeks(1), last, 80.0), TrendChannelParams(), 250, _rng()
+    )
+
+    assert above.score == 100
+    assert below.score == -100
+    assert above.targets is not None
+    assert round(above.targets.low, 4) == round(above.targets.high, 4)
 
 
 def test_todays_close_on_the_extrapolated_trend_scores_zero() -> None:
@@ -86,7 +106,7 @@ def test_todays_close_on_the_extrapolated_trend_scores_zero() -> None:
     period = _daily(date(2026, 1, 5), RESIDUAL_CLOSES)
     horizon = Horizon.of(SellWindow.weeks(1), date(2026, 1, 12), 100.0)
 
-    result = run(period, horizon, TrendChannelParams(), 250, RNG)
+    result = run(period, horizon, TrendChannelParams(), 250, _rng())
 
     assert result.score == pytest.approx(0, abs=1e-6)
     assert result.targets is not None
@@ -111,7 +131,9 @@ def test_below_the_hard_floor_there_is_no_value_with_the_reason() -> None:
     assert result.targets is None
     assert result.score is None
     assert result.no_value_reason is not None
-    assert "3" in result.no_value_reason
+    assert result.no_value_reason == (
+        "The trend channel needs at least 3 closes; the period holds 2."
+    )
     assert result.warnings == (ModelWarning.too_few_data(ModelId.TREND_CHANNEL, have=2, need=250),)
 
 
@@ -121,8 +143,9 @@ def test_a_trend_that_leaves_the_float_range_gives_no_value() -> None:
     result = _run(series, SellWindow.years(5))
 
     assert result.targets is None
-    assert result.no_value_reason is not None
-    assert result.score is not None
+    assert result.no_value_reason == "The trend runs out of range by the end of the sell window."
+    assert result.score == 0  # an exact fit with today on the trend
+    assert result.warnings == (ModelWarning.too_few_data(ModelId.TREND_CHANNEL, have=3, need=250),)
 
 
 def test_k_must_be_finite_and_not_negative() -> None:

@@ -64,8 +64,10 @@ class ModelResult:
     touch_probability: float | None = None
 
     def __post_init__(self) -> None:
-        if (self.targets is None) != bool(self.no_value_reason):
-            raise InvalidValueError("a model result has targets or a no-value reason, not both")
+        if self.targets is None and not self.no_value_reason:
+            raise InvalidValueError("a model result has neither targets nor a no-value reason")
+        if self.targets is not None and self.no_value_reason:
+            raise InvalidValueError("a model result has both targets and a no-value reason")
         if self.score is not None and not -SCORE_LIMIT <= self.score <= SCORE_LIMIT:
             raise InvalidValueError(f"model score must be within -100..100, got {self.score}")
         self._check_touch_probability()

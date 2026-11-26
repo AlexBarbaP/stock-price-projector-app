@@ -146,8 +146,22 @@ def check_yfinance_only_in_marketdata_adapters(root: Path) -> list[str]:
     return found
 
 
-def _call_violation(node: ast.Call) -> str | None:
+def _numpy_random_imports(tree: ast.Module) -> set[str]:
+    """Names bound by `from numpy.random import ...` (calling one is global randomness)."""
+    return {
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "numpy.random" and node.level == 0
+        for alias in node.names
+    }
+
+
+def _call_violation(node: ast.Call, imported_random: frozenset[str] = frozenset()) -> str | None:
     name = _dotted(node.func)
+    if name in imported_random:
+        return name
+    if ".random." in name:  # np.random.normal(...), numpy.random.seed(...): the global state
+        return name
     if any(name == c or name.endswith("." + c) for c in CLOCK_RANDOM_CALLS):
         return name
     if name in CLOCK_RANDOM_NAMES:
@@ -165,8 +179,9 @@ def check_no_clock_or_randomness(root: Path) -> list[str]:
         for name, node in imported_names(tree):
             if name.split(".")[0] in RANDOM_MODULES:
                 found.append(f"{_where(root, path, node)} imports {name}")
+        imported_random = frozenset(_numpy_random_imports(tree))
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and (bad := _call_violation(node)):
+            if isinstance(node, ast.Call) and (bad := _call_violation(node, imported_random)):
                 found.append(f"{_where(root, path, node)} calls {bad}()")
     return found
 

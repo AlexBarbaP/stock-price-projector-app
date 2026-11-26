@@ -22,6 +22,7 @@ from app.valuation.domain.price_series import Closes, PriceSeries
 from app.valuation.domain.valuation import TargetPrices, ValuationScore
 
 MODEL = ModelId.TECHNICAL
+DEFAULT_MIN_POINTS = 200
 LONG_WINDOW_REASON = "No targets for windows over 3 months"
 DISTANCE_FOR_FULL_SCORE = 0.20
 PERCENT_B_SCALE = 200.0
@@ -67,14 +68,14 @@ class BollingerBands:
         return (close - self.lower) / width
 
 
-def _need(closes: Closes, count: int, what: str) -> None:
+def _require_closes(closes: Closes, count: int, what: str) -> None:
     if len(closes) < count:
         raise InvalidValueError(f"{what} needs at least {count} closes, got {len(closes)}")
 
 
 def bollinger_bands(closes: Closes, length: int, width: float) -> BollingerBands:
     """Bands on the last close: mean of the last `length` closes +/- `width` population sigmas."""
-    _need(closes, length, "Bollinger bands")
+    _require_closes(closes, length, "Bollinger bands")
     recent = closes[-length:]
     middle = float(recent.mean())
     half = width * float(recent.std())
@@ -83,7 +84,7 @@ def bollinger_bands(closes: Closes, length: int, width: float) -> BollingerBands
 
 def rsi(closes: Closes, length: int) -> float:
     """Wilder's RSI on the last close: first averages simple, then Wilder-smoothed; flat is 50."""
-    _need(closes, length + 1, "RSI")
+    _require_closes(closes, length + 1, "RSI")
     changes = np.diff(closes)
     gains = np.clip(changes, 0.0, None)
     losses = np.clip(-changes, 0.0, None)
@@ -101,7 +102,7 @@ def rsi(closes: Closes, length: int) -> float:
 
 def moving_average_distance(closes: Closes, length: int) -> float:
     """The last close against the mean of the last `length` closes, minus 1."""
-    _need(closes, length, "The moving average")
+    _require_closes(closes, length, "The moving average")
     return float(closes[-1]) / float(closes[-length:].mean()) - 1.0
 
 

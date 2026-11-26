@@ -109,6 +109,19 @@ def test_todays_price_above_the_period_record_counts_as_the_record() -> None:
     assert result.score == 100
 
 
+def test_a_growth_rate_that_leaves_the_float_range_gives_no_value_but_keeps_the_score() -> None:
+    series = _daily(date(2025, 1, 1), [0.01, 1_000_000.0])
+
+    result = _run(series, SellWindow.years(5), min_points=2)
+
+    assert result.targets is None
+    assert result.no_value_reason == (
+        "The growth rate runs out of range by the end of the sell window."
+    )
+    assert result.score == 100
+    assert result.warnings == ()
+
+
 @given(
     closes=st.lists(
         st.floats(min_value=0.01, max_value=1e6, allow_nan=False, allow_infinity=False),
@@ -116,13 +129,18 @@ def test_todays_price_above_the_period_record_counts_as_the_record() -> None:
         max_size=60,
     ),
     weeks=st.integers(min_value=1, max_value=260),
+    today=st.floats(min_value=0.01, max_value=1e6, allow_nan=False, allow_infinity=False),
 )
-def test_targets_are_ordered_score_in_range_and_repeatable(closes: list[float], weeks: int) -> None:
+@pytest.mark.parametrize("extra_days", [0, 5])
+def test_targets_are_ordered_score_in_range_and_repeatable(
+    closes: list[float], weeks: int, today: float, extra_days: int
+) -> None:
+    # Today's close may differ from the period's last close, and come after its last date.
     series = _daily(date(2020, 1, 1), closes)
-    window = SellWindow.weeks(weeks)
+    horizon = Horizon.of(SellWindow.weeks(weeks), series.last_date + timedelta(extra_days), today)
 
-    first = _run(series, window)
-    second = _run(series, window)
+    first = run(series, horizon, RecordHighParams(), 250, RNG)
+    second = run(series, horizon, RecordHighParams(), 250, RNG)
 
     assert first == second
     if first.targets is not None:

@@ -35,10 +35,10 @@ class AnalysisPeriod:
     """The stretch of past prices the models learn from: exactly one of a preset or a range."""
 
     preset: PeriodPreset | None = None
-    range: DateRange | None = None
+    custom_range: DateRange | None = None
 
     def __post_init__(self) -> None:
-        if (self.preset is None) == (self.range is None):
+        if (self.preset is None) == (self.custom_range is None):
             raise InvalidValueError("an analysis period is either a preset or a custom range")
 
     @classmethod
@@ -47,16 +47,17 @@ class AnalysisPeriod:
 
     @classmethod
     def custom(cls, range_: DateRange) -> AnalysisPeriod:
-        return cls(range=range_)
+        return cls(custom_range=range_)
 
     def resolve(self, first_date: date, last_date: date) -> DateRange:
         """The dates this period covers in a series running from `first_date` to `last_date`."""
-        if self.range is not None:
-            if self.range.end > last_date:
+        if self.custom_range is not None:
+            if self.custom_range.end > last_date:
                 raise InvalidValueError(
-                    f"custom period ends {self.range.end}, after the last price date {last_date}"
+                    f"custom period ends {self.custom_range.end}, "
+                    f"after the last price date {last_date}"
                 )
-            return self.range
+            return self.custom_range
         months = _PRESET_MONTHS.get(self.preset) if self.preset else None
         if months is None:
             return DateRange(first_date, last_date)
@@ -67,8 +68,8 @@ class AnalysisPeriod:
         return self.resolve(first_date, last_date).days
 
     def __str__(self) -> str:
-        if self.range is not None:
-            return f"{self.range.start.isoformat()}..{self.range.end.isoformat()}"
+        if self.custom_range is not None:
+            return f"{self.custom_range.start.isoformat()}..{self.custom_range.end.isoformat()}"
         return str(self.preset)
 
 

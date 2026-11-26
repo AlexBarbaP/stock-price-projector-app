@@ -1,12 +1,13 @@
-"""Valuation models: one module per model, each exporting its params and `run`.
+"""Valuation models: one module per model, each exporting its params, constants and `run`.
 
-The registry maps every `ModelId` to a runner with the model's default parameters. Tickets
-06 to 08 replace only their own module, never this file.
+This file gathers the per-model constants into the tables the settings need and names the
+shape of a bound runner. The application binds the stored parameters to each `run`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 
 import numpy as np
 
@@ -23,22 +24,20 @@ type ModelRunner = Callable[[PriceSeries, Horizon, int, np.random.Generator], Mo
 end before the last price date.
 """
 
-DEFAULT_MIN_POINTS: Mapping[ModelId, int] = {
-    ModelId.TREND_CHANNEL: 250,
-    ModelId.MONTE_CARLO: 60,
-    ModelId.RECORD_HIGH: 250,
-    ModelId.TECHNICAL: 200,
-}
+DEFAULT_MIN_POINTS: Mapping[ModelId, int] = MappingProxyType(
+    {
+        ModelId.TREND_CHANNEL: trend_channel.DEFAULT_MIN_POINTS,
+        ModelId.MONTE_CARLO: monte_carlo.DEFAULT_MIN_POINTS,
+        ModelId.RECORD_HIGH: record_high.DEFAULT_MIN_POINTS,
+        ModelId.TECHNICAL: technical.DEFAULT_MIN_POINTS,
+    }
+)
 
-REGISTRY: Mapping[ModelId, ModelRunner] = {
-    ModelId.TREND_CHANNEL: lambda s, h, m, r: trend_channel.run(
-        s, h, trend_channel.TrendChannelParams(), m, r
-    ),
-    ModelId.MONTE_CARLO: lambda s, h, m, r: monte_carlo.run(
-        s, h, monte_carlo.MonteCarloParams(), m, r
-    ),
-    ModelId.RECORD_HIGH: lambda s, h, m, r: record_high.run(
-        s, h, record_high.RecordHighParams(), m, r
-    ),
-    ModelId.TECHNICAL: lambda s, h, m, r: technical.run(s, h, technical.TechnicalParams(), m, r),
-}
+HARD_FLOORS: Mapping[ModelId, int] = MappingProxyType(
+    {
+        ModelId.TREND_CHANNEL: trend_channel.HARD_FLOOR,
+        ModelId.MONTE_CARLO: monte_carlo.HARD_FLOOR,
+        ModelId.RECORD_HIGH: record_high.HARD_FLOOR,
+    }
+)
+"""Closes below which a model gives no value; the technical floor follows its lengths."""

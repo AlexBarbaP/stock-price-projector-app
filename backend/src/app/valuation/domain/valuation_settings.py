@@ -10,8 +10,9 @@ from types import MappingProxyType
 from app.shared_kernel.errors import InvalidValueError
 from app.valuation.domain.analysis_period import PeriodSuggestionRule
 from app.valuation.domain.consensus import ModelWeights
+from app.valuation.domain.gbm import MAX_PATHS
 from app.valuation.domain.model_result import ModelId
-from app.valuation.domain.models import DEFAULT_MIN_POINTS, monte_carlo, record_high, trend_channel
+from app.valuation.domain.models import DEFAULT_MIN_POINTS, HARD_FLOORS
 from app.valuation.domain.models.monte_carlo import MonteCarloParams
 from app.valuation.domain.models.record_high import RecordHighParams
 from app.valuation.domain.models.technical import TechnicalParams
@@ -20,17 +21,7 @@ from app.valuation.domain.target_source import Consensus, TargetSource
 from app.valuation.domain.valuation import LabelThresholds
 
 MIN_PATHS = 1_000
-MAX_PATHS = monte_carlo.MAX_PATHS
 MIN_INDICATOR_LENGTH = 2
-HARD_FLOORS: Mapping[ModelId, int] = MappingProxyType(
-    {
-        ModelId.TREND_CHANNEL: trend_channel.HARD_FLOOR,
-        ModelId.MONTE_CARLO: monte_carlo.HARD_FLOOR,
-        ModelId.RECORD_HIGH: record_high.HARD_FLOOR,
-    }
-)
-"""Closes below which a model gives no value; the technical floor follows its lengths."""
-
 SECTIONS = ("target_source", "weights", "thresholds", "parameters", "period_rule", "min_points")
 
 
@@ -73,10 +64,12 @@ class ValuationSettings:
     thresholds: LabelThresholds = field(default_factory=LabelThresholds)
     parameters: ModelParameters = field(default_factory=ModelParameters)
     period_rule: PeriodSuggestionRule = field(default_factory=PeriodSuggestionRule)
-    min_points: Mapping[ModelId, int] = field(default_factory=lambda: dict(DEFAULT_MIN_POINTS))
+    min_points: Mapping[ModelId, int] = DEFAULT_MIN_POINTS
     settings_version: int = 0
 
     def __post_init__(self) -> None:
+        # A copy behind a read-only view: neither the caller's dict nor a later write reaches it.
+        object.__setattr__(self, "min_points", MappingProxyType(dict(self.min_points)))
         if self.settings_version < 0:
             raise InvalidValueError("settings version must be >= 0")
         if not any(self.weights.of(m) > 0 for m in ModelId if m is not ModelId.MONTE_CARLO):

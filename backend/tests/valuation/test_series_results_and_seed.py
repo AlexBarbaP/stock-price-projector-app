@@ -103,11 +103,20 @@ def test_model_result_with_targets_and_score() -> None:
 
 
 def test_model_result_without_targets_needs_a_reason() -> None:
-    with pytest.raises(InvalidValueError):
+    with pytest.raises(InvalidValueError, match="neither targets nor a no-value reason"):
         ModelResult(model=ModelId.TECHNICAL, targets=None, score=10.0)
     result = ModelResult.no_value(ModelId.TECHNICAL, "window longer than 3 months", score=10.0)
     assert result.targets is None
     assert result.score == 10.0
+
+
+def test_model_result_with_targets_and_a_reason_is_refused() -> None:
+    with pytest.raises(InvalidValueError, match="both targets and a no-value reason"):
+        ModelResult(
+            model=ModelId.TECHNICAL,
+            targets=TargetPrices(1.0, 2.0, 3.0),
+            no_value_reason="why",
+        )
 
 
 @pytest.mark.parametrize("score", [100.5, math.nan])

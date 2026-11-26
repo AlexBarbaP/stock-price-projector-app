@@ -15,17 +15,17 @@ import numpy as np
 
 from app.shared_kernel.errors import InvalidValueError
 from app.valuation.domain.horizon import Horizon
-from app.valuation.domain.model_result import ModelId, ModelResult, ModelWarning
+from app.valuation.domain.model_result import ModelId, ModelResult
+from app.valuation.domain.models.common import logs_in_range, too_few_data
 from app.valuation.domain.price_series import PriceSeries
-from app.valuation.domain.valuation import TargetPrices, ValuationScore
+from app.valuation.domain.valuation import SCORE_LIMIT, TargetPrices, ValuationScore
 
 MODEL = ModelId.TREND_CHANNEL
 HARD_FLOOR = 3
+DEFAULT_MIN_POINTS = 250
 SCORE_PER_SIGMA = 50.0
 # Residual spread below this is rounding noise from an exact fit: the channel has no width.
 SIGMA_TOLERANCE = 1e-9
-# Keep e^x well inside the float range so the channel stays finite and above 0.
-_LOG_LIMIT = 700.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,11 +64,14 @@ def _fit(series: PriceSeries) -> _Fit:
 
 def _score(fit: _Fit, series: PriceSeries, horizon: Horizon) -> float:
     """Today's close against the trend at the last price date, in sigmas."""
-    if fit.sigma <= 0:
-        return ValuationScore.clamp(0.0).value
     residual = math.log(horizon.last_close) - fit.log_trend(
         (horizon.last_date - series.dates[0]).days
     )
+    if fit.sigma <= 0:
+        # An exact fit has no spread: today on the trend scores 0, any real distance is the cap.
+        if abs(residual) < SIGMA_TOLERANCE:
+            return 0.0
+        return math.copysign(SCORE_LIMIT, residual)
     return ValuationScore.clamp(residual / fit.sigma * SCORE_PER_SIGMA).value
 
 
@@ -82,9 +85,7 @@ def run(
     """Trend channel targets and score; `rng` is unused (the model is deterministic)."""
     del rng
     have = len(series)
-    warnings = (
-        (ModelWarning.too_few_data(MODEL, have=have, need=min_points),) if have < min_points else ()
-    )
+    warnings = too_few_data(MODEL, have, min_points)
     if have < HARD_FLOOR:
         reason = f"The trend channel needs at least {HARD_FLOOR} closes; the period holds {have}."
         return ModelResult.no_value(MODEL, reason, warnings=warnings)
@@ -92,7 +93,7 @@ def run(
     score = _score(fit, series, horizon)
     log_fair = fit.log_trend((horizon.end_date - series.dates[0]).days)
     half_width = params.k * fit.sigma
-    if not -_LOG_LIMIT < log_fair - half_width <= log_fair + half_width < _LOG_LIMIT:
+    if not logs_in_range(log_fair - half_width, log_fair + half_width):
         reason = "The trend runs out of range by the end of the sell window."
         return ModelResult.no_value(MODEL, reason, score=score, warnings=warnings)
     fair = math.exp(log_fair)

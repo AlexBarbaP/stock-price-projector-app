@@ -17,12 +17,11 @@ import numpy as np
 
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.rounding import from_model_float
-from app.valuation.domain.gbm import estimate_gbm, simulate_gbm_paths
+from app.valuation.domain.gbm import MAX_PATHS, estimate_gbm, simulate_gbm_paths
 
 TRADING_DAYS_PER_YEAR = 252
 MONTHS_PER_YEAR = 12
 MIN_VALUES = 3
-MAX_PATHS = 100_000
 MAX_HORIZON_MONTHS = 1_200
 _RATE_QUANTUM = Decimal("0.000001")
 

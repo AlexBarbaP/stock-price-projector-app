@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -52,9 +52,16 @@ from app.valuation.domain.target_source import (
 from app.valuation.domain.valuation import TargetPrices
 from app.valuation.domain.valuation_settings import ValuationSettings
 
+_PROBABILITY_QUANTUM = Decimal("0.0001")
+
 
 def _price(value: float) -> Decimal:
     return round_price(from_model_float(float(value)))
+
+
+def _probability(value: float) -> Decimal:
+    """A probability to 4 dp, half-even (ADR 0044); not a price, though the places match."""
+    return from_model_float(float(value)).quantize(_PROBABILITY_QUANTUM, rounding=ROUND_HALF_EVEN)
 
 
 def _targets(targets: TargetPrices | None) -> TargetsView | None:
@@ -75,7 +82,7 @@ def _model_view(result: ModelResult) -> ModelProjection:
         no_value_reason=result.no_value_reason,
         warnings=tuple(WarningView(w.kind.value, w.have, w.need, w.text) for w in result.warnings),
         touch_probability=(
-            None if result.touch_probability is None else _price(result.touch_probability)
+            None if result.touch_probability is None else _probability(result.touch_probability)
         ),
     )
 

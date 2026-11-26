@@ -110,6 +110,15 @@ def test_a_close_25_percent_above_the_average_caps_the_distance_subscore_at_100(
     assert result.score == 100.0
 
 
+def test_the_distance_subscore_is_capped_before_the_three_are_averaged() -> None:
+    # 100 closes at 1 then 100 at 100: the last close sits 98 % above the 200-day average
+    # (uncapped 495), with flat bands (0) and an RSI of 100 (no falls: 100). Capped: 200 / 3;
+    # without the cap the mean would be 198 and the final clamp would hide it as 100.
+    result = _run(_daily([1.0] * 100 + [100.0] * 100), SellWindow.months(1))
+
+    assert result.score == pytest.approx(200.0 / 3)
+
+
 def test_too_few_closes_for_an_indicator_raise() -> None:
     with pytest.raises(InvalidValueError):
         rsi(_closes([100.0] * 14), 14)

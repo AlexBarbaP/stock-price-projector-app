@@ -22,15 +22,15 @@ from dataclasses import dataclass
 import numpy as np
 
 from app.valuation.domain.horizon import Horizon
-from app.valuation.domain.model_result import ModelId, ModelResult, ModelWarning
+from app.valuation.domain.model_result import ModelId, ModelResult
+from app.valuation.domain.models.common import logs_in_range, too_few_data
 from app.valuation.domain.price_series import Closes, PriceSeries
 from app.valuation.domain.sell_window import DAYS_PER_YEAR
 from app.valuation.domain.valuation import TargetPrices, ValuationScore
 
 MODEL = ModelId.RECORD_HIGH
 HARD_FLOOR = 2
-# Keep e^x well inside the float range so the targets stay finite and above 0.
-_LOG_LIMIT = 700.0
+DEFAULT_MIN_POINTS = 250
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,9 +66,7 @@ def run(
     """Record high targets and drawdown score; `rng` is unused (the model is deterministic)."""
     del params, rng
     have = len(series)
-    warnings = (
-        (ModelWarning.too_few_data(MODEL, have=have, need=min_points),) if have < min_points else ()
-    )
+    warnings = too_few_data(MODEL, have, min_points)
     if have < HARD_FLOOR:
         reason = (
             f"The record high model needs {HARD_FLOOR} closes or more; the period holds {have}."
@@ -82,7 +80,7 @@ def run(
     log_growth = _log_growth(series, horizon)
     log_low = math.log(today) + log_growth + math.log1p(-median)
     log_high = math.log(peak) + log_growth
-    if not -_LOG_LIMIT < log_low <= log_high < _LOG_LIMIT:
+    if not logs_in_range(log_low, log_high):
         reason = "The growth rate runs out of range by the end of the sell window."
         return ModelResult.no_value(MODEL, reason, score=score, warnings=warnings)
     growth = math.exp(log_growth)

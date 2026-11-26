@@ -15,15 +15,16 @@ from dataclasses import dataclass
 import numpy as np
 
 from app.shared_kernel.errors import InvalidValueError
-from app.valuation.domain.gbm import estimate_gbm, simulate_gbm_paths
+from app.valuation.domain.gbm import MAX_PATHS, estimate_gbm, simulate_gbm_paths
 from app.valuation.domain.horizon import Horizon
-from app.valuation.domain.model_result import ModelId, ModelResult, ModelWarning
+from app.valuation.domain.model_result import ModelId, ModelResult
+from app.valuation.domain.models.common import too_few_data
 from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.valuation import TargetPrices
 
 MODEL = ModelId.MONTE_CARLO
 HARD_FLOOR = 3
-MAX_PATHS = 100_000
+DEFAULT_MIN_POINTS = 60
 PERCENTILES = (10.0, 50.0, 90.0)
 
 
@@ -47,9 +48,7 @@ def run(
 ) -> ModelResult:
     """Percentile targets and touch probability; never a score."""
     have = len(series)
-    warnings = (
-        (ModelWarning.too_few_data(MODEL, have=have, need=min_points),) if have < min_points else ()
-    )
+    warnings = too_few_data(MODEL, have, min_points)
     if have < HARD_FLOOR:
         reason = f"Monte Carlo needs at least {HARD_FLOOR} closes; the period holds {have}."
         return ModelResult.no_value(MODEL, reason, warnings=warnings)
@@ -58,7 +57,7 @@ def run(
         horizon.last_close,
         estimate.drift,
         estimate.volatility,
-        max(horizon.steps, 1),
+        horizon.steps,
         params.paths,
         rng,
     )

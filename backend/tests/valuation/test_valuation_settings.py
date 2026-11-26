@@ -106,6 +106,22 @@ def test_the_technical_floor_follows_the_lengths():
     ValuationSettings(parameters=short, min_points={**base.min_points, ModelId.TECHNICAL: 50})
 
 
+def test_minimum_points_cannot_be_changed_in_place():
+    settings = ValuationSettings()
+
+    with pytest.raises(TypeError):
+        settings.min_points[ModelId.TREND_CHANNEL] = 1  # type: ignore[index]  # pyright: ignore[reportIndexIssue]
+
+
+def test_minimum_points_do_not_follow_the_dict_they_were_built_from():
+    points = dict(ValuationSettings().min_points)
+    settings = ValuationSettings(min_points=points)
+
+    points[ModelId.TREND_CHANNEL] = 1
+
+    assert settings.min_points[ModelId.TREND_CHANNEL] == 250
+
+
 def test_minimum_points_must_name_every_model():
     with pytest.raises(InvalidValueError):
         ValuationSettings(min_points={ModelId.TREND_CHANNEL: 250})

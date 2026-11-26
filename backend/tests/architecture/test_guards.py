@@ -144,6 +144,12 @@ def test_yfinance_import_outside_marketdata_adapters_is_flagged(tmp_path: Path) 
         "import numpy as np\nrng = np.random.default_rng(1)\n",
         "import numpy\nnumpy.random.seed(1)\n",
         "from numpy.random import default_rng\nrng = default_rng()\n",
+        "from numpy.random import seed\nseed(1)\n",
+        "from numpy import random\nrandom.seed(1)\n",
+        "import numpy as np\nx = np.random.normal(0.0, 1.0)\n",
+        "import numpy as np\nx = np.random.rand(3)\n",
+        "import numpy\nx = numpy.random.standard_normal(3)\n",
+        "from numpy.random import normal\nx = normal()\n",
     ],
 )
 def test_clock_and_randomness_rule_bites(tmp_path: Path, source: str) -> None:
