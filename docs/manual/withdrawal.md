@@ -14,7 +14,7 @@ When the year has no target, the screen shows "Set a yearly withdrawal target to
 
 ### Progress
 
-- A line "Withdrawn X of Y (year)": what you have withdrawn so far and the yearly target.
+- A line "Withdrawn € X of € Y (year)": what you have withdrawn so far and the yearly target. The Dashboard tile has the same wording without the year.
 - A progress bar, "Progress towards the yearly target": withdrawn divided by target, never more than full. It is hidden when the target is 0.
 - **Projected year-end** and **Shortfall**, with the note "Soft target: a shortfall is spread over the remaining months, never forced."
 
@@ -29,7 +29,7 @@ One row per month of the year, with the columns **Month**, **Portfolio label**, 
 
 ### Suggested sales
 
-Each sale line reads: the ETF's name, the whole number of shares, a limit price and the amount, for example "10 shares, limit 98,50 (985,00)". Sell at that price or better.
+Each sale line reads: the ETF's name, the whole number of shares, a limit price and the approximate amount, worded "N shares, limit P (≈ € A)", for example "10 shares, limit € 98,50 (≈ € 985,00)". The Dashboard tile uses the same wording. Sell at that price or better.
 
 Each sale line has a **Record sale of <ETF name>** button (for example "Record sale of Fake Steady Fund"). See [Record a suggested sale](#record-a-suggested-sale).
 
@@ -76,7 +76,7 @@ Open **Settings** and choose **Withdrawal**. Two forms appear. Numbers follow th
 
 ### Yearly target
 
-- The form is for the current year. The year comes from the server, not from your browser's clock.
+- The form is for the current year. The year comes from the server, not from your browser's clock. If the plan cannot be loaded, the Withdrawal section still opens, using this computer's year, and says "Could not load the plan; showing YYYY."
 - The field **Yearly target (€)** shows the saved target. When this year has no target yet but last year has one, the field is prefilled with last year's target and the hint reads "Prefilled from last year's target; save to set the target for YYYY." Otherwise the hint reads "The amount you want to withdraw in YYYY. A soft target."
 - Nothing is saved until you press **Save target**. A prefilled value is only a suggestion until then.
 - The checkbox **Dividends count toward the target** says whether dividends received count as withdrawn. It is saved together with the target.

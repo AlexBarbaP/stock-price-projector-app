@@ -17,6 +17,7 @@ How to use it:
 
 - Type percentages, not fractions: 6,04 for 6,04 %. Numbers follow the [number input rule](app-shell.md#number-input-in-settings): a decimal comma, with dots as thousands separators, in every field, the allowance included (57000,00, 57.000,00 or 57000.00). Beware that "57.000" reads as 57000, not 57. Saved rows show percentages and the allowance with a decimal comma and no thousands grouping (6,04 and 57000,00).
 - The allocation field shows the hint "50" while empty.
+- A bad allowance shows "Enter an amount such as 1.234,50".
 - Anything that is not a plain number is refused, with the reason shown under the field ("Enter a percentage such as 5,5"). A refusal clears when you edit that field. Nothing is saved until every field is valid.
 - With a partner, leave Your allocation % blank and it is 50 %.
 - Each row has its own Save button. It saves that year only, and creates the year if it is new.

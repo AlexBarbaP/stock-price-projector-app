@@ -43,8 +43,10 @@ Like the Wallet journey it needs `MARKET_DATA_PROVIDER=fake` and is skipped othe
 
 It records a suggested sale from the plan screen (spec 10). It uses "Fake Steady Fund", which is never underpriced, so the plan suggests a sale on any day:
 
+Setup and cleanup page through all transactions and symbols, so a long list does not hide the fund.
+
 1. Track "Fake Steady Fund" (XETR, FAKES.DE) from Symbols and wait for "Complete".
-2. Through the API, add a buy of 1000 shares and set the year's target (the year comes from the server). If the year had a target, it is read first.
+2. Through the API, add a buy of 1000 shares and set the year's target (the year comes from the server). If the year had a target, it is read first. The journey then waits until this month's plan includes the Steady Fund.
 3. Open Withdrawal plan. The current month shows **Record sale of Fake Steady Fund**.
 4. Press it. The sheet is locked to sell with the Symbol prefilled. Save. "Sale recorded." shows and the sheet closes.
 5. Progress and the current month change.

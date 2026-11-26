@@ -28,13 +28,13 @@ Six tiles exist so far, in this order: **Portfolio value**, **Yearly progress**,
 
 **Yearly progress**:
 
-- It shows "Withdrawn X of Y" (what you have withdrawn so far and the yearly target), a progress bar ("Progress towards the yearly target") and "Projected year-end" with its amount. The bar uses the progress the plan reports and is hidden when the plan gives none. Every figure comes from the server.
+- It shows "Withdrawn € X of € Y" (the plan screen's line, which adds the year; what you have withdrawn so far and the yearly target), a progress bar ("Progress towards the yearly target") and "Projected year-end" with its amount. The bar uses the progress the plan reports and is hidden when the plan gives none. Every figure comes from the server.
 - It reads the same plan as the [Withdrawal plan screen](withdrawal.md#the-withdrawal-plan-screen).
 
 **This month's plan**:
 
 - It shows this month's suggested amount, then "Withdrawn X, still to sell Y".
-- Each suggested sale is a line with the ETF's name, "N shares, limit P (≈ A)" (the limit price and the approximate proceeds) and a **Record sale of <ETF name>** button. The button opens the same sell sheet as the plan screen, prefilled with the ETF, the shares, the limit price and today's date (see [Record a suggested sale](withdrawal.md#record-a-suggested-sale)). After saving, a status line reads "Sale recorded. Plan updated." or "Sale recorded. The plan will update shortly.", and the plan refreshes on the Dashboard, the plan screen and the plan history.
+- Each suggested sale is a line with the ETF's name, "N shares, limit P (≈ € A)" (the limit price and the approximate proceeds; the same wording as on the plan screen) and a **Record sale of <ETF name>** button. The button opens the same sell sheet as the plan screen, prefilled with the ETF, the shares, the limit price and today's date (see [Record a suggested sale](withdrawal.md#record-a-suggested-sale)). After saving, a status line reads "Sale recorded. Plan updated." or "Sale recorded. The plan will update shortly.", and the plan refreshes on the Dashboard, the plan screen and the plan history.
 - When no sale is suggested it shows **Nothing to sell this month** and the reason sentence (the table under [Nothing to sell this month](withdrawal.md#nothing-to-sell-this-month)).
 - With no plan for the current month it says "No plan for this month."
 
@@ -69,10 +69,10 @@ The sections include **Account** and **Market data**. **Account** holds the **Ch
 
 ### Number input in Settings
 
-Every number field in Settings (Withdrawal, Taxation (Box 3) and Valuation) reads numbers the Dutch way:
+Every number field in Settings (Withdrawal, Taxation (Box 3) and Valuation), and in the Wallet's add/edit transaction sheet and the record-sale sheet (shares, price, fees and amount), reads numbers the Dutch way. The transaction sheets prefill values in the same form ("61,23" for 61.23):
 
 - The comma is the decimal separator: "1,5" is 1.5.
 - Dots are thousands separators when they group digits in threes: "12.000" is twelve thousand, and "1.234.567,89" is 1234567.89. When a comma is present, any dot that is not a valid thousands group is refused.
-- Without a comma, one dot that is not a valid thousands group is read as a decimal point ("1.5" is 1.5, "0.25" is 0.25). "1.500" is a thousands group and reads as 1500, so type "1,500" or "1,5" for a decimal.
+- Without a comma, one dot that is not a valid thousands group is read as a decimal point ("1.5" is 1.5, "0.25" is 0.25). "1.500" is a thousands group and reads as 1500, so type "1,500" or "1,5" for a decimal. A leading zero makes it a decimal, not a thousands group: "0.125" is 0.125. Beware when typing share quantities: "1.500" shares is 1500.
 - A leading minus sign is kept; the field's own range check decides whether a negative value is allowed. Spaces around the text are ignored.
 - Anything else ("abc", "1.23.4", "1,2,3", an empty field where a number is needed) is refused with a message under the field, and nothing is saved.
