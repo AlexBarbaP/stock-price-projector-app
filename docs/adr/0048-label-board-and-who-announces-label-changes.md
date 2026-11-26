@@ -29,3 +29,7 @@ The Dashboard labels tile (spec 08 ticket 13) and other modules need each added 
 - The pipeline (slice, seed, runners, consensus, target source) exists in both `ProjectSymbol` and `window_valuations`; they must stay in step.
 - The first dispatch after landing replays older `PricesUpdated` events once (a one-off cost).
 - Spec 12 owns announcements and the announced-label field.
+
+## Update 2026-11-26 (spec 12 ticket 02): the announced label has its own table
+
+The announced label does not live on the board row. It lives in `valuation.label_announcement` (migration `valuation` `0005`, one row per Symbol: announced label and the price date it was announced for), so it survives a board drop on a no-score day. A label that returns after a no-score spell is compared with the announced one, not treated as a first label; only the first label ever stored is silent. The row changes only when the announced label changes (an equal label returning does not rewrite it). This supersedes spec 08 Grill Decision 15's "no second label table" for spec 12, and the "Consequence for spec 12" paragraph above. The board itself is unchanged: no score, no entry. The daily recalculation (`DailyPricesUpdated` handler) is the only publisher of `ValuationLabelChanged`; the `PricesUpdated` refresh still updates the board but announces nothing.

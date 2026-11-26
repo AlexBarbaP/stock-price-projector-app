@@ -11,12 +11,24 @@ Notifications are listed newest first. Each one shows:
   - **Unexpected error**: the app hit a fault it did not expect. The message holds a reference ID you can quote when reporting it.
   - **Price update failed** (amber, a circular-arrows-crossed-out icon, so it does not look like a price fall): a price update could not finish, so the app keeps using the stored prices. The message gives the reason (provider unreachable, provider error, no price history for the Symbol, or a refusal: "The daily request budget for market data is used up." and "The market data provider keeps failing, so calls are paused."), names the affected Symbols (up to five, then "and N more") and, when known, the date of the stored data. When that date is not known (for example a Backfill failure), it names the date the update failed instead ("The update failed on 2026-11-25", Amsterdam time). A Symbol you have since removed is counted, not named: "N removed Symbol(s)". **Open** goes to that Symbol's screen when one Symbol failed and it still exists; otherwise (several Symbols, or a single removed one) it goes to the Symbols list (/symbols).
   - **Market data unavailable** (amber; the list label reads "Provider unavailable"): market data calls are paused, either because the provider keeps failing or because the daily request budget is used up. The message says which, and until when (Europe/Amsterdam time, shown as "(Amsterdam time)") the app will wait before retrying. It has no link. See [Market data settings](market-data-settings.md).
+  - **Valuation label changed** (blue, a scale icon, no attention colour): a Symbol's valuation label moved. See "Label change alert" below.
   - Any other kind shows a plain bell icon.
 - **A blue dot** and a bold title while the notification is unread. A read one has no dot and a normal-weight title.
 - **A count such as "3 times"** when the same fault happened again within an hour. Repeats of one fault add to this count instead of adding new rows.
 - **The message** and **how long ago** it was raised.
 - **Open**, a link to the related screen (for example the Wallet or Settings), when there is one. A notification with no related screen, or one whose screen is not built yet, shows no link.
 - **Mark as read**, on unread notifications only.
+
+## Label change alert
+
+After each daily price update the app recalculates every Symbol's valuation label (overpriced, on price, underpriced; see [valuation](valuation.md#label-board)). When a Symbol's label differs from the last one you were told about (the Announced label), a **Valuation label changed** notification appears, for example "Example ETF: on price → overpriced (score +41)." It links to that Symbol's screen.
+
+- It fires for every added Symbol, held or not.
+- It compares with the last announced label, not with yesterday: a label that goes A to B to A between two updates raises nothing, and A to B to C raises one A to C change.
+- A score moving inside the same label raises nothing.
+- The first label a Symbol ever gets is stored silently. After that, a Symbol with a gap of no score keeps its announced label, so a label that comes back is compared with it.
+- Only the latest trading day announces; a late or repeated update for an older day changes nothing.
+- One notification per Symbol and price date: delivering the same update twice, or recalculating the same day again, never adds a second one.
 
 ## Filter, counts and paging
 
