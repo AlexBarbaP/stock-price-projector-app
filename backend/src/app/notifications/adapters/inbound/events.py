@@ -31,7 +31,7 @@ from app.notifications.domain.notification import (
     Severity,
 )
 from app.platform.ids import Uuid7Generator
-from app.platform.step_metrics import StepMetrics, step_metrics
+from app.platform.step_metrics import MetricValue, StepMetrics, step_metrics
 from app.ports.events import (
     EventDeadLettered,
     HandlerContext,
@@ -196,15 +196,20 @@ def limit_price_reached_request(
 def _step(
     events: Sequence[ValuationLabelChanged | PlanMonthStarted | LimitPriceReached],
 ) -> AbstractContextManager[StepMetrics]:
-    """The metrics line of one notifications handler pass: the event type, the number of events
-    and the daily job run of the newest one."""
+    """The metrics line of one notifications handler pass: the event type, the number of events,
+    the daily job run of the newest one and, where the event carries it, its trading day. Only
+    events of a run's latest day are published, so `is_latest` is always true."""
     newest = events[-1]
-    return step_metrics(
-        "notifications",
-        newest.job_run_id,
-        event_type=type(newest).event_type,
-        events_received=len(events),
-    )
+    fields: dict[str, MetricValue] = {
+        "event_type": type(newest).event_type,
+        "events_received": len(events),
+        "is_latest": True,
+    }
+    if isinstance(newest, ValuationLabelChanged):
+        fields["trading_day"] = newest.last_price_date
+    elif isinstance(newest, LimitPriceReached):
+        fields["trading_day"] = newest.price_date
+    return step_metrics("notifications", newest.job_run_id, **fields)
 
 
 def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:

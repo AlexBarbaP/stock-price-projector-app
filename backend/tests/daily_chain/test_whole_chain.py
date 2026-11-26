@@ -39,6 +39,7 @@ NOV_27, NOV_30, DEC_1, DEC_2 = (
 WED_EVENING = datetime(2026, 11, 25, 20, 0, tzinfo=UTC)
 DEC_2_EVENING = datetime(2026, 12, 2, 20, 0, tzinfo=UTC)
 JUMP = Decimal("1.2")
+DIP = Decimal("0.8")
 
 
 def calm(day: date) -> Decimal:
@@ -52,9 +53,16 @@ def calm(day: date) -> Decimal:
 class TickerProvider(FakeMarketDataProvider):
     """A fake provider whose bars differ per ticker: the trend, jumped on the given days."""
 
-    def __init__(self, jumps: Mapping[str, Iterable[date]], first: date, last: date) -> None:
+    def __init__(
+        self,
+        jumps: Mapping[str, Iterable[date]],
+        first: date,
+        last: date,
+        dips: Mapping[str, Iterable[date]] | None = None,
+    ) -> None:
         super().__init__()
         self._jumps = {t: set(days) for t, days in jumps.items()}
+        self._dips = {t: set(days) for t, days in (dips or {}).items()}
         self._first, self._last = first, last
 
     async def daily_history(self, ticker: str, from_day: date) -> list[PriceBar]:
@@ -62,10 +70,12 @@ class TickerProvider(FakeMarketDataProvider):
         day = max(from_day, self._first)
         while day <= self._last:
             if day.weekday() < 5:
-                jumped = day in self._jumps.get(ticker, ())
-                bars.append(
-                    PriceBar(day, (calm(day) * (JUMP if jumped else 1)).quantize(Decimal("0.0001")))
-                )
+                factor = Decimal(1)
+                if day in self._jumps.get(ticker, ()):
+                    factor = JUMP
+                elif day in self._dips.get(ticker, ()):
+                    factor = DIP
+                bars.append(PriceBar(day, (calm(day) * factor).quantize(Decimal("0.0001"))))
             day += timedelta(days=1)
         return bars
 
@@ -123,9 +133,17 @@ class Whole:
             )
         return whole
 
-    def provider(self, last: date, jumps: Mapping[int, Iterable[date]]) -> None:
+    def provider(
+        self,
+        last: date,
+        jumps: Mapping[int, Iterable[date]],
+        dips: Mapping[int, Iterable[date]] | None = None,
+    ) -> None:
         self.chain.provider = TickerProvider(
-            {ticker(self.ids[i]): days for i, days in jumps.items()}, NOV_24, last
+            {ticker(self.ids[i]): days for i, days in jumps.items()},
+            NOV_24,
+            last,
+            {ticker(self.ids[i]): days for i, days in (dips or {}).items()},
         )
 
     def close(self, day: date, value: str) -> None:
@@ -160,6 +178,12 @@ class Whole:
     async def notifications(self, kind: str) -> list[str]:
         return [m for k, m, _ in (await self.state())["notifications"] if k == kind]
 
+    async def forget_job_runs_after(self, day: date) -> None:
+        async with self.chain.engine.begin() as conn:
+            await conn.execute(
+                text("DELETE FROM marketdata.job_run WHERE trading_day > :day"), {"day": day}
+            )
+
     async def redeliver_everything(self) -> None:
         async with self.chain.engine.begin() as conn:
             for schema in ("marketdata", "valuation", "withdrawal", "notifications"):
@@ -174,13 +198,18 @@ async def whole(daily_chain: DailyChain) -> AsyncIterator[Whole]:
 
 async def test_a_second_run_for_the_same_trading_day_changes_nothing(whole: Whole) -> None:
     whole.provider(NOV_25, {0: [NOV_25]})
+    whole.close(NOV_25, "51.0000")
     await whole.chain.run_job(WED_EVENING)
     first = await whole.state()
-    assert [m for k, m, _ in first["notifications"] if k == "valuation_label_changed"]
+    kinds = {k for k, _, _ in first["notifications"]}
+    assert kinds == {"valuation_label_changed", "plan_month_started", "limit_price_reached"}
     assert first["plans"] and first["cache"]
+    delivered = len(whole.chain.received)
 
+    await whole.forget_job_runs_after(MON)  # the day is run again: new job run, new event IDs
     await whole.chain.run_job(WED_EVENING)
 
+    assert len(whole.chain.received) > delivered  # the rerun really reached the chain
     assert await whole.state() == first
 
 
@@ -202,10 +231,9 @@ async def test_redelivering_every_event_of_a_run_adds_no_notification_or_snapsho
 async def test_a_catch_up_over_a_week_announces_only_the_net_changes(whole: Whole) -> None:
     whole.provider(
         DEC_2,
-        {
-            0: [NOV_25],  # flips to overpriced and is back on price the next day
-            1: [DEC_1, DEC_2],  # flips late and stays
-        },
+        {1: [DEC_1, DEC_2]},  # flips late and stays
+        # A one-day dip (no new record high): underpriced on the 25th, back on price after.
+        dips={0: [NOV_25]},
     )
     whole.close(NOV_25, "51.0000")  # the held fund touches its limit on an early day only
     whole.close(DEC_2, "45.0000")
@@ -221,13 +249,11 @@ async def test_a_catch_up_over_a_week_announces_only_the_net_changes(whole: Whol
         DEC_1,
         DEC_2,
     ]
-    # The spike left its mark on the label (underpriced against its own record high), the late
-    # flip is overpriced; each is told once, as the net change, and the held fund is not told.
+    # The dip flipped the label and back within the gap: net no change, nothing is told. Only
+    # the late flip is announced, once; the held fund is not told either.
     changed = await whole.notifications("valuation_label_changed")
-    assert [m.split(" (score")[0] for m in changed] == [
-        "Late Fund: on price → overpriced",
-        "Spike Fund: on price → underpriced",
-    ]
+    assert [m.split(" (score")[0] for m in changed] == ["Late Fund: on price → overpriced"]
+    assert not any("Spike Fund" in m for m in changed)
     [month] = await whole.notifications("plan_month_started")
     assert month.startswith("December 2026 plan is ready")
     assert await whole.notifications("limit_price_reached") == []
@@ -281,6 +307,10 @@ async def test_every_step_logs_one_metrics_line_under_the_job_correlation_id(
     assert withdrawal["plans_stored"] == 1
     assert withdrawal["plan_months_announced"] == 1
     assert withdrawal["limit_prices_reached"] == 1
+    assert {line["is_latest"] for line in by_step["notifications"]} == {True}
+    by_type = {line["event_type"]: line for line in by_step["notifications"]}
+    assert by_type["valuation.ValuationLabelChanged"]["trading_day"] == "2026-11-25"
+    assert by_type["withdrawal.LimitPriceReached"]["trading_day"] == "2026-11-25"
     assert sorted(line["event_type"] for line in by_step["notifications"]) == [
         "valuation.ValuationLabelChanged",
         "withdrawal.LimitPriceReached",
