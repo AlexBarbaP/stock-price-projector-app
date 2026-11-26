@@ -38,3 +38,6 @@ export function parseDecimalInput(text: string): string | null {
   }
   return null;
 }
+
+/** An API decimal string as the Dutch input shows it: a comma for the decimal point ("61.23" -> "61,23"). */
+export const showDecimalInput = (value: string): string => value.replace(".", ",");

@@ -2,13 +2,17 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { getWithdrawalPlanOptions } from "@/api/generated/@tanstack/react-query.gen";
-import { Button } from "@/components/ui/button";
 import type { TileProps } from "@/features/dashboard/tiles";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
-import { formatMoney, formatPrice, formatShares } from "@/lib/format";
-import { Advice, SETTINGS_LINK } from "./PlanBits";
-import { NOTHING_TO_SELL_TEXT } from "./text";
+import { formatMoney } from "@/lib/format";
+import {
+  AdviceNotice,
+  NothingToSell,
+  SaleLine,
+  SETTINGS_LINK,
+  WithdrawnOfTarget,
+} from "./PlanBits";
 import { sheetValues, useRecordSale } from "./useRecordSale";
 
 function SetTarget() {
@@ -58,34 +62,20 @@ export function MonthPlanTile({ onHasData }: TileProps) {
             {month.still_to_sell !== null && `, still to sell ${formatMoney(month.still_to_sell)}`}
           </p>
           {recording.notice && <p role="status">{recording.notice}</p>}
-          <ul className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2">
             {month.sales.map((sale) => (
-              <li key={sale.symbol_id} className="flex items-center justify-between gap-3">
-                <span>
-                  <span className="font-medium">{name(sale.symbol_id)}</span>{" "}
-                  <span className="tabular-nums">
-                    {formatShares(sale.shares)} shares, limit {formatPrice(sale.limit_price)} (≈{" "}
-                    {formatMoney(sale.amount)})
-                  </span>
-                </span>
-                <Button
-                  aria-label={`Record sale of ${name(sale.symbol_id)}`}
-                  onClick={() => recording.start(sale)}
-                >
-                  Record sale
-                </Button>
-              </li>
+              <SaleLine
+                key={sale.symbol_id}
+                sale={sale}
+                name={name(sale.symbol_id)}
+                onRecord={recording.start}
+              />
             ))}
-          </ul>
-          {month.nothing_to_sell && (
-            <div>
-              <p className="font-medium">Nothing to sell this month</p>
-              <p className="text-muted-foreground">{NOTHING_TO_SELL_TEXT[month.nothing_to_sell]}</p>
-            </div>
-          )}
+          </div>
+          {month.nothing_to_sell && <NothingToSell reason={month.nothing_to_sell} />}
         </>
       )}
-      <Advice />
+      <AdviceNotice />
       {selling && (
         <TransactionFormSheet
           mode="add"
@@ -110,7 +100,7 @@ export function YearlyProgressTile({ onHasData }: TileProps) {
       ) : (
         <>
           <p className="text-xl font-semibold tabular-nums">
-            {formatMoney(s.withdrawn_so_far)} of {formatMoney(s.target)}
+            <WithdrawnOfTarget withdrawn={s.withdrawn_so_far} target={s.target} />
           </p>
           {s.progress !== null && (
             <progress
@@ -128,7 +118,7 @@ export function YearlyProgressTile({ onHasData }: TileProps) {
           </p>
         </>
       )}
-      <Advice />
+      <AdviceNotice />
     </section>
   );
 }

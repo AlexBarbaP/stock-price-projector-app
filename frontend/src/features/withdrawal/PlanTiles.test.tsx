@@ -97,7 +97,7 @@ describe("Dashboard plan tiles", () => {
     expect(within(month).getByText(ADVICE)).toBeVisible();
 
     const year = screen.getByRole("region", { name: "Yearly progress" });
-    expect(within(year).getByText(/€ 14\.200,00 of € 24\.000,00/)).toBeVisible();
+    expect(within(year).getByText(/Withdrawn € 14\.200,00 of € 24\.000,00/)).toBeVisible();
     expect(within(year).getByText("€ 22.900,00")).toBeVisible();
     expect(within(year).getByRole("progressbar")).toHaveAttribute("value", "0.5917");
     expect(within(year).getByText(ADVICE)).toBeVisible();

@@ -464,7 +464,7 @@ describe("Add and edit from the Wallet", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /^Edit/ }));
     const sheet = await screen.findByRole("dialog", { name: "Edit transaction" });
-    expect(within(sheet).getByLabelText("Quantity")).toHaveValue("40.000000");
+    expect(within(sheet).getByLabelText("Quantity")).toHaveValue("40,000000");
     expect(within(sheet).getByLabelText("Type")).toBeDisabled();
     fireEvent.change(within(sheet).getByLabelText("Quantity"), { target: { value: "35" } });
     fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));

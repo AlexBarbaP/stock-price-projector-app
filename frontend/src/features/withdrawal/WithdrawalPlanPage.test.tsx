@@ -135,7 +135,7 @@ describe("Withdrawal plan screen", () => {
     expect(within(current).getByText("Withdrawn € 0,00, still to sell € 2.000,00")).toBeVisible();
     expect(await within(current).findByText("Example S&P 500")).toBeVisible();
     expect(within(current).getByText(/20 shares/)).toBeVisible();
-    expect(within(current).getByText(/limit € 98,40/)).toBeVisible();
+    expect(within(current).getByText(/limit € 98,40 \(≈ € 1\.968,00\)/)).toBeVisible();
     expect(within(current).getByText("Example Bond ETF")).toBeVisible();
     expect(within(current).getByText("Skipped: underpriced")).toBeVisible();
 
@@ -248,7 +248,7 @@ describe("Record sale", () => {
     expect(within(sheet).getByLabelText("Type")).toHaveValue("sell");
     expect(within(sheet).getByLabelText("Symbol")).toHaveValue("sym-1");
     expect(within(sheet).getByLabelText("Quantity")).toHaveValue("20");
-    expect(within(sheet).getByLabelText("Price")).toHaveValue("98.4000");
+    expect(within(sheet).getByLabelText("Price")).toHaveValue("98,4000");
   });
 
   it("sends the corrected values, says the plan is updated and refetches the plan", async () => {

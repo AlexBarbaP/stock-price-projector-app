@@ -17,11 +17,30 @@ test.skip(
 const FUND = "Fake Steady Fund";
 
 type Item = { id: string; type: string; symbol_name: string };
+type Page<T> = { items: T[]; next_cursor: string | null };
+
+/** Every item of a cursor-paginated list, not just the first page. */
+async function listAll<T>(api: APIRequestContext, path: string): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const url: string = cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path;
+    const page = (await (await api.get(url)).json()) as Page<T>;
+    all.push(...page.items);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return all;
+}
+
+async function findFund(api: APIRequestContext) {
+  const symbols = await listAll<{ id: string; name: string }>(api, "/api/v1/symbols");
+  return symbols.find((s) => s.name === FUND);
+}
 
 /** Sells first, then buys, so no holding goes negative while deleting. */
 async function removeFundTransactions(api: APIRequestContext) {
-  const listed = await (await api.get("/api/v1/transactions")).json();
-  const mine = (listed.items as Item[]).filter((t) => t.symbol_name === FUND);
+  const listed = await listAll<Item>(api, "/api/v1/transactions");
+  const mine = listed.filter((t) => t.symbol_name === FUND);
   for (const type of ["sell", "buy"]) {
     for (const t of mine.filter((x) => x.type === type)) {
       await api.delete(`/api/v1/transactions/${t.id}`);
@@ -51,13 +70,13 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
     });
 
     // Setup through the API: shares bought on a fixed past date, and a target for the server's year.
-    const symbols = await (await api.get("/api/v1/symbols")).json();
-    const symbol = symbols.items.find((s: { name: string }) => s.name === FUND);
+    const symbol = await findFund(api);
+    expect(symbol).toBeDefined();
     const buy = await api.post("/api/v1/transactions", {
       data: {
         type: "buy",
         trade_date: "2020-01-02",
-        symbol_id: symbol.id,
+        symbol_id: symbol?.id,
         quantity: "1000",
         price: "10",
         fees: "0",
@@ -72,6 +91,13 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
     const target = await api.put(`/api/v1/withdrawal/years/${year}`, { data: { target: "24000" } });
     expect(target.ok()).toBeTruthy();
 
+    // The month's amount is covered by the Steady Fund: the API's plan names it as a sale this month.
+    const planned = await (await api.get("/api/v1/withdrawal/plan")).json();
+    const month = (planned.months as { kind: string; sales: { symbol_id: string }[] }[]).find(
+      (m) => m.kind === "current",
+    );
+    expect(month?.sales.map((x) => x.symbol_id)).toContain(symbol?.id);
+
     // The plan suggests a sale of the fund in the current month.
     await page.goto("/withdrawal-plan");
     await expect(page.getByRole("heading", { name: "Withdrawal plan", level: 1 })).toBeVisible();
@@ -83,7 +109,8 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
     const progress = page.getByRole("region", { name: "Progress" });
     const progressBefore = await progress.innerText();
 
-    // Record it as suggested (the sheet is prefilled; today is a valid date).
+    // Record it as suggested (the sheet is prefilled; its default date is the browser's today,
+    // which is a valid date; the API offers the server's year and month but no day).
     await record.click();
     const sheet = page.getByRole("dialog");
     await expect(sheet.getByLabel("Type")).toHaveValue("sell");
@@ -103,8 +130,7 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
     ).toBeVisible();
   } finally {
     await removeFundTransactions(api);
-    const symbols = await (await api.get("/api/v1/symbols")).json();
-    const symbol = symbols.items.find((s: { name: string }) => s.name === FUND);
+    const symbol = await findFund(api);
     if (symbol) await api.delete(`/api/v1/symbols/${symbol.id}`);
     if (year !== undefined && previous) {
       await api.put(`/api/v1/withdrawal/years/${year}`, { data: previous });

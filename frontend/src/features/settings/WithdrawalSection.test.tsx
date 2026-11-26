@@ -12,6 +12,7 @@ const SCALING = { overpriced: "1.50", on_price: "0.75", underpriced: "0.00" };
 
 type Handlers = {
   year?: Record<string, unknown>;
+  planFails?: boolean;
   putYear?: (body: unknown) => Response;
   putSettings?: (body: unknown) => Response;
 };
@@ -31,6 +32,9 @@ function renderSection(h: Handlers = {}) {
       const key = `${request.method} ${new URL(request.url).pathname}`;
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/system/status") return json({ status: "ok" });
+      if (key === "GET /api/v1/withdrawal/plan" && h.planFails) {
+        return json({ title: "Server error", status: 500 }, 500, "application/problem+json");
+      }
       if (key === "GET /api/v1/withdrawal/plan") return json({ year: YEAR, status: "no-target" });
       if (key === `GET /api/v1/withdrawal/years/${YEAR}`) return json(yearBody);
       if (key === "GET /api/v1/withdrawal/settings") return json({ scaling: SCALING });
@@ -75,6 +79,12 @@ describe("Withdrawal settings section", () => {
         body: { target: "13500.5", dividends_count: false },
       },
     ]);
+  });
+
+  it("still shows the forms for this year when the plan cannot be loaded", async () => {
+    renderSection({ planFails: true });
+    expect(await screen.findByLabelText("Yearly target (€)")).toHaveValue("12000,00");
+    expect(await screen.findByLabelText("Overpriced multiplier")).toBeInTheDocument();
   });
 
   it("prefills an unset target from the previous year's and saves nothing on load", async () => {

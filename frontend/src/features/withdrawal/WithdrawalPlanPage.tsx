@@ -16,16 +16,16 @@ import { PageHeader } from "@/features/shell/PageHeader";
 import { ValuationLabelBadge } from "@/features/valuation/ValuationLabelBadge";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
+import { formatInstantDate, formatMoney, formatMultiplier } from "@/lib/format";
 import {
-  formatInstantDate,
-  formatMoney,
-  formatMultiplier,
-  formatPrice,
-  formatShares,
-} from "@/lib/format";
-import { Advice, SETTINGS_LINK } from "./PlanBits";
+  AdviceNotice,
+  NothingToSell,
+  SaleLine,
+  SETTINGS_LINK,
+  WithdrawnOfTarget,
+} from "./PlanBits";
 import { sheetValues, useRecordSale } from "./useRecordSale";
-import { NOTHING_TO_SELL_TEXT, SKIP_TEXT, TRIGGER_TEXT, monthName } from "./text";
+import { SKIP_TEXT, TRIGGER_TEXT, monthName } from "./text";
 
 type Names = (symbolId: string) => string;
 type OnRecord = (sale: SuggestedSaleResponse) => void;
@@ -41,7 +41,11 @@ function Progress({ plan }: { plan: PlanResponse }) {
             Progress
           </h2>
           <p className="mt-1 text-xl font-semibold tabular-nums">
-            Withdrawn {formatMoney(s.withdrawn_so_far)} of {formatMoney(s.target)} ({plan.year})
+            <WithdrawnOfTarget
+              withdrawn={s.withdrawn_so_far}
+              target={s.target}
+              suffix={` (${plan.year})`}
+            />
           </p>
           {s.progress !== null && (
             <progress
@@ -78,31 +82,19 @@ function Sales({
   return (
     <>
       {month.sales.map((sale) => (
-        <div key={sale.symbol_id}>
-          <span className="font-medium">{names(sale.symbol_id)}</span>{" "}
-          <span className="tabular-nums">
-            {formatShares(sale.shares)} shares, limit {formatPrice(sale.limit_price)} (
-            {formatMoney(sale.amount)})
-          </span>{" "}
-          <Button
-            aria-label={`Record sale of ${names(sale.symbol_id)}`}
-            onClick={() => onRecord(sale)}
-          >
-            Record sale
-          </Button>
-        </div>
+        <SaleLine
+          key={sale.symbol_id}
+          sale={sale}
+          name={names(sale.symbol_id)}
+          onRecord={onRecord}
+        />
       ))}
       {month.skipped.map((skip) => (
         <div key={skip.symbol_id} className="text-muted-foreground">
           <span>{names(skip.symbol_id)}</span> <span>Skipped: {SKIP_TEXT[skip.reason]}</span>
         </div>
       ))}
-      {month.nothing_to_sell && (
-        <div>
-          <div className="font-medium">Nothing to sell this month</div>
-          <div className="text-muted-foreground">{NOTHING_TO_SELL_TEXT[month.nothing_to_sell]}</div>
-        </div>
-      )}
+      {month.nothing_to_sell && <NothingToSell reason={month.nothing_to_sell} />}
     </>
   );
 }
@@ -319,7 +311,7 @@ export function WithdrawalPlanPage() {
           onClose={recording.close}
         />
       )}
-      <Advice className="mt-6" />
+      <AdviceNotice className="mt-6" />
     </>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from "@/api/generated";
 import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
+import { parseDecimalInput, showDecimalInput } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
 import { problemMessages } from "@/lib/problem";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -61,8 +62,9 @@ type Draft = {
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50";
 
-/** Input shape only: trims, and takes a Dutch decimal comma. The server parses and rounds. */
-const decimal = (value: string) => value.trim().replace(",", ".");
+/** Dutch number rules (shared with Settings): "1.500" is 1500, "61,23" is 61.23. Text that is not
+ * a number goes on as typed so the server refuses it; the server also rounds. */
+const decimal = (value: string) => parseDecimalInput(value) ?? value.trim();
 
 function toBody(d: Draft): TransactionBody {
   const base = { trade_date: d.trade_date };
@@ -188,10 +190,10 @@ export function TransactionFormSheet({
     type: lockedType ?? initialValues?.type ?? "buy",
     trade_date: initialValues?.trade_date ?? "",
     symbol_id: initialValues?.symbol_id ?? "",
-    quantity: initialValues?.quantity ?? "",
-    price: initialValues?.price ?? "",
-    fees: initialValues?.fees ?? "",
-    amount: initialValues?.amount ?? "",
+    quantity: showDecimalInput(initialValues?.quantity ?? ""),
+    price: showDecimalInput(initialValues?.price ?? ""),
+    fees: showDecimalInput(initialValues?.fees ?? ""),
+    amount: showDecimalInput(initialValues?.amount ?? ""),
   });
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   // `field` is the API's field name, which the refusals are keyed by.

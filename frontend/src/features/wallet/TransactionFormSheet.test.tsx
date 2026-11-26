@@ -246,7 +246,7 @@ describe("TransactionFormSheet, edit and prefill", () => {
     expect(screen.getByRole("heading", { name: "Edit transaction" })).toBeVisible();
     expect(field("Type")).toBeDisabled();
     expect(field("Symbol")).toBeDisabled();
-    expect(field("Quantity")).toHaveValue("40.000000");
+    expect(field("Quantity")).toHaveValue("40,000000");
 
     fill("Quantity", "35");
     submit();
@@ -278,7 +278,42 @@ describe("TransactionFormSheet, edit and prefill", () => {
     expect(field("Symbol")).toBeEnabled();
     expect(field("Symbol")).toHaveValue("sym-1");
     expect(field("Date")).toHaveValue("2026-03-01");
-    expect(field("Price")).toHaveValue("80.0000");
+    expect(field("Price")).toHaveValue("80,0000");
+  });
+
+  it("reads typed numbers by the Dutch rules: 1.500 is 1500, 61,23 has decimals", async () => {
+    const sent = stubApi();
+    renderSheet();
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+    fill("Date", "2026-03-01");
+    fill("Symbol", "sym-1");
+    fill("Quantity", "1.500");
+    fill("Price", "61,23");
+    fill("Fees", "1.234,50");
+    submit();
+
+    await waitFor(() => expect(sent.length).toBe(1));
+    expect(sent[0]?.body).toEqual({
+      type: "buy",
+      trade_date: "2026-03-01",
+      symbol_id: "sym-1",
+      quantity: "1500",
+      price: "61.23",
+      fees: "1234.50",
+    });
+  });
+
+  it("shows prefilled prices and quantities with a decimal comma", async () => {
+    stubApi();
+    renderSheet({
+      lockedType: "sell",
+      initialValues: { ...SELL_VALUES, quantity: "1500.5", price: "61.23", fees: "1.50" },
+    });
+    await screen.findByRole("option", { name: /Example Tech Sector/ });
+
+    expect(field("Quantity")).toHaveValue("1500,5");
+    expect(field("Price")).toHaveValue("61,23");
+    expect(field("Fees")).toHaveValue("1,50");
   });
 
   it("calls the onSubmit override instead of the default request", async () => {

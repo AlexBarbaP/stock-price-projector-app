@@ -218,22 +218,18 @@ const Loading = () => <p className="mt-4 text-sm text-muted-foreground">Loadingâ
 
 /**
  * Settings â†’ Withdrawal: yearly target for the current year, dividends toggle, scaling multipliers.
- * The current year comes from the plan (the server's clock), not the browser's.
+ * The year is the plan's (the server's clock). No endpoint gives the year without a recalculation,
+ * so when the plan cannot be read the browser's year stands in: the forms never lock out.
  */
 export function WithdrawalSection() {
   const plan = useQuery(getWithdrawalPlanOptions());
+  const year = plan.data?.year ?? (plan.isError ? new Date().getFullYear() : undefined);
   return (
     <section aria-labelledby="withdrawal-settings">
       <h3 id="withdrawal-settings" className="text-base font-medium">
         Withdrawal
       </h3>
-      {plan.isError ? (
-        <LoadError />
-      ) : !plan.data ? (
-        <Loading />
-      ) : (
-        <WithdrawalForms year={plan.data.year} />
-      )}
+      {year === undefined ? <Loading /> : <WithdrawalForms year={year} />}
     </section>
   );
 }
