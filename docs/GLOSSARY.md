@@ -46,6 +46,11 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Projection cache | Valuation's stored per-model results (`valuation.projection_cache`), one `ModelResult` per key, so a projection recomputes only the models whose inputs changed. The key holds the Symbol, last price date, analysis period, sell window, model and Parameters hash; weights, thresholds, target source and period rule are not in it. |
 | Parameters hash | A short digest of one model's parameters and minimum points, part of the Projection cache key; it changes when those settings change (and with the cache's result version). |
 | Label board | The stored current label and score for each Symbol, for the 1-month window with its suggested period. The Dashboard labels tile and other modules read it. A Symbol with no score has no entry. Refreshing it publishes no event; spec 12 announces label changes. |
+| Evaluation date | A past trading day on which a model's targets are scored (accuracy check, `valuation` context). It lies in the Analysis period, its Sell window ends on or before the last price date, at least one close falls after it inside that window, and the trailing period ending on it (a preset resolved to end on that date, Max meaning all data up to it; a custom period's length in calendar days) holds at least the model's hard floor of data points. |
+| Hit rate | The share of Evaluation dates (0 to 1) on which the highest close in (date, window end] reached the model's High target of that date. |
+| Median error | The median over Evaluation dates of (close at the window end - fair target) / fair target, a signed ratio: negative when the model was too high. The median absolute error is the median of the absolute values. |
+| Accuracy result | The outcome of scoring one model: Measured (Hit rate, Median error, median absolute error and the sample count), Not enough history, or not applicable (the model gives no targets for the window, with a reason). |
+| Not enough history | The Accuracy result when fewer than 20 Evaluation dates have a High and a fair target (dates with a missing target are not counted). It carries the sample count. |
 | Yearly target | The amount the owner wants to withdraw in a calendar year. It is soft: missing it is allowed. |
 
 ## Architecture terms
