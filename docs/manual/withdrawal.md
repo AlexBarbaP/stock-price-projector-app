@@ -1,6 +1,31 @@
 # Withdrawal
 
-The withdrawal inputs are your Yearly target for each calendar year and the multipliers that scale a month's amount by the portfolio label. There is no screen yet; use the API. Every call needs a logged-in session; without one the answer is 401.
+The withdrawal inputs are your Yearly target for each calendar year and the multipliers that scale a month's amount by the portfolio label. Set them in Settings, under Withdrawal (see [Withdrawal settings](#withdrawal-settings)), or through the API. The plan screen is not built yet. Every API call needs a logged-in session; without one the answer is 401.
+
+## Withdrawal settings
+
+Open **Settings** and choose **Withdrawal**. Two forms appear. Numbers follow the [number input rule](app-shell.md#number-input-in-settings): comma for decimals, dots as thousands separators.
+
+### Yearly target
+
+- The form is for the current year. The year comes from the server, not from your browser's clock.
+- The field **Yearly target (€)** shows the saved target. When this year has no target yet but last year has one, the field is prefilled with last year's target and the hint reads "Prefilled from last year's target; save to set the target for YYYY." Otherwise the hint reads "The amount you want to withdraw in YYYY. A soft target."
+- Nothing is saved until you press **Save target**. A prefilled value is only a suggestion until then.
+- The checkbox **Dividends count toward the target** says whether dividends received count as withdrawn. It is saved together with the target.
+- Text that is not an amount shows "Enter an amount such as 12000,00" under the field and nothing is saved. The refusal clears when you edit the field.
+
+### Multipliers by portfolio label
+
+- Each month's amount is multiplied by the factor for the portfolio label. The form has three fields: **Overpriced multiplier**, **On price multiplier** and **Underpriced multiplier**, shown with a decimal comma.
+- **Save multipliers** saves all three together. Text that is not a number shows "Enter a number such as 1,50" under that field and nothing is saved.
+- The allowed range is the one in [Multipliers by portfolio label](#multipliers-by-portfolio-label) (0 to 3, up to 2 decimals).
+
+### After a save and on errors
+
+- A successful save shows "Settings saved" at the bottom right; close it with its x button.
+- The plan recalculates shortly after a save (see [The plan](#the-plan)); the plan and its history refresh on their own.
+- When the API refuses a value, its message appears under the field. A message that names no field appears in the alert above the Save button. A field's error clears as soon as you edit that field.
+- If the settings cannot be loaded, the section shows "Could not load the Withdrawal settings."
 
 ## Yearly target for a year
 

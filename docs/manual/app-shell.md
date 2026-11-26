@@ -51,4 +51,14 @@ At the foot of the Dashboard a small line shows the **system status**: whether t
 
 Settings has a list of sections on the left and the selected section on the right. The address records the choice (`/settings?section=account`), so a reload or a bookmark returns to the same section; an unknown section opens the first one. If no section exists, the page shows "No settings yet."
 
-The sections include **Account** and **Market data**. **Account** holds the **Change password** form (see [Change your password](change-password.md)); other account settings are not built yet. **Market data** holds the quote refresh interval and the daily job time (see [Market data settings](market-data-settings.md)). **Valuation** holds the Target source, weights, Label thresholds, suggested-period rule and model parameters (see [Valuation settings screen](valuation.md#valuation-settings-screen)); the Taxation (Box 3) section is described in [Box 3](box3.md). When a setting is saved, a "Settings saved" message appears at the bottom right; close it with its x button.
+The sections include **Account** and **Market data**. **Account** holds the **Change password** form (see [Change your password](change-password.md)); other account settings are not built yet. **Market data** holds the quote refresh interval and the daily job time (see [Market data settings](market-data-settings.md)). **Valuation** holds the Target source, weights, Label thresholds, suggested-period rule and model parameters (see [Valuation settings screen](valuation.md#valuation-settings-screen)); the Taxation (Box 3) section is described in [Box 3](box3.md). **Withdrawal** holds the yearly target, the dividends toggle and the multipliers by portfolio label (see [Withdrawal settings](withdrawal.md#withdrawal-settings)). When a setting is saved, a "Settings saved" message appears at the bottom right; close it with its x button.
+
+### Number input in Settings
+
+Every number field in Settings (Withdrawal, Taxation (Box 3) and Valuation) reads numbers the Dutch way:
+
+- The comma is the decimal separator: "1,5" is 1.5.
+- Dots are thousands separators when they group digits in threes: "12.000" is twelve thousand, and "1.234.567,89" is 1234567.89. When a comma is present, any dot that is not a valid thousands group is refused.
+- Without a comma, one dot that is not a valid thousands group is read as a decimal point ("1.5" is 1.5, "0.25" is 0.25). "1.500" is a thousands group and reads as 1500, so type "1,500" or "1,5" for a decimal.
+- A leading minus sign is kept; the field's own range check decides whether a negative value is allowed. Spaces around the text are ignored.
+- Anything else ("abc", "1.23.4", "1,2,3", an empty field where a number is needed) is refused with a message under the field, and nothing is saved.
