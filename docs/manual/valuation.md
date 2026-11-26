@@ -48,7 +48,7 @@ The target source's accuracy is that of the Default model when it gives its own 
 
 ### Caching
 
-Projections are cached per model. A model is recomputed when the last price date, that model's parameters or its minimum points change. Weights, thresholds, target source, period rule and data age apply instantly, with no recompute. The target source's accuracy is the exception: it is recomputed on every request (when the Consensus is the source, its backtests cost tens of milliseconds on any analysis period of a 30-year series; a full projection stays under 1 s, almost all of it the live Monte Carlo), because the weights are not in the cache key.
+After each daily price update (and each settings change) the app precomputes every sell window preset at the suggested period for every Symbol, so the first Symbol page load afterwards is served from the cache and is fast. Saving settings recomputes them all, which can take a while with many Symbols or high Monte Carlo path counts. Cached results of a Symbol with an older last price date are deleted. Projections are cached per model. A model is recomputed when the last price date, that model's parameters or its minimum points change. Weights, thresholds, target source, period rule and data age apply instantly, with no recompute. The target source's accuracy is the exception: it is recomputed on every request (when the Consensus is the source, its backtests cost tens of milliseconds on any analysis period of a 30-year series; a full projection stays under 1 s, almost all of it the live Monte Carlo), because the weights are not in the cache key.
 
 ## Suggested period
 
@@ -187,7 +187,7 @@ Replaces the whole document: send every field, there are no partial updates. It 
 
 ## Label board
 
-The label board stores each added Symbol's current label and score for the 1-month window, at the period suggested for it. It is refreshed when new prices arrive (also for Symbols priced before the board existed) and after any Valuation settings change. Refreshing it announces nothing; label-change announcements come with spec 12.
+The label board stores each added Symbol's current label and score for the 1-month window, at the period suggested for it. It is refreshed when new prices arrive (also for Symbols priced before the board existed) and the labels are recalculated after any Valuation settings change. A price update only refreshes the board; the daily recalculation and a settings change also announce label changes (see [Label change alert](notifications.md#label-change-alert)).
 
 ### `GET /api/v1/valuation/labels`
 

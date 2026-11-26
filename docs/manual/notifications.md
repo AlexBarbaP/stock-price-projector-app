@@ -21,14 +21,15 @@ Notifications are listed newest first. Each one shows:
 
 ## Label change alert
 
-After each daily price update the app recalculates every Symbol's valuation label (overpriced, on price, underpriced; see [valuation](valuation.md#label-board)). When a Symbol's label differs from the last one you were told about (the Announced label), a **Valuation label changed** notification appears, for example "Example ETF: on price → overpriced (score +41)." It links to that Symbol's screen.
+After each daily price update, and after each change to the Valuation settings, the app recalculates every Symbol's valuation label (overpriced, on price, underpriced; see [valuation](valuation.md#label-board)). When a Symbol's label differs from the last one you were told about (the Announced label), a **Valuation label changed** notification appears, for example "Example ETF: on price → overpriced (score +41)." It links to that Symbol's screen.
 
 - It fires for every added Symbol, held or not.
 - It compares with the last announced label, not with yesterday: a label that goes A to B to A between two updates raises nothing, and A to B to C raises one A to C change.
 - A score moving inside the same label raises nothing.
 - The first label a Symbol ever gets is stored silently. After that, a Symbol with a gap of no score keeps its announced label, so a label that comes back is compared with it.
 - Only the latest trading day announces; a late or repeated update for an older day changes nothing.
-- One notification per Symbol and price date: delivering the same update twice, or recalculating the same day again, never adds a second one.
+- Every announced change notifies, even several on one price date (for example while you try different Label thresholds). Delivering the same update twice never adds a duplicate.
+- A settings change that moves a label raises its notification at once, not at the next daily update.
 
 ## Filter, counts and paging
 
