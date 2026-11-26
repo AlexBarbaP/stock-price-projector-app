@@ -1,8 +1,7 @@
 """SQLAlchemy `ProjectionCache` on the caller's session: one JSONB row per model result.
 
-The primary key is the cache key. The only eviction is `prune_older` (the daily
-precompute); a result
-version bump orphans old rows.
+The primary key is the cache key. The only eviction is `prune_older` (the daily precompute);
+a result version bump orphans old rows.
 """
 
 from __future__ import annotations

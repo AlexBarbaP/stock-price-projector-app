@@ -7,9 +7,9 @@ PricesUpdated subscription catches up (ADR 0041), so a Symbol priced before it e
 gets a board entry. Redelivery is a no-op twice over: the inbox, and a refresh that finds no change.
 
 The DailyPricesUpdated subscription is the daily recalculation (spec 12): it announces label
-changes, precomputes the sell-window projections and publishes `ValuationsRecalculated`. It does
-not catch up, so old trading days are
-never replayed as alerts. A pass's events go in one batch call, oldest trading day first.
+changes, precomputes the sell-window projections and publishes `ValuationsRecalculated`. It
+does not catch up, so old trading days are never replayed as alerts. A pass's events go in one
+batch call, oldest trading day first.
 """
 
 from collections.abc import Callable, Sequence

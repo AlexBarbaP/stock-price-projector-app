@@ -144,7 +144,8 @@ class RecalculateDailyLabels:
         await self._events.publish_all(events)
         if failures:
             first = failures[0]
-            await self._failures.report(first.error, SOURCE, str(first.job_run_id))
+            reference = "settings" if first.job_run_id is None else str(first.job_run_id)
+            await self._failures.report(first.error, SOURCE, reference)
         return DailyRecalculation(recalculated, len(failures), announced)
 
     def _label_changed(self, announcement: LabelAnnouncement) -> ValuationLabelChanged:

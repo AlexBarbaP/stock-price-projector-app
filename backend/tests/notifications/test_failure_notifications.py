@@ -38,6 +38,8 @@ from app.platform.settings import Settings
 from app.ports.events import DomainEvent, HandlerContext
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.application.api import ValuationLabelChanged
+from app.valuation.domain.valuation import ValuationLabel
 from tests.marketdata.fakes import EUR, FAKE_ISIN, OTHER_FAKE_ISIN
 from tests.support.n_plus_one import query_budget
 
@@ -159,6 +161,31 @@ async def test_redelivering_the_event_creates_no_duplicate(engine: AsyncEngine):
     [(_, _, _, message, screen, link_id)] = await _notifications(engine)
     assert (screen, link_id) == ("symbol", str(FIRST))
     assert "Alpha Fund" in message
+
+
+async def test_redelivering_a_label_change_creates_one_notification(engine: AsyncEngine):
+    clock = FixedClock(AT)
+    event = ValuationLabelChanged(
+        event_id=UUID(int=20),
+        occurred_at=AT,
+        symbol_id=FIRST,
+        old_label=ValuationLabel.ON_PRICE,
+        new_label=ValuationLabel.OVERPRICED,
+        score=12,
+        last_price_date=date(2026, 11, 24),
+    )
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    [subscription] = [
+        s
+        for s in subscriptions(SqlMarketdataApi(factory, clock))
+        if s.event_type is ValuationLabelChanged
+    ]
+
+    for _ in range(2):
+        async with AsyncSession(engine) as session, session.begin():
+            await subscription.handle(event, HandlerContext(session, clock))
+
+    assert len(await _notifications(engine)) == 1
 
 
 async def test_a_failed_backfill_links_to_that_symbol(engine: AsyncEngine):

@@ -117,8 +117,9 @@ def _label(label: ValuationLabel) -> str:
 def label_changed_request(
     event: ValuationLabelChanged, summaries: Mapping[SymbolId, SymbolSummary]
 ) -> NotificationRequest:
-    """D03: "<name>: <old> → <new> (score <±n>).", linking to the Symbol screen; one per Symbol,
-    price date and change (dedup key), so a second change on a price date is still told."""
+    """D03: "<name>: <old> → <new> (score <±n>).", linking to the Symbol screen; one per
+    announced change. No dedup key: a redelivery is stopped by the inbox and `source_event_id`,
+    and a change back and forth on one price date must be told each time."""
     summary = summaries.get(SymbolId(event.symbol_id))
     name = REMOVED_SYMBOL if summary is None else summary.name
     return NotificationRequest(
@@ -128,10 +129,6 @@ def label_changed_request(
         f"{name}: {_label(event.old_label)} → {_label(event.new_label)} (score {event.score:+d}).",
         link=NotificationLink(LinkScreen.SYMBOL, str(event.symbol_id)),
         source_event_id=event.event_id,
-        dedup_key=(
-            f"label:{event.symbol_id}:{event.last_price_date.isoformat()}"
-            f":{event.old_label.value}:{event.new_label.value}"
-        ),
     )
 
 

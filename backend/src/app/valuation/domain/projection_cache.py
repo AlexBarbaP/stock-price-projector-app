@@ -2,7 +2,8 @@
 
 Weights, thresholds and the target source are applied per request, so they are not in the key.
 The key holds no settings version: a changed parameter changes the hash, so stale entries are
-never read (they stay until a result version bump or a manual purge; there is no eviction).
+never read. The daily precompute prunes older last-price-date entries (`prune_older`); a result
+version bump orphans the rest.
 """
 
 from __future__ import annotations

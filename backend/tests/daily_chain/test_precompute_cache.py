@@ -10,13 +10,20 @@ from collections.abc import AsyncIterator
 from datetime import date
 from typing import Any
 
+import numpy as np
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 
 from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.application import window_valuations
 from app.valuation.application.api import SELL_WINDOW_PRESETS
+from app.valuation.domain.horizon import Horizon
+from app.valuation.domain.model_result import ModelId, ModelResult
+from app.valuation.domain.models import ModelRunner
+from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.sell_window import SellWindow
+from app.valuation.domain.valuation_settings import ValuationSettings
 from tests.daily_chain.test_label_change_alert import ChainUnderTest
 from tests.support.daily_chain import TUE, WED, DailyChain
 from tests.valuation.counting_runners import CountingRunners
@@ -134,22 +141,53 @@ async def test_a_settings_change_that_flips_a_label_raises_one_notification(
     assert len(await chain.notifications()) == 1
 
 
-async def test_two_label_changes_on_one_price_date_each_raise_a_notification(
+async def test_every_label_change_on_one_price_date_raises_a_notification(
     chain: ChainUnderTest, logged_in_client: AsyncClient
 ) -> None:
     ids = await chain.symbols(1)
     await chain.announced_tuesday(ids)
     doc = await settings_document(logged_in_client)
     default = doc["thresholds"]
-    doc["thresholds"] = {"lower": -1, "upper": 1}
-    assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
-    await chain.chain.drain()  # on price -> flipped
-    doc["thresholds"] = default
+    for thresholds in ({"lower": -1, "upper": 1}, default, {"lower": -1, "upper": 1}):
+        doc["thresholds"] = thresholds
+        assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
+        await chain.chain.drain()  # A -> B, B -> A, then A -> B again, one price date
+
+    assert len(await chain.notifications()) == 3
+
+
+async def test_a_failure_on_a_settings_rerun_has_no_job_run_reference(
+    chain: ChainUnderTest,
+    logged_in_client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = await chain.symbols(1)
+    await chain.announced_tuesday(ids)
+    reports: list[tuple[str, str]] = []
+
+    class Recording:
+        async def report(self, exc: BaseException, source: str, reference_id: str) -> None:
+            reports.append((source, reference_id))
+
+    def broken(settings: ValuationSettings) -> dict[ModelId, ModelRunner]:
+        def runner(
+            series: PriceSeries, horizon: Horizon, min_points: int, rng: np.random.Generator
+        ) -> ModelResult:
+            raise RuntimeError("model blew up")
+
+        return {model: runner for model in real(settings)}
+
+    real = window_valuations.model_runners
+    monkeypatch.setattr(window_valuations, "model_runners", broken)
+    monkeypatch.setattr(chain.chain.app.state, "error_reporter", Recording())
+    doc = await settings_document(logged_in_client)
+    doc["parameters"]["trend_channel_k"] = 2.0
     assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
 
-    await chain.chain.drain()  # flipped -> on price, the same price date
+    await chain.chain.drain()
 
-    assert len(await chain.notifications()) == 2
+    assert reports
+    assert all(reference != "None" for _source, reference in reports)
 
 
 async def test_the_precompute_reads_the_series_once_for_all_symbols_and_presets(
