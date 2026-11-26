@@ -71,13 +71,12 @@ test("valuation journey: choose a window, see the suggested period, change it, s
   for (const model of MODELS) {
     await expect(table.getByRole("row").filter({ hasText: model })).toBeVisible();
   }
-  // The Accuracy columns show a value or an explicit state for every row (spec 09).
+  // The Accuracy columns show a measured hit rate for the first model (spec 09); an empty
+  // state there would be a regression with this much fake history.
   for (const column of ["Hit rate", "Median error", "Samples"]) {
     await expect(table.getByRole("columnheader", { name: new RegExp(column) })).toBeVisible();
   }
-  await expect(table.getByRole("row").filter({ hasText: MODELS[0] })).toContainText(
-    /\d+[,.]\d %|Not enough history|n\/a/,
-  );
+  await expect(table.getByRole("row").filter({ hasText: MODELS[0] })).toContainText(/\d+,\d%/);
   const summary = page.getByRole("region", { name: "Valuation summary" });
   await expect(summary).toContainText("Suggested limit sell price");
   await expect(summary).toContainText(/Overpriced|On price|Underpriced/);
@@ -95,9 +94,7 @@ test("valuation journey: choose a window, see the suggested period, change it, s
     await expect(table.getByRole("row").filter({ hasText: model })).toBeVisible();
   }
   expect(changed.summary).not.toEqual(suggested.summary);
-  await expect(table.getByRole("row").filter({ hasText: MODELS[0] })).toContainText(
-    /\d+[,.]\d %|Not enough history|n\/a/,
-  );
+  await expect(table.getByRole("row").filter({ hasText: MODELS[0] })).toContainText(/\d+,\d%/);
   expect(changed.gauge).toMatch(/(Overpriced|On price|Underpriced)$/);
 
   // Clean up: remove the Symbol (and its stored prices) so a rerun starts from nothing.

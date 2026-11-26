@@ -5,12 +5,11 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
-from app.valuation.domain.accuracy import EvaluationPlan
+from app.valuation.domain.accuracy import EvaluationPlan, Values
 from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.sell_window import DAYS_PER_YEAR, SellWindow
 
 type Days = NDArray[np.int64]
-type Values = NDArray[np.float64]
 
 
 def series_days(series: PriceSeries) -> Days:

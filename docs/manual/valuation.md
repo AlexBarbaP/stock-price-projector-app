@@ -84,12 +84,12 @@ One row per model with Low, Fair, High and Score, and a final highlighted row fo
 
 After Score the table has three columns, **Hit rate**, **Median error** and **Samples**, on every model row and on the final row for the source of the targets. They show how well the model would have done on the Symbol's own past for the chosen window length. The figures come from the API; the screen computes nothing.
 
-- **Hit rate**: the share of past dates where the high target was reached within a window of the same length, shown as a Dutch percentage with one decimal, for example "66,7 %".
-- **Median error**: the typical signed distance between the fair target and the actual price at the window end, with a sign and a true minus sign, for example "−2,8 %". Hover it to see "Median absolute error" as a percentage in the tooltip.
+- **Hit rate**: the share of past dates where the high target was reached within a window of the same length, shown as a Dutch percentage with one decimal, for example "66,7%".
+- **Median error**: the typical signed distance between the fair target and the actual price at the window end, with a sign and a true minus sign, for example "−2,8%". The value opens a tooltip with "Median absolute error" as a percentage: hover it, tab to it (keyboard focus) or tap it; Escape closes it.
 - **Samples**: how many past dates the two figures rest on.
 - **Not enough history (N)**: fewer than 20 samples (N is the number found) is too few to trust. The three cells merge into this text instead of showing figures.
-- **n/a**: the model has no accuracy for this window, with the reason under it. For the technical model this is the case for windows over 3 months.
-- The **ⓘ** icon next to "Hit rate" explains both measures on hover: "Hit rate: share of past dates where the high was reached within the same window length. Median error: typical distance between the fair target and the actual price at window end."
+- **n/a**: the model has no accuracy for this window, with the reason under it. For the technical model this is the case for windows over 3 months; the reason shows once, in the row's targets cells, not again in the accuracy cells.
+- The **ⓘ** icon next to "Hit rate" explains both measures; it opens by hover, keyboard focus or tap (a click or tap pins it open or closed, Escape closes it): "Hit rate: share of past dates where the high was reached within the same window length. Median error: typical distance between the fair target and the actual price at window end (below zero: the fair target was too high)."
 - The values refresh when you change the sell window or the analysis period, like the rest of the table.
 
 ### Trend channel model

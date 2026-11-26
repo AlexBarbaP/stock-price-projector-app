@@ -17,10 +17,9 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from app.valuation.domain.accuracy import EvaluationPlan, HistoricalTargets, Indices
+from app.valuation.domain.accuracy import EvaluationPlan, HistoricalTargets, Indices, Values
 from app.valuation.domain.historical_targets.common import (
     Days,
-    Values,
     series_days,
     window_end_days,
 )

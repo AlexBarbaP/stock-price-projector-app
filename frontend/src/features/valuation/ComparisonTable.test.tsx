@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccuracyResponse, ProjectionResponse } from "@/api/generated";
 import { ComparisonTable } from "./ComparisonTable";
 
@@ -13,13 +13,20 @@ const accuracy = (over: Partial<AccuracyResponse> = {}): AccuracyResponse => ({
   ...over,
 });
 
-const model = (id: string, name: string, acc: AccuracyResponse) => ({
+const model = (
+  id: string,
+  name: string,
+  acc: AccuracyResponse,
+  over: { targets: typeof targets | null; no_value_reason: string | null } = {
+    targets,
+    no_value_reason: null,
+  },
+) => ({
   model: id,
   model_name: name,
   score: 47,
-  targets,
   touch_probability: null,
-  no_value_reason: null,
+  ...over,
   warnings: [],
   accuracy: acc,
 });
@@ -54,10 +61,12 @@ describe("ComparisonTable accuracy columns", () => {
       expect(within(table).getByText(h)).toBeVisible();
     }
     const row = within(table).getAllByRole("row")[1] as HTMLElement;
-    expect(text(row)).toContain("66,7 %");
-    expect(text(row)).toContain("−2,8 %");
+    expect(text(row)).toContain("66,7%");
+    expect(text(row)).toContain("−2,8%");
     expect(text(row)).toContain("42");
-    expect(within(row).getByTitle("Median absolute error: 4,2 %")).toBeVisible();
+    const tip = within(row).getByRole("button", { name: "−2,8%" });
+    fireEvent.focus(tip);
+    expect(within(row).getByRole("tooltip")).toHaveTextContent("Median absolute error: 4,2%");
   });
 
   it("shows n/a with the reason, and Not enough history with the sample count", () => {
@@ -98,8 +107,49 @@ describe("ComparisonTable accuracy columns", () => {
     const rows = within(screen.getByRole("table", { name: "Model comparison" })).getAllByRole(
       "row",
     );
-    expect(text(rows[2] as HTMLElement)).toContain("50,0 %");
-    expect(screen.getByTitle(/Hit rate: share of past dates/)).toBeVisible();
-    expect(screen.getByTitle(/below zero: the fair target was too high/)).toBeVisible();
+    expect(text(rows[2] as HTMLElement)).toContain("50,0%");
+    const info = screen.getByRole("button", { name: "About hit rate and median error" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.focus(info);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/Hit rate: share of past dates/);
+    expect(screen.getByRole("tooltip")).toHaveTextContent(
+      /below zero: the fair target was too high/,
+    );
+    fireEvent.blur(info);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("opens and closes the info tooltip by tap or click and closes it on Escape", () => {
+    render(
+      <ComparisonTable projection={projection([model("a", "Alpha", accuracy())], accuracy())} />,
+    );
+    const info = screen.getByRole("button", { name: "About hit rate and median error" });
+    fireEvent.click(info);
+    expect(info).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("tooltip")).toBeVisible();
+    fireEvent.keyDown(info, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.click(info);
+    fireEvent.click(info);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("shows the reason once when the targets cells already give it", () => {
+    const reason = "No targets for windows over 3 months";
+    const na = accuracy({
+      status: "not_applicable",
+      hit_rate: null,
+      median_error: null,
+      median_abs_error: null,
+      samples: null,
+      reason,
+    });
+    const p = projection([model("a", "Alpha", na, { targets: null, no_value_reason: reason })], na);
+    render(<ComparisonTable projection={p} />);
+    const row = within(screen.getByRole("table", { name: "Model comparison" })).getAllByRole(
+      "row",
+    )[1] as HTMLElement;
+    expect(text(row).split(reason)).toHaveLength(2);
+    expect(text(row)).toContain("n/a");
   });
 });

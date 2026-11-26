@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Callable
+from dataclasses import astuple
 from datetime import date, timedelta
 
 import numpy as np
@@ -10,10 +11,18 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.shared_kernel.date_range import DateRange
-from app.valuation.domain.accuracy import EvaluationPlan, HistoricalTargets, evaluation_plan
+from app.valuation.domain.accuracy import (
+    EvaluationPlan,
+    HistoricalTargets,
+    Values,
+    evaluation_plan,
+)
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
-from app.valuation.domain.historical_targets.common import Values
-from app.valuation.domain.historical_targets.record_high import historical_targets_record_high
+from app.valuation.domain.historical_targets.record_high import (
+    _expanding,  # pyright: ignore[reportPrivateUsage]
+    _sliding,  # pyright: ignore[reportPrivateUsage]
+    historical_targets_record_high,
+)
 from app.valuation.domain.historical_targets.trend_channel import (
     historical_targets_trend_channel,
 )
@@ -211,7 +220,7 @@ def test_record_high_targets_equal_the_live_model_on_sliding_trailing_periods(
     closes=st.lists(st.integers(1, 6), min_size=30, max_size=120),
     length=st.integers(2, 60),
 )
-def test_record_high_equals_the_live_model_on_every_date_of_a_short_custom_period(
+def test_record_high_equals_the_live_model_on_sampled_dates_of_a_short_custom_period(
     closes: list[int], length: int
 ) -> None:
     # Few distinct closes: ties in closes, records and drawdowns on every date.
@@ -225,6 +234,24 @@ def test_record_high_equals_the_live_model_on_every_date_of_a_short_custom_perio
     targets = historical_targets_record_high(series, plan, window, RecordHighParams(), _rng())
 
     _assert_matches_live(series, plan, window, targets, _record_live)
+
+
+@pytest.mark.parametrize("name", SLIDING_SERIES)
+@pytest.mark.parametrize("window", [SellWindow.weeks(1), SellWindow.years(1)], ids=str)
+def test_record_high_single_pass_and_sliding_paths_agree_when_every_date_trails_from_one_start(
+    name: str, window: SellWindow
+) -> None:
+    # Max gives every date the same start, the only plan both paths accept: their statistics
+    # must then be identical, so a plan sliding by one day cannot jump when it stops sliding.
+    series = SLIDING_SERIES[name]()
+    plan = evaluation_plan(
+        series, AnalysisPeriod.of(PeriodPreset.MAX), window, record_high.HARD_FLOOR
+    )
+
+    single, sliding = _expanding(series.closes, plan), _sliding(series.closes, plan)
+
+    for one, other in zip(astuple(single), astuple(sliding), strict=True):
+        np.testing.assert_array_equal(one, other)
 
 
 def test_record_high_on_the_last_evaluation_date_matches_the_worked_five_close_example() -> None:
@@ -408,3 +435,25 @@ def test_trend_channel_on_a_series_that_turns_flat_equals_the_live_model() -> No
     assert targets.score is not None
     assert np.count_nonzero(targets.score == 0) > 100
     _assert_matches_live(series, plan, window, targets, _trend_live(params))
+
+
+@pytest.mark.parametrize("wiggle", [1e-3, 1e-5], ids=["1e-3", "1e-5"])
+def test_trend_channel_score_on_a_long_low_volatility_series_stays_within_its_known_drift(
+    wiggle: float,
+) -> None:
+    # 7,800 closes: the rolling sums run from block anchors, so the score no longer drifts with
+    # the series length (6.9e-8 and 6.7e-5 points with sums from the series start).
+    series = _near_flat(count=7_800, wiggle=wiggle)
+    window = SellWindow.months(3)
+    plan = evaluation_plan(series, AnalysisPeriod.of(PeriodPreset.ONE_YEAR), window, 250)
+    params = TrendChannelParams()
+
+    targets = historical_targets_trend_channel(series, plan, window, params, _rng())
+
+    assert targets.score is not None
+    worst = 0.0
+    for at in _sampled(plan):
+        _, _, _, score = _live(series, plan, window, _trend_live(params), at)
+        worst = max(worst, abs(float(targets.score[at]) - score))
+    # The live score itself is only good to about 50 x 1e-13 / sigma (see the near-flat test).
+    assert worst < max(TOLERANCE, 50 * 1e-13 / wiggle)

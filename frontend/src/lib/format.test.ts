@@ -5,9 +5,11 @@ import {
   formatMoney,
   formatPercent,
   formatPrice,
+  formatRatio,
   formatShares,
   formatSignedMoney,
   formatSignedPercent,
+  formatSignedRatio,
 } from "./format";
 
 // Intl uses a no-break space between the symbol and the amount; compare with plain spaces.
@@ -90,5 +92,17 @@ describe("formatFraction", () => {
     ["0.123456", "12,3456%"],
   ])("shows %s exactly as %s", (value, shown) => {
     expect(formatFraction(value)).toBe(shown);
+  });
+});
+
+describe("formatRatio and formatSignedRatio", () => {
+  it.each([
+    ["0.6667", "66,7%", "+66,7%"],
+    ["-0.0280", "−2,8%", "−2,8%"],
+    ["0.0415", "4,2%", "+4,2%"],
+    ["-0.0004", "0,0%", "0,0%"],
+  ])("shows %s as %s, signed %s, with no space before the percent sign", (v, plain, signed) => {
+    expect(formatRatio(v)).toBe(plain);
+    expect(formatSignedRatio(v)).toBe(signed);
   });
 });

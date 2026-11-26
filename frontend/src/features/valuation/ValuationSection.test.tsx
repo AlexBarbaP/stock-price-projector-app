@@ -279,10 +279,10 @@ describe("ValuationSection", () => {
     );
     open();
     const table = await screen.findByRole("table", { name: "Model comparison" });
-    expect(text(table)).toContain("66,7 %");
+    expect(text(table)).toContain("66,7%");
     fireEvent.click(windowPreset("1Y"));
-    await waitFor(() => expect(text(screen.getByRole("table"))).toContain("50,0 %"));
-    expect(text(screen.getByRole("table"))).not.toContain("66,7 %");
+    await waitFor(() => expect(text(screen.getByRole("table"))).toContain("50,0%"));
+    expect(text(screen.getByRole("table"))).not.toContain("66,7%");
     expect(calls.at(-1)?.searchParams.get("window_unit")).toBe("years");
     expect(
       screen.getByText("Estimates based on historical prices, not investment advice."),

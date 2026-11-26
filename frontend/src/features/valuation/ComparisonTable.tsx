@@ -1,5 +1,6 @@
 import type { AccuracyResponse, ProjectionResponse } from "@/api/generated";
 import { formatFraction, formatPrice, formatRatio, formatSignedRatio } from "@/lib/format";
+import { InfoTip } from "./InfoTip";
 import { formatScore, sourceName } from "./labels";
 
 const num = "py-2 text-right tabular-nums";
@@ -10,7 +11,14 @@ const ACCURACY_HELP =
   "(below zero: the fair target was too high).";
 
 /** The three accuracy cells; every figure and state comes from the API. */
-function AccuracyCells({ accuracy: a }: { accuracy: AccuracyResponse }) {
+function AccuracyCells({
+  accuracy: a,
+  shownReason,
+}: {
+  accuracy: AccuracyResponse;
+  /** A reason the row's targets cells already give, so it is not repeated here. */
+  shownReason?: string | null;
+}) {
   if (a.status === "not_enough_history") {
     return (
       <td colSpan={3} className="py-2 text-right text-muted-foreground">
@@ -21,7 +29,7 @@ function AccuracyCells({ accuracy: a }: { accuracy: AccuracyResponse }) {
   if (a.status === "not_applicable" || a.hit_rate === null || a.median_error === null) {
     return (
       <td colSpan={3} className="py-2 text-right text-muted-foreground">
-        n/a{a.reason ? <div className="text-xs">{a.reason}</div> : null}
+        n/a{a.reason && a.reason !== shownReason ? <div className="text-xs">{a.reason}</div> : null}
       </td>
     );
   }
@@ -29,15 +37,13 @@ function AccuracyCells({ accuracy: a }: { accuracy: AccuracyResponse }) {
     <>
       <td className={num}>{formatRatio(a.hit_rate)}</td>
       <td className={num}>
-        <span
-          title={
-            a.median_abs_error === null
-              ? undefined
-              : `Median absolute error: ${formatRatio(a.median_abs_error)}`
-          }
-        >
-          {formatSignedRatio(a.median_error)}
-        </span>
+        {a.median_abs_error === null ? (
+          formatSignedRatio(a.median_error)
+        ) : (
+          <InfoTip text={`Median absolute error: ${formatRatio(a.median_abs_error)}`}>
+            {formatSignedRatio(a.median_error)}
+          </InfoTip>
+        )}
       </td>
       <td className={num}>{a.samples}</td>
     </>
@@ -58,14 +64,13 @@ export function ComparisonTable({ projection: p }: { projection: ProjectionRespo
           <th className="py-2 text-right">Score</th>
           <th className="py-2 text-right">
             Hit rate{" "}
-            <span
-              role="img"
-              aria-label="About hit rate and median error"
-              title={ACCURACY_HELP}
-              className="cursor-help text-muted-foreground"
+            <InfoTip
+              label="About hit rate and median error"
+              text={ACCURACY_HELP}
+              className="text-muted-foreground"
             >
               ⓘ
-            </span>
+            </InfoTip>
           </th>
           <th className="py-2 text-right">Median error</th>
           <th className="py-2 text-right">Samples</th>
@@ -97,7 +102,7 @@ export function ComparisonTable({ projection: p }: { projection: ProjectionRespo
               </td>
             )}
             <td className={num}>{m.score === null ? "—" : formatScore(m.score)}</td>
-            <AccuracyCells accuracy={m.accuracy} />
+            <AccuracyCells accuracy={m.accuracy} shownReason={m.no_value_reason} />
           </tr>
         ))}
         <tr className="bg-muted font-semibold">

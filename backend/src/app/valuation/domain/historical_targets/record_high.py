@@ -18,10 +18,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from app.valuation.domain.accuracy import EvaluationPlan, HistoricalTargets
+from app.valuation.domain.accuracy import EvaluationPlan, HistoricalTargets, Values
 from app.valuation.domain.historical_targets.common import (
     Days,
-    Values,
     horizon_years,
     series_days,
     window_end_days,
