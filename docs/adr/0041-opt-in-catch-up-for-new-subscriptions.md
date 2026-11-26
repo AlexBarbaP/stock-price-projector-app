@@ -38,3 +38,7 @@ The decision is otherwise unchanged.
 ## Update 2026-11-26: Valuation also opts in
 
 Valuation's `PricesUpdated` subscription (the label board refresh, so Symbols priced before the board existed get a label) also uses `catch_up=True`, not only Taxation's. It now subscribes through `subscribe_many`, and the handler dedupes the batch by Symbol so each Symbol is refreshed once however many events arrive. The decision is otherwise unchanged.
+
+## Update 2026-11-26: Withdrawal also opts in
+
+Withdrawal's four Portfolio transaction subscriptions (`withdrawal.recalculate_on_recorded`, `_edited`, `_deleted`, `_imported`, in `app/withdrawal/adapters/inbound/events.py`) use `catch_up=True`, so a transaction recorded before they existed still reaches the plan. They subscribe through `subscribe_many`: a batch costs one `RecalculatePlan` per handler per dispatcher pass, and the inputs fingerprint (ADR 0052) stores a snapshot only if the plan inputs changed, so replaying history is safe in any order. The `withdrawal.recalculate_on_valuation_settings_changed` subscription is batched too but does not catch up. The decision is otherwise unchanged.

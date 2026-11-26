@@ -30,5 +30,5 @@ Spec 10 (withdrawal plan, ticket 03, Grill Decision 5) wants a plan history: why
 - The history shows only real changes, each with its reason.
 - Target and multiplier saves stay independent of valuation and portfolio availability; the plan lags the save by one dispatcher run.
 - `first-view` is an extra enum value beyond the Contracts, and GET `/plan` may write once per month.
-- Spec 12 adds its own month trigger (`PlanMonthStarted`) and `prices-updated`; ticket 04 adds the portfolio and valuation event subscriptions that call the same use case.
+- Spec 12 adds its own month trigger (`PlanMonthStarted`) and `prices-updated`; ticket 04 added the portfolio and valuation event subscriptions that call the same use case: `transactions-changed` now fires on `TransactionRecorded`, `TransactionEdited`, `TransactionDeleted` and `TransactionsImported`, and `valuation-settings-changed` on `ValuationSettingsChanged` (`app/withdrawal/adapters/inbound/events.py`). The transaction triggers carry no current-year filter, since holdings count all years; the fingerprint stores nothing when the inputs are unchanged.
 - Leftover: a `year` parameter on the history if earlier years should be reachable.

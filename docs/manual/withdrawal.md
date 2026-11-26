@@ -37,7 +37,7 @@ Values are always shown with two decimals, so what you save reads back the same.
 
 ## The plan
 
-Saving a target or multipliers recalculates the plan shortly after the save (a moment later, not inside the save's answer). The plan is also computed the first time you ask for it in a new month. (Recalculating on transactions and valuation settings arrives with a later ticket.)
+Saving a target or multipliers recalculates the plan shortly after the save (a moment later, not inside the save's answer). The plan is also computed the first time you ask for it in a new month. It also recalculates shortly after any transaction is recorded, edited, deleted or imported (for any year, since holdings count all years) and after the valuation settings change. When the plan's inputs are unchanged nothing is stored, so the history gets no duplicate entry.
 
 - `GET /api/v1/withdrawal/plan` shows the current year's latest plan. `status` is `no-target` while the year has no target (only `year` and `status` are set), otherwise `ok`.
 - With `ok` the answer has: `summary` (`target`, `withdrawn_so_far`, `projected_year_end`, `shortfall`, all EUR), `portfolio_score`, `portfolio_label` (null when no held ETF has a score and a value), `multiplier`, `plan_month`, `trigger` and `created_at` (why and when it was made), and 12 `months`.
