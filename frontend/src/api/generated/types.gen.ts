@@ -978,6 +978,10 @@ export type ModelProjectionResponse = {
     warnings: Array<WarningResponse>;
 };
 
+export type MultiplierInput = number | string;
+
+export type MultiplierOutput = string;
+
 /**
  * NegativeHoldingProblem
  *
@@ -1466,6 +1470,28 @@ export type RowKind = 'buy' | 'sell' | 'fee' | 'dividend';
 export type RowStatus = 'new' | 'duplicate';
 
 /**
+ * ScalingBody
+ *
+ * Multiplier of the month's base amount by portfolio label, 0 to 3 with 2 decimals.
+ */
+export type ScalingBodyInput = {
+    on_price: MultiplierInput;
+    overpriced: MultiplierInput;
+    underpriced: MultiplierInput;
+};
+
+/**
+ * ScalingBody
+ *
+ * Multiplier of the month's base amount by portfolio label, 0 to 3 with 2 decimals.
+ */
+export type ScalingBodyOutput = {
+    on_price: MultiplierOutput;
+    overpriced: MultiplierOutput;
+    underpriced: MultiplierOutput;
+};
+
+/**
  * SellRequest
  */
 export type SellRequest = {
@@ -1932,6 +1958,56 @@ export type WeightsBody = {
  * WindowUnitParam
  */
 export type WindowUnitParam = 'weeks' | 'months' | 'years';
+
+/**
+ * WithdrawalSettingsBody
+ */
+export type WithdrawalSettingsBodyInput = {
+    scaling: ScalingBodyInput;
+};
+
+/**
+ * WithdrawalSettingsBody
+ */
+export type WithdrawalSettingsBodyOutput = {
+    scaling: ScalingBodyOutput;
+};
+
+/**
+ * WithdrawalYearRequest
+ */
+export type WithdrawalYearRequest = {
+    /**
+     * Dividends Count
+     */
+    dividends_count?: boolean;
+    /**
+     * Target
+     */
+    target: number | string;
+};
+
+/**
+ * WithdrawalYearResponse
+ */
+export type WithdrawalYearResponse = {
+    /**
+     * Dividends Count
+     */
+    dividends_count: boolean;
+    /**
+     * Previous Target
+     */
+    previous_target: string | null;
+    /**
+     * Target
+     */
+    target: string | null;
+    /**
+     * Year
+     */
+    year: number;
+};
 
 export type LogInData = {
     body: LogInRequest;
@@ -3486,3 +3562,125 @@ export type GetProjectionResponses = {
 };
 
 export type GetProjectionResponse = GetProjectionResponses[keyof GetProjectionResponses];
+
+export type GetWithdrawalSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/withdrawal/settings';
+};
+
+export type GetWithdrawalSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetWithdrawalSettingsError = GetWithdrawalSettingsErrors[keyof GetWithdrawalSettingsErrors];
+
+export type GetWithdrawalSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: WithdrawalSettingsBodyOutput;
+};
+
+export type GetWithdrawalSettingsResponse = GetWithdrawalSettingsResponses[keyof GetWithdrawalSettingsResponses];
+
+export type PutWithdrawalSettingsData = {
+    body: WithdrawalSettingsBodyInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/withdrawal/settings';
+};
+
+export type PutWithdrawalSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblem;
+};
+
+export type PutWithdrawalSettingsError = PutWithdrawalSettingsErrors[keyof PutWithdrawalSettingsErrors];
+
+export type PutWithdrawalSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: WithdrawalSettingsBodyOutput;
+};
+
+export type PutWithdrawalSettingsResponse = PutWithdrawalSettingsResponses[keyof PutWithdrawalSettingsResponses];
+
+export type GetWithdrawalYearData = {
+    body?: never;
+    path: {
+        /**
+         * Year
+         */
+        year: number;
+    };
+    query?: never;
+    url: '/api/v1/withdrawal/years/{year}';
+};
+
+export type GetWithdrawalYearErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWithdrawalYearError = GetWithdrawalYearErrors[keyof GetWithdrawalYearErrors];
+
+export type GetWithdrawalYearResponses = {
+    /**
+     * Successful Response
+     */
+    200: WithdrawalYearResponse;
+};
+
+export type GetWithdrawalYearResponse = GetWithdrawalYearResponses[keyof GetWithdrawalYearResponses];
+
+export type PutWithdrawalYearData = {
+    body: WithdrawalYearRequest;
+    path: {
+        /**
+         * Year
+         */
+        year: number;
+    };
+    query?: never;
+    url: '/api/v1/withdrawal/years/{year}';
+};
+
+export type PutWithdrawalYearErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblem;
+};
+
+export type PutWithdrawalYearError = PutWithdrawalYearErrors[keyof PutWithdrawalYearErrors];
+
+export type PutWithdrawalYearResponses = {
+    /**
+     * Successful Response
+     */
+    200: WithdrawalYearResponse;
+};
+
+export type PutWithdrawalYearResponse = PutWithdrawalYearResponses[keyof PutWithdrawalYearResponses];

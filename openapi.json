@@ -1724,6 +1724,21 @@
         "title": "ModelProjectionResponse",
         "type": "object"
       },
+      "Multiplier-Input": {
+        "anyOf": [
+          {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "Multiplier-Output": {
+        "type": "string"
+      },
       "NegativeHoldingProblem": {
         "description": "A sell or edit that would take a Symbol's shares below zero on `trade_date`.",
         "properties": {
@@ -2544,6 +2559,48 @@
         ],
         "title": "RowStatus",
         "type": "string"
+      },
+      "ScalingBody-Input": {
+        "description": "Multiplier of the month's base amount by portfolio label, 0 to 3 with 2 decimals.",
+        "properties": {
+          "on_price": {
+            "$ref": "#/components/schemas/Multiplier-Input"
+          },
+          "overpriced": {
+            "$ref": "#/components/schemas/Multiplier-Input"
+          },
+          "underpriced": {
+            "$ref": "#/components/schemas/Multiplier-Input"
+          }
+        },
+        "required": [
+          "overpriced",
+          "on_price",
+          "underpriced"
+        ],
+        "title": "ScalingBody",
+        "type": "object"
+      },
+      "ScalingBody-Output": {
+        "description": "Multiplier of the month's base amount by portfolio label, 0 to 3 with 2 decimals.",
+        "properties": {
+          "on_price": {
+            "$ref": "#/components/schemas/Multiplier-Output"
+          },
+          "overpriced": {
+            "$ref": "#/components/schemas/Multiplier-Output"
+          },
+          "underpriced": {
+            "$ref": "#/components/schemas/Multiplier-Output"
+          }
+        },
+        "required": [
+          "overpriced",
+          "on_price",
+          "underpriced"
+        ],
+        "title": "ScalingBody",
+        "type": "object"
       },
       "SellRequest": {
         "additionalProperties": false,
@@ -3418,6 +3475,98 @@
         ],
         "title": "WindowUnitParam",
         "type": "string"
+      },
+      "WithdrawalSettingsBody-Input": {
+        "properties": {
+          "scaling": {
+            "$ref": "#/components/schemas/ScalingBody-Input"
+          }
+        },
+        "required": [
+          "scaling"
+        ],
+        "title": "WithdrawalSettingsBody",
+        "type": "object"
+      },
+      "WithdrawalSettingsBody-Output": {
+        "properties": {
+          "scaling": {
+            "$ref": "#/components/schemas/ScalingBody-Output"
+          }
+        },
+        "required": [
+          "scaling"
+        ],
+        "title": "WithdrawalSettingsBody",
+        "type": "object"
+      },
+      "WithdrawalYearRequest": {
+        "properties": {
+          "dividends_count": {
+            "default": true,
+            "title": "Dividends Count",
+            "type": "boolean"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "WithdrawalYearRequest",
+        "type": "object"
+      },
+      "WithdrawalYearResponse": {
+        "properties": {
+          "dividends_count": {
+            "title": "Dividends Count",
+            "type": "boolean"
+          },
+          "previous_target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Target"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "target",
+          "dividends_count",
+          "previous_target"
+        ],
+        "title": "WithdrawalYearResponse",
+        "type": "object"
       }
     }
   },
@@ -6151,6 +6300,203 @@
         "summary": "Get Projection",
         "tags": [
           "valuation"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/settings": {
+      "get": {
+        "operationId": "getWithdrawalSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalSettingsBody-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Get Withdrawal Settings",
+        "tags": [
+          "withdrawal"
+        ]
+      },
+      "put": {
+        "operationId": "putWithdrawalSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawalSettingsBody-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalSettingsBody-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Put Withdrawal Settings",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/years/{year}": {
+      "get": {
+        "description": "An unset year answers 200 with a null target.",
+        "operationId": "getWithdrawalYear",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalYearResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Withdrawal Year",
+        "tags": [
+          "withdrawal"
+        ]
+      },
+      "put": {
+        "operationId": "putWithdrawalYear",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 2100,
+              "minimum": 2000,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawalYearRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalYearResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Put Withdrawal Year",
+        "tags": [
+          "withdrawal"
         ]
       }
     }

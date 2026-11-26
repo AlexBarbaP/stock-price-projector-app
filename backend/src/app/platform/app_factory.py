@@ -56,6 +56,7 @@ from app.valuation.adapters.inbound.api import SqlValuationApi
 from app.valuation.adapters.inbound.events import subscriptions as valuation_subscriptions
 from app.valuation.adapters.inbound.http import router as valuation_router
 from app.valuation.adapters.inbound.settings_http import router as valuation_settings_router
+from app.withdrawal.adapters.inbound.http import router as withdrawal_router
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -89,7 +90,7 @@ def api_v1_router(*routers: APIRouter) -> APIRouter:
 def collected_event_publishers() -> list[str]:
     """Modules whose schema has event tables (`create_event_tables`); the dispatcher reads their
     outboxes. A module adds itself here with the migration that creates its tables."""
-    return ["marketdata", "notifications", "portfolio", "taxation", "valuation"]
+    return ["marketdata", "notifications", "portfolio", "taxation", "valuation", "withdrawal"]
 
 
 def collected_event_subscriptions(
@@ -221,6 +222,7 @@ def create_app(
             box3_router,
             valuation_router,
             valuation_settings_router,
+            withdrawal_router,
         )
     )
     app.add_middleware(CorrelationIdMiddleware)

@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addSymbol, cancelImport, changePassword, confirmImport, createImport, deleteTransaction, editTransaction, getBox3Estimate, getHolding, getImport, getMarketDataSettings, getPerformance, getProjection, getRegistrationStatus, getSession, getSuggestedPeriod, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, getValuationSettings, listBox3Rates, listHoldings, listLabels, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, previewTransaction, putBox3Rates, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, setProductMatch, suggestListings, updateMarketDataSettings, updateValuationSettings } from '../sdk.gen';
-import type { AddSymbolData, AddSymbolError, AddSymbolResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, ConfirmImportData, ConfirmImportError, ConfirmImportResponse, CreateImportData, CreateImportError, CreateImportResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetBox3EstimateData, GetBox3EstimateError, GetBox3EstimateResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetImportData, GetImportError, GetImportResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetPerformanceData, GetPerformanceError, GetPerformanceResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSuggestedPeriodData, GetSuggestedPeriodError, GetSuggestedPeriodResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, GetValuationSettingsData, GetValuationSettingsError, GetValuationSettingsResponse, ListBox3RatesData, ListBox3RatesError, ListBox3RatesResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListLabelsData, ListLabelsError, ListLabelsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, PreviewTransactionData, PreviewTransactionError, PreviewTransactionResponse, PutBox3RatesData, PutBox3RatesError, PutBox3RatesResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, SetProductMatchData, SetProductMatchError, SetProductMatchResponse, SuggestListingsData, SuggestListingsError, SuggestListingsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse, UpdateValuationSettingsData, UpdateValuationSettingsError, UpdateValuationSettingsResponse } from '../types.gen';
+import { addSymbol, cancelImport, changePassword, confirmImport, createImport, deleteTransaction, editTransaction, getBox3Estimate, getHolding, getImport, getMarketDataSettings, getPerformance, getProjection, getRegistrationStatus, getSession, getSuggestedPeriod, getSymbol, getSymbolPrices, getSystemStatus, getUnreadNotificationCount, getValuationSettings, getWithdrawalSettings, getWithdrawalYear, listBox3Rates, listHoldings, listLabels, listNotifications, listSymbols, listTransactions, logIn, logOut, markAllNotificationsRead, markNotificationRead, type Options, previewTransaction, putBox3Rates, putWithdrawalSettings, putWithdrawalYear, recordTransaction, refreshAllQuotes, refreshQuote, registerAccount, removeSymbol, searchSymbols, setProductMatch, suggestListings, updateMarketDataSettings, updateValuationSettings } from '../sdk.gen';
+import type { AddSymbolData, AddSymbolError, AddSymbolResponse, CancelImportData, CancelImportError, CancelImportResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, ConfirmImportData, ConfirmImportError, ConfirmImportResponse, CreateImportData, CreateImportError, CreateImportResponse, DeleteTransactionData, DeleteTransactionError, DeleteTransactionResponse, EditTransactionData, EditTransactionError, EditTransactionResponse, GetBox3EstimateData, GetBox3EstimateError, GetBox3EstimateResponse, GetHoldingData, GetHoldingError, GetHoldingResponse, GetImportData, GetImportError, GetImportResponse, GetMarketDataSettingsData, GetMarketDataSettingsError, GetMarketDataSettingsResponse, GetPerformanceData, GetPerformanceError, GetPerformanceResponse, GetProjectionData, GetProjectionError, GetProjectionResponse, GetRegistrationStatusData, GetRegistrationStatusResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSuggestedPeriodData, GetSuggestedPeriodError, GetSuggestedPeriodResponse, GetSymbolData, GetSymbolError, GetSymbolPricesData, GetSymbolPricesError, GetSymbolPricesResponse, GetSymbolResponse, GetSystemStatusData, GetSystemStatusError, GetSystemStatusResponse, GetUnreadNotificationCountData, GetUnreadNotificationCountError, GetUnreadNotificationCountResponse, GetValuationSettingsData, GetValuationSettingsError, GetValuationSettingsResponse, GetWithdrawalSettingsData, GetWithdrawalSettingsError, GetWithdrawalSettingsResponse, GetWithdrawalYearData, GetWithdrawalYearError, GetWithdrawalYearResponse, ListBox3RatesData, ListBox3RatesError, ListBox3RatesResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListLabelsData, ListLabelsError, ListLabelsResponse, ListNotificationsData, ListNotificationsError, ListNotificationsResponse, ListSymbolsData, ListSymbolsError, ListSymbolsResponse, ListTransactionsData, ListTransactionsError, ListTransactionsResponse, LogInData, LogInError, LogInResponse, LogOutData, LogOutError, LogOutResponse, MarkAllNotificationsReadData, MarkAllNotificationsReadError, MarkAllNotificationsReadResponse, MarkNotificationReadData, MarkNotificationReadError, MarkNotificationReadResponse, PreviewTransactionData, PreviewTransactionError, PreviewTransactionResponse, PutBox3RatesData, PutBox3RatesError, PutBox3RatesResponse, PutWithdrawalSettingsData, PutWithdrawalSettingsError, PutWithdrawalSettingsResponse, PutWithdrawalYearData, PutWithdrawalYearError, PutWithdrawalYearResponse, RecordTransactionData, RecordTransactionError, RecordTransactionResponse, RefreshAllQuotesData, RefreshAllQuotesError, RefreshAllQuotesResponse, RefreshQuoteData, RefreshQuoteError, RefreshQuoteResponse, RegisterAccountData, RegisterAccountError, RemoveSymbolData, RemoveSymbolError, RemoveSymbolResponse, SearchSymbolsData, SearchSymbolsError, SearchSymbolsResponse, SetProductMatchData, SetProductMatchError, SetProductMatchResponse, SuggestListingsData, SuggestListingsError, SuggestListingsResponse, UpdateMarketDataSettingsData, UpdateMarketDataSettingsError, UpdateMarketDataSettingsResponse, UpdateValuationSettingsData, UpdateValuationSettingsError, UpdateValuationSettingsResponse } from '../types.gen';
 
 /**
  * Log In
@@ -1026,3 +1026,75 @@ export const getProjectionOptions = (options: Options<GetProjectionData>) => que
     },
     queryKey: getProjectionQueryKey(options)
 });
+
+export const getWithdrawalSettingsQueryKey = (options?: Options<GetWithdrawalSettingsData>) => createQueryKey('getWithdrawalSettings', options);
+
+/**
+ * Get Withdrawal Settings
+ */
+export const getWithdrawalSettingsOptions = (options?: Options<GetWithdrawalSettingsData>) => queryOptions<GetWithdrawalSettingsResponse, GetWithdrawalSettingsError, GetWithdrawalSettingsResponse, ReturnType<typeof getWithdrawalSettingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getWithdrawalSettings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getWithdrawalSettingsQueryKey(options)
+});
+
+/**
+ * Put Withdrawal Settings
+ */
+export const putWithdrawalSettingsMutation = (options?: Partial<Options<PutWithdrawalSettingsData>>): UseMutationOptions<PutWithdrawalSettingsResponse, PutWithdrawalSettingsError, Options<PutWithdrawalSettingsData>> => {
+    const mutationOptions: UseMutationOptions<PutWithdrawalSettingsResponse, PutWithdrawalSettingsError, Options<PutWithdrawalSettingsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await putWithdrawalSettings({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getWithdrawalYearQueryKey = (options: Options<GetWithdrawalYearData>) => createQueryKey('getWithdrawalYear', options);
+
+/**
+ * Get Withdrawal Year
+ *
+ * An unset year answers 200 with a null target.
+ */
+export const getWithdrawalYearOptions = (options: Options<GetWithdrawalYearData>) => queryOptions<GetWithdrawalYearResponse, GetWithdrawalYearError, GetWithdrawalYearResponse, ReturnType<typeof getWithdrawalYearQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getWithdrawalYear({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getWithdrawalYearQueryKey(options)
+});
+
+/**
+ * Put Withdrawal Year
+ */
+export const putWithdrawalYearMutation = (options?: Partial<Options<PutWithdrawalYearData>>): UseMutationOptions<PutWithdrawalYearResponse, PutWithdrawalYearError, Options<PutWithdrawalYearData>> => {
+    const mutationOptions: UseMutationOptions<PutWithdrawalYearResponse, PutWithdrawalYearError, Options<PutWithdrawalYearData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await putWithdrawalYear({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
