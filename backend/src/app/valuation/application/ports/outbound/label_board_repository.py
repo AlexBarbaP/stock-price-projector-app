@@ -14,8 +14,9 @@ class LabelBoardRepository(Protocol):
         ...
 
     async def save(self, board: ValuationLabelBoard) -> None:
-        """Store the board's changed entries in one statement and delete its removed ones in
-        one more (only when there are some); an unchanged board writes nothing."""
+        """Store the board's changed entries and changed announced labels in one statement and
+        delete its removed ones in one more (only when there are some); an unchanged board
+        writes nothing."""
         ...
 
 

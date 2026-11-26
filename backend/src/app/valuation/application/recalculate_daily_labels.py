@@ -1,0 +1,167 @@
+"""Command: RecalculateDailyLabels, the daily recalculation of the label board (spec 12).
+
+For each priced trading day, oldest first, every listed Symbol's label and score for the 1-month
+window at its suggested period is recalculated from the closes up to that day only, and stored on
+the label board unless the stored price date is newer (never backwards). On the latest day of a
+run the net label changes are announced (`ValuationLabelChanged`) and the announced labels stored
+in the same transaction. Each day then publishes `ValuationsRecalculated`.
+
+One settings read, one price query, one board read and one board write for the whole batch of
+days, whatever the number of Symbols. A Symbol whose calculation raises is skipped and counted;
+the rest are stored, and the first failure is reported to the owner.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from uuid import UUID
+
+from app.ports.events import DomainEvent, EventPublisher
+from app.ports.ids import IdGenerator
+from app.shared_kernel.clock import Clock
+from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.application.api import (
+    RecalculationSource,
+    ValuationLabelChanged,
+    ValuationsRecalculated,
+)
+from app.valuation.application.ports.outbound.failure_reporter import FailureReporter
+from app.valuation.application.ports.outbound.label_board_repository import LabelBoardRepository
+from app.valuation.application.ports.outbound.price_series_source import (
+    PriceSeriesBatchSource,
+    SymbolSeries,
+)
+from app.valuation.application.ports.outbound.valuation_settings_repository import (
+    ValuationSettingsReader,
+)
+from app.valuation.application.refresh_valuation_labels import BOARD_WINDOW, label_entry
+from app.valuation.application.window_valuations import as_of, value_window
+from app.valuation.domain.label_announcement import LabelAnnouncement
+from app.valuation.domain.label_board import LabelEntry, ValuationLabelBoard
+from app.valuation.domain.valuation_settings import ValuationSettings
+
+SOURCE = "valuation daily recalculation"
+
+
+@dataclass(frozen=True, slots=True)
+class PricedDay:
+    """A trading day whose prices were stored for `symbol_ids` (from `DailyPricesUpdated`)."""
+
+    trading_day: date
+    symbol_ids: tuple[SymbolId, ...]
+    is_latest: bool
+    job_run_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class DailyRecalculation:
+    """What a call did: Symbol-days recalculated and failed, label changes announced."""
+
+    recalculated: int
+    failed: int
+    announced: int
+
+
+@dataclass(slots=True)
+class _Failure:
+    symbol_id: SymbolId
+    error: Exception
+    job_run_id: UUID
+
+
+class RecalculateDailyLabels:
+    def __init__(
+        self,
+        prices: PriceSeriesBatchSource,
+        settings: ValuationSettingsReader,
+        board: LabelBoardRepository,
+        events: EventPublisher,
+        failures: FailureReporter,
+        clock: Clock,
+        ids: IdGenerator,
+    ) -> None:
+        self._prices = prices
+        self._settings = settings
+        self._board = board
+        self._events = events
+        self._failures = failures
+        self._clock = clock
+        self._ids = ids
+
+    async def __call__(self, days: Sequence[PricedDay]) -> DailyRecalculation:
+        if not days:
+            return DailyRecalculation(0, 0, 0)
+        ordered = sorted(days, key=lambda d: d.trading_day)
+        symbol_ids = list(dict.fromkeys(s for d in ordered for s in d.symbol_ids))
+        settings = await self._settings.get()
+        held = await self._prices.full_series_batch(symbol_ids)
+        board = await self._board.get()
+        events: list[DomainEvent] = []
+        failures: list[_Failure] = []
+        recalculated = announced = 0
+        for day in ordered:
+            done = _record_day(board, day, held, settings, failures)
+            recalculated += len(done)
+            if day.is_latest:
+                announcements = board.announce(day.symbol_ids)
+                announced += len(announcements)
+                events += [self._label_changed(a) for a in announcements]
+            events.append(self._recalculated(day, done))
+        await self._board.save(board)
+        await self._events.publish_all(events)
+        if failures:
+            first = failures[0]
+            await self._failures.report(first.error, SOURCE, str(first.job_run_id))
+        return DailyRecalculation(recalculated, len(failures), announced)
+
+    def _label_changed(self, announcement: LabelAnnouncement) -> ValuationLabelChanged:
+        return ValuationLabelChanged(
+            event_id=self._ids.new_id(),
+            occurred_at=self._clock.now(),
+            symbol_id=announcement.symbol_id.value,
+            old_label=announcement.change.old,
+            new_label=announcement.change.new,
+            score=announcement.score,
+            last_price_date=announcement.last_price_date,
+        )
+
+    def _recalculated(self, day: PricedDay, done: Sequence[SymbolId]) -> ValuationsRecalculated:
+        return ValuationsRecalculated(
+            event_id=self._ids.new_id(),
+            occurred_at=self._clock.now(),
+            trading_day=day.trading_day,
+            symbol_ids=[s.value for s in done],
+            is_latest=day.is_latest,
+            source=RecalculationSource.DAILY,
+            job_run_id=day.job_run_id,
+        )
+
+
+def _record_day(
+    board: ValuationLabelBoard,
+    day: PricedDay,
+    held: Mapping[SymbolId, SymbolSeries],
+    settings: ValuationSettings,
+    failures: list[_Failure],
+) -> list[SymbolId]:
+    """Recalculate the day's Symbols as of the day and store them on the board; the Symbols
+    recalculated (a stale or failed one is left out)."""
+    results: dict[SymbolId, LabelEntry | None] = {}
+    for symbol_id in dict.fromkeys(day.symbol_ids):
+        if board.is_newer_than(symbol_id, day.trading_day):
+            continue
+        series = held.get(symbol_id)
+        past = None if series is None else as_of(series, day.trading_day)
+        try:
+            valuation = (
+                None if past is None else value_window(symbol_id, past, settings, BOARD_WINDOW)
+            )
+        except Exception as error:
+            # One Symbol's unexpected failure must not stop the others (Grill Decision 16).
+            failures.append(_Failure(symbol_id, error, day.job_run_id))
+            continue
+        results[symbol_id] = label_entry(valuation)
+    board.record_day(day.trading_day, results)
+    return list(results)

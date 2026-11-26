@@ -17,7 +17,7 @@ from app.platform.database import create_session_factory
 from app.platform.events.dispatcher import Dispatcher
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.settings import Settings
-from app.ports.events import HandlerContext
+from app.ports.events import HandlerContext, Subscription
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.inbound.events import build_refresh, subscriptions
 from app.valuation.application import window_valuations
@@ -138,7 +138,16 @@ def _dispatcher(app: FastAPI) -> Dispatcher:
         FixedClock(NOW),
         Settings(db_password="test"),
         collected_event_publishers(),
-        subscriptions(app.state.marketdata_api),
+        _subscriptions(app),
+    )
+
+
+def _subscriptions(app: FastAPI) -> list[Subscription[Any]]:
+    return subscriptions(
+        app.state.marketdata_api,
+        failures=lambda: app.state.error_reporter,
+        ids=app.state.ids,
+        on_commit=lambda: None,
     )
 
 
@@ -170,7 +179,11 @@ async def test_a_prices_updated_event_refreshes_that_symbol_once(
     assert set(await _board(engine)) == {a.value}
 
     log = StatementLog(engine, migrated_app.state.engine)
-    handler = subscriptions(migrated_app.state.marketdata_api)[0]
+    handler = next(
+        s
+        for s in _subscriptions(migrated_app)
+        if s.handler_name == "valuation.refresh_labels_on_prices_updated"
+    )
     async with factory() as session, session.begin():  # a redelivery reaches the handler again
         await handler.handle(_prices_updated(a, 1), HandlerContext(session, FixedClock(NOW)))
     assert log.count("insert into valuation.label_board") == 0

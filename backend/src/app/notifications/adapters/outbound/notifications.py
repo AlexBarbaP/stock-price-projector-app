@@ -1,10 +1,12 @@
 """SQLAlchemy `NotificationRepository` on the caller's session. Never commits."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import CursorResult, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.notifications.adapters.outbound.tables import NotificationRow
@@ -17,29 +19,40 @@ from app.notifications.domain.notification import (
 )
 
 
+def _columns(notification: Notification) -> dict[str, Any]:
+    link = notification.link
+    return {
+        "id": notification.id,
+        "kind": notification.kind.value,
+        "severity": notification.severity.value,
+        "title": notification.title,
+        "message": notification.message,
+        "link_screen": None if link is None else link.screen.value,
+        "link_id": None if link is None else link.id,
+        "created_at": notification.created_at,
+        "read_at": notification.read_at,
+        "source_event_id": notification.source_event_id,
+        "fingerprint": notification.fingerprint,
+        "occurrences": notification.occurrences,
+        "dedup_key": notification.dedup_key,
+    }
+
+
 class SqlNotificationRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
     async def add(self, notification: Notification) -> None:
-        link = notification.link
-        self._session.add(
-            NotificationRow(
-                id=notification.id,
-                kind=notification.kind.value,
-                severity=notification.severity.value,
-                title=notification.title,
-                message=notification.message,
-                link_screen=None if link is None else link.screen.value,
-                link_id=None if link is None else link.id,
-                created_at=notification.created_at,
-                read_at=notification.read_at,
-                source_event_id=notification.source_event_id,
-                fingerprint=notification.fingerprint,
-                occurrences=notification.occurrences,
-            )
-        )
+        self._session.add(NotificationRow(**_columns(notification)))
         await self._session.flush()
+
+    async def add_new(self, notifications: Sequence[Notification]) -> None:
+        if notifications:
+            await self._session.execute(
+                insert(NotificationRow)
+                .values([_columns(n) for n in notifications])
+                .on_conflict_do_nothing()
+            )
 
     async def exists_for_source_event(self, source_event_id: UUID) -> bool:
         found = await self._session.scalar(

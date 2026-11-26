@@ -108,7 +108,12 @@ def collected_event_subscriptions(
         *marketdata_subscriptions(queue_backfill),
         *notifications_subscriptions(marketdata),
         *taxation_subscriptions(),
-        *valuation_subscriptions(marketdata),
+        *valuation_subscriptions(
+            marketdata,
+            failures=lambda: app_state.error_reporter,
+            ids=app_state.ids,
+            on_commit=lambda: app_state.dispatcher.wake(),
+        ),
         *withdrawal_subscriptions(
             lambda: app_state.portfolio_api,
             lambda: app_state.valuation_api,

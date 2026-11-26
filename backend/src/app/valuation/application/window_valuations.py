@@ -8,10 +8,12 @@ Symbols would need one cache read per Symbol).
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import date
 
 import numpy as np
 
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import from_model_float, round_price
 from app.shared_kernel.symbol_id import SymbolId
@@ -39,7 +41,7 @@ def _money(value: float | None, currency: Currency) -> Money | None:
     return None if value is None else Money(round_price(from_model_float(value)), currency)
 
 
-def _value(
+def value_window(
     symbol_id: SymbolId, held: SymbolSeries, settings: ValuationSettings, window: SellWindow
 ) -> WindowValuation:
     series = held.series
@@ -71,6 +73,15 @@ def _value(
     )
 
 
+def as_of(held: SymbolSeries, day: date) -> SymbolSeries | None:
+    """The closes up to and including `day` (a past trading day's view), None when there are
+    none."""
+    series = held.series.slice(DateRange(date.min, day))
+    if series is None:
+        return None
+    return SymbolSeries(series, held.currency, held.closes[: len(series)])
+
+
 class GetWindowValuations:
     def __init__(self, prices: PriceSeriesBatchSource, settings: ValuationSettingsReader) -> None:
         self._prices = prices
@@ -82,6 +93,6 @@ class GetWindowValuations:
         settings = await self._settings.get()
         held = await self._prices.full_series_batch(symbol_ids)
         return WindowValuations(
-            items={s: _value(s, series, settings, window) for s, series in held.items()},
+            items={s: value_window(s, series, settings, window) for s, series in held.items()},
             thresholds=settings.thresholds,
         )

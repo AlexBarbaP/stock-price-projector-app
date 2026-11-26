@@ -4,6 +4,7 @@ import {
   CloudOff,
   OctagonAlert,
   RefreshCwOff,
+  Scale,
   type LucideIcon,
 } from "lucide-react";
 
@@ -45,6 +46,13 @@ const kinds: Record<string, KindStyle> = {
     label: "Provider unavailable",
     icon: CloudOff,
     tone: "bg-amber-500/10 text-amber-600",
+    actionable: false,
+  },
+  valuation_label_changed: {
+    key: "valuation_label_changed",
+    label: "Valuation label changed",
+    icon: Scale,
+    tone: "bg-sky-500/10 text-sky-600",
     actionable: false,
   },
 };

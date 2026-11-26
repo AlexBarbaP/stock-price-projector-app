@@ -3,7 +3,10 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from app.notifications.application.commands.raise_notification import RaiseNotification
+from app.notifications.application.commands.raise_notification import (
+    NotificationRequest,
+    RaiseNotification,
+)
 from app.notifications.domain.notification import (
     LinkScreen,
     NotificationKind,
@@ -81,3 +84,39 @@ async def test_without_a_source_event_every_call_raises():
         await raise_(NotificationKind.UNEXPECTED_ERROR, Severity.ERROR, "T", "M")
 
     assert len(repo.notifications) == 2
+
+
+async def test_raising_with_a_dedup_key_that_exists_is_a_no_op():
+    repo = InMemoryNotifications()
+    raise_ = _raise_notification(repo)
+
+    for n in (1, 2):
+        await raise_(
+            NotificationKind.VALUATION_LABEL_CHANGED,
+            Severity.INFO,
+            "Valuation label changed",
+            f"Fake World Fund: on price → overpriced (score +{n}).",
+            source_event_id=UUID(int=n),
+            dedup_key="label:fund:2026-11-25",
+        )
+
+    [n] = repo.notifications
+    assert n.dedup_key == "label:fund:2026-11-25"
+    assert n.message == "Fake World Fund: on price → overpriced (score +1)."
+
+
+async def test_raising_many_skips_existing_keys_and_raises_the_rest():
+    repo = InMemoryNotifications()
+    raise_ = _raise_notification(repo)
+    await raise_(NotificationKind.VALUATION_LABEL_CHANGED, Severity.INFO, "T", "old", dedup_key="a")
+
+    await raise_.raise_all(
+        [
+            NotificationRequest(
+                NotificationKind.VALUATION_LABEL_CHANGED, Severity.INFO, "T", m, dedup_key=k
+            )
+            for m, k in (("again", "a"), ("new", "b"))
+        ]
+    )
+
+    assert sorted(n.message for n in repo.notifications) == ["new", "old"]

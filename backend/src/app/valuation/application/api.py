@@ -8,6 +8,7 @@ here for specs 10, 11 and 12.
 
 from collections.abc import Sequence
 from datetime import date
+from enum import StrEnum
 from typing import ClassVar, Protocol
 from uuid import UUID
 
@@ -46,15 +47,35 @@ class ValuationSettingsChanged(DomainEvent):
 
 
 class ValuationLabelChanged(DomainEvent):
-    """A Symbol's label for the 1-month window changed. Defined here, **published only by spec
-    12** from its daily recalculation; the label board refresh and live projections never do."""
+    """A Symbol's label for the 1-month window changed from its announced label. Published only
+    by the daily recalculation, on the latest trading day of a run, as the net change over a
+    catch-up (spec 12); the label board refresh and live projections never publish it. A first
+    label is announced silently, so there is always an old label."""
 
     event_type: ClassVar[str] = "valuation.ValuationLabelChanged"
     symbol_id: UUID
-    old_label: ValuationLabel | None
+    old_label: ValuationLabel
     new_label: ValuationLabel
     score: int
     last_price_date: date
+
+
+class RecalculationSource(StrEnum):
+    DAILY = "daily"
+    SETTINGS = "settings"
+
+
+class ValuationsRecalculated(DomainEvent):
+    """Labels and scores were recalculated as of `trading_day` for `symbol_ids` (a Symbol that
+    failed or whose stored label is newer is left out). `is_latest` is carried from
+    `DailyPricesUpdated`; `job_run_id` is the daily job run, None for a settings rerun."""
+
+    event_type: ClassVar[str] = "valuation.ValuationsRecalculated"
+    trading_day: date
+    symbol_ids: list[UUID]
+    is_latest: bool
+    source: RecalculationSource
+    job_run_id: UUID | None
 
 
 class ValuationApi(Protocol):
@@ -89,6 +110,7 @@ __all__ = [
     "NoticeView",
     "PeriodPreset",
     "Projection",
+    "RecalculationSource",
     "SellWindow",
     "SymbolLabelView",
     "TargetSourceProjection",
@@ -97,6 +119,7 @@ __all__ = [
     "ValuationLabel",
     "ValuationLabelChanged",
     "ValuationSettingsChanged",
+    "ValuationsRecalculated",
     "WarningView",
     "WindowUnit",
     "WindowValuation",

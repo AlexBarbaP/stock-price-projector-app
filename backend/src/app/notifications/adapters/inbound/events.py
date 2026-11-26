@@ -4,7 +4,7 @@ Handlers run in the dispatcher's transaction on the `notifications` schema and n
 roll back the `HandlerContext` session. Titles and messages are never logged.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -19,7 +19,10 @@ from app.marketdata.application.api import (
     UnavailableReason,
 )
 from app.notifications.adapters.outbound.notifications import SqlNotificationRepository
-from app.notifications.application.commands.raise_notification import RaiseNotification
+from app.notifications.application.commands.raise_notification import (
+    NotificationRequest,
+    RaiseNotification,
+)
 from app.notifications.domain.notification import (
     LinkScreen,
     NotificationKind,
@@ -27,12 +30,21 @@ from app.notifications.domain.notification import (
     Severity,
 )
 from app.platform.ids import Uuid7Generator
-from app.ports.events import EventDeadLettered, HandlerContext, Subscription, subscribe
+from app.ports.events import (
+    EventDeadLettered,
+    HandlerContext,
+    Subscription,
+    subscribe,
+    subscribe_many,
+)
 from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.application.api import ValuationLabel, ValuationLabelChanged
 
 DEAD_LETTER_TITLE = "Background task failed after retries"
 PRICE_UPDATE_FAILED_TITLE = "Price update failed — using stored data"
 PROVIDER_UNAVAILABLE_TITLE = "Market data unavailable"
+LABEL_CHANGED_TITLE = "Valuation label changed"
+REMOVED_SYMBOL = "A removed Symbol"
 MAX_NAMED_SYMBOLS = 5
 _ids = Uuid7Generator()
 
@@ -98,6 +110,28 @@ def _local(moment: datetime) -> datetime:
     return moment.astimezone(DISPLAY_ZONE)
 
 
+def _label(label: ValuationLabel) -> str:
+    return label.value.replace("_", " ")
+
+
+def label_changed_request(
+    event: ValuationLabelChanged, summaries: Mapping[SymbolId, SymbolSummary]
+) -> NotificationRequest:
+    """D03: "<name>: <old> → <new> (score <±n>).", linking to the Symbol screen; one per Symbol
+    and price date (dedup key)."""
+    summary = summaries.get(SymbolId(event.symbol_id))
+    name = REMOVED_SYMBOL if summary is None else summary.name
+    return NotificationRequest(
+        NotificationKind.VALUATION_LABEL_CHANGED,
+        Severity.INFO,
+        LABEL_CHANGED_TITLE,
+        f"{name}: {_label(event.old_label)} → {_label(event.new_label)} (score {event.score:+d}).",
+        link=NotificationLink(LinkScreen.SYMBOL, str(event.symbol_id)),
+        source_event_id=event.event_id,
+        dedup_key=f"label:{event.symbol_id}:{event.last_price_date.isoformat()}",
+    )
+
+
 def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
     async def on_price_update_failed(event: PriceUpdateFailed, ctx: HandlerContext) -> None:
         summaries = await marketdata.symbol_summaries([SymbolId(i) for i in event.symbol_ids])
@@ -132,7 +166,22 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
             source_event_id=event.event_id,
         )
 
+    async def on_valuation_labels_changed(
+        events: Sequence[ValuationLabelChanged], ctx: HandlerContext
+    ) -> None:
+        # One name lookup and one insert for a whole pass, whatever the number of Symbols.
+        summaries = await marketdata.symbol_summaries(
+            list(dict.fromkeys(SymbolId(e.symbol_id) for e in events))
+        )
+        await _raise(ctx).raise_all([label_changed_request(e, summaries) for e in events])
+
     return [
+        subscribe_many(
+            ValuationLabelChanged,
+            "notifications.raise_on_valuation_label_changed",
+            "notifications",
+            on_valuation_labels_changed,
+        ),
         subscribe(
             EventDeadLettered,
             "notifications.raise_on_dead_letter",

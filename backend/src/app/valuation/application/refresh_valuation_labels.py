@@ -27,18 +27,18 @@ class RefreshValuationLabels:
             return
         valued = (await self._valuations(symbol_ids, BOARD_WINDOW)).items
         board = await self._board.get()
-        board.refresh({s: self._entry(valued.get(s)) for s in symbol_ids})
+        board.refresh({s: label_entry(valued.get(s)) for s in symbol_ids})
         await self._board.save(board)
 
-    @staticmethod
-    def _entry(valuation: WindowValuation | None) -> LabelEntry | None:
-        """None (drop the entry) for a Symbol without prices or without a score."""
-        if valuation is None or valuation.score is None or valuation.label is None:
-            return None
-        return LabelEntry(
-            valuation.symbol_id,
-            valuation.label,
-            valuation.score,
-            valuation.period,
-            valuation.last_price_date,
-        )
+
+def label_entry(valuation: WindowValuation | None) -> LabelEntry | None:
+    """None (drop the entry) for a Symbol without prices or without a score."""
+    if valuation is None or valuation.score is None or valuation.label is None:
+        return None
+    return LabelEntry(
+        valuation.symbol_id,
+        valuation.label,
+        valuation.score,
+        valuation.period,
+        valuation.last_price_date,
+    )

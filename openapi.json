@@ -2298,7 +2298,8 @@
           "event_dead_lettered",
           "unexpected_error",
           "price_update_failed",
-          "provider_unavailable"
+          "provider_unavailable",
+          "valuation_label_changed"
         ],
         "title": "NotificationKind",
         "type": "string"

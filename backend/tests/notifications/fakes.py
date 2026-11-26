@@ -33,6 +33,7 @@ def _copy(n: Notification) -> Notification:
         n.source_event_id,
         n.fingerprint,
         n.occurrences,
+        n.dedup_key,
     )
 
 
@@ -49,6 +50,16 @@ class InMemoryNotifications:
 
     async def add(self, notification: Notification) -> None:
         self._stored[notification.id] = _copy(notification)
+
+    async def add_new(self, notifications: Sequence[Notification]) -> None:
+        for n in notifications:
+            stored = self._stored.values()
+            if (
+                n.source_event_id is not None
+                and await self.exists_for_source_event(n.source_event_id)
+            ) or (n.dedup_key is not None and any(s.dedup_key == n.dedup_key for s in stored)):
+                continue
+            await self.add(n)
 
     async def exists_for_source_event(self, source_event_id: UUID) -> bool:
         return any(n.source_event_id == source_event_id for n in self._stored.values())

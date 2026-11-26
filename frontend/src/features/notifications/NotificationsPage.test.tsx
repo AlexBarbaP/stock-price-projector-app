@@ -315,6 +315,27 @@ describe("Notifications screen", () => {
     );
   });
 
+  it("shows a label change with its own icon and a link to the symbol", async () => {
+    stubApi({
+      items: [
+        item({
+          id: "l",
+          kind: "valuation_label_changed",
+          severity: "info",
+          title: "Valuation label changed",
+          message: "Fake World Fund: on price → overpriced (score +40).",
+          link: { screen: "symbol", id: "sym-1" },
+        }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("Fake World Fund: on price → overpriced (score +40).");
+
+    const label = within(entry("Valuation label changed"));
+    expect(label.getByTestId("kind-valuation_label_changed")).toBeVisible();
+    expect(label.getByRole("link", { name: /open/i })).toHaveAttribute("href", "/symbols/sym-1");
+  });
+
   it("is a ready item in the navigation", () => {
     expect(navItems.find((n) => n.id === "notifications")?.status).toBe("ready");
   });

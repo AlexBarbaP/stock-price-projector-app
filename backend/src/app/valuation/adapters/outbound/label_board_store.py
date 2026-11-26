@@ -16,6 +16,17 @@ from app.valuation.domain.label_board import LabelEntry, ValuationLabelBoard
 from app.valuation.domain.valuation import ValuationLabel
 
 
+def _row(entry: LabelEntry, announced: ValuationLabel | None) -> dict[str, object]:
+    return {
+        "symbol_id": entry.symbol_id.value,
+        "label": entry.label.value,
+        "score": entry.score,
+        "period": entry.period.value,
+        "last_price_date": entry.last_price_date,
+        "announced_label": None if announced is None else announced.value,
+    }
+
+
 class SqlLabelBoardRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -23,28 +34,30 @@ class SqlLabelBoardRepository:
     async def get(self) -> ValuationLabelBoard:
         rows = (await self._session.execute(select(LabelBoardRow))).scalars().all()
         return ValuationLabelBoard(
-            LabelEntry(
-                SymbolId(r.symbol_id),
-                ValuationLabel(r.label),
-                r.score,
-                PeriodPreset(r.period),
-                r.last_price_date,
-            )
-            for r in rows
+            (
+                LabelEntry(
+                    SymbolId(r.symbol_id),
+                    ValuationLabel(r.label),
+                    r.score,
+                    PeriodPreset(r.period),
+                    r.last_price_date,
+                )
+                for r in rows
+            ),
+            announced={
+                SymbolId(r.symbol_id): ValuationLabel(r.announced_label)
+                for r in rows
+                if r.announced_label is not None
+            },
         )
 
     async def save(self, board: ValuationLabelBoard) -> None:
-        if board.changed:
+        dirty = {e.symbol_id for e in board.changed} | board.announcements_changed
+        if dirty:
             stmt = insert(LabelBoardRow).values(
                 [
-                    {
-                        "symbol_id": e.symbol_id.value,
-                        "label": e.label.value,
-                        "score": e.score,
-                        "period": e.period.value,
-                        "last_price_date": e.last_price_date,
-                    }
-                    for e in board.changed
+                    _row(board.entries[s], board.announced.get(s))
+                    for s in sorted(dirty, key=lambda s: s.value)
                 ]
             )
             await self._session.execute(
@@ -55,6 +68,7 @@ class SqlLabelBoardRepository:
                         "score": stmt.excluded.score,
                         "period": stmt.excluded.period,
                         "last_price_date": stmt.excluded.last_price_date,
+                        "announced_label": stmt.excluded.announced_label,
                     },
                 )
             )

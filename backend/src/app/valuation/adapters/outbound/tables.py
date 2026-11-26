@@ -47,3 +47,5 @@ class LabelBoardRow(Base):
     score: Mapped[int] = mapped_column(Integer)
     period: Mapped[str] = mapped_column(String)
     last_price_date: Mapped[date] = mapped_column(Date)
+    announced_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    """The label last told to the owner (spec 12); None until the first one is stored."""

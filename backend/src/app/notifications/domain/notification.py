@@ -13,6 +13,7 @@ from app.shared_kernel.errors import InvalidValueError
 
 MAX_TITLE_LENGTH = 200
 MAX_MESSAGE_LENGTH = 1000
+MAX_DEDUP_KEY_LENGTH = 200
 
 
 class NotificationKind(StrEnum):
@@ -22,6 +23,7 @@ class NotificationKind(StrEnum):
     UNEXPECTED_ERROR = "unexpected_error"
     PRICE_UPDATE_FAILED = "price_update_failed"
     PROVIDER_UNAVAILABLE = "provider_unavailable"
+    VALUATION_LABEL_CHANGED = "valuation_label_changed"
 
 
 class Severity(StrEnum):
@@ -75,6 +77,7 @@ class Notification:
         source_event_id: UUID | None,
         fingerprint: str | None,
         occurrences: int,
+        dedup_key: str | None = None,
     ) -> None:
         if occurrences < 1:
             raise InvalidValueError("A notification has at least one occurrence.")
@@ -89,6 +92,9 @@ class Notification:
         self._source_event_id = source_event_id
         self._fingerprint = fingerprint
         self._occurrences = occurrences
+        self._dedup_key = (
+            None if dedup_key is None else _bounded("dedup key", dedup_key, MAX_DEDUP_KEY_LENGTH)
+        )
 
     @classmethod
     def raised(
@@ -102,8 +108,10 @@ class Notification:
         link: NotificationLink | None = None,
         source_event_id: UUID | None = None,
         fingerprint: str | None = None,
+        dedup_key: str | None = None,
     ) -> Notification:
-        """A new, unread notification with one occurrence."""
+        """A new, unread notification with one occurrence. `dedup_key` names the fact it reports
+        (for example `label:<symbol>:<price date>`): at most one notification has it."""
         return cls(
             id,
             kind,
@@ -116,6 +124,7 @@ class Notification:
             source_event_id=source_event_id,
             fingerprint=fingerprint,
             occurrences=1,
+            dedup_key=dedup_key,
         )
 
     @property
@@ -157,6 +166,10 @@ class Notification:
     @property
     def fingerprint(self) -> str | None:
         return self._fingerprint
+
+    @property
+    def dedup_key(self) -> str | None:
+        return self._dedup_key
 
     @property
     def occurrences(self) -> int:

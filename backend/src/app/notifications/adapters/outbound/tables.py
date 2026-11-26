@@ -30,6 +30,12 @@ class NotificationRow(Base):
             postgresql_where=text("source_event_id IS NOT NULL"),
         ),
         Index("notification_fingerprint_created_at_idx", "fingerprint", "created_at"),
+        Index(
+            "notification_dedup_key_key",
+            "dedup_key",
+            unique=True,
+            postgresql_where=text("dedup_key IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -44,3 +50,4 @@ class NotificationRow(Base):
     source_event_id: Mapped[UUID | None] = mapped_column()
     fingerprint: Mapped[str | None] = mapped_column(Text)
     occurrences: Mapped[int] = mapped_column(Integer, server_default="1")
+    dedup_key: Mapped[str | None] = mapped_column(Text)
