@@ -1386,6 +1386,7 @@ export type ProjectionResponse = {
      */
     symbol_id: string;
     target_source: TargetSourceResponse;
+    thresholds: ThresholdsBody;
     window: SellWindowResponse;
     /**
      * Window End

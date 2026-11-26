@@ -2410,6 +2410,9 @@
           "target_source": {
             "$ref": "#/components/schemas/TargetSourceResponse"
           },
+          "thresholds": {
+            "$ref": "#/components/schemas/ThresholdsBody"
+          },
           "window": {
             "$ref": "#/components/schemas/SellWindowResponse"
           },
@@ -2431,6 +2434,7 @@
           "models",
           "consensus",
           "target_source",
+          "thresholds",
           "history",
           "bands"
         ],

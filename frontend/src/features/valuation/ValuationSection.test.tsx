@@ -74,6 +74,7 @@ const projection = (over: Record<string, unknown> = {}) => ({
     targets,
     notices: [],
   },
+  thresholds: { lower: -40, upper: 25 },
   ...over,
 });
 
@@ -135,6 +136,42 @@ describe("ValuationSection", () => {
     expect(
       screen.getByText("Estimates based on historical prices, not investment advice."),
     ).toBeVisible();
+  });
+
+  it("places the gauge ticks at the stored thresholds and shows the label as a badge", async () => {
+    stub();
+    open();
+    const summary = await screen.findByRole("region", { name: "Valuation summary" });
+    const ticks = within(summary).getAllByTestId("gauge-threshold");
+    expect(ticks.map((t) => t.style.left)).toEqual(["30%", "62.5%"]);
+    expect(text(summary)).toContain("−40");
+    expect(text(summary)).toContain("+25");
+    expect(within(summary).getByText("Overpriced")).toHaveAttribute("data-label", "overpriced");
+  });
+
+  it("clears the old data age and warnings while recalculating", async () => {
+    stub(
+      (url) =>
+        url.searchParams.get("period") === "5Y"
+          ? {}
+          : {
+              target_source: {
+                default_model: null,
+                label: "overpriced",
+                score: 47,
+                targets,
+                notices: [{ kind: "targets_from_consensus", text: "Old warning" }],
+              },
+            },
+      80,
+    );
+    open();
+    expect(await screen.findByText("Old warning")).toBeVisible();
+    fireEvent.click(periodPreset("5Y"));
+    await screen.findByRole("group", { name: "Recalculating valuation" });
+    expect(screen.queryByText("Old warning")).toBeNull();
+    expect(screen.queryByTestId("valuation-data-age")).toBeNull();
+    expect(await screen.findByTestId("valuation-data-age")).toBeVisible();
   });
 
   it("shows the advice notice even before the projection arrives", () => {

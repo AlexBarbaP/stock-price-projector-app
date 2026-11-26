@@ -3,15 +3,18 @@ import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { listLabelsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import type { TileProps } from "@/features/dashboard/tiles";
-import { LABEL_TEXT, formatScore } from "./labels";
-import { ADVICE_NOTICE } from "./ValuationSection";
+import { ADVICE_NOTICE, formatScore } from "./labels";
+import { ValuationLabelBadge } from "./ValuationLabelBadge";
+
+/** The most the API returns per page; the board holds one entry per Symbol, so one page is all of them. */
+const LABELS_LIMIT = 100;
 
 /**
  * D02: the valuation label of each Symbol that has a score, from one request.
  * A Symbol without a score has no entry (ADR 0048), so rows are not expected per Symbol.
  */
 export function LabelsTile({ onHasData }: TileProps) {
-  const { data } = useSuspenseQuery(listLabelsOptions());
+  const { data } = useSuspenseQuery(listLabelsOptions({ query: { limit: LABELS_LIMIT } }));
   const hasData = data.items.length > 0;
   useEffect(() => onHasData(hasData), [onHasData, hasData]);
 
@@ -28,7 +31,7 @@ export function LabelsTile({ onHasData }: TileProps) {
             >
               <span className="font-medium">{item.name}</span>
               <span className="flex items-center gap-2 tabular-nums">
-                <span>{LABEL_TEXT[item.label]}</span>
+                <ValuationLabelBadge label={item.label} />
                 <span className="text-muted-foreground">{formatScore(item.score)}</span>
               </span>
             </Link>

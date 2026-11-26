@@ -57,3 +57,5 @@ export function sourceName(p: ProjectionResponse): string {
   const consensus = `Consensus of ${p.consensus.models_used.length} models`;
   return model ? `${consensus} (fallback from ${model.model_name})` : consensus;
 }
+
+export const ADVICE_NOTICE = "Estimates based on historical prices, not investment advice.";

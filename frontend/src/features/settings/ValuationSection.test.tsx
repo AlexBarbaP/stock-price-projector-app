@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import {
   getSuggestedPeriodOptions,
+  listLabelsOptions,
   getSuggestedPeriodQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { App } from "@/App";
@@ -15,13 +16,13 @@ const SETTINGS = {
   settings_version: 3,
   default_model: null,
   weights: { trend_channel: 1, monte_carlo: 0, record_high: 1, technical: 1 },
-  thresholds: { lower: -33, upper: 33.5 },
+  thresholds: { lower: -33, upper: 33 },
   parameters: {
     trend_channel_k: 2,
     monte_carlo_paths: 10000,
     technical: {
       bollinger_length: 20,
-      bollinger_width: 2,
+      bollinger_width: 2.5,
       rsi_length: 14,
       moving_average_length: 50,
     },
@@ -46,6 +47,7 @@ function renderSection(put: (body: unknown) => Response = () => json(SETTINGS)) 
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/system/status") return json({ status: "ok" });
       if (key === "GET /api/v1/valuation/settings") return json(SETTINGS);
+      if (key === "GET /api/v1/valuation/labels") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/valuation/suggested-period") {
         return json({ period: "1Y" });
       }
@@ -68,16 +70,108 @@ describe("Valuation settings section", () => {
   it("loads the stored settings with decimal commas and saves the full document", async () => {
     const { puts } = renderSection();
 
-    expect(await screen.findByLabelText("Upper threshold")).toHaveValue("33,5");
+    expect(await screen.findByLabelText("Bollinger width")).toHaveValue("2,5");
+    expect(screen.getByLabelText("Upper threshold")).toHaveValue("33");
     expect(screen.getByLabelText("Lower threshold")).toHaveValue("-33");
     expect(screen.getByLabelText("Weight Trend channel")).toHaveValue("1");
     expect(screen.getByLabelText("Minimum data points Technical")).toHaveValue("60");
 
-    fireEvent.change(screen.getByLabelText("Upper threshold"), { target: { value: "40,5" } });
+    fireEvent.change(screen.getByLabelText("Bollinger width"), { target: { value: "3,5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Settings saved")).toBeVisible();
-    expect(puts).toEqual([{ ...SETTINGS_BODY(), thresholds: { lower: -33, upper: 40.5 } }]);
+    const body = SETTINGS_BODY();
+    expect(puts).toEqual([
+      {
+        ...body,
+        parameters: {
+          ...body.parameters,
+          technical: { ...body.parameters.technical, bollinger_width: 3.5 },
+        },
+      },
+    ]);
+  });
+
+  it("shows the Monte Carlo weight as 0, not editable, and sends 0", async () => {
+    const { puts } = renderSection();
+    const weight = await screen.findByLabelText("Weight Monte Carlo");
+    expect(weight).toHaveValue("0");
+    expect(weight).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Settings saved");
+    expect((puts[0] as { weights: { monte_carlo: number } }).weights.monte_carlo).toBe(0);
+  });
+
+  it("adds and removes suggested-period steps", async () => {
+    const { puts } = renderSection();
+    await screen.findByLabelText("Window up to (days) 2");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add period step" }));
+    fireEvent.change(screen.getByLabelText("Window up to (days) 3"), { target: { value: "730" } });
+    fireEvent.change(screen.getByLabelText("Period 3"), { target: { value: "5Y" } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove period step 1" }));
+    expect(screen.queryByLabelText("Window up to (days) 3")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await screen.findByText("Settings saved");
+    expect((puts[0] as { period_rule: unknown }).period_rule).toEqual({
+      steps: [
+        { max_days: 183, period: "3Y" },
+        { max_days: 730, period: "5Y" },
+      ],
+      longer: "MAX",
+    });
+  });
+
+  it("clears a field's error when the field is edited", async () => {
+    renderSection();
+    fireEvent.change(await screen.findByLabelText("Lower threshold"), { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter a number such as 2,5")).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText("Lower threshold"), { target: { value: "-30" } });
+
+    expect(screen.queryByText("Enter a number such as 2,5")).toBeNull();
+    expect(screen.getByLabelText("Lower threshold")).not.toBeInvalid();
+  });
+
+  it("clears a 422 field error when the field is edited", async () => {
+    renderSection(() =>
+      json(
+        {
+          type: "about:blank",
+          title: "Unprocessable",
+          status: 422,
+          detail: "invalid",
+          instance: "/api/v1/valuation/settings",
+          errors: [{ loc: ["body", "thresholds", "lower"], msg: "Too low", type: "value_error" }],
+        },
+        422,
+        "application/problem+json",
+      ),
+    );
+    await screen.findByLabelText("Lower threshold");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Too low")).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText("Lower threshold"), { target: { value: "-30" } });
+
+    expect(screen.queryByText("Too low")).toBeNull();
+  });
+
+  it("invalidates the cached labels after a save", async () => {
+    const { router } = renderSection();
+    const { queryClient } = router.options.context;
+    await queryClient.fetchQuery(listLabelsOptions());
+    const key = listLabelsOptions().queryKey;
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
+
+    await screen.findByLabelText("Lower threshold");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Settings saved");
+
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
   it("notes that Monte Carlo has targets only", async () => {

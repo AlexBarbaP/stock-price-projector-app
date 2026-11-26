@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { shift, toPercent } from "@/lib/format";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
-import { problemMessages } from "@/lib/problem";
+import { problemMessages, strayMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
 
 const PERCENT_MESSAGE = "Enter a percentage such as 5,5";
@@ -153,9 +153,7 @@ function RatesRow({
   const yearError = local.year ?? api.fields.year;
   const rendered = new Set(["year", "deemed_return", "allowance_per_person", "rate"]);
   if (values.partner) rendered.add("owners_allocation");
-  const hidden = Object.entries(api.fields)
-    .filter(([field]) => !rendered.has(field))
-    .map(([field, message]) => `${FIELD_LABELS[field] ?? field}: ${message}`);
+  const hidden = strayMessages(api.fields, rendered, (field) => FIELD_LABELS[field] ?? field);
   const rowMessage = [api.form, ...hidden].filter(Boolean).join(" ");
 
   return (

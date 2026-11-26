@@ -1,9 +1,18 @@
 import type { ProjectionResponse } from "@/api/generated";
 import { formatDate, formatPrice } from "@/lib/format";
+import { ValuationLabelBadge } from "./ValuationLabelBadge";
 import { formatScore, LABEL_TEXT, sourceName } from "./labels";
 
-/** Gauge from -100 to +100 with the Label thresholds at -33 and +33 (presentation only). */
-function Gauge({ score, label }: { score: number | null; label: string }) {
+/** Gauge from -100 to +100 with ticks at the stored Label thresholds (presentation only). */
+function Gauge({
+  score,
+  label,
+  thresholds,
+}: {
+  score: number | null;
+  label: string;
+  thresholds: ProjectionResponse["thresholds"];
+}) {
   const at = (value: number) => `${(value + 100) / 2}%`;
   return (
     <div className="flex flex-col gap-2">
@@ -16,8 +25,14 @@ function Gauge({ score, label }: { score: number | null; label: string }) {
         aria-valuetext={score === null ? "No score" : `${formatScore(score)} ${label}`}
         className="relative h-3 w-64 rounded-full bg-gradient-to-r from-emerald-200 via-slate-200 to-rose-200"
       >
-        <span className="absolute inset-y-0 w-px bg-foreground/40" style={{ left: at(-33) }} />
-        <span className="absolute inset-y-0 w-px bg-foreground/40" style={{ left: at(33) }} />
+        {[thresholds.lower, thresholds.upper].map((value) => (
+          <span
+            key={value}
+            data-testid="gauge-threshold"
+            className="absolute inset-y-0 w-px bg-foreground/40"
+            style={{ left: at(value) }}
+          />
+        ))}
         {score !== null && (
           <span
             className="absolute -top-1 h-5 w-1.5 -translate-x-1/2 rounded bg-foreground"
@@ -27,7 +42,9 @@ function Gauge({ score, label }: { score: number | null; label: string }) {
       </div>
       <div className="flex w-64 justify-between text-xs text-muted-foreground">
         <span>{"−"}100 cheap</span>
-        <span>±33</span>
+        <span>
+          {formatScore(thresholds.lower)} · {formatScore(thresholds.upper)}
+        </span>
         <span>+100 expensive</span>
       </div>
     </div>
@@ -45,14 +62,18 @@ export function ValuationSummary({ projection: p }: { projection: ProjectionResp
     >
       <div className="flex flex-col gap-2">
         <p className="text-2xl font-semibold">
-          {label}
+          {p.target_source.label ? (
+            <ValuationLabelBadge label={p.target_source.label} className="text-xl" />
+          ) : (
+            label
+          )}
           {p.target_source.score !== null && (
             <span className="ml-2 text-base font-normal tabular-nums">
               {formatScore(p.target_source.score)}
             </span>
           )}
         </p>
-        <Gauge score={p.target_source.score} label={label} />
+        <Gauge score={p.target_source.score} label={label} thresholds={p.thresholds} />
       </div>
       <div className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">Suggested limit sell price</p>

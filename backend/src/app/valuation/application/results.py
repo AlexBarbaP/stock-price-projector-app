@@ -96,6 +96,8 @@ class Projection:
     models: tuple[ModelProjection, ...]
     consensus: ConsensusProjection
     target_source: TargetSourceProjection
+    thresholds: LabelThresholds
+    """The stored Label thresholds the label was classified with."""
     history: tuple[tuple[date, Decimal], ...]
     bands: tuple[Band, ...]
 

@@ -22,6 +22,7 @@ from app.platform.problems import (
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.adapters.inbound.settings_http import ThresholdsBody
 from app.valuation.adapters.outbound.label_board_store import SqlLabelBoardReader
 from app.valuation.adapters.outbound.marketdata_prices import MarketdataPriceSeries
 from app.valuation.adapters.outbound.marketdata_symbols import MarketdataSymbolCatalog
@@ -202,6 +203,8 @@ class ProjectionResponse(BaseModel):
     models: list[ModelProjectionResponse]
     consensus: ConsensusResponse
     target_source: TargetSourceResponse
+    thresholds: ThresholdsBody
+    """The stored Label thresholds the label was classified with."""
     history: list[HistoryPointResponse]
     bands: list[BandResponse]
 
@@ -227,6 +230,9 @@ class ProjectionResponse(BaseModel):
                 score=source.score,
                 label=source.label,
                 notices=[NoticeResponse.of(n) for n in source.notices],
+            ),
+            thresholds=ThresholdsBody(
+                lower=projection.thresholds.lower, upper=projection.thresholds.upper
             ),
             history=[HistoryPointResponse(date=d, close=c) for d, c in projection.history],
             bands=[BandResponse.of(b) for b in projection.bands],

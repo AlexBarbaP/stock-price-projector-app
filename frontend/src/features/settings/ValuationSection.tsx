@@ -8,14 +8,13 @@ import {
 import type {
   ModelId,
   PeriodPreset,
-  ValidationProblem,
   ValuationSettingsBody,
   ValuationSettingsResponse,
 } from "@/api/generated";
 import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
-import { problemDetail } from "@/lib/problem";
+import { problemMessages, strayMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
 
 const NUMBER_MESSAGE = "Enter a number such as 2,5";
@@ -28,10 +27,11 @@ const MODELS: { id: ModelId; name: string }[] = [
 const PERIODS: PeriodPreset[] = ["6M", "1Y", "3Y", "5Y", "10Y", "MAX"];
 
 /** Form state: every number is text so the owner can type a decimal comma. */
+type Step = { maxDays: string; period: PeriodPreset };
 type Form = {
   defaultModel: ModelId | null;
   numbers: Record<string, string>;
-  periods: string[];
+  steps: Step[];
   longer: PeriodPreset;
 };
 
@@ -39,7 +39,10 @@ const text = (value: number) => String(value).replace(".", ",");
 
 function toForm(s: ValuationSettingsResponse): Form {
   const numbers: Record<string, string> = {};
-  for (const [k, v] of Object.entries(s.weights)) numbers[`weights.${k}`] = text(v);
+  // D02: Monte Carlo gives targets only, so its weight in the score is always shown as 0.
+  for (const [k, v] of Object.entries(s.weights)) {
+    numbers[`weights.${k}`] = k === "monte_carlo" ? "0" : text(v);
+  }
   for (const [k, v] of Object.entries(s.min_points)) numbers[`min_points.${k}`] = text(v);
   numbers["thresholds.lower"] = text(s.thresholds.lower);
   numbers["thresholds.upper"] = text(s.thresholds.upper);
@@ -48,13 +51,13 @@ function toForm(s: ValuationSettingsResponse): Form {
   for (const [k, v] of Object.entries(s.parameters.technical)) {
     numbers[`parameters.technical.${k}`] = text(v);
   }
-  s.period_rule.steps.forEach((step, i) => {
-    numbers[`period_rule.steps.${i}.max_days`] = text(step.max_days);
-  });
   return {
     defaultModel: s.default_model,
     numbers,
-    periods: s.period_rule.steps.map((step) => step.period),
+    steps: s.period_rule.steps.map((step) => ({
+      maxDays: text(step.max_days),
+      period: step.period,
+    })),
     longer: s.period_rule.longer,
   };
 }
@@ -65,16 +68,14 @@ const parse = (value: string): number | null => {
 };
 
 /** Builds the full document, or the keys whose text is not a number. */
-function toBody(
-  form: Form,
-  original: ValuationSettingsResponse,
-): { body: ValuationSettingsBody } | { refused: string[] } {
+function toBody(form: Form): { body: ValuationSettingsBody } | { refused: string[] } {
   const refused: string[] = [];
-  const n = (key: string) => {
-    const value = parse(form.numbers[key] ?? "");
+  const read = (key: string, raw: string) => {
+    const value = parse(raw);
     if (value === null) refused.push(key);
     return value ?? 0;
   };
+  const n = (key: string) => read(key, form.numbers[key] ?? "");
   const body: ValuationSettingsBody = {
     default_model: form.defaultModel,
     weights: {
@@ -95,9 +96,9 @@ function toBody(
       },
     },
     period_rule: {
-      steps: original.period_rule.steps.map((_, i) => ({
-        max_days: n(`period_rule.steps.${i}.max_days`),
-        period: form.periods[i] as PeriodPreset,
+      steps: form.steps.map((step, i) => ({
+        max_days: read(stepKey(i), step.maxDays),
+        period: step.period,
       })),
       longer: form.longer,
     },
@@ -111,63 +112,83 @@ function toBody(
   return refused.length > 0 ? { refused } : { body };
 }
 
-/** Field messages keyed by the body path ("thresholds.lower"); anything else is a form message. */
-function apiProblems(error: unknown): { fields: Record<string, string>; form?: string } {
-  const problem = error as ValidationProblem | null;
-  if (!problem) return { fields: {} };
-  if (Array.isArray(problem.errors) && problem.errors.length > 0) {
-    const fields: Record<string, string> = {};
-    for (const e of problem.errors) fields[e.loc.filter((p) => p !== "body").join(".")] ??= e.msg;
-    return { fields };
-  }
-  return { fields: {}, form: problemDetail(error) };
-}
+const stepKey = (i: number) => `period_rule.steps.${i}.max_days`;
 
 function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(() => toForm(settings));
   const [saved, setSaved] = useState(false);
   const [refused, setRefused] = useState<string[]>([]);
+  /** Fields edited since the last save: their old error no longer applies. */
+  const [edited, setEdited] = useState<string[]>([]);
   const save = useMutation({
     ...updateValuationSettingsMutation(),
     onSuccess: async (data) => {
       queryClient.setQueryData(getValuationSettingsQueryKey(), data);
-      await invalidateOperations(queryClient, ["getProjection", "getSuggestedPeriod"]);
+      await invalidateOperations(queryClient, [
+        "getProjection",
+        "getSuggestedPeriod",
+        "listLabels",
+      ]);
       setSaved(true);
     },
   });
-  const api = apiProblems(save.error);
+  const api = problemMessages(save.error, "path");
   const consensus = form.defaultModel === null;
 
-  const errorOf = (key: string) => (refused.includes(key) ? NUMBER_MESSAGE : api.fields[key]);
+  const errorOf = (key: string) =>
+    refused.includes(key) ? NUMBER_MESSAGE : edited.includes(key) ? undefined : api.fields[key];
   const shown = new Set<string>(Object.keys(form.numbers));
+  form.steps.forEach((_, i) => shown.add(stepKey(i)));
   if (!consensus) MODELS.forEach((m) => shown.delete(`weights.${m.id}`));
-  const stray = Object.entries(api.fields)
-    .filter(([key]) => !shown.has(key))
-    .map(([key, msg]) => (key ? `${key.replace(/[._]/g, " ")}: ${msg}` : msg));
+  const stray = strayMessages(
+    Object.fromEntries(Object.entries(api.fields).filter(([key]) => !edited.includes(key))),
+    shown,
+    (key) => key.replace(/[._]/g, " "),
+  );
+  const touch = (key: string) => {
+    setEdited((keys) => [...keys, key]);
+    setRefused((keys) => keys.filter((k) => k !== key));
+  };
   const formMessage = [api.form, ...stray].filter(Boolean).join(" ");
 
-  const number = (key: string, label: string, hint?: string) => (
+  const number = (key: string, label: string, hint?: string, disabled?: boolean) => (
     <FormField
       key={key}
       label={label}
       hint={hint}
       inputMode="decimal"
+      disabled={disabled}
       value={form.numbers[key] ?? ""}
       error={errorOf(key)}
-      onChange={(e) => setForm({ ...form, numbers: { ...form.numbers, [key]: e.target.value } })}
+      onChange={(e) => {
+        touch(key);
+        setForm({ ...form, numbers: { ...form.numbers, [key]: e.target.value } });
+      }}
     />
   );
+
+  const setStep = (i: number, patch: Partial<Step>) => {
+    touch(stepKey(i));
+    setForm({ ...form, steps: form.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
+  };
+  const removeStep = (i: number) => {
+    // Later steps move up, so the errors held for their old positions no longer apply.
+    setEdited((keys) => [...keys, ...form.steps.map((_, j) => stepKey(j))]);
+    setRefused((keys) => keys.filter((k) => !k.startsWith("period_rule.steps.")));
+    setForm({ ...form, steps: form.steps.filter((_, j) => j !== i) });
+  };
 
   function submit(event: FormEvent) {
     event.preventDefault();
     setSaved(false);
-    const result = toBody(form, settings);
+    const result = toBody(form);
     if ("refused" in result) {
       setRefused(result.refused);
       return;
     }
     setRefused([]);
+    setEdited([]);
     save.mutate({ body: result.body });
   }
 
@@ -202,6 +223,7 @@ function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
                 `weights.${m.id}`,
                 `Weight ${m.name}`,
                 m.id === "monte_carlo" ? "Targets only, weight 0 in the score" : undefined,
+                m.id === "monte_carlo",
               ),
             )}
           </div>
@@ -234,26 +256,45 @@ function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
 
       <fieldset className="flex flex-col gap-3">
         <legend className="text-sm font-medium">Suggested period</legend>
-        {settings.period_rule.steps.map((_, i) => (
-          <div key={i} className="grid grid-cols-2 items-end gap-3">
-            {number(`period_rule.steps.${i}.max_days`, `Window up to (days) ${i + 1}`)}
+        {form.steps.map((step, i) => (
+          <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
+            <FormField
+              label={`Window up to (days) ${i + 1}`}
+              inputMode="decimal"
+              value={step.maxDays}
+              error={errorOf(stepKey(i))}
+              onChange={(e) => setStep(i, { maxDays: e.target.value })}
+            />
             <select
               aria-label={`Period ${i + 1}`}
               className="h-9 rounded-md border bg-transparent px-3 text-sm"
-              value={form.periods[i]}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  periods: form.periods.map((p, j) => (j === i ? e.target.value : p)),
-                })
-              }
+              value={step.period}
+              onChange={(e) => setStep(i, { period: e.target.value as PeriodPreset })}
             >
               {PERIODS.map((p) => (
                 <option key={p}>{p}</option>
               ))}
             </select>
+            <Button
+              type="button"
+              variant="secondary"
+              aria-label={`Remove period step ${i + 1}`}
+              onClick={() => removeStep(i)}
+            >
+              Remove
+            </Button>
           </div>
         ))}
+        <Button
+          type="button"
+          variant="secondary"
+          className="self-start"
+          onClick={() =>
+            setForm({ ...form, steps: [...form.steps, { maxDays: "", period: "MAX" }] })
+          }
+        >
+          Add period step
+        </Button>
         <label className="flex items-center gap-3 text-sm">
           Longer windows
           <select

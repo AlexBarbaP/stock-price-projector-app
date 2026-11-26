@@ -10,14 +10,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { problemDetail } from "@/lib/problem";
 import { BandsTable } from "./BandsTable";
 import { ComparisonTable } from "./ComparisonTable";
-import { MODEL_COLOURS } from "./labels";
+import { ADVICE_NOTICE, MODEL_COLOURS } from "./labels";
 import { ValuationControls, type PeriodChoice, type SellWindow } from "./ValuationControls";
 import { ValuationSummary } from "./ValuationSummary";
 import { DataAge } from "./DataAge";
 
 const ProjectionChart = lazy(() => import("./ProjectionChart"));
-
-export const ADVICE_NOTICE = "Estimates based on historical prices, not investment advice.";
 
 /** Request inputs from the owner's choices; the key follows them. */
 function projectionQuery(window: SellWindow, choice: PeriodChoice | null) {
@@ -50,10 +48,12 @@ export function ValuationSection({ symbolId, stale }: { symbolId: string; stale:
   const p = projection.data;
   const recalculating = projection.isPlaceholderData;
   const modelNames = Object.fromEntries((p?.models ?? []).map((m) => [m.model, m.model_name]));
-  const warnings = [
-    ...(p?.target_source.notices.map((n) => n.text) ?? []),
-    ...(p?.models.flatMap((m) => m.warnings.map((w) => w.text)) ?? []),
-  ];
+  const warnings = recalculating
+    ? []
+    : [
+        ...(p?.target_source.notices.map((n) => n.text) ?? []),
+        ...(p?.models.flatMap((m) => m.warnings.map((w) => w.text)) ?? []),
+      ];
   const toggle = (model: ModelId) =>
     setHidden((h) => (h.includes(model) ? h.filter((x) => x !== model) : [...h, model]));
 
@@ -79,7 +79,7 @@ export function ValuationSection({ symbolId, stale }: { symbolId: string; stale:
 
       {p && (
         <>
-          <DataAge seconds={p.data_age_seconds} stale={stale} />
+          {!recalculating && <DataAge seconds={p.data_age_seconds} stale={stale} />}
           {warnings.length > 0 && (
             <ul className="flex flex-col gap-1 text-sm text-amber-900">
               {warnings.map((text) => (

@@ -226,6 +226,7 @@ class ProjectSymbol:
             models=tuple(_model_view(r) for r in results),
             consensus=_consensus_view(agreed),
             target_source=_source_view(resolved_source),
+            thresholds=settings.thresholds,
             history=tuple(
                 (day, _price(float(close)))
                 for day, close in zip(in_period.dates, in_period.closes, strict=True)

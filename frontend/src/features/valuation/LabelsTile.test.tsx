@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -18,14 +18,18 @@ const entry = (symbol_id: string, name: string, label: string, score: number) =>
   last_price_date: "2026-11-24",
 });
 
+const requests: URL[] = [];
+
 function stubApi(labels: unknown | "never") {
   const calls: string[] = [];
+  requests.length = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(String(input), init);
       const key = `${request.method} ${new URL(request.url).pathname}`;
       calls.push(key);
+      if (key === "GET /api/v1/valuation/labels") requests.push(new URL(request.url));
       if (key === "GET /api/v1/auth/registration") return json({ open: false });
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
@@ -76,6 +80,8 @@ describe("LabelsTile", () => {
       screen.getByText("Estimates based on historical prices, not investment advice."),
     ).toBeVisible();
     expect(calls.filter((c) => c === "GET /api/v1/valuation/labels")).toHaveLength(1);
+    expect(requests[0]?.searchParams.get("limit")).toBe("100");
+    expect(screen.getByText("Underpriced")).toHaveAttribute("data-label", "underpriced");
   });
 
   it("shows an empty state when there are no labels", async () => {
@@ -90,6 +96,6 @@ describe("LabelsTile", () => {
     renderDashboard();
 
     expect(await screen.findByLabelText("Loading Valuation labels")).toBeVisible();
-    await waitFor(() => expect(screen.queryByRole("link", { name: /ETF/ })).toBeNull());
+    expect(screen.queryByRole("link", { name: /ETF/ })).toBeNull();
   });
 });

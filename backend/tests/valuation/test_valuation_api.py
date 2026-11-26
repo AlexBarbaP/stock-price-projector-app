@@ -75,6 +75,18 @@ async def test_the_projection_has_four_model_entries(
     ]
 
 
+async def test_the_projection_carries_the_stored_label_thresholds(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id), params={"window": 1, "window_unit": "months"}
+    )
+
+    assert r.json()["thresholds"] == {"lower": -33, "upper": 33}
+
+
 async def test_a_custom_period_and_a_weeks_window(
     symbols_client: AsyncClient, marketdata_engine: AsyncEngine
 ):
