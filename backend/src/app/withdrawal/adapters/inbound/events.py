@@ -6,7 +6,7 @@ loses the saved target or multipliers (ADR 0018). Redelivery is a no-op twice ov
 and the inputs fingerprint.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from app.portfolio.application.api import (
@@ -16,20 +16,20 @@ from app.portfolio.application.api import (
     TransactionRecorded,
     TransactionsImported,
 )
-from app.ports.events import HandlerContext, Subscription, subscribe
+from app.ports.events import HandlerContext, Subscription, subscribe, subscribe_many
 from app.ports.ids import IdGenerator
 from app.valuation.application.api import ValuationApi, ValuationSettingsChanged
 from app.withdrawal.adapters.inbound.wiring import build_recalculate
 from app.withdrawal.application.api import ValuationScalingSet, YearlyTargetSet
-from app.withdrawal.application.recalculate_plan import RecalculatePlan, owner_today
+from app.withdrawal.application.recalculate_plan import RecalculatePlan
 from app.withdrawal.domain.plan_snapshot import PlanTrigger
 
 MODULE = "withdrawal"
 
-# Catch-up (ADR 0041) is off for every subscription here. A recalculation reads the current
-# portfolio and valuations, not the event, so replaying history after the module first
-# subscribes would add nothing: the first view of the plan (`first-view`) computes it, and the
-# inputs fingerprint makes any extra run a no-op.
+# The transaction subscriptions catch up (ADR 0041): a transaction recorded before they existed
+# still reaches the plan. Each is a batch handler, so catch-up costs one recalculation per
+# handler per dispatcher pass, and the inputs fingerprint stores a snapshot only if the plan
+# inputs changed. The valuation-settings subscription does not catch up.
 
 
 def subscriptions(
@@ -69,42 +69,34 @@ def _own_subscriptions(recalculate: _Recalculate) -> list[Subscription[Any]]:
 
 
 def _input_subscriptions(recalculate: _Recalculate) -> list[Subscription[Any]]:
-    """What the plan reads: Portfolio transactions and the valuation settings."""
+    """What the plan reads: Portfolio transactions (any trade date, since holdings are
+    cumulative) and the valuation settings. A batch of events recalculates once; the inputs
+    fingerprint stores nothing when they did not change."""
 
-    async def recalculate_for_years(
-        ctx: HandlerContext, trigger: PlanTrigger, trade_years: set[int]
-    ) -> None:
-        """A transaction outside the current Withdrawal year cannot change the year's plan."""
-        if owner_today(ctx.clock).year in trade_years:
-            await recalculate(ctx).execute(trigger)
-
-    async def on_recorded(event: TransactionRecorded, ctx: HandlerContext) -> None:
-        years = {event.transaction.trade_date.year}
-        await recalculate_for_years(ctx, PlanTrigger.TRANSACTIONS_CHANGED, years)
-
-    async def on_edited(event: TransactionEdited, ctx: HandlerContext) -> None:
-        years = {event.before.trade_date.year, event.after.trade_date.year}
-        await recalculate_for_years(ctx, PlanTrigger.TRANSACTIONS_CHANGED, years)
-
-    async def on_deleted(event: TransactionDeleted, ctx: HandlerContext) -> None:
-        years = {event.transaction.trade_date.year}
-        await recalculate_for_years(ctx, PlanTrigger.TRANSACTIONS_CHANGED, years)
-
-    async def on_imported(event: TransactionsImported, ctx: HandlerContext) -> None:
-        years = {t.trade_date.year for t in event.transactions}
-        await recalculate_for_years(ctx, PlanTrigger.TRANSACTIONS_CHANGED, years)
+    async def on_transactions(_events: Sequence[Any], ctx: HandlerContext) -> None:
+        await recalculate(ctx).execute(PlanTrigger.TRANSACTIONS_CHANGED)
 
     async def on_valuation_settings_changed(
-        _event: ValuationSettingsChanged, ctx: HandlerContext
+        _events: Sequence[ValuationSettingsChanged], ctx: HandlerContext
     ) -> None:
         await recalculate(ctx).execute(PlanTrigger.VALUATION_SETTINGS_CHANGED)
 
     return [
-        subscribe(TransactionRecorded, "withdrawal.recalculate_on_recorded", MODULE, on_recorded),
-        subscribe(TransactionEdited, "withdrawal.recalculate_on_edited", MODULE, on_edited),
-        subscribe(TransactionDeleted, "withdrawal.recalculate_on_deleted", MODULE, on_deleted),
-        subscribe(TransactionsImported, "withdrawal.recalculate_on_imported", MODULE, on_imported),
-        subscribe(
+        subscribe_many(
+            event_type,
+            f"withdrawal.recalculate_on_{name}",
+            MODULE,
+            on_transactions,
+            catch_up=True,
+        )
+        for event_type, name in (
+            (TransactionRecorded, "recorded"),
+            (TransactionEdited, "edited"),
+            (TransactionDeleted, "deleted"),
+            (TransactionsImported, "imported"),
+        )
+    ] + [
+        subscribe_many(
             ValuationSettingsChanged,
             "withdrawal.recalculate_on_valuation_settings_changed",
             MODULE,

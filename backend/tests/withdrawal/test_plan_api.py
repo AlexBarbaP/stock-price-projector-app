@@ -575,6 +575,9 @@ async def test_an_event_that_changes_nothing_stores_no_snapshot(
 ):
     await put(YEAR.format(2026), json={"target": "12000"})
 
+    # One event per drain: five different handlers never share a batch, so draining them
+    # together would legitimately recalculate five times and trip the N+1 detector. The
+    # same-type burst has its own test.
     for _schema, _trigger, event in _in_current_year():
         await _publish(engine, _schema, event)
         await drain(dispatcher)
@@ -606,22 +609,58 @@ async def test_the_same_event_delivered_twice_gives_one_snapshot(
     assert await _snapshot_count(engine) == 2
 
 
-async def test_a_transaction_in_another_year_does_not_recalculate(
+async def test_a_back_dated_transaction_that_changes_holdings_stores_a_snapshot(
     logged_in_client: AsyncClient,
     put: Put,
     engine: AsyncEngine,
     e3: None,
     portfolio: FakePortfolio,
     dispatcher: Dispatcher,
+    clock: FixedClock,
 ):
     await put(YEAR.format(2026), json={"target": "12000"})
+    clock.advance(timedelta(minutes=5))
     portfolio.rows = [holding(A, "900", "45000.00")]
-    calls = portfolio.holdings_calls
 
     await _publish(
         engine, "portfolio", _event(TransactionRecorded, transaction=_snapshot(date(2025, 6, 1)))
     )
     await drain(dispatcher)
 
-    assert portfolio.holdings_calls == calls
+    assert await _snapshot_count(engine) == 2
+    assert await _latest_trigger(engine) == "transactions-changed"
+
+
+async def test_a_back_dated_transaction_that_changes_nothing_stores_no_snapshot(
+    logged_in_client: AsyncClient, put: Put, engine: AsyncEngine, e3: None, dispatcher: Dispatcher
+):
+    await put(YEAR.format(2026), json={"target": "12000"})
+
+    await _publish(
+        engine, "portfolio", _event(TransactionRecorded, transaction=_snapshot(date(2025, 6, 1)))
+    )
+    await drain(dispatcher)
+
     assert await _snapshot_count(engine) == 1
+
+
+async def test_a_burst_of_events_of_one_type_recalculates_once(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    portfolio: FakePortfolio,
+    dispatcher: Dispatcher,
+    clock: FixedClock,
+):
+    await put(YEAR.format(2026), json={"target": "12000"})
+    clock.advance(timedelta(minutes=5))
+    portfolio.rows = [holding(A, "900", "45000.00")]
+    calls = portfolio.holdings_calls
+
+    for day in (date(2026, 10, 1), date(2026, 10, 2), date(2025, 5, 3), date(2026, 10, 4)):
+        await _publish(engine, "portfolio", _event(TransactionRecorded, transaction=_snapshot(day)))
+    await drain(dispatcher)  # under the N+1 detector: a per-event handler would fail here
+
+    assert portfolio.holdings_calls == calls + 1
+    assert await _snapshot_count(engine) == 2
