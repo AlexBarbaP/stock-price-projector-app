@@ -179,6 +179,20 @@ The baseline asks: had you sold the same euros in equal monthly parts, each at t
 
 The baseline uses adjusted closes, because those are the only closes stored. Your actual prices are the quoted ones. A fund's adjusted close for a past day falls with every later distribution or split, so a past year's baseline shifts slightly after each new distribution, and a distributing ETF can look better against its baseline than it was. Accumulating ETFs are barely affected. Whether to store quoted closes instead is an open owner question, shared with the Box 3 estimate.
 
+## Longevity
+
+How long your current holdings can pay a yearly target, as equal monthly withdrawals. It is a projection from past price history, not a promise.
+
+`GET /api/v1/withdrawal/longevity` answers at the current year's saved target. Add `?target=` (EUR, 0 or more, at most 2 decimals) to ask a what-if: that target is used for this answer only and is never stored. A negative target or one with more than 2 decimals is 422 with the field named; no session is 401.
+
+- `status` is `ok`, `no-target` (no target passed and the current Amsterdam year has none saved) or `no-history` (you hold something, but the held ETFs share fewer than 3 days of closes). All three are 200; with the last two there is no `median` or `pessimistic`.
+- With `ok`, `median` and `pessimistic` (the 10th percentile) each give `years` (1 decimal), `months` and `beyond_horizon`. When the holdings still pay at the end of the 600-month horizon, `beyond_horizon` is true and `years` is 50.0: show it as "50+". With no holdings both cases are 0 years.
+- The answer also has `target`, `what_if`, `paths` (10,000), `horizon_months` (600), `pessimistic_percentile`, `history_start`, `last_price_date`, `drift_annual` and `volatility_annual` (the last four are empty with no holdings).
+- The withdrawal is the target divided by 12, rounded to the cent. The projection starts from the last value of your holdings' combined daily series (current shares times the last stored close of each ETF, over the days all held ETFs have a close). If a held ETF lacks the latest close, the start value lags by those days; `last_price_date` shows the as-of date.
+- The same holdings, target and last price date always give the same answer. Results are kept in memory by holdings, target, paths, horizon and last price date, so a repeat is instant; a change in holdings or target, or a new close, computes a new one. The cache is cleared when the app restarts.
+
+`GET /api/v1/withdrawal/lifetime-snapshots` lists the saved Lifetime snapshots: one per year, latest year first, with `cursor` and `limit` (an invalid cursor or limit is 422). Each item has `year`, `target`, `median`, `pessimistic` (as above), `horizon_months` and `computed_at`. A snapshot is made at the year's saved target each time the plan recalculates and replaces that year's earlier one. Nothing is stored for a year with no target or when there is not enough price history, and a what-if never creates one.
+
 ## Problems
 
 - A year outside 2000 to 2100, a negative target, a target with more than 2 decimals, or a multiplier outside 0 to 3 or with more than 2 decimals: 422 with the offending field named, nothing saved.

@@ -1,0 +1,103 @@
+"""P1 for the Longevity projection (spec 11, ticket 04): under 1 s on the 30-year fake series.
+
+The worst case of every input that changes the work: 10,000 paths over the full 600-month
+horizon (the projection always takes these), a cold cache, 30 years of history, and many held
+ETFs (the combined series sums each one's closes, day by day). The target barely changes the work
+(every path takes all 600 steps); both a depleting and a never-depleting one are timed. The
+second test times the live projection of `tests.valuation` together with the longevity call, as
+the spec words it: the sum of the two best times.
+"""
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+import pytest
+
+from app.platform.clock import FixedClock
+from app.shared_kernel.currency import Currency
+from app.shared_kernel.money import Money
+from app.withdrawal.adapters.inbound.wiring import project_longevity
+from app.withdrawal.adapters.outbound.longevity_cache import InProcessLongevityCache
+from app.withdrawal.application.longevity_results import LongevityProjection, LongevityStatus
+from app.withdrawal.application.project_longevity import ProjectLongevity
+from tests.support.timings import report
+from tests.valuation.projection_timing import (
+    LONGEST_WINDOW,
+    MAX_PERIOD,
+    P1_BUDGET_SECONDS,
+    fake_daily_series,
+    time_call,
+    time_projection,
+)
+from tests.withdrawal.fakes import FakeMarketdata, FakePortfolio, FakeValuation, holding, symbol
+from tests.withdrawal.test_project_longevity import FakeYears
+
+EUR = Currency("EUR")
+MANY_HOLDINGS = 25
+_CLOCK = FixedClock(datetime(2026, 1, 2, 12, tzinfo=UTC))
+
+
+def _portfolio_of(holdings: int) -> tuple[FakePortfolio, FakeMarketdata]:
+    """`holdings` ETFs of 100 shares, each on its own seeded 30-year fake series."""
+    portfolio, marketdata = FakePortfolio(), FakeMarketdata()
+    for n in range(holdings):
+        s = symbol(0x100 + n)
+        series = fake_daily_series(seed=8 + n)
+        marketdata.closes[s] = {
+            d: Decimal(f"{c:.4f}") for d, c in zip(series.dates, series.closes, strict=True)
+        }
+        portfolio.rows.append(holding(s, "100", None))
+    return portfolio, marketdata
+
+
+def _cold(portfolio: FakePortfolio, marketdata: FakeMarketdata) -> ProjectLongevity:
+    """A fresh cache each call, so every timed run simulates."""
+
+    class _Cold(InProcessLongevityCache):
+        def get(self, key: object) -> None:  # pyright: ignore[reportIncompatibleMethodOverride] - always misses
+            return None
+
+    return project_longevity(FakeYears(), portfolio, marketdata, FakeValuation(), _CLOCK, _Cold())
+
+
+@pytest.mark.parametrize(
+    ("holdings", "target"), [(1, "20000"), (MANY_HOLDINGS, "20000"), (MANY_HOLDINGS, "0")]
+)
+async def test_longevity_on_thirty_years_takes_under_one_second(holdings: int, target: str) -> None:
+    use_case = _cold(*_portfolio_of(holdings))
+
+    projection, seconds = await time_call(
+        lambda: use_case(Money(Decimal(target), EUR)), P1_BUDGET_SECONDS
+    )
+    report(
+        f"P1 longevity, {holdings} holdings, 30 years, 10,000 paths, 600 months, target {target}",
+        seconds,
+        P1_BUDGET_SECONDS,
+    )
+
+    _assert_simulated(projection)
+    assert seconds < P1_BUDGET_SECONDS, f"longevity took {seconds:.3f} s"
+
+
+def _assert_simulated(projection: LongevityProjection) -> None:
+    assert projection.status is LongevityStatus.OK
+    assert projection.result is not None
+    assert projection.history_start is not None
+    assert projection.history_start <= date(1996, 1, 5)
+
+
+async def test_live_projection_with_longevity_takes_under_one_second() -> None:
+    use_case = _cold(*_portfolio_of(MANY_HOLDINGS))
+
+    projection_timing = await time_projection(fake_daily_series(), MAX_PERIOD, LONGEST_WINDOW)
+    projection, longevity_seconds = await time_call(
+        lambda: use_case(Money(Decimal(20000), EUR)), P1_BUDGET_SECONDS
+    )
+    seconds = projection_timing.best_seconds + longevity_seconds
+    report("P1 projection (Max, 5-year window) plus longevity", seconds, P1_BUDGET_SECONDS)
+
+    _assert_simulated(projection)
+    assert seconds < P1_BUDGET_SECONDS, (
+        f"projection {projection_timing.best_seconds:.3f} s plus longevity "
+        f"{longevity_seconds:.3f} s"
+    )

@@ -834,6 +834,33 @@
         "title": "CursorPage[LabelResponse]",
         "type": "object"
       },
+      "CursorPage_LifetimeSnapshotItem_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LifetimeSnapshotItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CursorPage[LifetimeSnapshotItem]",
+        "type": "object"
+      },
       "CursorPage_NotificationView_": {
         "properties": {
           "items": {
@@ -1645,6 +1672,43 @@
         "title": "LatestPriceView",
         "type": "object"
       },
+      "LifetimeSnapshotItem": {
+        "properties": {
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "horizon_months": {
+            "title": "Horizon Months",
+            "type": "integer"
+          },
+          "median": {
+            "$ref": "#/components/schemas/ProjectedLifetimeResponse"
+          },
+          "pessimistic": {
+            "$ref": "#/components/schemas/ProjectedLifetimeResponse"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "target",
+          "median",
+          "pessimistic",
+          "horizon_months",
+          "computed_at"
+        ],
+        "title": "LifetimeSnapshotItem",
+        "type": "object"
+      },
       "LinkScreen": {
         "description": "Screens a notification can point to; the frontend maps each to a route.",
         "enum": [
@@ -1808,6 +1872,132 @@
         ],
         "title": "LogInRequest",
         "type": "object"
+      },
+      "LongevityResponse": {
+        "description": "`median` and `pessimistic` are set only with `status` `ok`; the history fields only when\na simulation ran (not with no holdings).",
+        "properties": {
+          "drift_annual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drift Annual"
+          },
+          "history_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Start"
+          },
+          "horizon_months": {
+            "title": "Horizon Months",
+            "type": "integer"
+          },
+          "last_price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Price Date"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectedLifetimeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paths": {
+            "title": "Paths",
+            "type": "integer"
+          },
+          "pessimistic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectedLifetimeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pessimistic_percentile": {
+            "title": "Pessimistic Percentile",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LongevityStatus"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "volatility_annual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volatility Annual"
+          },
+          "what_if": {
+            "title": "What If",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "target",
+          "what_if",
+          "median",
+          "pessimistic",
+          "pessimistic_percentile",
+          "paths",
+          "horizon_months",
+          "history_start",
+          "last_price_date",
+          "drift_annual",
+          "volatility_annual"
+        ],
+        "title": "LongevityResponse",
+        "type": "object"
+      },
+      "LongevityStatus": {
+        "enum": [
+          "ok",
+          "no-target",
+          "no-history"
+        ],
+        "title": "LongevityStatus",
+        "type": "string"
       },
       "MarkedResponse": {
         "properties": {
@@ -3023,6 +3213,29 @@
           "reason"
         ],
         "title": "ProductMatchResponse",
+        "type": "object"
+      },
+      "ProjectedLifetimeResponse": {
+        "properties": {
+          "beyond_horizon": {
+            "title": "Beyond Horizon",
+            "type": "boolean"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "years": {
+            "title": "Years",
+            "type": "string"
+          }
+        },
+        "required": [
+          "years",
+          "months",
+          "beyond_horizon"
+        ],
+        "title": "ProjectedLifetimeResponse",
         "type": "object"
       },
       "ProjectionResponse": {
@@ -7378,6 +7591,142 @@
           }
         },
         "summary": "List Withdrawal Baseline",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/lifetime-snapshots": {
+      "get": {
+        "description": "One Lifetime snapshot per year at its saved target, latest year first.",
+        "operationId": "listWithdrawalLifetimeSnapshots",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPage_LifetimeSnapshotItem_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid cursor or limit"
+          }
+        },
+        "summary": "List Withdrawal Lifetime Snapshots",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/longevity": {
+      "get": {
+        "description": "How long the current holdings last at the current year's Yearly target, or at a what-if\n`target` (EUR, never stored). Without either: `status` `no-target`.",
+        "operationId": "getWithdrawalLongevity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LongevityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Get Withdrawal Longevity",
         "tags": [
           "withdrawal"
         ]

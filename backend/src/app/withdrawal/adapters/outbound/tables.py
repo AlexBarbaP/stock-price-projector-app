@@ -123,3 +123,24 @@ class PlanSkipRow(Base):
     position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
     symbol_id: Mapped[UUID] = mapped_column()
     reason: Mapped[str] = mapped_column(String(20))
+
+
+class LifetimeSnapshotRow(Base):
+    """A year's Lifetime snapshot; a lifetime equal to `horizon_months` lasts beyond it."""
+
+    __tablename__ = "lifetime_snapshot"
+    __table_args__ = (
+        CheckConstraint("target >= 0", name="lifetime_snapshot_target_not_negative"),
+        CheckConstraint(
+            "0 <= pessimistic_months AND pessimistic_months <= median_months "
+            "AND median_months <= horizon_months",
+            name="lifetime_snapshot_months_in_order",
+        ),
+    )
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    median_months: Mapped[int] = mapped_column(SmallInteger)
+    pessimistic_months: Mapped[int] = mapped_column(SmallInteger)
+    horizon_months: Mapped[int] = mapped_column(SmallInteger)
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

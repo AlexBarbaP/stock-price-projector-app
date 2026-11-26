@@ -20,6 +20,7 @@ from app.withdrawal.adapters.inbound.events import subscriptions
 from tests.withdrawal.fakes import (
     OCTOBER_15,
     A,
+    FakeMarketdata,
     FakePortfolio,
     FakeValuation,
     Put,
@@ -35,7 +36,10 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient) -> AsyncItera
     eng = create_async_engine(migrated_url)
     async with eng.begin() as conn:
         await conn.execute(
-            text("TRUNCATE withdrawal.withdrawal_year, withdrawal.plan_snapshot CASCADE")
+            text(
+                "TRUNCATE withdrawal.withdrawal_year, withdrawal.plan_snapshot, "
+                "withdrawal.lifetime_snapshot CASCADE"
+            )
         )
         await conn.execute(text("TRUNCATE withdrawal.outbox, withdrawal.inbox CASCADE"))
         await conn.execute(text("TRUNCATE portfolio.outbox, portfolio.outbox_delivery CASCADE"))
@@ -65,6 +69,14 @@ def valuations(migrated_app: FastAPI) -> FakeValuation:
 
 
 @pytest.fixture
+def marketdata(migrated_app: FastAPI) -> FakeMarketdata:
+    """No stored closes until a test adds some: the Lifetime snapshot handler stores nothing."""
+    fake = FakeMarketdata()
+    migrated_app.state.marketdata_api = fake
+    return fake
+
+
+@pytest.fixture
 def clock(migrated_app: FastAPI) -> FixedClock:
     fixed = FixedClock(OCTOBER_15)
     migrated_app.state.clock = fixed
@@ -73,7 +85,11 @@ def clock(migrated_app: FastAPI) -> FixedClock:
 
 @pytest.fixture
 def dispatcher(
-    migrated_app: FastAPI, portfolio: FakePortfolio, valuations: FakeValuation, clock: FixedClock
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    valuations: FakeValuation,
+    marketdata: FakeMarketdata,
+    clock: FixedClock,
 ) -> Dispatcher:
     """The withdrawal subscriptions on the fakes and the fixed clock."""
     return Dispatcher(
@@ -81,7 +97,13 @@ def dispatcher(
         clock,
         Settings(db_password="test"),
         ["withdrawal", "portfolio", "valuation"],
-        subscriptions(lambda: portfolio, lambda: valuations, Uuid7Generator(), lambda: None),
+        subscriptions(
+            lambda: portfolio,
+            lambda: valuations,
+            lambda: marketdata,
+            Uuid7Generator(),
+            lambda: None,
+        ),
     )
 
 

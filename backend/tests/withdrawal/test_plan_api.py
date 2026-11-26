@@ -95,7 +95,8 @@ async def test_e3_overpriced_plan_through_the_api(
     assert _sales(november) == [(str(A.value), Decimal(22), Decimal(50))]
     assert Decimal(december["amount"]) == Decimal(400)
     assert _sales(december) == [(str(A.value), Decimal(8), Decimal(50))]
-    assert portfolio.holdings_calls == 1
+    # One read for the recalculation, one for the Lifetime snapshot its PlanRecalculated refreshes.
+    assert portfolio.holdings_calls == 2
     assert len(portfolio.cash_flow_periods) == 1
     assert valuations.calls == [((A,), SellWindow.months(1))]
 
@@ -333,7 +334,8 @@ async def test_ten_held_symbols_are_read_in_one_batch_without_n_plus_one(
     assert any(m["sales"] for m in body["months"][9:])
     assert len(valuations.calls) == 1
     assert len(valuations.calls[0][0]) == 10
-    assert portfolio.holdings_calls == 1
+    # One read for the recalculation, one for the Lifetime snapshot its PlanRecalculated refreshes.
+    assert portfolio.holdings_calls == 2
 
 
 async def _snapshot_count(engine: AsyncEngine) -> int:
@@ -591,7 +593,8 @@ async def test_a_burst_of_events_of_one_type_recalculates_once(
         await _publish(engine, "portfolio", _event(TransactionRecorded, transaction=_snapshot(day)))
     await drain(dispatcher)  # under the N+1 detector: a per-event handler would fail here
 
-    assert portfolio.holdings_calls == calls + 1
+    # One read for the recalculation, one for the Lifetime snapshot its PlanRecalculated refreshes.
+    assert portfolio.holdings_calls == calls + 2
     assert await _snapshot_count(engine) == 2
 
 

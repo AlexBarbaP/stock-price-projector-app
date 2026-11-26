@@ -58,6 +58,7 @@ from app.valuation.adapters.inbound.http import router as valuation_router
 from app.valuation.adapters.inbound.settings_http import router as valuation_settings_router
 from app.withdrawal.adapters.inbound.events import subscriptions as withdrawal_subscriptions
 from app.withdrawal.adapters.inbound.http import router as withdrawal_router
+from app.withdrawal.adapters.inbound.longevity_http import router as withdrawal_longevity_router
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -111,6 +112,7 @@ def collected_event_subscriptions(
         *withdrawal_subscriptions(
             lambda: app_state.portfolio_api,
             lambda: app_state.valuation_api,
+            lambda: app_state.marketdata_api,
             app_state.ids,
             lambda: app_state.dispatcher.wake(),
         ),
@@ -237,6 +239,7 @@ def create_app(
             valuation_router,
             valuation_settings_router,
             withdrawal_router,
+            withdrawal_longevity_router,
         )
     )
     app.add_middleware(CorrelationIdMiddleware)

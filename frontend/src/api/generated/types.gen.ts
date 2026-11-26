@@ -459,6 +459,20 @@ export type CursorPageLabelResponse = {
 };
 
 /**
+ * CursorPage[LifetimeSnapshotItem]
+ */
+export type CursorPageLifetimeSnapshotItem = {
+    /**
+     * Items
+     */
+    items: Array<LifetimeSnapshotItem>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+};
+
+/**
  * CursorPage[NotificationView]
  */
 export type CursorPageNotificationView = {
@@ -940,6 +954,30 @@ export type LatestPriceView = {
 };
 
 /**
+ * LifetimeSnapshotItem
+ */
+export type LifetimeSnapshotItem = {
+    /**
+     * Computed At
+     */
+    computed_at: string;
+    /**
+     * Horizon Months
+     */
+    horizon_months: number;
+    median: ProjectedLifetimeResponse;
+    pessimistic: ProjectedLifetimeResponse;
+    /**
+     * Target
+     */
+    target: string;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
  * LinkScreen
  *
  * Screens a notification can point to; the frontend maps each to a route.
@@ -1040,6 +1078,59 @@ export type LogInRequest = {
      */
     password: string;
 };
+
+/**
+ * LongevityResponse
+ *
+ * `median` and `pessimistic` are set only with `status` `ok`; the history fields only when
+ * a simulation ran (not with no holdings).
+ */
+export type LongevityResponse = {
+    /**
+     * Drift Annual
+     */
+    drift_annual: string | null;
+    /**
+     * History Start
+     */
+    history_start: string | null;
+    /**
+     * Horizon Months
+     */
+    horizon_months: number;
+    /**
+     * Last Price Date
+     */
+    last_price_date: string | null;
+    median: ProjectedLifetimeResponse | null;
+    /**
+     * Paths
+     */
+    paths: number;
+    pessimistic: ProjectedLifetimeResponse | null;
+    /**
+     * Pessimistic Percentile
+     */
+    pessimistic_percentile: number;
+    status: LongevityStatus;
+    /**
+     * Target
+     */
+    target: string | null;
+    /**
+     * Volatility Annual
+     */
+    volatility_annual: string | null;
+    /**
+     * What If
+     */
+    what_if: boolean;
+};
+
+/**
+ * LongevityStatus
+ */
+export type LongevityStatus = 'ok' | 'no-target' | 'no-history';
 
 /**
  * MarkedResponse
@@ -1716,6 +1807,24 @@ export type ProductMatchResponse = {
      * Symbol Id
      */
     symbol_id: string | null;
+};
+
+/**
+ * ProjectedLifetimeResponse
+ */
+export type ProjectedLifetimeResponse = {
+    /**
+     * Beyond Horizon
+     */
+    beyond_horizon: boolean;
+    /**
+     * Months
+     */
+    months: number;
+    /**
+     * Years
+     */
+    years: string;
 };
 
 /**
@@ -4133,6 +4242,78 @@ export type ListWithdrawalBaselineResponses = {
 };
 
 export type ListWithdrawalBaselineResponse = ListWithdrawalBaselineResponses[keyof ListWithdrawalBaselineResponses];
+
+export type ListWithdrawalLifetimeSnapshotsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/withdrawal/lifetime-snapshots';
+};
+
+export type ListWithdrawalLifetimeSnapshotsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Invalid cursor or limit
+     */
+    422: ValidationProblem;
+};
+
+export type ListWithdrawalLifetimeSnapshotsError = ListWithdrawalLifetimeSnapshotsErrors[keyof ListWithdrawalLifetimeSnapshotsErrors];
+
+export type ListWithdrawalLifetimeSnapshotsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CursorPageLifetimeSnapshotItem;
+};
+
+export type ListWithdrawalLifetimeSnapshotsResponse = ListWithdrawalLifetimeSnapshotsResponses[keyof ListWithdrawalLifetimeSnapshotsResponses];
+
+export type GetWithdrawalLongevityData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Target
+         */
+        target?: number | string | null;
+    };
+    url: '/api/v1/withdrawal/longevity';
+};
+
+export type GetWithdrawalLongevityErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Unprocessable Content
+     */
+    422: ValidationProblem;
+};
+
+export type GetWithdrawalLongevityError = GetWithdrawalLongevityErrors[keyof GetWithdrawalLongevityErrors];
+
+export type GetWithdrawalLongevityResponses = {
+    /**
+     * Successful Response
+     */
+    200: LongevityResponse;
+};
+
+export type GetWithdrawalLongevityResponse = GetWithdrawalLongevityResponses[keyof GetWithdrawalLongevityResponses];
 
 export type GetWithdrawalPlanData = {
     body?: never;

@@ -1,0 +1,108 @@
+"""Query: the Longevity projection of the current holdings at a target (spec 11, Grill
+Decisions 4-8 and 15).
+
+The holdings' combined daily value series over the Max period goes to the seeded GBM
+(`ValuationApi.simulate_gbm`, ADR 0045) from its last value, withdrawing target ÷ 12 (to the
+cent) a month for 10,000 paths over 600 months. The result is cached in process on (Holdings
+fingerprint, target, paths, horizon, last price date): those determine every input, so the
+same inputs give the same result.
+"""
+
+from dataclasses import replace
+
+from app.shared_kernel.clock import Clock
+from app.shared_kernel.money import Money
+from app.shared_kernel.rounding import round_money
+from app.withdrawal.application.longevity_results import (
+    LONGEVITY_HORIZON_MONTHS,
+    LONGEVITY_PATHS,
+    LongevityKey,
+    LongevityProjection,
+    LongevityStatus,
+)
+from app.withdrawal.application.ports.outbound.gbm_simulator import GbmRunRequest, GbmSimulator
+from app.withdrawal.application.ports.outbound.longevity_cache import LongevityCache
+from app.withdrawal.application.ports.outbound.portfolio_reader import PortfolioReader
+from app.withdrawal.application.ports.outbound.price_history import PriceHistoryReader
+from app.withdrawal.application.ports.outbound.repositories import WithdrawalYearReader
+from app.withdrawal.application.recalculate_plan import owner_today
+from app.withdrawal.domain.longevity import (
+    MONTHS_PER_YEAR,
+    LongevityResult,
+    combined_value_series,
+    holdings_fingerprint,
+    longevity_seed,
+)
+
+MIN_DAILY_VALUES = 3
+"""`simulate_gbm` needs 3 or more daily values."""
+
+
+class ProjectLongevity:
+    def __init__(
+        self,
+        years: WithdrawalYearReader,
+        portfolio: PortfolioReader,
+        prices: PriceHistoryReader,
+        simulator: GbmSimulator,
+        cache: LongevityCache,
+        clock: Clock,
+    ) -> None:
+        self._years = years
+        self._portfolio = portfolio
+        self._prices = prices
+        self._simulator = simulator
+        self._cache = cache
+        self._clock = clock
+
+    async def __call__(self, target: Money | None = None) -> LongevityProjection:
+        """At `target` (a what-if, never stored), else at the current year's Yearly target."""
+        if target is not None:
+            return await self.at(target, what_if=True)
+        saved = await self._years.get(owner_today(self._clock).year)
+        if saved is None:
+            return LongevityProjection(LongevityStatus.NO_TARGET, None, what_if=False)
+        return await self.at(saved.target, what_if=False)
+
+    async def at(self, target: Money, *, what_if: bool = False) -> LongevityProjection:
+        shares = {e.symbol_id: e.shares for e in await self._portfolio.held_etfs() if e.shares > 0}
+        if not shares:
+            return LongevityProjection(
+                LongevityStatus.OK,
+                target,
+                what_if,
+                LongevityResult.no_holdings(LONGEVITY_HORIZON_MONTHS),
+            )
+        series = combined_value_series(shares, await self._prices.max_period_closes(list(shares)))
+        if len(series) < MIN_DAILY_VALUES:
+            return LongevityProjection(LongevityStatus.NO_HISTORY, target, what_if)
+        fingerprint = holdings_fingerprint(shares)
+        last_day = series[-1].day
+        key = LongevityKey(fingerprint, target, LONGEVITY_PATHS, LONGEVITY_HORIZON_MONTHS, last_day)
+        cached = self._cache.get(key)
+        if cached is not None:
+            return replace(cached, what_if=what_if)
+        run = await self._simulator.simulate(
+            GbmRunRequest(
+                daily_values=[v.value for v in series],
+                start_value=series[-1].value,
+                monthly_withdrawal=round_money(target.amount / MONTHS_PER_YEAR),
+                paths=LONGEVITY_PATHS,
+                horizon_months=LONGEVITY_HORIZON_MONTHS,
+                seed=longevity_seed(
+                    fingerprint, target, LONGEVITY_PATHS, LONGEVITY_HORIZON_MONTHS, last_day
+                ),
+            )
+        )
+        projection = LongevityProjection(
+            LongevityStatus.OK,
+            target,
+            what_if,
+            LongevityResult.from_months_paid(run.months_paid, LONGEVITY_HORIZON_MONTHS),
+            history_start=series[0].day,
+            last_price_date=last_day,
+            drift_annual=run.drift_annual,
+            volatility_annual=run.volatility_annual,
+        )
+        self._cache.put(key, projection)
+        return projection

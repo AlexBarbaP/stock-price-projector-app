@@ -1,17 +1,26 @@
-"""Fake `PortfolioApi` and `ValuationApi` for the withdrawal HTTP seam (spec 10, seam 2).
+"""Fake `PortfolioApi`, `ValuationApi` and `MarketdataApi` for the withdrawal seams (spec 10,
+seam 2; spec 11, seams 2 and 3).
 
-Each counts its calls so a test can check that a recalculation reads each module once.
+Each counts its calls so a test can check that a recalculation reads each module once. The fake
+valuation runs the real `simulate_gbm`: the longevity seams use the one published GBM.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
 from httpx import Response
 
+from app.marketdata.application.api import (
+    LatestPrice,
+    ListingSummary,
+    PricePoint,
+    PriceSeries,
+    SymbolSummary,
+)
 from app.platform.events.dispatcher import Dispatcher
 from app.portfolio.application.api import (
     CashFlow,
@@ -24,6 +33,7 @@ from app.portfolio.application.api import (
 )
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.api import (
@@ -36,6 +46,7 @@ from app.valuation.application.api import (
     WindowValuation,
     WindowValuations,
 )
+from app.valuation.application.simulate_gbm import simulate_gbm
 from tests.support.n_plus_one import query_budget
 
 EUR = Currency("EUR")
@@ -141,6 +152,7 @@ class FakeValuation:
     thresholds: LabelThresholds = field(default_factory=LabelThresholds)
     unavailable: bool = False
     delay: float = 0.0
+    simulations: int = 0
     """Seconds each call takes, to widen a race window in a concurrency test."""
     calls: list[tuple[tuple[SymbolId, ...], SellWindow]] = field(
         default_factory=list[tuple[tuple[SymbolId, ...], SellWindow]]
@@ -163,6 +175,65 @@ class FakeValuation:
         raise NotImplementedError
 
     async def simulate_gbm(self, request: GbmSimulationRequest) -> GbmSimulationResult:
+        self.simulations += 1
+        return simulate_gbm(request)
+
+
+@dataclass
+class FakeMarketdata:
+    """Stored adjusted closes per Symbol (EUR); only the batch series read is served."""
+
+    closes: dict[SymbolId, dict[date, Decimal]] = field(
+        default_factory=dict[SymbolId, dict[date, Decimal]]
+    )
+    batch_calls: list[tuple[tuple[SymbolId, ...], DateRange]] = field(
+        default_factory=list[tuple[tuple[SymbolId, ...], DateRange]]
+    )
+
+    def flat(self, symbol_id: SymbolId, close: str, days: int = 10) -> None:
+        """`days` weekdays from 2026-01-05 at the same close."""
+        start = date(2026, 1, 5)
+        weekdays = [start + timedelta(days=i) for i in range(days * 2)]
+        chosen = [d for d in weekdays if d.weekday() < 5][:days]
+        self.closes[symbol_id] = dict.fromkeys(chosen, Decimal(close))
+
+    async def adjusted_close_series_batch(
+        self, symbol_ids: Sequence[SymbolId], period: DateRange
+    ) -> Mapping[SymbolId, PriceSeries]:
+        self.batch_calls.append((tuple(symbol_ids), period))
+        return {
+            s: PriceSeries(
+                s,
+                EUR,
+                [
+                    PricePoint(day, close)
+                    for day, close in sorted(self.closes.get(s, {}).items())
+                    if period.contains(day)
+                ],
+            )
+            for s in symbol_ids
+        }
+
+    async def symbol_summaries(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, SymbolSummary]:
+        raise NotImplementedError
+
+    async def find_symbols_by_isins(
+        self, isins: Sequence[ISIN]
+    ) -> Mapping[ISIN, Sequence[SymbolSummary]]:
+        raise NotImplementedError
+
+    async def added_symbol_ids(self) -> Sequence[SymbolId]:
+        raise NotImplementedError
+
+    async def adjusted_close_series(self, symbol_id: SymbolId, period: DateRange) -> PriceSeries:
+        raise NotImplementedError
+
+    async def latest_prices(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, LatestPrice]:
+        raise NotImplementedError
+
+    async def listings_of_isin(self, isin: ISIN) -> Sequence[ListingSummary]:
         raise NotImplementedError
 
 

@@ -9,6 +9,7 @@ and the inputs fingerprint.
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from app.marketdata.application.api import MarketdataApi
 from app.portfolio.application.api import (
     PortfolioApi,
     TransactionDeleted,
@@ -19,9 +20,16 @@ from app.portfolio.application.api import (
 from app.ports.events import HandlerContext, Subscription, subscribe, subscribe_many
 from app.ports.ids import IdGenerator
 from app.valuation.application.api import ValuationApi, ValuationSettingsChanged
-from app.withdrawal.adapters.inbound.wiring import build_recalculate
-from app.withdrawal.application.api import ValuationScalingSet, YearlyTargetSet
+from app.withdrawal.adapters.inbound.wiring import build_recalculate, project_longevity
+from app.withdrawal.adapters.outbound.lifetime_snapshots import SqlLifetimeSnapshots
+from app.withdrawal.adapters.outbound.stores import SqlWithdrawalYearRepository
+from app.withdrawal.application.api import (
+    PlanRecalculated,
+    ValuationScalingSet,
+    YearlyTargetSet,
+)
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
+from app.withdrawal.application.refresh_lifetime_snapshot import RefreshLifetimeSnapshot
 from app.withdrawal.domain.plan_snapshot import PlanTrigger
 
 MODULE = "withdrawal"
@@ -35,18 +43,35 @@ MODULE = "withdrawal"
 def subscriptions(
     portfolio: Callable[[], PortfolioApi],
     valuation: Callable[[], ValuationApi],
+    marketdata: Callable[[], MarketdataApi],
     ids: IdGenerator,
     on_commit: Callable[[], None],
 ) -> list[Subscription[Any]]:
-    """`portfolio` and `valuation` are read on each call, so the app (or a test) can set them
-    after the dispatcher is built."""
+    """`portfolio`, `valuation` and `marketdata` are read on each call, so the app (or a test)
+    can set them after the dispatcher is built."""
 
     def recalculate(ctx: HandlerContext) -> RecalculatePlan:
         return build_recalculate(ctx.session, portfolio(), valuation(), ctx.clock, ids, on_commit)
 
+    def refresh(ctx: HandlerContext) -> RefreshLifetimeSnapshot:
+        years = SqlWithdrawalYearRepository(ctx.session)
+        project = project_longevity(years, portfolio(), marketdata(), valuation(), ctx.clock)
+        return RefreshLifetimeSnapshot(years, project, SqlLifetimeSnapshots(ctx.session), ctx.clock)
+
+    async def on_plan_recalculated(event: PlanRecalculated, ctx: HandlerContext) -> None:
+        """The year's Lifetime snapshot at its saved target (latest wins; redelivery rewrites
+        the same row)."""
+        await refresh(ctx).execute(event.year)
+
     return [
         *_own_subscriptions(recalculate),
         *_input_subscriptions(recalculate),
+        subscribe(
+            PlanRecalculated,
+            "withdrawal.refresh_lifetime_snapshot",
+            MODULE,
+            on_plan_recalculated,
+        ),
     ]
 
 
