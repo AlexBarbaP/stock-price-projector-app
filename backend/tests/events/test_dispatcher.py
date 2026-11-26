@@ -789,7 +789,7 @@ async def test_a_batch_whose_events_all_fail_runs_no_repeated_dispatcher_stateme
     with query_budget():
         report = await dispatcher.run_once()
 
-    assert report == DispatchReport(retried=12)
+    assert report == DispatchReport(retried=3)  # nine deferred, not called
 
 
 async def test_a_failing_batch_stops_retrying_events_alone_after_a_few_failures(
@@ -810,12 +810,71 @@ async def test_a_failing_batch_stops_retrying_events_alone_after_a_few_failures(
 
     report = await dispatcher.run_once()
 
-    assert report == DispatchReport(retried=12)
-    assert calls == [12, 1, 1, 1]
+    assert report == DispatchReport(retried=3)  # the other nine were not called: still pending
+    assert calls == [12, 1, 1, 1, 9]
     calls.clear()
     clock.advance(timedelta(minutes=5))
-    assert await dispatcher.run_once() == DispatchReport(retried=12)  # all due again, same bound
-    assert calls == [12, 1, 1, 1]
+    assert await dispatcher.run_once() == DispatchReport(retried=3)  # all due again, same bound
+    assert calls == [12, 1, 1, 1, 9]
+
+
+async def test_good_events_behind_three_poison_events_are_delivered_and_the_poison_dies(
+    engine: AsyncEngine, clock: FixedClock
+):
+    calls: list[list[UUID]] = []
+    poison = {UUID(int=n) for n in (1, 2, 3)}
+
+    async def handle_many(events: Sequence[ThingRecorded], ctx: HandlerContext) -> None:
+        ids = [e.event_id for e in events]
+        calls.append(ids)
+        if poison & set(ids):
+            raise FlakyError("poison")
+        await ctx.session.execute(
+            insert(effect), [{"event_id": i, "handler_name": "sub.batch"} for i in ids]
+        )
+
+    await _publish(engine, *(_event(n) for n in range(1, 9)))
+    dispatcher = _dispatcher(
+        engine, clock, subscribe_many(ThingRecorded, "sub.batch", SUBSCRIBER, handle_many)
+    )
+
+    first = await dispatcher.run_once()
+
+    assert first == DispatchReport(delivered=5, retried=3)  # the rest batch of five succeeded
+    assert [len(c) for c in calls] == [8, 1, 1, 1, 5]
+    assert await _effects(engine) == [(UUID(int=n), "sub.batch") for n in range(4, 9)]
+    reports: list[DispatchReport] = []
+    for _ in range(4):
+        clock.advance(timedelta(minutes=5))
+        reports.append(await dispatcher.run_once())
+    assert reports == [DispatchReport(retried=3)] * 3 + [DispatchReport(dead_lettered=3)]
+    assert len(await _effects(engine)) == 5
+
+
+async def test_events_deferred_by_a_failing_rest_batch_are_not_charged_an_attempt(
+    engine: AsyncEngine, clock: FixedClock
+):
+    calls: list[list[UUID]] = []
+    poison = {UUID(int=n) for n in (1, 2, 3, 4, 5, 6)}
+
+    async def handle_many(events: Sequence[ThingRecorded], ctx: HandlerContext) -> None:
+        ids = [e.event_id for e in events]
+        calls.append(ids)
+        if poison & set(ids):
+            raise FlakyError("poison")
+        await ctx.session.execute(
+            insert(effect), [{"event_id": i, "handler_name": "sub.batch"} for i in ids]
+        )
+
+    await _publish(engine, *(_event(n) for n in range(1, 11)))
+    dispatcher = _dispatcher(
+        engine, clock, subscribe_many(ThingRecorded, "sub.batch", SUBSCRIBER, handle_many)
+    )
+
+    assert await dispatcher.run_once() == DispatchReport(retried=3)  # 1-3 charged; 4-10 deferred
+    # 4-6 charged (1-3 are in backoff), then the rest batch of four (7-10) succeeds
+    assert await dispatcher.run_once() == DispatchReport(delivered=4, retried=3)
+    assert [len(c) for c in calls] == [10, 1, 1, 1, 7, 7, 1, 1, 1, 4]
 
 
 async def _corrupt_payloads(engine: AsyncEngine, *numbers: int) -> None:

@@ -22,8 +22,8 @@ One `run_once()`:
    delivery still counts as done (Grill Decision 9). A subscription with `handle_many` gets all
    its newly inboxed deliveries in one call in one savepoint; if that call raises, each event is
    handled alone in its own savepoint, so per-event outcomes are as for a per-event handler,
-   until `BATCH_FALLBACK_FAILURES` of them have failed: the rest then fail with the batch's error
-   without a call and are due again after their backoff.
+   until `BATCH_FALLBACK_FAILURES` of them have failed: the rest then get one more batch call
+   and, if that fails, are deferred (not called, no attempt charged, still pending).
 4. **Record.** Per publisher, one transaction marks each delivery delivered, retried after its
    backoff (counted from the failure time), or dead. The UPDATE only touches a delivery still
    `pending` with the `attempts` it was collected at, so a second dispatcher that handled the same
@@ -123,6 +123,9 @@ class _Outcome:
     """None when delivered; else the exception class name."""
     at: datetime
     """When the handler call finished: retry backoff counts from here."""
+    deferred: bool = False
+    """The handler was not called for this delivery: no attempt is charged and it stays pending
+    as it was (due again at once). `error_kind` is still set so its inbox row is removed."""
 
 
 def _may_carry(publisher: str, event_type: str) -> bool:
@@ -455,27 +458,46 @@ class Dispatcher:
     ) -> list[_Outcome]:
         """After a failed batch, handle each event alone so a poison event does not hold back the
         rest. Bounded: once `BATCH_FALLBACK_FAILURES` events have failed alone, the cause is
-        taken to hit every event, and the others are not handled this pass; they fail with the
-        batch's error class (one attempt, backoff) and are due again, so one cause costs a
-        bounded number of handler calls per pass instead of one per event."""
+        taken to hit many events. The others get one more batch call without the failed ones; if
+        that fails too they are deferred (not called, no attempt charged, still pending) and the
+        next pass reaches them while the failed ones are in backoff. One cause costs a bounded
+        number of handler calls per pass, and no event is dead-lettered unhandled."""
         outcomes: list[_Outcome] = []
         failures = 0
         for position, (due, event) in enumerate(loaded):
             if failures >= BATCH_FALLBACK_FAILURES:
-                skipped = loaded[position:]
-                log.warning(
-                    "events.batch_fallback_stopped",
-                    handler=due.handler_name,
-                    events=len(skipped),
-                    error=batch_error,
-                )
-                at = self._clock.now()
-                outcomes += [_Outcome(d, batch_error, at) for d, _ in skipped]
+                outcomes += await self._retry_rest(session, loaded[position:], batch_error)
                 break
             outcome = await self._handle(session, due, event)
             failures += outcome.error_kind is not None
             outcomes.append(outcome)
         return outcomes
+
+    async def _retry_rest(
+        self, session: AsyncSession, rest: list[tuple[_Due, DomainEvent]], batch_error: str
+    ) -> list[_Outcome]:
+        if len(rest) == 1:
+            return [await self._handle(session, rest[0][0], rest[0][1])]
+        subscription = self._subscriptions[rest[0][0].handler_name]
+        handle_many = subscription.handle_many
+        if handle_many is None:  # pragma: no cover - only batch subscriptions get here
+            raise RuntimeError("a fallback batch needs a batch handler")
+        try:
+            async with session.begin_nested():
+                await handle_many(
+                    [event for _, event in rest], HandlerContext(session, self._clock)
+                )
+        except Exception:
+            log.warning(
+                "events.batch_fallback_deferred",
+                handler=subscription.handler_name,
+                events=len(rest),
+                error=batch_error,
+            )
+            at = self._clock.now()
+            return [_Outcome(d, batch_error, at, deferred=True) for d, _ in rest]
+        at = self._clock.now()
+        return [_Outcome(d, None, at) for d, _ in rest]
 
     async def _handle(
         self, session: AsyncSession, due: _Due, event: DomainEvent | None = None
@@ -513,6 +535,8 @@ class Dispatcher:
         # Keyed by delivery: `_collect` returns unique keys, so one outcome each per pass.
         planned: dict[tuple[UUID, str], tuple[_Outcome, str, datetime]] = {}
         for outcome in outcomes:
+            if outcome.deferred:
+                continue  # not called: stays pending as it was
             due, attempts = outcome.due, outcome.due.attempts + 1
             next_attempt_at = now
             if outcome.error_kind is None:
