@@ -12,6 +12,7 @@ Notifications are listed newest first. Each one shows:
   - **Price update failed** (amber, a circular-arrows-crossed-out icon, so it does not look like a price fall): a price update could not finish, so the app keeps using the stored prices. The message gives the reason (provider unreachable, provider error, no price history for the Symbol, or a refusal: "The daily request budget for market data is used up." and "The market data provider keeps failing, so calls are paused."), names the affected Symbols (up to five, then "and N more") and, when known, the date of the stored data. When that date is not known (for example a Backfill failure), it names the date the update failed instead ("The update failed on 2026-11-25", Amsterdam time). A Symbol you have since removed is counted, not named: "N removed Symbol(s)". **Open** goes to that Symbol's screen when one Symbol failed and it still exists; otherwise (several Symbols, or a single removed one) it goes to the Symbols list (/symbols).
   - **Market data unavailable** (amber; the list label reads "Provider unavailable"): market data calls are paused, either because the provider keeps failing or because the daily request budget is used up. The message says which, and until when (Europe/Amsterdam time, shown as "(Amsterdam time)") the app will wait before retrying. It has no link. See [Market data settings](market-data-settings.md).
   - **Valuation label changed** (blue, a scale icon, no attention colour): a Symbol's valuation label moved. See "Label change alert" below.
+  - **New plan month** (blue, a calendar icon, no attention colour): a new Plan month started. See "New plan month alert" below.
   - Any other kind shows a plain bell icon.
 - **A blue dot** and a bold title while the notification is unread. A read one has no dot and a normal-weight title.
 - **A count such as "3 times"** when the same fault happened again within an hour. Repeats of one fault add to this count instead of adding new rows.
@@ -30,6 +31,14 @@ After each daily price update, and after each change to the Valuation settings, 
 - Only the latest trading day announces; a late or repeated update for an older day changes nothing.
 - Every announced change notifies, even several on one price date (for example while you try different Label thresholds). Delivering the same update twice never adds a duplicate.
 - A settings change that moves a label raises its notification at once, not at the next daily update.
+
+## New plan month alert
+
+When the first daily price update of a new calendar month has recalculated your Withdrawal plan, a **New plan month** notification appears (blue, a calendar icon, no attention colour), for example "December 2026 plan is ready: sell ≈ €1,250.00." It links to the Withdrawal plan.
+
+- It fires only when you have a Yearly target for the year; without one there is no plan and no notification. After you set the target, the next daily update announces the current month.
+- If the month has nothing to sell (for example the target is reached or no ETF is eligible) the text reads "December 2026 plan is ready: nothing to sell this month."
+- It is not repeated: later days in the same month, a Valuation settings change and a repeated update add nothing. After a gap of several days, you get one notification for the latest month.
 
 ## Filter, counts and paging
 

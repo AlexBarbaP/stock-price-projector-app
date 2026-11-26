@@ -64,7 +64,9 @@ When no sale is suggested, the month shows **Nothing to sell this month** and on
 
 ### Plan history
 
-Under the table, **Plan history** lists the year's earlier plans, latest first: the date, why the plan was made (Sale recorded, Transactions changed, Target changed, Multipliers changed, Valuation settings changed, or Plan calculated), the target, the projected year-end and the label with its multiplier. With none it says "No earlier plans this year." Press **Load more** to see older entries. If the history cannot be loaded it shows "Could not load the plan history."
+Under the table, **Plan history** lists the year's earlier plans, latest first: the date, why the plan was made (Sale recorded, Transactions changed, Target changed, Multipliers changed, Valuation settings changed, Daily update, or Plan calculated), the target, the projected year-end and the label with its multiplier. With none it says "No earlier plans this year." Press **Load more** to see older entries. If the history cannot be loaded it shows "Could not load the plan history."
+
+A **Daily update** entry is made by the daily price update, at most one per plan month and only when the plan changed. After a few days offline you get one entry per month covered, not one per day. The first one of a new month also raises a "New plan month" [notification](notifications.md#new-plan-month-alert).
 
 ### Advice notice
 
