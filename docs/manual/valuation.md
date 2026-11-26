@@ -96,7 +96,28 @@ In plain words: it assumes the price keeps growing at the rate it grew over the 
 
 ## Settings
 
-The Valuation settings (Target source, weights, Label thresholds, Period suggestion rule, model parameters, minimum points per model) are stored and editable through the API. There is no screen for them yet. Until the first save the defaults apply, and the next projection uses whatever is stored.
+The Valuation settings (Target source, weights, Label thresholds, Period suggestion rule, model parameters, minimum points per model) are stored and editable in Settings, under Valuation (see [Valuation settings screen](#valuation-settings-screen)), or through the API. Until the first save the defaults apply, and the next projection uses whatever is stored.
+
+### Valuation settings screen
+
+Open **Settings** and choose **Valuation**. The form shows the stored settings (or the defaults before the first save). One **Save** button at the bottom sends the whole form.
+
+- **Target source**: pick **Consensus** or **Default model**.
+  - With Consensus, four weight fields appear: Weight Trend channel, Weight Monte Carlo, Weight Record high and Weight Technical. A weight of 0 leaves that model out. Under Monte Carlo the hint reads "Targets only, weight 0 in the score".
+  - With Default model, the weight fields are hidden and a **Model** list lets you pick Trend channel, Monte Carlo, Record high or Technical. That model drives the label and the suggested targets.
+- **Label thresholds**: **Lower threshold** (between -100 and 0) and **Upper threshold** (between 0 and 100). Scores above the upper one read Overpriced, below the lower one Underpriced.
+- **Suggested period**: the rule that picks the analysis period for a sell window. Each row has "Window up to (days)" and a period (6M, 1Y, 3Y, 5Y, 10Y or MAX); **Longer windows** sets the period used beyond the last row. The days must grow from row to row.
+- **Model parameters**: Trend channel k, Monte Carlo paths, Bollinger length, Bollinger width, RSI length and Moving average length.
+- **Minimum data points**: one field per model, the number of closes it needs before it warns of too little data.
+
+Numbers can be typed with a decimal comma (2,5) or a point. Text that is not a number shows "Enter a number such as 2,5" under the field. When the API refuses a value (for example only Monte Carlo weighted, or a threshold out of range), its message appears under that field; a message that fits no field appears in red above the Save button. Nothing is stored when a check fails. After a successful save a "Settings saved" message appears at the bottom right; close it with its x button.
+
+What a save changes:
+
+- Target source, weights, thresholds and the suggested-period rule apply at once to the projections you see, with no recompute.
+- Model parameters and minimum data points make the affected models recompute on the next projection.
+
+The Symbol page refreshes its numbers and suggested period after a save. The gauge on the Symbol page still draws its two ticks at -33 and +33 whatever thresholds you save; it follows the saved thresholds in a later change. The label itself does use your thresholds.
 
 ### `GET /api/v1/valuation/settings`
 
