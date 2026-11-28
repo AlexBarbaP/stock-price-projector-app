@@ -26,6 +26,8 @@ The paths are relative to `backend/` after the `cd`, so use absolute paths or `.
 
 ## What changes
 
+Each run numbers its fake IDs from the start. Two files anonymised separately (for example two yearly IBKR Flex runs) therefore reuse the same TransactionIDs, and must not both be imported into one database: the second would be flagged as duplicates.
+
 Replaced with fake values, the same real value always giving the same fake one and different real values giving different ones, within one run:
 
 - account numbers (IBKR `U0000001` style), order and transaction IDs (sequential fake numbers);
@@ -55,7 +57,7 @@ The column maps are guesses at the real headers, so an unlisted real column refu
 - `scale_columns`: quantities and money amounts (multiplied).
 - `id_columns`, `account_columns`, `name_columns`: values replaced with fakes.
 - `description_columns`: free text with a possible counterparty.
-- `safe_columns`: dates, prices, rates, symbols; kept as they are (only e-mails, IBANs and account numbers in them are replaced).
+- `safe_columns`: dates, prices, rates, symbols and currencies (IBKR `CurrencyPrimary` and `IBCommissionCurrency` among them); kept as they are (only e-mails, IBANs and account numbers in them are replaced).
 
 Never put a column that holds money in `safe_columns`. Run the command again with a new output name.
 
