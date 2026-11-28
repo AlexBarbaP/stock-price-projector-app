@@ -179,9 +179,10 @@ The baseline asks: had you sold the same euros in equal monthly parts, each at t
 - `totals` sum the compared symbols only: `compared_symbol_ids`, `actual_proceeds`, `baseline_proceeds`, `difference` and `difference_percent` (null when there is nothing to compare against).
 - Rounding: money 2 decimals, prices 4, shares 6, percent 2.
 - A €0.00 sale is left out: it does not start the year's range, its quantity is not counted, and a year with only €0.00 sales has no item.
-- The closes are taken in the price series' own currency; a listing that is not in EUR is refused.
+- The baseline sells at each month's first trading-day close, taken from the Quoted closes (the price as quoted that day, never adjusted afterwards). A month with no Quoted close is a missing month (`missing_months`); the adjusted close never stands in for it.
+- A symbol whose Quoted closes exist but are not in EUR makes the request fail with 422 and problem type `currency-not-supported`. The body names the ticker and its currency ("<ticker> is quoted in <currency>; the app handles EUR only.") and carries `symbol_id` and `currency`. It is a clear refusal, not a server error. A symbol with no closes at all is not refused; it is `no-closes`.
 
-The baseline uses adjusted closes, because those are the only closes stored. Your actual prices are the quoted ones. A fund's adjusted close for a past day falls with every later distribution or split, so a past year's baseline drifts after each new distribution. Distributions bias the baseline low, so a distributing ETF can look better against its baseline than it was. A later split distorts the baseline badly (about +900% for a 1:10 split). Accumulating ETFs without splits are barely affected. Whether to use adjusted or quoted closes is an open owner question, shared with the Box 3 estimate.
+Because the closes are the ones quoted at the time, a later split or distribution no longer changes a past year's baseline. Quoted closes that are still missing (days stored before the Quoted close was added and not yet filled, see the symbols page) show as missing months until they are filled.
 
 ### Baseline comparison panel
 
