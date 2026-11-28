@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from app.shared_kernel.currency import Currency
 from app.shared_kernel.symbol_id import SymbolId
 
 
@@ -11,6 +12,7 @@ from app.shared_kernel.symbol_id import SymbolId
 class SymbolLabel:
     name: str
     ticker: str
+    currency: Currency
 
 
 class SymbolNames(Protocol):

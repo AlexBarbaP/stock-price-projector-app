@@ -18,7 +18,7 @@ _ZERO = Decimal(0)
 
 @dataclass(frozen=True, slots=True)
 class DatedClose:
-    """One adjusted close of a Symbol, euro per share, and its day."""
+    """One Quoted close of a Symbol, euro per share, and its day."""
 
     day: date
     close: Decimal

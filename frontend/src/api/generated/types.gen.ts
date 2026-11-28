@@ -479,6 +479,42 @@ export type CurrencyNotSupportedProblem = {
 };
 
 /**
+ * CurrencyProblem
+ *
+ * A held Symbol is quoted in a currency other than EUR (`currency-not-supported`).
+ */
+export type CurrencyProblem = {
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: string;
+};
+
+/**
  * CursorPage[BaselineYearResponse]
  */
 export type CursorPageBaselineYearResponse = {
@@ -2932,9 +2968,11 @@ export type GetBox3EstimateErrors = {
      */
     401: ProblemDetails;
     /**
-     * Year out of range
+     * Response 422 Getbox3Estimate
+     *
+     * Year out of range, or a held Symbol quoted in another currency
      */
-    422: ValidationProblem;
+    422: CurrencyProblem | ValidationProblem;
 };
 
 export type GetBox3EstimateError = GetBox3EstimateErrors[keyof GetBox3EstimateErrors];

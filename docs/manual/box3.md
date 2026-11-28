@@ -32,7 +32,7 @@ The screen shows the estimate for one year.
 
 - Reach it from the **Box 3 estimate** link at the top of the [Wallet](wallet.md), or go to `/box3?year=2025` (any year). With no `year` it opens the current year.
 - The year picker runs from the first year (your earliest holding movement) to the current year. The year you opened is always in the list. With no holdings yet, only the current year is offered.
-- The holdings on 1 January: one row per Symbol with its shares, the last close on or before 1 January, that price's date and the value. A Symbol with no price shows "No price" and "—".
+- The holdings on 1 January: one row per Symbol with its shares, the last Quoted close on or before 1 January, that price's date and the value. A Symbol with no price shows "No price" and "—".
 - The calculation card, with no fiscal partner: Value on 1 January, Allowance, Box 3 base, Deemed return, Rate and one **Estimated tax** row.
 - With a fiscal partner: **Allowance × 2 (fiscal partner)**, **Estimated household tax** and **Your estimated share (x%)**, where x is your allocation.
 - Rates show with a decimal comma and at least two decimals ("36,00%", "6,04%"); extra digits you entered are kept (6,045% stays 6,045%).
@@ -81,7 +81,8 @@ What your Box 3 tax would be for a year. Always an estimate, never an assessment
 ## How it is worked out
 
 - Holdings are the shares from trades dated before 1 January of the year (a trade on 1 January is not counted).
-- Each Symbol is priced at its last adjusted close on or before 1 January, looked up in the 31 days up to that date. The sum is the value on 1 January.
+- Each Symbol is priced at its last Quoted close (the price the exchange quoted that day, not the adjusted close) on 1 January or in the 7 days before it. A Symbol with no Quoted close in that window is "price missing". The sum is the value on 1 January.
+- A held Symbol quoted in a currency other than EUR is refused: the estimate returns a 422 `currency-not-supported` error (naming the Symbol and its currency) instead of an estimate, because the app handles EUR only.
 - Allowance: the tax-free allowance per person times 2 with a fiscal partner, else times 1. The base is the value minus the allowance, never below 0.
 - `household_tax` is base x deemed return x rate. `owners_share` also multiplies the base by your allocation.
 - Amounts are rounded once at the end (money 2 decimals, prices 4, shares 6).
@@ -100,11 +101,11 @@ What your Box 3 tax would be for a year. Always an estimate, never an assessment
 
 ## When a price is missing
 
-The value and lines are still returned, but the total is partial: it adds only the Symbols that have a price, so it is lower than the true value. No tax is given. Do not copy the value into a tax return in that case. A price can be missing when the latest close is more than 31 days before 1 January (an illiquid or delisted ETF) or the price history has a gap.
+The value and lines are still returned, but the total is partial: it adds only the Symbols that have a price, so it is lower than the true value. No tax is given. Do not copy the value into a tax return in that case. A price can be missing when the Symbol has no Quoted close on 1 January or in the 7 days before it (an illiquid or delisted ETF, or a gap in the price history).
 
 The lines may differ from `value_on_1_january` by 0.01 because each is rounded on its own.
 
-A year before your first transaction gives a value of 0 and no lines. For distributing ETFs the adjusted close is adjusted for later distributions, so a past year's value can shift a little after the year ends.
+A year before your first transaction gives a value of 0 and no lines. Because the value uses the Quoted close, which is never adjusted afterwards, a later distribution or split does not change a past year's value.
 
 ## Transactions recorded before Box 3 existed
 

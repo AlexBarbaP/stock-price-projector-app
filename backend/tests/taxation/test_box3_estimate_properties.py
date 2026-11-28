@@ -209,8 +209,8 @@ def histories(draw: st.DrawFn) -> History:
 
 @st.composite
 def closes(draw: st.DrawFn) -> dict[SymbolId, list[DatedClose]]:
-    """Every Symbol has at least one close in the 31 days up to 1 January."""
-    days = st.dates(JAN_1 - timedelta(days=30), JAN_1)
+    """Every Symbol has at least one close in the 7 days before 1 January or on it."""
+    days = st.dates(JAN_1 - timedelta(days=7), JAN_1)
     return {
         s: sorted(
             {

@@ -1,7 +1,7 @@
 """Query: the Box 3 estimate for a year (spec 07).
 
-Shares held come from Taxation's holding movements, prices from one Market Data batch read
-over the 31 days up to and including 1 January, and the rates from the year's Box 3 rates.
+Shares held come from Taxation's holding movements, Quoted closes from one Market Data batch read
+over the 7 days before 1 January and 1 January itself, and the rates from the year's Box 3 rates.
 Figures are rounded once, here (ADR 0004): money 2 dp, prices 4 dp, shares 6 dp.
 """
 
@@ -12,6 +12,7 @@ from decimal import Decimal
 from enum import StrEnum
 
 from app.shared_kernel.clock import Clock
+from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money, round_price, round_quantity
@@ -30,8 +31,20 @@ from app.taxation.domain.box3_estimate import (
 )
 from app.taxation.domain.box3_rates import Box3Rates, require_year
 
-PRICE_WINDOW_DAYS = 31
-"""Closes are read over the 31 days up to and including 1 January (Grill Decision 8)."""
+PRICE_WINDOW_DAYS = 7
+"""A Symbol's last Quoted close on 1 January or in the 7 days before it is used (spec 13)."""
+
+
+class CurrencyNotSupportedError(Exception):
+    """A held Symbol is quoted in a currency other than EUR; the app handles EUR only."""
+
+    def __init__(self, symbol_id: SymbolId, ticker: str, currency: Currency) -> None:
+        super().__init__(f"{ticker} is quoted in {currency}; the app handles EUR only.")
+        self.symbol_id = symbol_id
+        self.currency = currency
+
+
+EUR_CURRENCY = Currency("EUR")
 
 
 class NoTaxReason(StrEnum):
@@ -121,6 +134,12 @@ def _reason(rates: Box3Rates | None, value: ValueOn1January) -> NoTaxReason | No
     return None
 
 
+def _require_euro(labels: Mapping[SymbolId, SymbolLabel]) -> None:
+    for symbol_id, label in labels.items():
+        if label.currency != EUR_CURRENCY:
+            raise CurrencyNotSupportedError(symbol_id, label.ticker, label.currency)
+
+
 class EstimateBox3:
     def __init__(
         self,
@@ -137,17 +156,19 @@ class EstimateBox3:
         self._clock = clock
 
     async def __call__(self, year: int) -> Box3EstimateView:
-        """Raises `InvalidBox3RatesError` (field `year`) for a year before 2000 or after next
+        """Raises `CurrencyNotSupportedError` for a held Symbol quoted in another currency and
+        `InvalidBox3RatesError` (field `year`) for a year before 2000 or after next
         year."""
         require_year(year, self._clock.today().year + 1)
         jan_1 = date(year, 1, 1)
         shares = await self._shares.shares_before(jan_1)
-        period = DateRange(jan_1 - timedelta(days=PRICE_WINDOW_DAYS - 1), jan_1)
-        closes: Mapping[SymbolId, Sequence[DatedClose]] = (
-            await self._prices.series(list(shares), period) if shares else {}
-        )
         labels: Mapping[SymbolId, SymbolLabel] = (
             await self._names.labels(list(shares)) if shares else {}
+        )
+        _require_euro(labels)
+        period = DateRange(jan_1 - timedelta(days=PRICE_WINDOW_DAYS), jan_1)
+        closes: Mapping[SymbolId, Sequence[DatedClose]] = (
+            await self._prices.series(list(shares), period) if shares else {}
         )
         value = value_on_1_january(year, shares, closes)
         rates = await self._rates.get(year)

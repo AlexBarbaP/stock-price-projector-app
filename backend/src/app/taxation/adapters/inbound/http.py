@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from app.platform.database import DbSession
-from app.platform.problems import ProblemError, ValidationProblem
+from app.platform.problems import ProblemDetails, ProblemError, ValidationProblem
 from app.shared_kernel import Money
 from app.shared_kernel.rounding import round_money
 from app.taxation.adapters.outbound.box3_rates import SqlBox3RatesReader, SqlBox3RatesRepository
@@ -22,6 +22,7 @@ from app.taxation.application.commands.save_box3_rates import SaveBox3Rates
 from app.taxation.application.queries.box3_estimate import (
     Box3EstimateLine,
     Box3EstimateView,
+    CurrencyNotSupportedError,
     EstimateBox3,
     NoTaxReason,
 )
@@ -130,6 +131,13 @@ def _refused(exc: InvalidBox3RatesError) -> ProblemError:
     )
 
 
+class CurrencyProblem(ProblemDetails):
+    """A held Symbol is quoted in a currency other than EUR (`currency-not-supported`)."""
+
+    symbol_id: str
+    currency: str
+
+
 class Box3EstimateLineResponse(BaseModel):
     """One Symbol held at the start of 1 January. Price, its date and value are null when the
     price is missing. Shares 6 dp, price 4 dp (euro per share), value 2 dp."""
@@ -212,7 +220,12 @@ def _estimate(session: DbSession, request: Request) -> EstimateBox3:
 
 @router.get(
     "/estimates/{year}",
-    responses={422: {"model": ValidationProblem, "description": "Year out of range"}},
+    responses={
+        422: {
+            "model": CurrencyProblem | ValidationProblem,
+            "description": "Year out of range, or a held Symbol quoted in another currency",
+        }
+    },
 )
 async def get_box3_estimate(
     year: int,
@@ -224,4 +237,12 @@ async def get_box3_estimate(
         view = await query(year)
     except InvalidBox3RatesError as exc:
         raise _refused(exc) from exc
+    except CurrencyNotSupportedError as exc:
+        raise ProblemError(
+            422,
+            str(exc),
+            type="currency-not-supported",
+            symbol_id=str(exc.symbol_id.value),
+            currency=str(exc.currency),
+        ) from exc
     return Box3EstimateResponse.of(view)

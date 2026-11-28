@@ -140,8 +140,8 @@ async def _closes(engine: AsyncEngine, closes: dict[UUID, str]) -> None:
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close)"
-                " VALUES (:s, :d, :c)"
+                "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close, quoted_close)"
+                " VALUES (:s, :d, :c, :c)"
             ),
             [{"s": s, "d": date(2025, 12, 31), "c": c} for s, c in closes.items()],
         )

@@ -1,4 +1,4 @@
-"""Outbound port: daily adjusted closes of Symbols (answered by the marketdata module)."""
+"""Outbound port: daily Quoted closes of Symbols (answered by the marketdata module)."""
 
 from collections.abc import Mapping, Sequence
 from typing import Protocol
@@ -12,5 +12,6 @@ class ClosePrices(Protocol):
     async def series(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, Sequence[DatedClose]]:
-        """One call for the batch; closes sorted by day; a Symbol with none maps to empty."""
+        """One call for the batch; Quoted closes sorted by day, a day without one left out; a
+        Symbol with none maps to empty."""
         ...

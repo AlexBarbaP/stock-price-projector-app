@@ -7,6 +7,7 @@ table and are read through its published interface. The N+1 detector is on per r
 from collections.abc import AsyncIterator, Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import cast
 from uuid import UUID
 
 import pytest
@@ -60,11 +61,11 @@ class CountingMarketdata:
         self.summary_calls += 1
         return await self._inner.symbol_summaries(symbol_ids)
 
-    async def adjusted_close_series_batch(
+    async def quoted_close_series_batch(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, PriceSeries]:
         self.series_calls += 1
-        return await self._inner.adjusted_close_series_batch(symbol_ids, period)
+        return await self._inner.quoted_close_series_batch(symbol_ids, period)
 
 
 @pytest.fixture
@@ -106,27 +107,61 @@ async def client(
     return logged_in_client
 
 
-async def _closes(engine: AsyncEngine, symbol_id: UUID, closes: Mapping[date, str]) -> None:
-    """Stored adjusted closes straight into marketdata's table (test side: no code under test)."""
+async def _closes(
+    engine: AsyncEngine,
+    symbol_id: UUID,
+    closes: Mapping[date, str],
+    *,
+    adjusted: Mapping[date, str] | None = None,
+) -> None:
+    """Stored Quoted closes straight into marketdata's table (test side: no code under test).
+    The adjusted close equals the quoted one unless `adjusted` gives another for the day."""
+    adjusted = adjusted or {}
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close, quoted_close)"
+                " VALUES (:s, :d, :a, :c)"
+            ),
+            [{"s": symbol_id, "d": d, "a": adjusted.get(d, c), "c": c} for d, c in closes.items()],
+        )
+
+
+async def _adjusted_only(engine: AsyncEngine, symbol_id: UUID, day: date, close: str) -> None:
+    """A day with an Adjusted close and no Quoted close."""
     async with engine.begin() as conn:
         await conn.execute(
             text(
                 "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close)"
                 " VALUES (:s, :d, :c)"
             ),
-            [{"s": symbol_id, "d": d, "c": c} for d, c in closes.items()],
+            {"s": symbol_id, "d": day, "c": close},
         )
 
 
-async def _symbol(engine: AsyncEngine, symbol_id: UUID, isin: str, ticker: str, name: str) -> None:
+async def _symbol(
+    engine: AsyncEngine,
+    symbol_id: UUID,
+    isin: str,
+    ticker: str,
+    name: str,
+    currency: str = "EUR",
+) -> None:
     """A Symbol straight into marketdata's table (test side: no code under test)."""
     async with engine.begin() as conn:
         await conn.execute(
             text(
                 "INSERT INTO marketdata.symbol (id, isin, exchange, ticker, name, currency,"
-                " backfill_state) VALUES (:id, :isin, 'XETR', :ticker, :name, 'EUR', 'complete')"
+                " backfill_state) VALUES (:id, :isin, 'XETR', :ticker, :name, :currency,"
+                " 'complete')"
             ),
-            {"id": symbol_id, "isin": isin, "ticker": ticker, "name": name},
+            {
+                "id": symbol_id,
+                "isin": isin,
+                "ticker": ticker,
+                "name": name,
+                "currency": currency,
+            },
         )
 
 
@@ -235,6 +270,77 @@ async def test_a_held_symbol_without_a_close_says_price_missing(
         }
     ]
     assert body["household_tax"] is None
+
+
+async def _price_line(client: AsyncClient) -> dict[str, object]:
+    body = await _estimate(client)
+    lines = cast("list[dict[str, object]]", body["lines"])
+    return lines[0]
+
+
+async def test_the_quoted_close_is_used_and_an_adjusted_one_that_differs_is_ignored(
+    client: AsyncClient, engine: AsyncEngine
+):
+    await feed(engine, recorded(1, snapshot(1, symbol=VWCE, quantity="10")))
+    await _closes(engine, VWCE, {date(2025, 12, 31): "100"}, adjusted={date(2025, 12, 31): "97.5"})
+
+    line = await _price_line(client)
+
+    assert line["price"] == "100.0000"
+    assert line["value"] == "1000.00"
+
+
+async def test_a_close_8_days_before_1_january_is_price_missing(
+    client: AsyncClient, engine: AsyncEngine
+):
+    await feed(engine, recorded(1, snapshot(1, symbol=VWCE, quantity="10")))
+    await _closes(engine, VWCE, {date(2025, 12, 24): "100"})
+    assert (await client.put("/api/v1/box3/rates/2026", json=RATES)).status_code == 200
+
+    body = await _estimate(client)
+
+    assert body["no_tax_reason"] == "price_missing"
+    assert (await _price_line(client))["price"] is None
+
+
+async def test_a_close_7_days_before_1_january_is_used(client: AsyncClient, engine: AsyncEngine):
+    await feed(engine, recorded(1, snapshot(1, symbol=VWCE, quantity="10")))
+    await _closes(engine, VWCE, {date(2025, 12, 25): "100"})
+
+    line = await _price_line(client)
+
+    assert line["price"] == "100.0000"
+    assert line["price_date"] == "2025-12-25"
+
+
+async def test_an_adjusted_close_without_a_quoted_one_is_price_missing(
+    client: AsyncClient, engine: AsyncEngine
+):
+    await feed(engine, recorded(1, snapshot(1, symbol=VWCE, quantity="10")))
+    await _adjusted_only(engine, VWCE, date(2025, 12, 31), "100")
+
+    line = await _price_line(client)
+
+    assert line["price"] is None
+    assert line["value"] is None
+
+
+async def test_a_symbol_quoted_in_another_currency_is_refused(
+    client: AsyncClient, engine: AsyncEngine
+):
+    await feed(engine, recorded(1, snapshot(1, symbol=VWCE, quantity="10")))
+    await _symbol(engine, VWCE, "ZZTEST001002", "VWCE", "Vanguard FTSE All-World", "USD")
+    await _closes(engine, VWCE, {date(2025, 12, 31): "100"})
+
+    response = await client.get(f"{URL}/2026")
+
+    assert response.status_code == 422, response.text
+    assert response.headers["content-type"].startswith("application/problem+json")
+    body = response.json()
+    assert body["type"] == "currency-not-supported"
+    assert body["symbol_id"] == str(VWCE)
+    assert body["currency"] == "USD"
+    assert body["detail"] == "VWCE is quoted in USD; the app handles EUR only."
 
 
 @pytest.mark.parametrize("year", [1999, 2028])

@@ -840,6 +840,50 @@
         "title": "CurrencyNotSupportedProblem",
         "type": "object"
       },
+      "CurrencyProblem": {
+        "description": "A held Symbol is quoted in a currency other than EUR (`currency-not-supported`).",
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "symbol_id": {
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "symbol_id",
+          "currency"
+        ],
+        "title": "CurrencyProblem",
+        "type": "object"
+      },
       "CursorPage_BaselineYearResponse_": {
         "properties": {
           "items": {
@@ -5235,11 +5279,19 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationProblem"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CurrencyProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ],
+                  "title": "Response 422 Getbox3Estimate"
                 }
               }
             },
-            "description": "Year out of range"
+            "description": "Year out of range, or a held Symbol quoted in another currency"
           }
         },
         "summary": "Get Box3 Estimate",

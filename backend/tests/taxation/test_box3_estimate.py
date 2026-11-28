@@ -11,6 +11,7 @@ import pytest
 
 from app.platform.clock import FixedClock
 from app.shared_kernel import DateRange, Money, SymbolId
+from app.shared_kernel.currency import Currency
 from app.taxation.application.ports.outbound.symbol_names import SymbolLabel
 from app.taxation.application.queries.box3_estimate import EstimateBox3, NoTaxReason
 from app.taxation.domain.box3_estimate import DatedClose
@@ -59,8 +60,8 @@ class FakeSharesHeld:
 
 
 LABELS = {
-    VWCE: SymbolLabel(name="Vanguard FTSE All-World", ticker="VWCE"),
-    AGGH: SymbolLabel(name="iShares Global Agg Bond", ticker="AGGH"),
+    VWCE: SymbolLabel(name="Vanguard FTSE All-World", ticker="VWCE", currency=Currency("EUR")),
+    AGGH: SymbolLabel(name="iShares Global Agg Bond", ticker="AGGH", currency=Currency("EUR")),
 }
 
 
@@ -129,7 +130,7 @@ async def test_the_breakdown_uses_each_symbols_last_close_on_or_before_1_january
         {VWCE: Decimal("2.5")},
         {
             VWCE: [
-                close(date(2025, 11, 28), "90.00"),  # outside the 31 days
+                close(date(2025, 11, 28), "90.00"),  # outside the 7 days before 1 January
                 close(date(2025, 12, 31), "120.12345"),
                 close(date(2026, 1, 2), "130.00"),  # after 1 January
             ]
@@ -140,7 +141,7 @@ async def test_the_breakdown_uses_each_symbols_last_close_on_or_before_1_january
     result = await query(2026)
 
     assert held.asked == [date(2026, 1, 1)]
-    assert prices.calls == [([VWCE], DateRange(date(2025, 12, 2), date(2026, 1, 1)))]
+    assert prices.calls == [([VWCE], DateRange(date(2025, 12, 25), date(2026, 1, 1)))]
     [line] = result.lines
     assert line.symbol_id == VWCE
     assert line.shares == Decimal("2.5")
