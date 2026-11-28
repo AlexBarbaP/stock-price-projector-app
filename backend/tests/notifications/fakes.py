@@ -35,6 +35,7 @@ def _copy(n: Notification) -> Notification:
         n.fingerprint,
         n.occurrences,
         n.dedup_key,
+        n.reference,
     )
 
 

@@ -1,25 +1,28 @@
-"""Query: a page of Symbols in insertion order, keyset-paginated on the Symbol ID."""
+"""Query: a page of Symbols sorted by name, keyset-paginated on the name and Symbol ID."""
 
 import base64
 import binascii
+import json
 from dataclasses import dataclass
 from uuid import UUID
 
 from app.marketdata.application.errors import InvalidCursorError
-from app.marketdata.application.ports.outbound.symbol_reader import SymbolReader
+from app.marketdata.application.ports.outbound.symbol_reader import SymbolCursor, SymbolReader
 from app.marketdata.application.queries.latest_prices import GetLatestPrices
 from app.marketdata.application.queries.views import SymbolView, latest_price_view
 from app.shared_kernel.symbol_id import SymbolId
 
 
 def encode_cursor(view: SymbolView) -> str:
-    return base64.urlsafe_b64encode(str(view.id).encode()).decode()
+    payload = json.dumps({"n": view.name, "i": str(view.id)})
+    return base64.urlsafe_b64encode(payload.encode()).decode()
 
 
-def decode_cursor(cursor: str) -> SymbolId:
+def decode_cursor(cursor: str) -> SymbolCursor:
     try:
-        return SymbolId(UUID(base64.urlsafe_b64decode(cursor.encode()).decode()))
-    except (binascii.Error, ValueError) as e:
+        payload = json.loads(base64.urlsafe_b64decode(cursor.encode()).decode())
+        return SymbolCursor(str(payload["n"]), SymbolId(UUID(payload["i"])))
+    except (binascii.Error, ValueError, KeyError, TypeError) as e:
         raise InvalidCursorError from e
 
 

@@ -74,6 +74,7 @@ async def test_each_missing_product_gets_its_suggestion_or_a_reason(client: Asyn
             "suggestion": {
                 "isin": MISSING_ISIN,
                 "exchange": "XETR",
+                "exchange_name": "XETRA",
                 "ticker": "MISS.DE",
                 "name": "Fake Missing Fund",
                 "currency": "EUR",

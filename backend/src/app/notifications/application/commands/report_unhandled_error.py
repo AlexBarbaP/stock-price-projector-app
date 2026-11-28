@@ -46,5 +46,6 @@ class ReportUnhandledError:
                 ),
                 created_at=now,
                 fingerprint=fingerprint,
+                reference=reference_id,
             )
         )

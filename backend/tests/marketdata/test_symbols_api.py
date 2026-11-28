@@ -1,5 +1,7 @@
 """The Symbols endpoints on real Postgres with a fake provider (HTTP seam)."""
 
+from datetime import date
+
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import text
@@ -7,8 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.marketdata.adapters.inbound.http import get_market_data_provider
 from app.marketdata.application.errors import ProviderUnavailableError
+from app.marketdata.domain.listing import Listing
 from app.platform.pagination import MAX_PAGE_SIZE
+from app.shared_kernel.isin import ISIN
 from tests.marketdata.fakes import (
+    EUR,
     FAKE_ISIN,
     OTHER_FAKE_ISIN,
     USD_FAKE_ISIN,
@@ -32,6 +37,7 @@ async def test_adding_an_eur_listing_answers_201_with_the_symbol(symbols_client:
         "id": "x",
         "isin": FAKE_ISIN,
         "exchange": "XETR",
+        "exchange_name": "XETRA",
         "ticker": "FAKE.DE",
         "name": "Fake World Fund",
         "currency": "EUR",
@@ -157,6 +163,50 @@ async def test_the_list_is_cursor_paginated_in_insertion_order(symbols_client: A
     assert second["next_cursor"] is None
 
 
+async def test_the_list_is_sorted_by_name_ignoring_case_across_pages(
+    symbols_client: AsyncClient, migrated_app: FastAPI
+):
+    names = ["steady fund", "World Fund", "Growth Fund", "alpha Fund", "Beta Fund"]
+    items = [
+        listing(isin=FAKE_ISIN, exchange="XETR", ticker=f"N{n}.DE", name=name)
+        for n, name in enumerate(names)
+    ]
+    migrated_app.dependency_overrides[get_market_data_provider] = lambda: FakeMarketDataProvider(
+        *items
+    )
+    for item in items:
+        body = {"isin": FAKE_ISIN, "exchange": item.exchange, "ticker": item.ticker}
+        await symbols_client.post("/api/v1/symbols", json=body)
+
+    seen: list[str] = []
+    cursor: str | None = None
+    while True:
+        params: dict[str, str | int] = {"limit": 2}
+        if cursor:
+            params["cursor"] = cursor
+        page = (await symbols_client.get("/api/v1/symbols", params=params)).json()
+        seen += [s["name"] for s in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+
+    assert seen == ["alpha Fund", "Beta Fund", "Growth Fund", "steady fund", "World Fund"]
+
+
+async def test_a_symbol_added_with_a_first_trading_date_hint_shows_it_while_pending(
+    symbols_client: AsyncClient, migrated_app: FastAPI
+):
+    hinted = Listing(ISIN(FAKE_ISIN), "XETR", "FAKE.DE", "Fake World Fund", EUR, date(2010, 5, 3))
+    migrated_app.dependency_overrides[get_market_data_provider] = lambda: FakeMarketDataProvider(
+        hinted
+    )
+
+    r = await symbols_client.post("/api/v1/symbols", json=FAKE_DE)
+
+    assert r.json()["backfill_state"] == "pending"
+    assert r.json()["first_trading_date"] == "2010-05-03"
+
+
 async def test_the_page_size_is_capped_and_a_bad_cursor_is_a_422(symbols_client: AsyncClient):
     too_big = await symbols_client.get("/api/v1/symbols", params={"limit": MAX_PAGE_SIZE + 1})
     bad_cursor = await symbols_client.get("/api/v1/symbols", params={"cursor": "not-a-cursor"})
@@ -195,6 +245,7 @@ async def test_search_returns_the_listing_shape_with_the_eur_rule(symbols_client
         {
             "isin": USD_FAKE_ISIN,
             "exchange": "XETR",
+            "exchange_name": "XETRA",
             "ticker": "DOLLAR.US",
             "name": "Dollar Fund",
             "currency": "USD",

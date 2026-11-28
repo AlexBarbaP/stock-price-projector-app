@@ -34,6 +34,7 @@ async def insert_notification(
     link_screen: str | None = None,
     link_id: str | None = None,
     occurrences: int = 1,
+    reference: str | None = None,
 ) -> UUID:
     """Put a row straight into the table (the test side of seam 2: no code under test)."""
     new_id = uuid4()
@@ -42,8 +43,8 @@ async def insert_notification(
             text(
                 "INSERT INTO notifications.notification "
                 "(id, kind, severity, title, message, link_screen, link_id, created_at, read_at,"
-                " occurrences) VALUES (:id, :kind, 'error', :title, 'A message', :screen,"
-                " :link_id, :created_at, :read_at, :occurrences)"
+                " occurrences, reference) VALUES (:id, :kind, 'error', :title, 'A message',"
+                " :screen, :link_id, :created_at, :read_at, :occurrences, :reference)"
             ),
             {
                 "id": new_id,
@@ -54,6 +55,7 @@ async def insert_notification(
                 "created_at": created_at,
                 "read_at": created_at + timedelta(minutes=1) if read else None,
                 "occurrences": occurrences,
+                "reference": reference,
             },
         )
     return new_id

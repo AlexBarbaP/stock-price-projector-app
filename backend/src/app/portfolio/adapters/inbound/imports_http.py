@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict
 
+from app.marketdata.application.api import venue_name
 from app.platform.database import DbSession
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.problems import ProblemDetails, ProblemError
@@ -164,6 +165,8 @@ class CandidateResponse(BaseModel):
     ticker: str
     name: str
     exchange: str
+    exchange_name: str
+    currency: str
 
 
 class ProductMatchResponse(BaseModel):
@@ -192,7 +195,12 @@ class ProductMatchResponse(BaseModel):
             symbol_id=None if m.symbol_id is None else m.symbol_id.value,
             candidates=[
                 CandidateResponse(
-                    symbol_id=c.symbol_id.value, ticker=c.ticker, name=c.name, exchange=c.exchange
+                    symbol_id=c.symbol_id.value,
+                    ticker=c.ticker,
+                    name=c.name,
+                    exchange=c.exchange,
+                    exchange_name=venue_name(c.exchange),
+                    currency=c.currency.code,
                 )
                 for c in m.candidates
             ],
@@ -203,6 +211,7 @@ class ProductMatchResponse(BaseModel):
 class ListingResponse(BaseModel):
     isin: str
     exchange: str
+    exchange_name: str
     ticker: str
     name: str
     currency: str
@@ -212,6 +221,7 @@ class ListingResponse(BaseModel):
         return cls(
             isin=item.isin,
             exchange=item.exchange,
+            exchange_name=venue_name(item.exchange),
             ticker=item.ticker,
             name=item.name,
             currency=item.currency.code,

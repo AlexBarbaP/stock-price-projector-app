@@ -25,6 +25,7 @@ def _view(row: NotificationRow) -> NotificationView:
         created_at=row.created_at,
         read_at=row.read_at,
         occurrences=row.occurrences,
+        reference=row.reference,
     )
 
 

@@ -19,6 +19,7 @@ from app.marketdata.application.ports.outbound.daily_price_units import DailyPri
 from app.marketdata.application.ports.outbound.price_reader import PriceReading
 from app.marketdata.application.ports.outbound.quote_units import QuoteScope
 from app.marketdata.application.ports.outbound.symbol_read_units import SymbolReadScope
+from app.marketdata.application.ports.outbound.symbol_reader import SymbolCursor
 from app.marketdata.application.ports.outbound.symbol_units import SymbolScope
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.job_run import JobRun, JobRunStatus
@@ -27,6 +28,7 @@ from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
 from app.marketdata.domain.settings import DEFAULT_SETTINGS, MarketDataSettings
 from app.marketdata.domain.symbol import Symbol
+from app.marketdata.domain.venue import venue_name
 from app.ports.events import DomainEvent
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
@@ -285,6 +287,7 @@ class InMemorySymbolReader:
             id=symbol.symbol_id.value,
             isin=symbol.isin.value,
             exchange=symbol.exchange,
+            exchange_name=venue_name(symbol.exchange),
             ticker=symbol.ticker,
             name=symbol.name,
             currency=symbol.currency.code,
@@ -313,9 +316,18 @@ class InMemorySymbolReader:
     async def all_ids(self) -> Sequence[SymbolId]:
         return sorted(self._symbols.stored, key=lambda i: i.value)
 
-    async def page(self, *, after: SymbolId | None, limit: int) -> list[SymbolView]:
-        ids = [i for i in await self.all_ids() if after is None or i.value > after.value]
-        return [self._view(self._symbols.stored[i]) for i in ids[:limit]]
+    async def page(self, *, after: SymbolCursor | None, limit: int) -> list[SymbolView]:
+        views = sorted(
+            (self._view(s) for s in self._symbols.stored.values()),
+            key=lambda v: (v.name.lower(), v.id),
+        )
+        if after is not None:
+            views = [
+                v
+                for v in views
+                if (v.name.lower(), v.id) > (after.name.lower(), after.symbol_id.value)
+            ]
+        return views[:limit]
 
     async def symbol_ids_of_listings(
         self, listings: Sequence[ListingKey]

@@ -224,10 +224,27 @@ def _normalised(name: str) -> str:
     return " ".join(name.lower().split())
 
 
+def _first_trading_date(epoch_seconds: object) -> date | None:
+    """Yahoo's `firstTradeDate` (seconds since the epoch) as a day; None when it gives none."""
+    if not isinstance(epoch_seconds, int | float):
+        return None
+    try:
+        return datetime.fromtimestamp(epoch_seconds, UTC).date()
+    except OverflowError, OSError, ValueError:
+        return None
+
+
 def _listing(isin: ISIN, ticker: str, meta: dict[str, Any]) -> Listing:
     currency, _ = _currency(meta)
     name = str(meta.get("longName") or meta.get("shortName") or ticker)
-    return Listing(isin, _exchange(meta.get("exchangeName")), ticker, name, currency)
+    return Listing(
+        isin,
+        _exchange(meta.get("exchangeName")),
+        ticker,
+        name,
+        currency,
+        _first_trading_date(meta.get("firstTradeDate")),
+    )
 
 
 class YahooMarketDataProvider:

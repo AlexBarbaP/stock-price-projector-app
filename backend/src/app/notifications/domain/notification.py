@@ -43,6 +43,7 @@ class LinkScreen(StrEnum):
     WALLET = "wallet"
     IMPORT = "import"
     SETTINGS = "settings"
+    MARKET_DATA_SETTINGS = "market_data_settings"
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,7 @@ class Notification:
         fingerprint: str | None,
         occurrences: int,
         dedup_key: str | None = None,
+        reference: str | None = None,
     ) -> None:
         if occurrences < 1:
             raise InvalidValueError("A notification has at least one occurrence.")
@@ -94,6 +96,7 @@ class Notification:
         self._source_event_id = source_event_id
         self._fingerprint = fingerprint
         self._occurrences = occurrences
+        self._reference = reference
         self._dedup_key = (
             None if dedup_key is None else _bounded("dedup key", dedup_key, MAX_DEDUP_KEY_LENGTH)
         )
@@ -111,6 +114,7 @@ class Notification:
         source_event_id: UUID | None = None,
         fingerprint: str | None = None,
         dedup_key: str | None = None,
+        reference: str | None = None,
     ) -> Notification:
         """A new, unread notification with one occurrence. `dedup_key` names the fact it reports
         (for example `label:<symbol>:<price date>`): at most one notification has it."""
@@ -127,6 +131,7 @@ class Notification:
             fingerprint=fingerprint,
             occurrences=1,
             dedup_key=dedup_key,
+            reference=reference,
         )
 
     @property
@@ -172,6 +177,11 @@ class Notification:
     @property
     def dedup_key(self) -> str | None:
         return self._dedup_key
+
+    @property
+    def reference(self) -> str | None:
+        """The error reference to quote when reporting a problem, or None."""
+        return self._reference
 
     @property
     def occurrences(self) -> int:

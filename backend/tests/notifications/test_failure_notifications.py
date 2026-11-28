@@ -140,7 +140,7 @@ async def test_a_failed_daily_run_creates_one_notification_naming_the_symbols(
     assert "Alpha Fund" in message
     assert "Beta Fund" in message
     assert "2026-11-20" in message
-    assert (screen, link_id) == ("symbols", None)
+    assert (screen, link_id) == ("market_data_settings", None)
 
 
 async def test_redelivering_the_event_creates_no_duplicate(engine: AsyncEngine):
@@ -159,7 +159,7 @@ async def test_redelivering_the_event_creates_no_duplicate(engine: AsyncEngine):
             await handler(event, HandlerContext(session, clock))
 
     [(_, _, _, message, screen, link_id)] = await _notifications(engine)
-    assert (screen, link_id) == ("symbol", str(FIRST))
+    assert (screen, link_id) == ("market_data_settings", None)
     assert "Alpha Fund" in message
 
 
@@ -188,7 +188,7 @@ async def test_redelivering_a_label_change_creates_one_notification(engine: Asyn
     assert len(await _notifications(engine)) == 1
 
 
-async def test_a_failed_backfill_links_to_that_symbol(engine: AsyncEngine):
+async def test_a_failed_backfill_links_to_the_market_data_settings(engine: AsyncEngine):
     await _publish(engine, _failed("backfill", [SECOND], FailureReason.PROVIDER_ERROR, None))
 
     await _deliver(_dispatcher(engine))
@@ -196,7 +196,7 @@ async def test_a_failed_backfill_links_to_that_symbol(engine: AsyncEngine):
     [(kind, _, _, message, screen, link_id)] = await _notifications(engine)
     assert kind == "price_update_failed"
     assert "Beta Fund" in message
-    assert (screen, link_id) == ("symbol", str(SECOND))
+    assert (screen, link_id) == ("market_data_settings", None)
 
 
 @pytest.mark.parametrize(
@@ -239,10 +239,10 @@ async def test_provider_unavailable_creates_one_notification_with_the_reason(
     await _deliver(dispatcher)
 
     [(kind, severity, title, message, screen, _)] = await _notifications(engine)
-    assert (kind, severity, title) == ("provider_unavailable", "warning", "Market data unavailable")
+    assert (kind, severity, title) == ("provider_unavailable", "warning", "Provider limit reached")
     assert expected in message
     assert "2026-11-24 11:15 (Amsterdam time)" in message
-    assert screen is None
+    assert screen == "market_data_settings"
 
 
 async def test_provider_unavailable_without_a_retry_time_says_later(engine: AsyncEngine):
@@ -280,17 +280,17 @@ async def test_a_removed_symbol_is_named_as_removed(engine: AsyncEngine):
     [(_, _, _, message, screen, _)] = await _notifications(engine)
     assert "Alpha Fund" in message
     assert "1 removed Symbol" in message
-    assert screen == "symbols"
+    assert screen == "market_data_settings"
 
 
-async def test_a_single_removed_symbol_links_to_the_list(engine: AsyncEngine):
+async def test_a_single_removed_symbol_still_links_to_the_market_data_settings(engine: AsyncEngine):
     await _publish(engine, _failed("backfill", [UUID(int=99)], FailureReason.PROVIDER_ERROR, None))
 
     await _deliver(_dispatcher(engine))
 
     [(_, _, _, message, screen, link_id)] = await _notifications(engine)
     assert "1 removed Symbol" in message
-    assert (screen, link_id) == ("symbols", None)
+    assert (screen, link_id) == ("market_data_settings", None)
 
 
 class _SpentBudget:

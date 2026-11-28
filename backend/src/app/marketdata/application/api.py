@@ -16,6 +16,7 @@ from pydantic import AwareDatetime
 from app.marketdata.application.errors import UnavailableReason as UnavailableReason
 from app.marketdata.domain.latest_price import PriceSource
 from app.marketdata.domain.symbol import BackfillState
+from app.marketdata.domain.venue import venue_name as venue_name
 from app.ports.events import DomainEvent
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange

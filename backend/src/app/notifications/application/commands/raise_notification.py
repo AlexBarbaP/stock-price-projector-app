@@ -28,6 +28,7 @@ class NotificationRequest:
     link: NotificationLink | None = None
     source_event_id: UUID | None = None
     dedup_key: str | None = None
+    reference: str | None = None
 
 
 class RaiseNotification:
@@ -64,4 +65,5 @@ class RaiseNotification:
             link=request.link,
             source_event_id=request.source_event_id,
             dedup_key=request.dedup_key,
+            reference=request.reference,
         )

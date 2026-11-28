@@ -51,3 +51,4 @@ class NotificationRow(Base):
     fingerprint: Mapped[str | None] = mapped_column(Text)
     occurrences: Mapped[int] = mapped_column(Integer, server_default="1")
     dedup_key: Mapped[str | None] = mapped_column(Text)
+    reference: Mapped[str | None] = mapped_column(Text)

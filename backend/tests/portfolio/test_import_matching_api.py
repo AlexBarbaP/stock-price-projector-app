@@ -62,6 +62,11 @@ async def test_the_preview_lists_every_product_with_its_match_state(client: Asyn
         str(sid(20).value),
         str(sid(21).value),
     }
+    venues = {(c["exchange"], c["exchange_name"], c["currency"]) for c in ambiguous["candidates"]}
+    assert venues == {
+        ("XAMS", "Euronext Amsterdam", "EUR"),
+        ("XPAR", "Euronext Paris", "EUR"),
+    }
     assert by_key(body, MISSING_ISIN)["state"] == "missing"
     assert body["can_confirm"] is False
     assert len(body["reasons"]) == 3

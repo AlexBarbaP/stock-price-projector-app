@@ -25,7 +25,14 @@ const product = (over: Partial<ProductMatchResponse> = {}): ProductMatchResponse
   state: "matched",
   symbol_id: "sym-1",
   candidates: [
-    { symbol_id: "sym-1", name: "Example S&P 500 UCITS ETF", exchange: "XETRA", ticker: "EXS5" },
+    {
+      symbol_id: "sym-1",
+      name: "Example S&P 500 UCITS ETF",
+      exchange: "XETRA",
+      exchange_name: "XETRA",
+      currency: "EUR",
+      ticker: "EXS5",
+    },
   ],
   reason: null,
   ...over,
@@ -130,7 +137,14 @@ const noSuggestion = (p: ProductMatchResponse): ListingSuggestionResponse => ({
 });
 const suggested = (p: ProductMatchResponse, ticker: string): ListingSuggestionResponse => ({
   key: p.key,
-  suggestion: { isin: p.isin, exchange: "XETR", ticker, name: p.name, currency: "EUR" },
+  suggestion: {
+    isin: p.isin,
+    exchange: "XETR",
+    exchange_name: "XETR",
+    ticker,
+    name: p.name,
+    currency: "EUR",
+  },
   reason: null,
 });
 
@@ -233,11 +247,20 @@ describe("Match", () => {
     symbol_id: null,
     reason: "Several listings",
     candidates: [
-      { symbol_id: "sym-x", name: "Example World ETF", exchange: "XETRA", ticker: "EXS5" },
+      {
+        symbol_id: "sym-x",
+        name: "Example World ETF",
+        exchange: "XETRA",
+        exchange_name: "XETRA",
+        currency: "EUR",
+        ticker: "EXS5",
+      },
       {
         symbol_id: "sym-a",
         name: "Example World ETF",
         exchange: "Euronext Amsterdam",
+        exchange_name: "Euronext Amsterdam",
+        currency: "EUR",
         ticker: "EXSA",
       },
     ],
@@ -343,7 +366,16 @@ describe("Match suggestions", () => {
     ...p,
     state: "matched",
     symbol_id: `sym-${p.isin}`,
-    candidates: [{ symbol_id: `sym-${p.isin}`, name: p.name, exchange: "XETR", ticker: "X" }],
+    candidates: [
+      {
+        symbol_id: `sym-${p.isin}`,
+        name: p.name,
+        exchange: "XETR",
+        exchange_name: "XETR",
+        currency: "EUR",
+        ticker: "X",
+      },
+    ],
     reason: null,
   });
   const symbolView = (body: { isin: string; exchange: string; ticker: string }) =>
@@ -377,7 +409,9 @@ describe("Match suggestions", () => {
     await goTo("Match");
     fireEvent.click(await screen.findByRole("button", { name: /add and match/i }));
     await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled());
-    expect(added).toEqual([{ isin: "IE00FAKE0001", exchange: "XETR", ticker: "EXF1.DE" }]);
+    expect(added).toEqual([
+      { isin: "IE00FAKE0001", exchange: "XETR", exchange_name: "XETR", ticker: "EXF1.DE" },
+    ]);
     expect(screen.getByText(/matched.*xetr/i)).toBeVisible();
   });
 
@@ -596,6 +630,8 @@ describe("Cancel and expiry", () => {
           symbol_id: "sym-a",
           name: "Example World ETF",
           exchange: "Euronext Amsterdam",
+          exchange_name: "Euronext Amsterdam",
+          currency: "EUR",
           ticker: "EXSA",
         },
       ],
@@ -678,11 +714,20 @@ describe("Match follow-ups", () => {
     state: "matched",
     symbol_id: "sym-x",
     candidates: [
-      { symbol_id: "sym-x", name: "Example World ETF", exchange: "XETRA", ticker: "EXS5" },
+      {
+        symbol_id: "sym-x",
+        name: "Example World ETF",
+        exchange: "XETRA",
+        exchange_name: "XETRA",
+        currency: "EUR",
+        ticker: "EXS5",
+      },
       {
         symbol_id: "sym-a",
         name: "Example World ETF",
         exchange: "Euronext Amsterdam",
+        exchange_name: "Euronext Amsterdam",
+        currency: "EUR",
         ticker: "EXSA",
       },
     ],

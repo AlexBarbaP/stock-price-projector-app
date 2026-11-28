@@ -2,13 +2,15 @@
 
 from collections.abc import Mapping, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.marketdata.adapters.outbound.tables import SymbolRow
+from app.marketdata.application.ports.outbound.symbol_reader import SymbolCursor
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.listing import ListingKey
 from app.marketdata.domain.symbol import BackfillState
+from app.marketdata.domain.venue import venue_name
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 
@@ -18,6 +20,7 @@ def view_of(row: SymbolRow) -> SymbolView:
         id=row.id,
         isin=row.isin,
         exchange=row.exchange,
+        exchange_name=venue_name(row.exchange),
         ticker=row.ticker,
         name=row.name,
         currency=row.currency,
@@ -31,10 +34,13 @@ class SqlSymbolReader:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def page(self, *, after: SymbolId | None, limit: int) -> list[SymbolView]:
-        stmt = select(SymbolRow).order_by(SymbolRow.id)
+    async def page(self, *, after: SymbolCursor | None, limit: int) -> list[SymbolView]:
+        name = func.lower(SymbolRow.name)
+        stmt = select(SymbolRow).order_by(name, SymbolRow.id)
         if after is not None:
-            stmt = stmt.where(SymbolRow.id > after.value)
+            stmt = stmt.where(
+                tuple_(name, SymbolRow.id) > tuple_(func.lower(after.name), after.symbol_id.value)
+            )
         rows = await self._session.scalars(stmt.limit(limit))
         return [view_of(row) for row in rows]
 

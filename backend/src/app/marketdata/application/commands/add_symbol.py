@@ -40,6 +40,7 @@ class AddSymbol:
             listing.ticker,
             listing.name,
             listing.currency,
+            first_trading_date=listing.first_trading_date,
         )
         async with self._units.begin() as scope:
             # Another request may have added it while the provider answered.

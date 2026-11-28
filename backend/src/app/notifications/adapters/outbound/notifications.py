@@ -35,6 +35,7 @@ def _columns(notification: Notification) -> dict[str, Any]:
         "fingerprint": notification.fingerprint,
         "occurrences": notification.occurrences,
         "dedup_key": notification.dedup_key,
+        "reference": notification.reference,
     }
 
 
@@ -96,6 +97,8 @@ class SqlNotificationRepository:
             row.source_event_id,
             row.fingerprint,
             row.occurrences,
+            dedup_key=row.dedup_key,
+            reference=row.reference,
         )
 
     async def save(self, notification: Notification) -> None:
@@ -138,6 +141,8 @@ class SqlNotificationRepository:
             source_event_id=row.source_event_id,
             fingerprint=row.fingerprint,
             occurrences=row.occurrences,
+            dedup_key=row.dedup_key,
+            reference=row.reference,
         )
 
     async def mark_all_read(self, now: datetime) -> int:

@@ -47,7 +47,7 @@ from app.withdrawal.application.api import LimitPriceReached, PlanMonthStarted
 
 DEAD_LETTER_TITLE = "Background task failed after retries"
 PRICE_UPDATE_FAILED_TITLE = "Price update failed — using stored data"
-PROVIDER_UNAVAILABLE_TITLE = "Market data unavailable"
+PROVIDER_UNAVAILABLE_TITLE = "Provider limit reached"
 LABEL_CHANGED_TITLE = "Valuation label changed"
 PLAN_MONTH_STARTED_TITLE = "New plan month"
 LIMIT_PRICE_REACHED_TITLE = "Limit price reached"
@@ -66,6 +66,7 @@ _UNAVAILABLE_REASONS = {
     UnavailableReason.CIRCUIT_OPEN: "The market data provider keeps failing, so calls are paused.",
     UnavailableReason.BUDGET_EXHAUSTED: "The daily request budget for market data is used up.",
 }
+MARKET_DATA_SETTINGS_LINK = NotificationLink(LinkScreen.MARKET_DATA_SETTINGS)
 DISPLAY_ZONE = ZoneInfo("Europe/Amsterdam")
 
 
@@ -90,6 +91,7 @@ async def _on_event_dead_lettered(event: EventDeadLettered, ctx: HandlerContext)
             DEAD_LETTER_TITLE,
             message,
             source_event_id=event.event_id,
+            reference=short_reference(event.dead_event_id),
         )
     )
 
@@ -105,14 +107,6 @@ def _named(symbol_ids: list[UUID], summaries: Mapping[SymbolId, SymbolSummary]) 
         note = f"{removed} removed Symbol(s)"
         shown = f"{shown} and {note}" if shown else note
     return shown
-
-
-def _failure_link(
-    symbol_ids: list[UUID], summaries: Mapping[SymbolId, SymbolSummary]
-) -> NotificationLink:
-    if len(symbol_ids) == 1 and SymbolId(symbol_ids[0]) in summaries:
-        return NotificationLink(LinkScreen.SYMBOL, str(symbol_ids[0]))
-    return NotificationLink(LinkScreen.SYMBOLS)
 
 
 def _local(moment: datetime) -> datetime:
@@ -217,7 +211,7 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
                 Severity.WARNING,
                 PRICE_UPDATE_FAILED_TITLE,
                 message,
-                link=_failure_link(event.symbol_ids, summaries),
+                link=MARKET_DATA_SETTINGS_LINK,
                 source_event_id=event.event_id,
             )
         )
@@ -236,6 +230,7 @@ def subscriptions(marketdata: MarketdataApi) -> list[Subscription[Any]]:
                 Severity.WARNING,
                 PROVIDER_UNAVAILABLE_TITLE,
                 f"{reason} {retry}",
+                link=MARKET_DATA_SETTINGS_LINK,
                 source_event_id=event.event_id,
             )
         )

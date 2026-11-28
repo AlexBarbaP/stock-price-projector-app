@@ -25,6 +25,7 @@ class SymbolView(BaseModel, frozen=True):
     id: UUID
     isin: str
     exchange: str
+    exchange_name: str
     ticker: str
     name: str
     currency: str
@@ -49,6 +50,7 @@ class ListingView(BaseModel, frozen=True):
 
     isin: str
     exchange: str
+    exchange_name: str
     ticker: str
     name: str
     currency: str

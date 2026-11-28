@@ -65,6 +65,7 @@ async def test_lists_newest_first_with_the_view_fields(
         link_screen="symbol",
         link_id="VWCE",
         occurrences=3,
+        reference="01J9Z8K2",
     )
 
     r = await logged_in_client.get(LIST)
@@ -80,8 +81,25 @@ async def test_lists_newest_first_with_the_view_fields(
     assert first["message"] == "A message"
     assert first["link"] == {"screen": "symbol", "id": "VWCE"}
     assert first["occurrences"] == 3
+    assert first["reference"] == "01J9Z8K2"
+    assert body["items"][1]["reference"] is None
     assert first["read_at"] is None
     assert body["items"][1]["link"] is None
+
+
+async def test_a_market_data_settings_link_is_listed(
+    logged_in_client: AsyncClient, notifications_engine: AsyncEngine
+):
+    await insert_notification(
+        notifications_engine,
+        created_at=START,
+        kind="provider_unavailable",
+        link_screen="market_data_settings",
+    )
+
+    body = (await logged_in_client.get(LIST)).json()
+
+    assert body["items"][0]["link"] == {"screen": "market_data_settings", "id": None}
 
 
 async def test_pages_cover_every_notification_without_gaps_or_repeats(
@@ -239,5 +257,6 @@ async def test_kind_severity_and_link_screen_are_enums_in_the_api_schema(
         "wallet",
         "import",
         "settings",
+        "market_data_settings",
     ]
     assert "$ref" in schemas["NotificationLinkView"]["properties"]["screen"]

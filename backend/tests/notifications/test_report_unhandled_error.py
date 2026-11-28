@@ -32,6 +32,7 @@ async def test_a_first_failure_raises_an_unexpected_error_notification():
     )
     assert "GET /boom" in n.message and "Reference 0123456789abcdef." in n.message
     assert (n.fingerprint, n.occurrences) == ("fp-1", 1)
+    assert n.reference == "0123456789abcdef"
 
 
 async def test_repeats_within_an_hour_count_instead_of_raising_again():

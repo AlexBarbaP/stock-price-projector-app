@@ -3,6 +3,7 @@
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
 from app.marketdata.application.ports.outbound.symbol_read_units import SymbolReadUnits
 from app.marketdata.application.queries.views import ListingView
+from app.marketdata.domain.venue import venue_name
 from app.shared_kernel.currency import Currency
 
 MAX_RESULTS = 20
@@ -35,6 +36,7 @@ class SearchSymbols:
                 ListingView(
                     isin=item.isin.value,
                     exchange=item.exchange,
+                    exchange_name=venue_name(item.exchange),
                     ticker=item.ticker,
                     name=item.name,
                     currency=item.currency.code,

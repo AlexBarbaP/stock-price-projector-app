@@ -88,14 +88,17 @@ async def _publish(engine: AsyncEngine, *events: DomainEvent) -> None:
         await OutboxEventPublisher(session, PUBLISHER).publish_all(events)
 
 
-async def _notifications(engine: AsyncEngine) -> list[tuple[str, str, str, str, str | None]]:
+async def _notifications(
+    engine: AsyncEngine,
+) -> list[tuple[str, str, str, str, str | None, str | None]]:
     async with AsyncSession(engine) as session:
         rows = await session.execute(
             text(
-                "SELECT kind, severity, title, message, link_screen FROM notifications.notification"
+                "SELECT kind, severity, title, message, link_screen, reference"
+                " FROM notifications.notification"
             )
         )
-        return [(r.kind, r.severity, r.title, r.message, r.link_screen) for r in rows]
+        return [(r.kind, r.severity, r.title, r.message, r.link_screen, r.reference) for r in rows]
 
 
 async def test_a_handler_that_keeps_failing_ends_as_one_notification(engine: AsyncEngine):
@@ -112,7 +115,7 @@ async def test_a_handler_that_keeps_failing_ends_as_one_notification(engine: Asy
     # outbox; this extra pass delivers that dead letter to the notifications handler.
     await dispatcher.run_once()
 
-    [(kind, severity, title, message, link)] = await _notifications(engine)
+    [(kind, severity, title, message, link, reference)] = await _notifications(engine)
     assert (kind, severity) == ("event_dead_lettered", "error")
     assert title == "Background task failed after retries"
     assert "deadletter_pub" in message
@@ -120,6 +123,7 @@ async def test_a_handler_that_keeps_failing_ends_as_one_notification(engine: Asy
     assert "12345678" in message
     assert "1234-5678" not in message
     assert link is None
+    assert reference == "12345678"
 
 
 async def test_handling_the_same_dead_letter_twice_still_gives_one_notification(

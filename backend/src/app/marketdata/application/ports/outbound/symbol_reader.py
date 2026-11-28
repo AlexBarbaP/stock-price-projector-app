@@ -1,6 +1,7 @@
 """Outbound port: read-side projections of Symbols (queries never use the repository)."""
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Protocol
 
 from app.marketdata.application.queries.views import SymbolView
@@ -9,9 +10,18 @@ from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 
 
+@dataclass(frozen=True, slots=True)
+class SymbolCursor:
+    """Where a page ended: the last Symbol's name and ID."""
+
+    name: str
+    symbol_id: SymbolId
+
+
 class SymbolReader(Protocol):
-    async def page(self, *, after: SymbolId | None, limit: int) -> list[SymbolView]:
-        """In ID order (insertion order: IDs are UUIDv7); only rows strictly after `after`."""
+    async def page(self, *, after: SymbolCursor | None, limit: int) -> list[SymbolView]:
+        """By name (ignoring case), then ID (insertion order: IDs are UUIDv7); only rows
+        strictly after `after`."""
         ...
 
     async def get(self, symbol_id: SymbolId) -> SymbolView | None: ...

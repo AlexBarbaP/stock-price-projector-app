@@ -217,6 +217,7 @@ class _Reader:
             id=SYMBOL_ID.value,
             isin=FAKE_ISIN,
             exchange="XETR",
+            exchange_name="XETRA",
             ticker="FAKE.DE",
             name="Fake World Fund",
             currency="EUR",

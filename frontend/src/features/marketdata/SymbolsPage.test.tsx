@@ -19,6 +19,7 @@ const problem = (status: number, detail: string) =>
 const symbol = (over: Partial<Symbol> & { id: string }): Symbol => ({
   isin: "IE00FAKE0001",
   exchange: "XETRA",
+  exchange_name: "XETRA",
   ticker: "EXS5",
   name: "Example S&P 500 UCITS ETF",
   currency: "EUR",
@@ -37,6 +38,7 @@ const symbol = (over: Partial<Symbol> & { id: string }): Symbol => ({
 const xetra: Listing = {
   isin: "IE00FAKE0001",
   exchange: "XETRA",
+  exchange_name: "XETRA",
   ticker: "EXS5",
   name: "Example S&P 500 UCITS ETF",
   currency: "EUR",
@@ -47,6 +49,7 @@ const xetra: Listing = {
 const lse: Listing = {
   ...xetra,
   exchange: "LSE",
+  exchange_name: "LSE",
   ticker: "EXS5L",
   currency: "USD",
   can_add: false,
@@ -162,6 +165,7 @@ describe("Symbols page: tracked symbols", () => {
           name: "Example World ETF",
           isin: "IE00FAKE0002",
           exchange: "LSE",
+          exchange_name: "LSE",
           ticker: "EXW",
           backfill_state: "pending",
           latest_price: null,
@@ -417,7 +421,9 @@ describe("Symbols page: search and add", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Added Example S&P 500 UCITS ETF (XETRA, EXS5).",
     );
-    expect(bodies).toEqual([{ isin: "IE00FAKE0001", exchange: "XETRA", ticker: "EXS5" }]);
+    expect(bodies).toEqual([
+      { isin: "IE00FAKE0001", exchange: "XETRA", exchange_name: "XETRA", ticker: "EXS5" },
+    ]);
     expect(await screen.findByRole("table")).toBeVisible();
     expect(within(results).getByRole("button", { name: "Added" })).toBeDisabled();
   });

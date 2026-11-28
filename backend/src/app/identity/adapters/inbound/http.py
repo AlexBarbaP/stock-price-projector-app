@@ -34,7 +34,11 @@ from app.identity.application.errors import (
 )
 from app.identity.application.queries.current_account import GetCurrentAccount
 from app.identity.application.queries.registration_status import GetRegistrationStatus
-from app.identity.domain.account import InvalidIdentifierError, PasswordPolicyError
+from app.identity.domain.account import (
+    InvalidIdentifierError,
+    PasswordPolicy,
+    PasswordPolicyError,
+)
 from app.platform.database import DbSession
 from app.platform.problems import (
     ProblemDetails,
@@ -64,6 +68,7 @@ session_router = APIRouter(prefix="/auth", tags=["auth"])
 
 class RegistrationStatusResponse(BaseModel):
     open: bool
+    password_min_length: int
 
 
 class RegisterAccountRequest(BaseModel):
@@ -173,7 +178,9 @@ def _get_registration_status(session: DbSession) -> GetRegistrationStatus:
 async def get_registration_status(
     query: Annotated[GetRegistrationStatus, Depends(_get_registration_status)],
 ) -> RegistrationStatusResponse:
-    return RegistrationStatusResponse(open=(await query()).open)
+    return RegistrationStatusResponse(
+        open=(await query()).open, password_min_length=PasswordPolicy.MIN_LENGTH
+    )
 
 
 @public_router.post(

@@ -15,13 +15,13 @@ REGISTER = "/api/v1/auth/register"
 
 
 async def test_registration_opens_then_closes(api: AsyncClient):
-    assert (await api.get(STATUS)).json() == {"open": True}
+    assert (await api.get(STATUS)).json() == {"open": True, "password_min_length": 12}
 
     r = await api.post(REGISTER, json={"identifier": "owner@example.com", "password": PASSWORD})
     assert r.status_code == 201
     assert "set-cookie" not in r.headers
 
-    assert (await api.get(STATUS)).json() == {"open": False}
+    assert (await api.get(STATUS)).json() == {"open": False, "password_min_length": 12}
 
     again = await api.post(REGISTER, json={"identifier": "other", "password": PASSWORD})
     assert again.status_code == 409

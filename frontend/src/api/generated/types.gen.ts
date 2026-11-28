@@ -370,9 +370,17 @@ export type BuyRequest = {
  */
 export type CandidateResponse = {
     /**
+     * Currency
+     */
+    currency: string;
+    /**
      * Exchange
      */
     exchange: string;
+    /**
+     * Exchange Name
+     */
+    exchange_name: string;
     /**
      * Name
      */
@@ -982,7 +990,7 @@ export type LifetimeSnapshotItem = {
  *
  * Screens a notification can point to; the frontend maps each to a route.
  */
-export type LinkScreen = 'symbol' | 'symbols' | 'withdrawal_plan' | 'wallet' | 'import' | 'settings';
+export type LinkScreen = 'symbol' | 'symbols' | 'withdrawal_plan' | 'wallet' | 'import' | 'settings' | 'market_data_settings';
 
 /**
  * ListingResponse
@@ -996,6 +1004,10 @@ export type ListingResponse = {
      * Exchange
      */
     exchange: string;
+    /**
+     * Exchange Name
+     */
+    exchange_name: string;
     /**
      * Isin
      */
@@ -1043,6 +1055,10 @@ export type ListingView = {
      * Exchange
      */
     exchange: string;
+    /**
+     * Exchange Name
+     */
+    exchange_name: string;
     /**
      * Isin
      */
@@ -1342,6 +1358,10 @@ export type NotificationView = {
      * Read At
      */
     read_at: string | null;
+    /**
+     * Reference
+     */
+    reference?: string | null;
     severity: Severity;
     /**
      * Title
@@ -1993,6 +2013,10 @@ export type RegistrationStatusResponse = {
      * Open
      */
     open: boolean;
+    /**
+     * Password Min Length
+     */
+    password_min_length: number;
 };
 
 /**
@@ -2230,6 +2254,10 @@ export type SymbolView = {
      * Exchange
      */
     exchange: string;
+    /**
+     * Exchange Name
+     */
+    exchange_name: string;
     /**
      * First Trading Date
      */

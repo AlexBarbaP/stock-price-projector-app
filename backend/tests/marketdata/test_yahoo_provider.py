@@ -366,6 +366,25 @@ async def test_resolve_maps_the_xetra_listing_with_its_currency(
     assert found.name == "iShares Core MSCI World UCITS ETF USD (Acc)"
 
 
+def test_the_first_trade_time_of_the_chart_metadata_becomes_the_first_trading_date_hint():
+    meta = {"currency": "EUR", "exchangeName": "GER", "firstTradeDate": 1_273_046_400}
+
+    assert yahoo_module._listing(  # pyright: ignore[reportPrivateUsage] - pure mapping
+        WORLD_ISIN, "EUNL.DE", meta
+    ).first_trading_date == date(2010, 5, 5)
+
+
+def test_a_missing_first_trade_time_leaves_the_hint_empty():
+    meta = {"currency": "EUR", "exchangeName": "GER", "firstTradeDate": None}
+
+    assert (
+        yahoo_module._listing(  # pyright: ignore[reportPrivateUsage] - pure mapping
+            WORLD_ISIN, "EUNL.DE", meta
+        ).first_trading_date
+        is None
+    )
+
+
 @pytest.mark.vcr("test_resolve_maps_the_xetra_listing_with_its_currency.yaml")
 async def test_resolve_refuses_a_ticker_listed_on_another_exchange(
     monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider

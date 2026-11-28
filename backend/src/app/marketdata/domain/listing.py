@@ -1,6 +1,7 @@
 """Listing: a provider search result, one security on one exchange."""
 
 from dataclasses import dataclass
+from datetime import date
 from typing import NamedTuple
 
 from app.shared_kernel.currency import Currency
@@ -22,6 +23,8 @@ class Listing:
     ticker: str
     name: str
     currency: Currency
+    first_trading_date: date | None = None
+    """The provider's hint of the first trading day, when it gives one."""
 
     @property
     def key(self) -> ListingKey:
