@@ -286,7 +286,7 @@ describe("Symbols page: tracked symbols", () => {
     renderAt("/symbols");
     const tracked = within(await waitFor(() => row("Example S&P 500 UCITS ETF")));
 
-    expect(tracked.getByText(/Finished 23 nov 2026, 11:00/)).toBeVisible();
+    expect(tracked.getByText(/Finished 23 nov, 11:00/)).toBeVisible();
   });
 
   it("moves focus into the remove confirmation and back on cancel", async () => {

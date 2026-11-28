@@ -105,8 +105,8 @@ describe("PortfolioValueTile", () => {
     renderDashboard();
 
     expect(await screen.findByText("€ 6.100,00")).toBeVisible();
-    expect(screen.getByText("€ +900,00")).toBeVisible();
-    expect(screen.getByText("+17,31%")).toBeVisible();
+    expect(screen.getByText("+€ 900,00")).toBeVisible();
+    expect(screen.getByText("+17,3%")).toBeVisible();
     expect(screen.getByText(/Prices as of/)).toBeVisible();
     expect(screen.getByText("2 h old")).toBeVisible();
     expect(screen.getByRole("link", { name: "Open Wallet" })).toHaveAttribute("href", "/wallet");
@@ -177,7 +177,7 @@ describe("PortfolioValueTile", () => {
     renderDashboard();
 
     expect(await screen.findByText("2 d old")).toBeVisible();
-    expect(screen.queryByText("+17,31%")).toBeNull();
+    expect(screen.queryByText("+17,3%")).toBeNull();
   });
 
   it("refreshes the quotes once when the Dashboard opens and then reloads the holdings", async () => {

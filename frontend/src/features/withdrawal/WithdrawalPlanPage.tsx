@@ -135,7 +135,7 @@ function MonthRow({
           <td className="py-2 pr-3">
             {plan.portfolio_label && <ValuationLabelBadge label={plan.portfolio_label} />}{" "}
             {plan.multiplier && (
-              <span className="tabular-nums">{formatMultiplier(plan.multiplier)}</span>
+              <span className="tabular-nums">×{formatMultiplier(plan.multiplier)}</span>
             )}
           </td>
           <td className="py-2 pr-3 text-right tabular-nums">
@@ -200,7 +200,7 @@ function HistoryEntry({ item }: { item: PlanHistoryItem }) {
         <span className="ml-2">
           <ValuationLabelBadge label={item.portfolio_label} />
           {item.multiplier && (
-            <span className="ml-1 tabular-nums">{formatMultiplier(item.multiplier)}</span>
+            <span className="ml-1 tabular-nums">×{formatMultiplier(item.multiplier)}</span>
           )}
         </span>
       )}

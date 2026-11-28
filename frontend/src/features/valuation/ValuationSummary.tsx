@@ -23,7 +23,7 @@ function Gauge({
         aria-valuemax={100}
         aria-valuenow={score ?? undefined}
         aria-valuetext={score === null ? "No score" : `${formatScore(score)} ${label}`}
-        className="relative h-3 w-64 rounded-full bg-gradient-to-r from-label-underpriced/30 via-label-on-price/30 to-label-overpriced/30"
+        className="relative h-3 w-64 rounded-full bg-gradient-to-r from-valuation-underpriced-subtle via-valuation-on-price-subtle to-valuation-overpriced-subtle"
       >
         {[thresholds.lower, thresholds.upper].map((value, i) => (
           <span

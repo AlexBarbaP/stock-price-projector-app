@@ -234,7 +234,7 @@ describe("Withdrawal plan screen", () => {
     const current = within(table).getByRole("row", { name: /nov/i });
     expect(current).toHaveAttribute("aria-current", "date");
     expect(within(current).getByText("Overpriced")).toBeVisible();
-    expect(within(current).getByText("×1,5")).toBeVisible();
+    expect(within(current).getByText("×1,50")).toBeVisible();
     expect(within(current).getByText("€ 2.000,00")).toBeVisible();
     expect(within(current).getByText("Withdrawn € 0,00, still to sell € 2.000,00")).toBeVisible();
     expect(await within(current).findByText("Example S&P 500")).toBeVisible();
@@ -811,11 +811,11 @@ describe("Record sale", () => {
       expect(within(row).getByText("€ 96,00")).toBeVisible();
       expect(within(row).getByText("€ 3.940,00")).toBeVisible();
       expect(within(row).getByText("€ 3.840,00")).toBeVisible();
-      expect(within(row).getByText("€ +100,00")).toBeVisible();
-      expect(within(row).getByText("+2,60%")).toBeVisible();
+      expect(within(row).getByText("+€ 100,00")).toBeVisible();
+      expect(within(row).getByText("+2,6%")).toBeVisible();
       const totals = within(year).getByRole("row", { name: /total/i });
       expect(within(totals).getByText("€ 3.940,00")).toBeVisible();
-      expect(within(totals).getByText("€ +100,00")).toBeVisible();
+      expect(within(totals).getByText("+€ 100,00")).toBeVisible();
       expect(await within(panel).findByTestId("baseline-chart")).toHaveAttribute(
         "data-years",
         "2025",

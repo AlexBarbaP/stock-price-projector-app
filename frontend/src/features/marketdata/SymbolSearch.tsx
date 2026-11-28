@@ -103,7 +103,7 @@ export function SymbolSearch() {
       {confirmation && (
         <p
           role="status"
-          className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
+          className="rounded-md border border-status-success-border bg-status-success-subtle p-3 text-sm text-status-success-text"
         >
           {confirmation}
         </p>

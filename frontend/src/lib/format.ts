@@ -2,63 +2,56 @@
 const LOCALE = "nl-NL";
 const TIME_ZONE = "Europe/Amsterdam";
 
-const euro = new Intl.NumberFormat(LOCALE, {
-  style: "currency",
-  currency: "EUR",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
-  roundingMode: "halfEven",
-});
-
+const MINUS = "\u2212";
 /** D00: a negative number shows the true minus sign (U+2212), not the ASCII hyphen. */
-const minus = (text: string) => text.replace(/-/g, "\u2212");
-
-/** Display only: the API sends the price as a decimal string in euro ("€ 1.234,56"). */
-export const formatPrice = (price: string) => minus(euro.format(Number(price)));
+const minus = (text: string) => text.replace(/-/g, MINUS);
+/** True when the formatted magnitude still shows a non-zero digit (so a rounded-away amount has no sign). */
+const isNonZero = (text: string) => /[1-9]/.test(text);
 
 /** ADR 0004: ROUND_HALF_EVEN at display, so a half rounds to the even digit like the API. */
 const ROUNDING = { roundingMode: "halfEven" } as const;
 
-const moneyFormats = new Map<string, Intl.NumberFormat>();
-const money = (currency: string) => {
-  let format = moneyFormats.get(currency);
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const numberFormat = (min: number, max = min) => {
+  const key = `${min}-${max}`;
+  let format = numberFormats.get(key);
   if (!format) {
     format = new Intl.NumberFormat(LOCALE, {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: min,
+      maximumFractionDigits: max,
       ...ROUNDING,
     });
-    moneyFormats.set(currency, format);
+    numberFormats.set(key, format);
   }
   return format;
 };
 
-/** Display only: a money amount (decimal string) with 2 dp, "€ 1.234,56" (ADR 0004). */
+type Sign = "negative" | "always";
+
+/** A sign (U+2212 for a negative number, "+" when asked) in front of the currency, then the magnitude. */
+function withCurrency(value: string, currency: string, sign: Sign, min: number, max: number) {
+  const n = Number(value);
+  const magnitude = numberFormat(min, max).format(Math.abs(n));
+  const symbol = currency === "EUR" ? "\u20ac" : currency;
+  let prefix = "";
+  if (isNonZero(magnitude)) {
+    if (n < 0) prefix = MINUS;
+    else if (sign === "always") prefix = "+";
+  }
+  return `${prefix}${symbol}\u00a0${magnitude}`;
+}
+
+/** Display only: a price (decimal string) with 2 dp, up to 4 when it has them ("€ 98,40", "€ 61,2051"; ADR 0004). */
+export const formatPrice = (price: string, currency = "EUR") =>
+  withCurrency(price, currency, "negative", 2, 4);
+
+/** Display only: a money amount (decimal string) with 2 dp, "€ 1.234,56"; "−€ 412,00" when negative (ADR 0004). */
 export const formatMoney = (amount: string, currency = "EUR") =>
-  minus(money(currency).format(Number(amount)));
+  withCurrency(amount, currency, "negative", 2, 2);
 
-const signedMoneyFormats = new Map<string, Intl.NumberFormat>();
-const signedMoney = (currency: string) => {
-  let format = signedMoneyFormats.get(currency);
-  if (!format) {
-    format = new Intl.NumberFormat(LOCALE, {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-      signDisplay: "exceptZero",
-      ...ROUNDING,
-    });
-    signedMoneyFormats.set(currency, format);
-  }
-  return format;
-};
-
-/** Display only: a gain or loss with its sign, "€ +900,00" (D00: never colour alone). */
+/** Display only: a gain or loss with its sign before the currency, "+€ 412,00" / "−€ 87,15" (never colour alone). */
 export const formatSignedMoney = (amount: string, currency = "EUR") =>
-  minus(signedMoney(currency).format(Number(amount)));
+  withCurrency(amount, currency, "always", 2, 2);
 
 const shares = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 0,
@@ -66,57 +59,106 @@ const shares = new Intl.NumberFormat(LOCALE, {
   roundingMode: "halfEven",
 });
 
+/** Display only: a whole count with Dutch thousands separators, "10.000". */
+export const formatInteger = (value: number) => numberFormat(0).format(value);
+
 /** Display only: a share quantity (decimal string), up to 6 dp without trailing zeros. */
 export const formatShares = (quantity: string) => shares.format(Number(quantity));
 
-const percent = new Intl.NumberFormat(LOCALE, {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-  roundingMode: "halfEven",
-});
+/** A percentage the API already worked out, "22.89" as "22,9%" (1 dp; pass 2 for tax rates). */
+export const formatPercent = (value: string, decimals = 1) => {
+  const text = numberFormat(decimals).format(Number(value));
+  return `${isNonZero(text) ? minus(text) : text.replace(/-/g, "")}%`;
+};
 
-/** Display only: a percentage the API already worked out ("22.89" becomes "22,89%"). */
-export const formatPercent = (value: string) => `${minus(percent.format(Number(value)))}%`;
+/** A percentage with its sign: "1.83" as "+1,8%", "-0.4" as "\u22120,4%", zero without a sign. */
+export const formatSignedPercent = (value: string, decimals = 1) => {
+  const text = numberFormat(decimals).format(Math.abs(Number(value)));
+  if (!isNonZero(text)) return `${text}%`;
+  return `${Number(value) < 0 ? MINUS : "+"}${text}%`;
+};
 
-const signedPercent = new Intl.NumberFormat(LOCALE, {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-  signDisplay: "exceptZero",
-  roundingMode: "halfEven",
-});
-
-/** Display only: a percentage with its sign ("17.31" becomes "+17,31%"). */
-export const formatSignedPercent = (value: string) =>
-  `${minus(signedPercent.format(Number(value)))}%`;
-
-const date = new Intl.DateTimeFormat(LOCALE, {
+const dateFormat = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",
   month: "short",
   year: "numeric",
   timeZone: TIME_ZONE,
 });
+const shortDateFormat = new Intl.DateTimeFormat(LOCALE, {
+  day: "numeric",
+  month: "short",
+  timeZone: TIME_ZONE,
+});
+const monthFormat = new Intl.DateTimeFormat(LOCALE, {
+  month: "short",
+  year: "numeric",
+  timeZone: TIME_ZONE,
+});
 
-/** An ISO calendar date ("2026-11-21") as "21 nov 2026"; not shifted by any time zone. */
-export const formatDate = (isoDate: string) => {
+/** Noon UTC is the same calendar day in Amsterdam all year, so a calendar date is not shifted. */
+const calendarDate = (isoDate: string) => {
   const [year, month, day] = isoDate.split("-").map(Number);
-  // Noon UTC is the same calendar day in Amsterdam all year.
-  return date.format(new Date(Date.UTC(year, month - 1, day, 12)));
+  return new Date(Date.UTC(year, month - 1, day, 12));
 };
 
-/** The Amsterdam calendar date of an ISO 8601 instant ("2026-11-24T23:30:00Z" is "25 nov 2026"). */
-export const formatInstantDate = (iso: string) => date.format(new Date(iso));
+/** An ISO calendar date ("2026-11-21") as "21 nov 2026"; not shifted by any time zone. */
+export const formatDate = (isoDate: string) => dateFormat.format(calendarDate(isoDate));
 
-const dateTime = new Intl.DateTimeFormat(LOCALE, {
+/** An ISO calendar date as day and month, "21 nov". */
+export const formatShortDate = (isoDate: string) => shortDateFormat.format(calendarDate(isoDate));
+
+/** An ISO calendar date as month and year, "dec 2026". */
+export const formatMonth = (isoDate: string) => monthFormat.format(calendarDate(isoDate));
+
+/** The Amsterdam calendar date of an ISO 8601 instant ("2026-11-24T23:30:00Z" is "25 nov 2026"). */
+export const formatInstantDate = (iso: string) => dateFormat.format(new Date(iso));
+
+const dateTimeParts = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",
   month: "short",
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
   timeZone: TIME_ZONE,
 });
 
-/** An ISO 8601 instant as Amsterdam date and time ("21 nov 2026, 18:35"). */
-export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
+function dateTimeText(iso: string, withYear: boolean) {
+  const part = Object.fromEntries(
+    dateTimeParts.formatToParts(new Date(iso)).map((p) => [p.type, p.value]),
+  );
+  const day = `${part.day} ${part.month}${withYear ? ` ${part.year}` : ""}`;
+  return `${day}, ${part.hour}:${part.minute}`;
+}
+
+/** An ISO 8601 instant as Amsterdam day, month and time without the year, "21 nov, 18:35" (data age). */
+export const formatDateTime = (iso: string) => dateTimeText(iso, false);
+
+/** An ISO 8601 instant as Amsterdam date and time with the year, "21 nov 2026, 18:35". */
+export const formatDateTimeWithYear = (iso: string) => dateTimeText(iso, true);
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** "yesterday" is the Amsterdam calendar day before `now`, whatever the hour. */
+const amsterdamDay = (date: Date) =>
+  Math.floor(new Date(date.toLocaleString("en-US", { timeZone: TIME_ZONE })).getTime() / DAY);
+
+/** A past instant as the designs write it: "just now", "10 min ago", "2 h ago", "Yesterday", "3 days ago", "2 weeks ago". */
+export function formatRelative(iso: string, now: Date = new Date()): string {
+  const then = new Date(iso);
+  const elapsed = now.getTime() - then.getTime();
+  if (elapsed < MINUTE) return "just now";
+  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min ago`;
+  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)} h ago`;
+  const days = amsterdamDay(now) - amsterdamDay(then);
+  if (days <= 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return weeks === 1 ? "1 week ago" : `${weeks} weeks ago`;
+  return formatInstantDate(iso);
+}
 
 /** Presentation only: moves the decimal point on the text, so no float rounding. */
 export function shift(value: string, places: number): string {
@@ -166,14 +208,14 @@ export const formatRatio = (value: string) => ratioText(value, ratioPercent);
 /** Display only: a signed ratio ("-0.0280") as a signed percentage ("−2,8%"). */
 export const formatSignedRatio = (value: string) => ratioText(value, signedRatioPercent);
 
-const multiplier = new Intl.NumberFormat(LOCALE, {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-  roundingMode: "halfEven",
-});
+/** Display only: a withdrawal multiplier the API sent ("1.5") with two decimals, "1,50" (glossary: Valuation scaling). */
+export const formatMultiplier = (value: string) => numberFormat(2).format(Number(value));
 
-/** Display only: a withdrawal multiplier the API sent ("1.50") as "×1,5". */
-export const formatMultiplier = (value: string) => `×${multiplier.format(Number(value))}`;
+/** Display only: a fraction ("0.36") as a rate with at least two decimals, "36,00%"; extra digits are kept ("6,045%"). */
+export const formatRate = (value: string) => {
+  const [whole = "0", fraction = ""] = toPercent(value).split(".");
+  return `${whole},${fraction.padEnd(2, "0")}%`;
+};
 
 const yearsFormat = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 1,

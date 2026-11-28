@@ -37,12 +37,12 @@ export const LABEL_TEXT: Record<ValuationLabel, string> = {
   underpriced: "Underpriced",
 };
 
-/** One colour per model (D08); the target source band is drawn in the foreground colour. */
-export const MODEL_COLOURS: Record<ModelId, string> = {
-  trend_channel: "#2563eb",
-  monte_carlo: "#d97706",
-  record_high: "#059669",
-  technical: "#9333ea",
+/** The design token of each model's colour (D08); read it with cssToken for a chart, var() for markup. */
+export const MODEL_TOKEN: Record<ModelId, string> = {
+  trend_channel: "model-trend-channel",
+  monte_carlo: "model-monte-carlo",
+  record_high: "model-record-high",
+  technical: "model-technical",
 };
 
 /** D00: a negative number shows the true minus sign (U+2212). */

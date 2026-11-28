@@ -1,12 +1,19 @@
 import {
   formatDate,
+  formatDateTime,
+  formatDateTimeWithYear,
   formatFraction,
   formatInstantDate,
   formatMoney,
+  formatMonth,
+  formatMultiplier,
   formatPercent,
   formatPrice,
+  formatRate,
   formatRatio,
+  formatRelative,
   formatShares,
+  formatShortDate,
   formatYears,
   formatSignedMoney,
   formatSignedPercent,
@@ -28,27 +35,86 @@ describe("formatMoney", () => {
   it("rounds a half to the even cent (ADR 0004)", () => {
     expect(plain(formatMoney("0.125"))).toBe("€ 0,12");
     expect(plain(formatMoney("0.135"))).toBe("€ 0,14");
-    expect(plain(formatSignedMoney("-0.125"))).toBe("€ \u22120,12");
+    expect(plain(formatSignedMoney("-0.125"))).toBe("\u2212€ 0,12");
   });
 
-  it("uses the given currency", () => {
-    expect(plain(formatMoney("10", "USD"))).toBe("US$ 10,00");
+  it("writes a non-euro amount with its currency code", () => {
+    expect(plain(formatMoney("10", "USD"))).toBe("USD 10,00");
+    expect(plain(formatSignedMoney("-3.5", "GBP"))).toBe("\u2212GBP 3,50");
+  });
+
+  it("puts a no-break space between the symbol and the amount", () => {
+    expect(formatMoney("1")).toBe("€\u00a01,00");
   });
 });
 
-describe("true minus sign (D00)", () => {
-  it("writes a negative amount with the minus sign, not a hyphen", () => {
-    expect(plain(formatMoney("-1234.5"))).toBe("€ \u22121.234,50");
-    expect(plain(formatPrice("-0.5"))).toBe("€ \u22120,50");
+describe("true minus sign before the currency (D00)", () => {
+  it("writes a negative amount with U+2212 before the euro sign", () => {
+    expect(plain(formatMoney("-412"))).toBe("\u2212€ 412,00");
+    expect(plain(formatMoney("-1234.5"))).toBe("\u2212€ 1.234,50");
+    expect(plain(formatPrice("-0.5"))).toBe("\u2212€ 0,50");
   });
 
   it("signs gains: plus, minus, and nothing at zero", () => {
-    expect(plain(formatSignedMoney("900"))).toBe("€ +900,00");
-    expect(plain(formatSignedMoney("-12.5"))).toBe("€ \u221212,50");
+    expect(plain(formatSignedMoney("412"))).toBe("+€ 412,00");
+    expect(plain(formatSignedMoney("-87.15"))).toBe("\u2212€ 87,15");
     expect(plain(formatSignedMoney("0"))).toBe("€ 0,00");
-    expect(formatSignedPercent("17.31")).toBe("+17,31%");
-    expect(formatSignedPercent("-2.5")).toBe("\u22122,50%");
-    expect(formatSignedPercent("0")).toBe("0,00%");
+  });
+
+  it("shows no sign when a tiny amount rounds to zero", () => {
+    expect(plain(formatMoney("-0.001"))).toBe("€ 0,00");
+    expect(plain(formatSignedMoney("0.004"))).toBe("€ 0,00");
+  });
+});
+
+describe("formatPrice", () => {
+  it("shows two decimals, and up to four when the price has them (ADR 0004)", () => {
+    expect(plain(formatPrice("98.4"))).toBe("€ 98,40");
+    expect(plain(formatPrice("61.2050"))).toBe("€ 61,205");
+    expect(plain(formatPrice("61.2051"))).toBe("€ 61,2051");
+    expect(plain(formatPrice("1234.5"))).toBe("€ 1.234,50");
+  });
+
+  it("rounds beyond four decimals half to even", () => {
+    expect(plain(formatPrice("0.12345"))).toBe("€ 0,1234");
+  });
+});
+
+describe("formatPercent and formatSignedPercent", () => {
+  it("shows one decimal by default and takes the decimals", () => {
+    expect(formatPercent("22.89")).toBe("22,9%");
+    expect(formatPercent("6.04", 2)).toBe("6,04%");
+    expect(formatPercent("-3.5")).toBe("\u22123,5%");
+    expect(formatPercent("36", 0)).toBe("36%");
+  });
+
+  it("signs a change, with no sign at zero", () => {
+    expect(formatSignedPercent("1.83")).toBe("+1,8%");
+    expect(formatSignedPercent("-0.4")).toBe("\u22120,4%");
+    expect(formatSignedPercent("17.31", 2)).toBe("+17,31%");
+    expect(formatSignedPercent("0")).toBe("0,0%");
+    expect(formatSignedPercent("-0.01")).toBe("0,0%");
+  });
+});
+
+describe("formatMultiplier", () => {
+  it("always shows two decimals (glossary: Valuation scaling)", () => {
+    expect(formatMultiplier("1.5")).toBe("1,50");
+    expect(formatMultiplier("0.75")).toBe("0,75");
+    expect(formatMultiplier("0")).toBe("0,00");
+    expect(formatMultiplier("1.500")).toBe("1,50");
+  });
+});
+
+describe("formatRate", () => {
+  it.each([
+    ["0.0600", "6,00%"],
+    ["0.0604", "6,04%"],
+    ["0.36", "36,00%"],
+    ["1", "100,00%"],
+    ["0.060450", "6,045%"],
+  ])("shows the fraction %s as %s, never fewer than two decimals", (value, shown) => {
+    expect(formatRate(value)).toBe(shown);
   });
 });
 
@@ -67,13 +133,6 @@ describe("formatShares", () => {
     expect(formatShares("40.000000")).toBe("40");
     expect(formatShares("12.345600")).toBe("12,3456");
     expect(formatShares("1234.5")).toBe("1.234,5");
-  });
-});
-
-describe("formatPercent", () => {
-  it("shows the API percentage with two decimals and a percent sign", () => {
-    expect(formatPercent("22.89")).toBe("22,89%");
-    expect(formatPercent("-3.5")).toBe("\u22123,50%");
   });
 });
 
@@ -112,5 +171,49 @@ describe("formatYears", () => {
   it("shows the API years with one decimal in Dutch", () => {
     expect(formatYears("12.3")).toBe("12,3");
     expect(formatYears("10")).toBe("10,0");
+  });
+});
+
+describe("dates and times", () => {
+  it("writes the Dutch lowercase month abbreviation", () => {
+    expect(formatDate("2026-03-05")).toBe("5 mrt 2026");
+    expect(formatDate("2026-05-05")).toBe("5 mei 2026");
+    expect(formatDate("2026-10-05")).toBe("5 okt 2026");
+    expect(formatShortDate("2026-11-21")).toBe("21 nov");
+    expect(formatMonth("2026-12-01")).toBe("dec 2026");
+  });
+
+  it("shows a data age as day, month and Amsterdam time, without the year", () => {
+    expect(formatDateTime("2026-11-21T17:35:00Z")).toBe("21 nov, 18:35");
+    expect(formatDateTime("2026-07-01T10:05:00Z")).toBe("1 jul, 12:05");
+  });
+
+  it("can show the year too", () => {
+    expect(formatDateTimeWithYear("2026-11-22T10:04:00Z")).toBe("22 nov 2026, 11:04");
+  });
+});
+
+describe("formatRelative", () => {
+  const now = new Date("2026-11-28T12:00:00Z");
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const MIN = 60_000;
+  const HOUR = 60 * MIN;
+  const DAY = 24 * HOUR;
+
+  it.each([
+    [20_000, "just now"],
+    [10 * MIN, "10 min ago"],
+    [2 * HOUR, "2 h ago"],
+    [5 * HOUR, "5 h ago"],
+    [1 * DAY + HOUR, "Yesterday"],
+    [3 * DAY, "3 days ago"],
+    [7 * DAY, "1 week ago"],
+    [21 * DAY, "3 weeks ago"],
+  ])("writes %s ms ago as %s", (elapsed, shown) => {
+    expect(formatRelative(ago(elapsed), now)).toBe(shown);
+  });
+
+  it("falls back to the short date after a month", () => {
+    expect(formatRelative(ago(60 * DAY), now)).toBe("29 sep 2026");
   });
 });

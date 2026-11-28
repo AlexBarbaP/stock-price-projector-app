@@ -45,8 +45,8 @@ describe("PerformanceChart", () => {
     const text = option.tooltip.formatter({ dataIndex: 0 }).replace(/\u00a0/g, " ");
     expect(text).toContain("€ 1.000,00");
     expect(text).toContain("€ 900,00");
-    expect(text).toContain("€ +100,00");
-    expect(text).toContain("+11,11%");
+    expect(text).toContain("+€ 100,00");
+    expect(text).toContain("+11,1%");
     expect(option.tooltip.formatter([{ dataIndex: 1 }])).not.toContain("%");
   });
 });

@@ -9,7 +9,9 @@ export function DataAge({ seconds, stale }: { seconds: number; stale: boolean })
       data-stale={stale}
       className={cn(
         "inline-flex w-fit items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium",
-        stale ? "border-amber-400 bg-amber-50 text-amber-900" : "text-muted-foreground",
+        stale
+          ? "border-status-warning-border bg-status-warning-subtle text-status-warning-text"
+          : "text-muted-foreground",
       )}
     >
       {stale && <span>Stale</span>}

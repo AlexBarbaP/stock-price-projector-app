@@ -1,94 +1,257 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * D00 design tokens (light theme; dark can follow by overriding these under `.dark`).
- * Calm, precise, banking-like: cool neutral surfaces, one deep blue-teal primary,
- * semantic colours that always travel with a text label.
+ * Design-system tokens (docs/designs/source/design-system/tokens.json, light theme only).
+ * Every token keeps its design name; a test (styles/tokens.test.ts) reads tokens.json and
+ * fails when a value here drifts. Utilities: bg-sidebar, text-gain, bg-status-warning-subtle,
+ * text-model-monte-carlo, bg-valuation-underpriced-subtle, shadow-md, text-kpi.
  */
 :root {
-  --radius: 0.5rem;
-
-  /* Neutrals and surfaces */
-  --background: oklch(0.985 0.002 250);
-  --foreground: oklch(0.21 0.02 255);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 255);
-  --muted: oklch(0.965 0.004 250);
-  --muted-foreground: oklch(0.5 0.02 255);
-  --border: oklch(0.91 0.006 250);
-  --input: oklch(0.87 0.008 250);
-  --ring: oklch(0.55 0.1 235);
-
-  /* Primary and secondary */
-  --primary: oklch(0.42 0.09 240);
-  --primary-foreground: oklch(0.985 0.002 250);
-  --secondary: oklch(0.955 0.01 240);
-  --secondary-foreground: oklch(0.3 0.05 240);
-
-  /* Status */
-  --info: oklch(0.55 0.12 240);
-  --success: oklch(0.52 0.11 160);
-  --warning: oklch(0.7 0.14 75);
-  --destructive: oklch(0.55 0.19 27);
-
-  /* Gains and losses (always shown with a +/− sign) */
-  --gain: oklch(0.52 0.11 160);
-  --loss: oklch(0.55 0.17 27);
-
-  /* Valuation labels: overpriced reads as "sell opportunity", not as an error */
-  --label-overpriced: oklch(0.55 0.13 160);
-  --label-on-price: oklch(0.6 0.02 255);
-  --label-underpriced: oklch(0.65 0.13 70);
-
+  /* Surfaces, text and controls (shadcn names) */
+  --background: #f6f7f9;
+  --foreground: #17212b;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: #1f3d63;
+  --primary-foreground: #ffffff;
+  --secondary: #eceff3;
+  --secondary-foreground: var(--foreground);
+  --muted: #eff2f5;
+  --muted-foreground: #57636f;
+  --accent: #e5ebf2;
+  --accent-foreground: var(--foreground);
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: #dde2e8;
+  --input: #8b96a3;
+  --ring: #2f6db5;
+  /* Charts */
+  --chart-1: #1f6fb2;
+  --chart-2: #d08a00;
+  --chart-3: #b5395f;
+  --chart-4: #2e9e6a;
+  --chart-5: #1f3d63;
+  /* Sidebar */
+  --sidebar: #eef1f4;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #e3e9f0;
+  --sidebar-accent-foreground: var(--primary);
+  --sidebar-border: #dde2e8;
+  --sidebar-ring: var(--ring);
+  /* Valuation labels: Overpriced is green, On price slate, Underpriced blue (never red) */
+  --valuation-overpriced: #1d7a45;
+  --valuation-overpriced-foreground: #ffffff;
+  --valuation-overpriced-subtle: #e3f3e9;
+  --valuation-overpriced-text: #135e33;
+  --valuation-on-price: #6b7682;
+  --valuation-on-price-foreground: #ffffff;
+  --valuation-on-price-subtle: #edf0f3;
+  --valuation-on-price-text: #3f4954;
+  --valuation-underpriced: #3b6694;
+  --valuation-underpriced-foreground: #ffffff;
+  --valuation-underpriced-subtle: #e6eef7;
+  --valuation-underpriced-text: #2c4f75;
+  /* Gains and losses (always shown with a + or − sign) */
+  --gain: #157a3e;
+  --loss: #b1361e;
   /* Model series and the emphasised target source */
-  --series-trend: oklch(0.5 0.13 255);
-  --series-monte-carlo: oklch(0.58 0.14 300);
-  --series-drawdown: oklch(0.62 0.13 45);
-  --series-technical: oklch(0.58 0.1 190);
-  --series-target: oklch(0.3 0.06 255);
-
-  /* Type */
-  --font-ui:
-    "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
+  --model-trend-channel: var(--chart-1);
+  --model-monte-carlo: var(--chart-2);
+  --model-record-high: var(--chart-3);
+  --model-technical: var(--chart-4);
+  --model-consensus: var(--chart-5);
+  --target-source: var(--foreground);
+  --target-source-subtle: #e9eef5;
+  /* Chart furniture */
+  --chart-price: var(--foreground);
+  --chart-grid: #e7ebef;
+  --chart-axis: #8b96a3;
+  --chart-today: #57636f;
+  --chart-zoom: #c9d1da;
+  --chart-zoom-fill: #dbe4ee;
+  /* Status (icon and words always travel with the colour) */
+  --status-info: #1e63a6;
+  --status-info-subtle: #e7f0fa;
+  --status-info-text: #174e85;
+  --status-info-border: #b9d1ea;
+  --status-warning: #b86e00;
+  --status-warning-subtle: #fcf2df;
+  --status-warning-text: #8a5100;
+  --status-warning-border: #ecc98a;
+  --status-error: #b42318;
+  --status-error-subtle: #fdecea;
+  --status-error-text: #a11d14;
+  --status-error-border: #f1b8b2;
+  --status-success: #1d7a45;
+  --status-success-subtle: #e4f3ea;
+  --status-success-text: #136c3a;
+  --status-success-border: #b5dcc4;
+  /* Utility */
+  --unread: #1e63a6;
+  --skeleton: #e6eaef;
+  --overlay: rgba(15, 23, 32, 0.4);
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  /* Radius base (the scale is in the theme) */
+  --radius: 8px;
+  --radius-full: 9999px;
+  /* Layout sizes */
+  --sidebar-width: 240px;
+  --content-max: 1440px;
+  --header-height: 64px;
+  --control-height: 36px;
+  --control-height-sm: 32px;
+  --table-row-height: 40px;
+  --sheet-width: 480px;
+  --dialog-width: 440px;
+  --auth-panel-width: 400px;
 }
 
 @theme inline {
-  --font-sans: var(--font-ui);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
-  --color-info: var(--info);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-valuation-overpriced: var(--valuation-overpriced);
+  --color-valuation-overpriced-foreground: var(--valuation-overpriced-foreground);
+  --color-valuation-overpriced-subtle: var(--valuation-overpriced-subtle);
+  --color-valuation-overpriced-text: var(--valuation-overpriced-text);
+  --color-valuation-on-price: var(--valuation-on-price);
+  --color-valuation-on-price-foreground: var(--valuation-on-price-foreground);
+  --color-valuation-on-price-subtle: var(--valuation-on-price-subtle);
+  --color-valuation-on-price-text: var(--valuation-on-price-text);
+  --color-valuation-underpriced: var(--valuation-underpriced);
+  --color-valuation-underpriced-foreground: var(--valuation-underpriced-foreground);
+  --color-valuation-underpriced-subtle: var(--valuation-underpriced-subtle);
+  --color-valuation-underpriced-text: var(--valuation-underpriced-text);
   --color-gain: var(--gain);
   --color-loss: var(--loss);
-  --color-label-overpriced: var(--label-overpriced);
-  --color-label-on-price: var(--label-on-price);
-  --color-label-underpriced: var(--label-underpriced);
-  --color-series-trend: var(--series-trend);
-  --color-series-monte-carlo: var(--series-monte-carlo);
-  --color-series-drawdown: var(--series-drawdown);
-  --color-series-technical: var(--series-technical);
-  --color-series-target: var(--series-target);
+  --color-model-trend-channel: var(--model-trend-channel);
+  --color-model-monte-carlo: var(--model-monte-carlo);
+  --color-model-record-high: var(--model-record-high);
+  --color-model-technical: var(--model-technical);
+  --color-model-consensus: var(--model-consensus);
+  --color-target-source: var(--target-source);
+  --color-target-source-subtle: var(--target-source-subtle);
+  --color-chart-price: var(--chart-price);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-axis: var(--chart-axis);
+  --color-chart-today: var(--chart-today);
+  --color-chart-zoom: var(--chart-zoom);
+  --color-chart-zoom-fill: var(--chart-zoom-fill);
+  --color-status-info: var(--status-info);
+  --color-status-info-subtle: var(--status-info-subtle);
+  --color-status-info-text: var(--status-info-text);
+  --color-status-info-border: var(--status-info-border);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-subtle: var(--status-warning-subtle);
+  --color-status-warning-text: var(--status-warning-text);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-error: var(--status-error);
+  --color-status-error-subtle: var(--status-error-subtle);
+  --color-status-error-text: var(--status-error-text);
+  --color-status-error-border: var(--status-error-border);
+  --color-status-success: var(--status-success);
+  --color-status-success-subtle: var(--status-success-subtle);
+  --color-status-success-text: var(--status-success-text);
+  --color-status-success-border: var(--status-success-border);
+  --color-unread: var(--unread);
+  --color-skeleton: var(--skeleton);
+  --color-overlay: var(--overlay);
+}
+
+/* Literal values (not inline) so the utilities read the variables Tailwind emits. */
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 32, 0.05);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 32, 0.06), 0 1px 3px rgba(15, 23, 32, 0.08);
+  --shadow-md: 0 4px 12px rgba(15, 23, 32, 0.1), 0 1px 3px rgba(15, 23, 32, 0.06);
+  --shadow-lg: 0 16px 40px rgba(15, 23, 32, 0.16), 0 2px 6px rgba(15, 23, 32, 0.08);
+
+  /* Type scale: text-kpi, text-page-title, text-section-title, text-card-title, text-body, text-body-strong, text-small, text-caption, text-mono */
+  --text-kpi: 28px;
+  --text-kpi--line-height: 36px;
+  --text-kpi--font-weight: 600;
+  --text-kpi--letter-spacing: -0.01em;
+  --text-page-title: 24px;
+  --text-page-title--line-height: 32px;
+  --text-page-title--font-weight: 600;
+  --text-page-title--letter-spacing: -0.01em;
+  --text-section-title: 18px;
+  --text-section-title--line-height: 28px;
+  --text-section-title--font-weight: 600;
+  --text-card-title: 14px;
+  --text-card-title--line-height: 20px;
+  --text-card-title--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body--font-weight: 400;
+  --text-body-strong: 14px;
+  --text-body-strong--line-height: 20px;
+  --text-body-strong--font-weight: 500;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-small--font-weight: 400;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 500;
+  --text-caption--letter-spacing: 0.02em;
+  --text-mono: 12px;
+  --text-mono--line-height: 16px;
+  --text-mono--font-weight: 400;
 }
 
 @layer base {
@@ -96,12 +259,23 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background font-sans text-foreground antialiased;
+    @apply bg-background font-sans text-sm text-foreground antialiased;
+    /* Numbers are central: tabular figures everywhere (design-system README). */
+    font-feature-settings: "tnum" 1;
   }
-  /* Numbers are central: tabular figures in every table and figure. */
+  /* Keyboard focus: a solid 2px ring outline with a 2px offset (DS-15). */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
   table,
   .tabular-nums,
   [data-numeric] {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Tabular numerals on one element: class="tnum". */
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }

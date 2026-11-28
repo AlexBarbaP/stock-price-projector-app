@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { problemDetail } from "@/lib/problem";
 import { BandsTable } from "./BandsTable";
 import { ComparisonTable } from "./ComparisonTable";
-import { ADVICE_NOTICE, MODEL_COLOURS } from "./labels";
+import { ADVICE_NOTICE, MODEL_TOKEN } from "./labels";
 import { ValuationControls, type PeriodChoice, type SellWindow } from "./ValuationControls";
 import { ValuationSummary } from "./ValuationSummary";
 import { DataAge } from "./DataAge";
@@ -81,11 +81,11 @@ export function ValuationSection({ symbolId, stale }: { symbolId: string; stale:
         <>
           {!recalculating && <DataAge seconds={p.data_age_seconds} stale={stale} />}
           {warnings.length > 0 && (
-            <ul className="flex flex-col gap-1 text-sm text-amber-900">
+            <ul className="flex flex-col gap-1 text-sm text-status-warning-text">
               {warnings.map((text) => (
                 <li
                   key={text}
-                  className="rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5"
+                  className="rounded-md border border-status-warning-border bg-status-warning-subtle px-3 py-1.5"
                 >
                   {text}
                 </li>
@@ -112,7 +112,7 @@ export function ValuationSection({ symbolId, stale }: { symbolId: string; stale:
                   <span
                     aria-hidden
                     className="inline-block h-2.5 w-2.5 rounded-sm"
-                    style={{ background: MODEL_COLOURS[m.model] }}
+                    style={{ background: `var(--${MODEL_TOKEN[m.model]})` }}
                   />
                   {m.model_name}
                 </label>

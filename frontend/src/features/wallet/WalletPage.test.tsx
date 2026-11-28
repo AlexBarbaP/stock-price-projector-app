@@ -114,17 +114,17 @@ describe("Wallet page: holdings", () => {
     expect(within(first).getByText("€ 80,00")).toBeVisible();
     expect(within(first).getByText("€ 3.200,00")).toBeVisible();
     expect(within(first).getByText("€ 3.932,40")).toBeVisible();
-    expect(within(first).getByText("€ +732,40")).toBeVisible();
-    expect(within(first).getByText("+22,89%")).toBeVisible();
-    expect(within(first).getByText("€ +150,25")).toBeVisible();
+    expect(within(first).getByText("+€ 732,40")).toBeVisible();
+    expect(within(first).getByText("+22,9%")).toBeVisible();
+    expect(within(first).getByText("+€ 150,25")).toBeVisible();
     expect(within(first).getByText("€ 12,50")).toBeVisible();
     expect(within(first).getByText("€ 4,00")).toBeVisible();
 
     const total = screen.getByRole("row", { name: /^Total/ });
     expect(within(total).getByText("€ 5.200,00")).toBeVisible();
     expect(within(total).getByText("€ 6.100,00")).toBeVisible();
-    expect(within(total).getByText("€ +900,00")).toBeVisible();
-    expect(within(total).getByText("+17,31%")).toBeVisible();
+    expect(within(total).getByText("+€ 900,00")).toBeVisible();
+    expect(within(total).getByText("+17,3%")).toBeVisible();
     expect(within(total).getByText("€ 9,00")).toBeVisible();
   });
 
@@ -157,7 +157,7 @@ describe("Wallet page: holdings", () => {
     stubApi(filled);
     renderWallet();
 
-    expect(await screen.findByText(/Prices as of 24 nov 2026/)).toBeVisible();
+    expect(await screen.findByText(/Prices as of 24 nov/)).toBeVisible();
     // The age is the API's `data_age_seconds` of the response, not derived from a row.
     expect(screen.getByText("3 h old")).toBeVisible();
   });
@@ -182,7 +182,7 @@ describe("Wallet page: holdings", () => {
     const row = (await screen.findByText("Example S&P 500 UCITS ETF (Acc)")).closest(
       "tr",
     ) as HTMLElement;
-    expect(within(row).getByText("€ \u221220,50")).toBeVisible();
+    expect(within(row).getByText("\u2212€ 20,50")).toBeVisible();
     const total = screen.getByRole("row", { name: /^Total/ });
     expect(within(total).getAllByText("€ 0,00").length).toBeGreaterThan(0);
   });

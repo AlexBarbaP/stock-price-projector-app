@@ -133,7 +133,7 @@ describe("Notifications screen", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
     const first = within(await waitFor(() => entry("Background task failed")));
     expect(first.getByText("Message a")).toBeVisible();
-    expect(first.getByText("1 hour ago")).toBeVisible();
+    expect(first.getByText("1 h ago")).toBeVisible();
     expect(first.getByText("3 times")).toBeVisible();
     expect(first.getByLabelText("Unread")).toBeVisible();
     expect(first.getByRole("button", { name: "Mark as read" })).toBeVisible();

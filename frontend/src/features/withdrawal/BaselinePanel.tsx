@@ -60,7 +60,7 @@ function Flagged({ year, names }: { year: BaselineYearResponse; names: Names }) 
   const flagged = year.symbols.filter((s) => s.missing_months.length > 0);
   if (flagged.length === 0) return null;
   return (
-    <ul className="mt-2 text-sm text-amber-900">
+    <ul className="mt-2 text-sm text-status-warning-text">
       {flagged.map((s) => (
         <li key={s.symbol_id}>
           {names(s.symbol_id)}:{" "}

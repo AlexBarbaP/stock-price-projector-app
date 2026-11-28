@@ -4,14 +4,14 @@ import type { Box3EstimateResponse } from "@/api/generated";
 import { getBox3EstimateOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
-import { formatDate, formatFraction, formatMoney, formatPrice, formatShares } from "@/lib/format";
+import { formatDate, formatMoney, formatPrice, formatRate, formatShares } from "@/lib/format";
 import { parseIntegerInput } from "@/lib/integer";
 
 const SETTINGS = { to: "/settings", search: { section: "taxation" } } as const;
 
 function EstimateBadge() {
   return (
-    <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+    <span className="rounded-sm bg-status-info-subtle px-2 py-0.5 text-xs font-medium text-status-info-text">
       Estimate
     </span>
   );
@@ -56,8 +56,8 @@ function Calculation({ data }: { data: Box3EstimateResponse }) {
                 <Row label="Box 3 base" value={formatMoney(base)} strong />
               </>
             )}
-            <Row label="Deemed return" value={formatFraction(rates.deemed_return)} />
-            <Row label="Rate" value={formatFraction(rates.rate)} />
+            <Row label="Deemed return" value={formatRate(rates.deemed_return)} />
+            <Row label="Rate" value={formatRate(rates.rate)} />
             {taxed && (
               <Row
                 label={partner ? "Estimated household tax" : "Estimated tax"}
@@ -67,13 +67,13 @@ function Calculation({ data }: { data: Box3EstimateResponse }) {
             )}
             {taxed && partner && (
               <Row
-                label={`Your estimated share (${formatFraction(rates.owners_allocation)})`}
+                label={`Your estimated share (${formatRate(rates.owners_allocation)})`}
                 value={formatMoney(share)}
                 strong
               />
             )}
             {!taxed && partner && (
-              <Row label="Your allocation" value={formatFraction(rates.owners_allocation)} />
+              <Row label="Your allocation" value={formatRate(rates.owners_allocation)} />
             )}
           </dl>
           <p className="mt-3 text-sm">
@@ -114,7 +114,7 @@ function Holdings({ data }: { data: Box3EstimateResponse }) {
                   <div className="text-muted-foreground">{formatDate(l.price_date)}</div>
                 </>
               ) : (
-                <span className="text-amber-900">No price</span>
+                <span className="text-status-warning-text">No price</span>
               )}
             </td>
             <td className="py-1 text-right tabular-nums">
@@ -130,7 +130,7 @@ function Holdings({ data }: { data: Box3EstimateResponse }) {
           </td>
           <td className="py-1 text-right tabular-nums">
             {formatMoney(data.value_on_1_january)}
-            {incomplete && <span className="text-amber-900"> (incomplete)</span>}
+            {incomplete && <span className="text-status-warning-text"> (incomplete)</span>}
           </td>
         </tr>
       </tfoot>
@@ -204,7 +204,7 @@ export function Box3Page({
       {data && (
         <>
           {data.no_tax_reason === "no_rates" && (
-            <p className="mb-3 text-sm text-amber-900">
+            <p className="mb-3 text-sm text-status-warning-text">
               No Box 3 rates for {data.year} yet —{" "}
               <Link {...SETTINGS} className="text-primary underline">
                 add them in Settings
@@ -213,7 +213,7 @@ export function Box3Page({
             </p>
           )}
           {unpriced.length > 0 && (
-            <p role="alert" className="mb-3 text-sm text-amber-900">
+            <p role="alert" className="mb-3 text-sm text-status-warning-text">
               No price for {unpriced.map(symbolLabel).join(", ")} on or before 1 January, so the
               total on 1 January is incomplete
               {data.no_tax_reason === "price_missing" && " and no tax is shown"}.

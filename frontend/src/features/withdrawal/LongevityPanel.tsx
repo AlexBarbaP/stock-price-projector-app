@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { parseDecimalInput } from "@/lib/decimal";
-import { formatDate, formatFraction, formatMoney } from "@/lib/format";
+import { formatDate, formatFraction, formatInteger, formatMoney } from "@/lib/format";
 import { AdviceNotice, SETTINGS_LINK } from "./PlanBits";
 import { horizonYears, lifetimeText } from "./text";
 
@@ -45,12 +45,14 @@ function Result({ data }: { data: LongevityResponse }) {
         {lifetimeText(data.median, horizon)} (median), {lifetimeText(data.pessimistic, horizon)}{" "}
         (pessimistic, {data.pessimistic_percentile}th percentile).
       </p>
-      {data.what_if && <p className="text-sm font-medium text-amber-900">What-if, not saved.</p>}
+      {data.what_if && (
+        <p className="text-sm font-medium text-status-warning-text">What-if, not saved.</p>
+      )}
       {data.history_start !== null && data.last_price_date !== null && (
         <p className="mt-1 text-sm text-muted-foreground" data-testid="longevity-assumptions">
-          {new Intl.NumberFormat("nl-NL").format(data.paths)} simulated paths over the Max period of
-          price history, from {formatDate(data.history_start)} to {formatDate(data.last_price_date)}
-          , with a {horizonYears(horizon)}-year horizon.
+          {formatInteger(data.paths)} simulated paths over the Max period of price history, from{" "}
+          {formatDate(data.history_start)} to {formatDate(data.last_price_date)}, with a{" "}
+          {horizonYears(horizon)}-year horizon.
           {data.drift_annual !== null && data.volatility_annual !== null && (
             <>
               {" "}

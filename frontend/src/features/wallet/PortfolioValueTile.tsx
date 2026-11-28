@@ -38,7 +38,9 @@ export function PortfolioValueTile({ onHasData }: TileProps) {
         )}
       </p>
       {holdings.incomplete && (
-        <p className="text-amber-900">This total does not include Symbols without a price.</p>
+        <p className="text-status-warning-text">
+          This total does not include Symbols without a price.
+        </p>
       )}
       <DataAgeBadge
         asOf={holdings.prices_as_of}

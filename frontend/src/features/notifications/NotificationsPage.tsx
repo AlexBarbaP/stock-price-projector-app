@@ -16,27 +16,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
+import { formatRelative } from "@/lib/format";
 import { useUnreadCount } from "./unread";
 import { kindStyle } from "./kinds";
 import { notificationLink } from "./links";
 
 type Filter = "all" | "unread";
-
-const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["day", 86_400_000],
-  ["hour", 3_600_000],
-  ["minute", 60_000],
-];
-
-/** "2 days ago" style label; presentation only. */
-function relativeTime(iso: string): string {
-  const elapsed = Date.now() - new Date(iso).getTime();
-  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  for (const [unit, size] of UNITS) {
-    if (Math.abs(elapsed) >= size) return format.format(-Math.round(elapsed / size), unit);
-  }
-  return "just now";
-}
 
 function isListKey(key: QueryKey): boolean {
   const head = key[0];
@@ -96,7 +81,7 @@ function NotificationItem({
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{notification.message}</p>
         <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
-          <time dateTime={notification.created_at}>{relativeTime(notification.created_at)}</time>
+          <time dateTime={notification.created_at}>{formatRelative(notification.created_at)}</time>
           {target && (
             <Link
               {...target}

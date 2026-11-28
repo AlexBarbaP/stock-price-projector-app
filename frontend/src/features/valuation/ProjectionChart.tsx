@@ -6,7 +6,8 @@ import { useEffect, useRef } from "react";
 import type { BandResponse, HistoryPointResponse, ModelId } from "@/api/generated";
 import { formatPrice } from "@/lib/format";
 import { useEchart } from "@/lib/useEchart";
-import { MODEL_COLOURS } from "./labels";
+import { cssToken } from "@/lib/tokens";
+import { MODEL_TOKEN } from "./labels";
 import { toPlainNumber } from "@/lib/plainNumber";
 
 registerEcharts([LineChart, GridComponent, MarkLineComponent, TooltipComponent, CanvasRenderer]);
@@ -80,13 +81,13 @@ export default function ProjectionChart({
         data: history.map((p) => [p.date, toPlainNumber(p.close)]),
         showSymbol: false,
         sampling: "lttb",
-        lineStyle: { width: 1.5, color: "#64748b" },
-        itemStyle: { color: "#64748b" },
+        lineStyle: { width: 1.5, color: cssToken("chart-price") },
+        itemStyle: { color: cssToken("chart-price") },
         // D08 "today" marker: the last price date, where the history ends and the bands start.
         markLine: {
           silent: true,
           symbol: "none",
-          lineStyle: { color: "#64748b", type: "dotted" },
+          lineStyle: { color: cssToken("chart-today"), type: "dotted" },
           label: { formatter: "Today" },
           data: history.length > 0 ? [{ xAxis: history[history.length - 1].date }] : [],
         },
@@ -94,13 +95,13 @@ export default function ProjectionChart({
     ];
     for (const band of bands) {
       if (band.model === null) {
-        series.push(...bandSeries(band, TARGET, "#0f172a", true));
+        series.push(...bandSeries(band, TARGET, cssToken("target-source"), true));
       } else if (!hidden.includes(band.model)) {
         series.push(
           ...bandSeries(
             band,
             modelNames[band.model] ?? band.model,
-            MODEL_COLOURS[band.model],
+            cssToken(MODEL_TOKEN[band.model]),
             false,
           ),
         );

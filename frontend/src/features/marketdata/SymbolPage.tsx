@@ -110,7 +110,7 @@ export function SymbolPage() {
       {stale && quote && (
         <p
           role="alert"
-          className="rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900"
+          className="rounded-md border border-status-warning-border bg-status-warning-subtle p-3 text-sm text-status-warning-text"
         >
           Market data unavailable — showing prices from {formatInstantDate(quote.as_of)}
         </p>

@@ -48,7 +48,7 @@ function HoldingsSection({
       ) : (
         <>
           {holdings.incomplete && (
-            <p className="mb-3 text-sm text-amber-900">
+            <p className="mb-3 text-sm text-status-warning-text">
               A Symbol you hold has no price yet, so the value and unrealized gain cover only the
               Symbols with a price.
             </p>

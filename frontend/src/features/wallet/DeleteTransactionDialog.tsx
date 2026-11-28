@@ -46,7 +46,7 @@ export function DeleteTransactionDialog({
       role="alertdialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       onKeyDown={onKeyDown}
     >
       <div className="w-full max-w-md rounded-lg border bg-card p-6 shadow-lg">

@@ -237,7 +237,7 @@ export function TransactionFormSheet({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 flex justify-end bg-black/40"
+      className="fixed inset-0 z-50 flex justify-end bg-overlay"
       onKeyDown={onKeyDown}
     >
       <form

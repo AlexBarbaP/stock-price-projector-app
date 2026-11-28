@@ -99,8 +99,8 @@ describe("Box 3 estimate page", () => {
 
     const card = screen.getByRole("region", { name: /calculation/i });
     expect(within(card).getByText("€ 700,00")).toBeVisible();
-    expect(within(card).getByText("5%")).toBeVisible();
-    expect(within(card).getByText("30%")).toBeVisible();
+    expect(within(card).getByText("5,00%")).toBeVisible();
+    expect(within(card).getByText("30,00%")).toBeVisible();
     expect(within(card).getByText("€ 10,50")).toBeVisible();
     // No partner: no household or share lines.
     expect(within(card).queryByText(/Household tax/)).toBeNull();
@@ -128,7 +128,7 @@ describe("Box 3 estimate page", () => {
     expect(within(card).getByText("€ 2.000,00")).toBeVisible();
     expect(within(card).getByText("Estimated household tax")).toBeVisible();
     expect(within(card).getByText("€ 20,00")).toBeVisible();
-    expect(within(card).getByText("Your estimated share (60%)")).toBeVisible();
+    expect(within(card).getByText("Your estimated share (60,00%)")).toBeVisible();
     expect(within(card).getByText("€ 12,00")).toBeVisible();
   });
 
@@ -186,8 +186,8 @@ describe("Box 3 estimate page", () => {
     expect(within(table).getByText("No price")).toBeVisible();
     expect(screen.queryByText("€ 10,50")).toBeNull();
     const card = screen.getByRole("region", { name: /calculation/i });
-    expect(within(card).getByText("5%")).toBeVisible();
-    expect(within(card).getByText("30%")).toBeVisible();
+    expect(within(card).getByText("5,00%")).toBeVisible();
+    expect(within(card).getByText("30,00%")).toBeVisible();
     expect(
       within(card).getByRole("link", { name: "Edit rates for 2025 in Settings" }),
     ).toBeVisible();
@@ -237,7 +237,7 @@ describe("Box 3 estimate page", () => {
 
     const card = await screen.findByRole("region", { name: /calculation/i });
     expect(within(card).getByText("Estimated household tax")).toBeVisible();
-    expect(within(card).getByText("Your estimated share (60%)")).toBeVisible();
+    expect(within(card).getByText("Your estimated share (60,00%)")).toBeVisible();
   });
 
   it("offers years from the first transaction's year to now and loads the one picked", async () => {
