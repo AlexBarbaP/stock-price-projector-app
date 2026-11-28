@@ -448,7 +448,8 @@ async def suggest_listings(
 
 
 @router.put(
-    "/{import_id}/products/{product_key}",
+    # `:path`: a broker exchange code may hold a "/", which arrives decoded as %2F is.
+    "/{import_id}/products/{product_key:path}",
     responses={
         **_RESPONSES,
         422: {"model": ProblemDetails, "description": "The Symbol can't be this product"},

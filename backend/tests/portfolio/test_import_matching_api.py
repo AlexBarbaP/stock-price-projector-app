@@ -1,6 +1,7 @@
 """Product matching over HTTP on real Postgres with a fake parser (seam c), N+1 detector on."""
 
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID
 
 import pytest
@@ -142,3 +143,23 @@ async def test_put_needs_a_session(migrated_app: FastAPI):
             f"{URL}/{UUID(int=5)}/products/x:y", json={"symbol_id": str(sid(1).value)}
         )
         assert r.status_code == 401
+
+
+@pytest.mark.parametrize("code", ["XA/B", "", "%2F?#"], ids=["slash", "empty", "reserved"])
+async def test_put_finds_a_product_whose_exchange_code_needs_escaping_in_the_url(
+    client: AsyncClient, migrated_app: FastAPI, code: str
+):
+    rows = (row(AMBIGUOUS_ISIN, code=code),)
+    migrated_app.state.statement_parsers = [
+        FakeParser(ImportFormat.DEGIRO_TRANSACTIONS, "FAKE", ParseResult(rows, (), ()))
+    ]
+    created: dict[str, Any] = (await client.post(URL, json=UPLOAD)).json()
+    key = by_key(created, AMBIGUOUS_ISIN)["key"]
+
+    r = await client.put(
+        f"{URL}/{created['id']}/products/{quote(key, safe='')}",
+        json={"symbol_id": str(sid(21).value)},
+    )
+
+    assert r.status_code == 200, r.text
+    assert by_key(r.json(), AMBIGUOUS_ISIN)["symbol_id"] == str(sid(21).value)
