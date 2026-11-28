@@ -38,11 +38,9 @@ Each product in the file is matched to a [Symbol](symbols.md) you track. Each pr
 
 If the suggestions request answers 404 or 410 (the import session has expired or is gone), the screen shows the expired-import screen.
 
-Each new step moves keyboard focus to its heading, and the success message after adding a symbol is announced to screen readers.
+Each new step moves keyboard focus to its heading. Adding a symbol on this step announces nothing extra; the "Import complete" message on the confirm step is the one announced to screen readers.
 
-**Continue** turns on when every product is matched. Until then, the reasons are listed under the products.
-
-Confirm is also blocked, with its line, for a row whose price, amount or fees are not in EUR (a row of a non-EUR product only gets the product's reason). Choosing a listing works for exchange codes that contain a "/".
+**Continue** turns on only when the preview can be confirmed: every product is matched, no row has an error, and no row is non-EUR (a row whose price, amount or fees are not in EUR gets its own line; a row of a non-EUR product only gets the product's reason). Until then, the reasons are listed under the products and rows. Choosing a listing works for exchange codes that contain a "/".
 
 ## 4. Duplicates
 

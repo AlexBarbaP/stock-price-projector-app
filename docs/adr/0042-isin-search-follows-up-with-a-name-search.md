@@ -22,7 +22,7 @@ A failed or unavailable name search, or a candidate whose metadata is unusable (
 - Provider cost: an ISIN search costs about 7 to 10 calls live (ISIN search, metadata of the hit, name search, metadata of each candidate) and at most about 23 of the 500 daily calls. Name and ticker searches cost what they did.
 - This amends the coverage finding of ADR 0037 that each ISIN returns exactly one listing; ADR 0037's table is the probe's record at the time and stays as it is.
 
-## Update 2026-11-28 (spec 05 ticket 19): the same-name rule also confirms a ticker query's listing
+## Update 2026-11-28 (spec 05 ticket 19): the same-name rule also confirms a name or ticker query's listing
 
 The follow-up named above is done. When the plain check cannot confirm a ticker (Yahoo's ISIN search for the looked-up ISIN does not list it), `_isin_by_name` looks the ISIN up again, reads the chart metadata of both this ticker and the first ticker the ISIN search lists, and accepts the ISIN only if both `longName` values are non-empty and equal after normalising case and whitespace. Otherwise the listing is dropped as before.
 
