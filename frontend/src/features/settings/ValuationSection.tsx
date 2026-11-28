@@ -17,6 +17,7 @@ import { invalidateOperations } from "@/features/wallet/ledgerViews";
 import { parseDecimalInput } from "@/lib/decimal";
 import { problemMessages, strayMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
+import { toPlainNumber } from "@/lib/plainNumber";
 
 const NUMBER_MESSAGE = "Enter a number such as 2,5";
 const MODELS: { id: ModelId; name: string }[] = [
@@ -65,7 +66,7 @@ function toForm(s: ValuationSettingsResponse): Form {
 
 const parse = (value: string): number | null => {
   const text = parseDecimalInput(value);
-  return text === null ? null : Number(text);
+  return text === null ? null : toPlainNumber(text);
 };
 
 /** Builds the full document, or the keys whose text is not a number. */

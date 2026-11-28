@@ -5,6 +5,7 @@ import { getBox3EstimateOptions } from "@/api/generated/@tanstack/react-query.ge
 import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/features/shell/PageHeader";
 import { formatDate, formatFraction, formatMoney, formatPrice, formatShares } from "@/lib/format";
+import { parseIntegerInput } from "@/lib/integer";
 
 const SETTINGS = { to: "/settings", search: { section: "taxation" } } as const;
 
@@ -174,7 +175,10 @@ export function Box3Page({
               <select
                 className="rounded-md border bg-background px-2 py-1"
                 value={year}
-                onChange={(e) => onYearChange(Number(e.target.value))}
+                onChange={(e) => {
+                  const next = parseIntegerInput(e.target.value);
+                  if (next !== null) onYearChange(next);
+                }}
               >
                 {years.map((y) => (
                   <option key={y} value={y}>

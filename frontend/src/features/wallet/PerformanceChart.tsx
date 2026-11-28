@@ -11,6 +11,7 @@ import { useEffect, useRef } from "react";
 import type { PerformancePointResponse } from "@/api/generated";
 import { useEchart } from "@/lib/useEchart";
 import { formatDate, formatMoney, formatSignedMoney, formatSignedPercent } from "@/lib/format";
+import { toPlainNumber } from "@/lib/plainNumber";
 
 registerEcharts([
   LineChart,
@@ -60,7 +61,7 @@ export default function PerformanceChart({ points }: { points: PerformancePointR
         {
           name: "Portfolio value",
           type: "line",
-          data: points.map((p) => Number(p.value)),
+          data: points.map((p) => toPlainNumber(p.value)),
           showSymbol: false,
           sampling: "lttb",
           lineStyle: { width: 1.5 },
@@ -68,7 +69,7 @@ export default function PerformanceChart({ points }: { points: PerformancePointR
         {
           name: "Net invested",
           type: "line",
-          data: points.map((p) => Number(p.net_invested)),
+          data: points.map((p) => toPlainNumber(p.net_invested)),
           showSymbol: false,
           sampling: "lttb",
           lineStyle: { width: 1.5, type: "dashed" },

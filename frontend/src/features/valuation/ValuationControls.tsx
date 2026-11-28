@@ -3,6 +3,7 @@ import type { PeriodPreset, WindowUnitParam } from "@/api/generated";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PERIOD_PRESETS, WINDOW_PRESETS, WINDOW_UNITS } from "./labels";
+import { parseIntegerInput } from "@/lib/integer";
 
 export type SellWindow = { amount: number; unit: WindowUnitParam };
 export type PeriodChoice =
@@ -33,8 +34,8 @@ export function ValuationControls({
 
   const setAmount = (value: string) => {
     setDraft(value);
-    const amount = Number(value);
-    if (Number.isInteger(amount) && amount >= 1) onWindow({ amount, unit: window.unit });
+    const amount = parseIntegerInput(value);
+    if (amount !== null && amount >= 1) onWindow({ amount, unit: window.unit });
   };
   const pressed = choice === null ? suggested : choice.kind === "preset" ? choice.preset : null;
 

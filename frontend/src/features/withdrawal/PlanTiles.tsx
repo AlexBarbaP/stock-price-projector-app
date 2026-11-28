@@ -14,6 +14,7 @@ import {
   WithdrawnOfTarget,
 } from "./PlanBits";
 import { sheetValues, useRecordSale } from "./useRecordSale";
+import { toPlainNumber } from "@/lib/plainNumber";
 
 function SetTarget() {
   return (
@@ -104,7 +105,7 @@ export function YearlyProgressTile({ onHasData }: TileProps) {
               aria-label="Progress towards the yearly target"
               className="h-2 w-full"
               max={1}
-              value={Number(s.progress)}
+              value={toPlainNumber(s.progress)}
             />
           )}
           <p className="text-muted-foreground">

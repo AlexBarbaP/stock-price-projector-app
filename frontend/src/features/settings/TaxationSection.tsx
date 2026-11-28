@@ -13,6 +13,7 @@ import { invalidateOperations } from "@/features/wallet/ledgerViews";
 import { parseDecimalInput } from "@/lib/decimal";
 import { problemMessages, strayMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
+import { parseIntegerInput } from "@/lib/integer";
 
 const AMOUNT_MESSAGE = "Enter an amount such as 1.234,50";
 const PERCENT_MESSAGE = "Enter a percentage such as 5,5";
@@ -101,7 +102,10 @@ function RatesRow({
     const rate = toFraction(values.rate);
     const allocation = values.partner ? toFraction(values.allocation) : "";
     const refused: Record<string, string> = {};
-    if (isNew && existingYears.includes(Number(values.year))) {
+    const year = parseIntegerInput(values.year);
+    if (year === null) {
+      refused.year = "Enter the year as a whole number.";
+    } else if (isNew && existingYears.includes(year)) {
       refused.year = `Rates for ${values.year} already exist. Edit that row instead.`;
     }
     const allowance = parseDecimalInput(values.allowance);
@@ -115,11 +119,12 @@ function RatesRow({
       deemed === null ||
       rate === null ||
       allocation === null ||
-      allowance === null
+      allowance === null ||
+      year === null
     )
       return;
     save.mutate({
-      path: { year: Number(values.year) },
+      path: { year },
       body: {
         deemed_return: deemed,
         allowance_per_person: allowance,

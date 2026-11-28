@@ -92,6 +92,20 @@ describe("Valuation settings section", () => {
     ]);
   });
 
+  it("reads a Dutch decimal comma in a plain input: 1,25 saves 1.25", async () => {
+    const { puts } = renderSection();
+    fireEvent.change(await screen.findByLabelText("Trend channel k"), {
+      target: { value: "1,25" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Settings saved")).toBeVisible();
+    expect(puts).toEqual([
+      expect.objectContaining({
+        parameters: expect.objectContaining({ trend_channel_k: 1.25 }),
+      }),
+    ]);
+  });
+
   it("reads a Dutch thousands point: 20.000 paths saves 20000", async () => {
     const { puts } = renderSection();
     fireEvent.change(await screen.findByLabelText("Monte Carlo paths"), {

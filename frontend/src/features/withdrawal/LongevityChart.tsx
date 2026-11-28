@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import type { LifetimeSnapshotItem } from "@/api/generated";
 import { useEchart } from "@/lib/useEchart";
 import { lifetimeText } from "./text";
+import { toPlainNumber } from "@/lib/plainNumber";
 
 registerEcharts([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
@@ -36,11 +37,11 @@ export default function LongevityChart({ snapshots }: { snapshots: LifetimeSnaps
       xAxis: { type: "category", data: ordered.map((s) => String(s.year)) },
       yAxis: { type: "value", name: "Years" },
       series: [
-        { name: "Median", type: "line", data: ordered.map((s) => Number(s.median.years)) },
+        { name: "Median", type: "line", data: ordered.map((s) => toPlainNumber(s.median.years)) },
         {
           name: "Pessimistic",
           type: "line",
-          data: ordered.map((s) => Number(s.pessimistic.years)),
+          data: ordered.map((s) => toPlainNumber(s.pessimistic.years)),
         },
       ],
     });

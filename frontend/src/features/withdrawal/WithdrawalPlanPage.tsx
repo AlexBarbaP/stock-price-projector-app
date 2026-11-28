@@ -28,6 +28,7 @@ import { BaselinePanel } from "./BaselinePanel";
 import { LongevityPanel } from "./LongevityPanel";
 import { sheetValues, useRecordSale } from "./useRecordSale";
 import { SKIP_TEXT, TRIGGER_TEXT, monthName } from "./text";
+import { toPlainNumber } from "@/lib/plainNumber";
 
 type Names = (symbolId: string) => string;
 type OnRecord = (sale: SuggestedSaleResponse) => void;
@@ -54,7 +55,7 @@ function Progress({ plan }: { plan: PlanResponse }) {
               aria-label="Progress towards the yearly target"
               className="mt-2 h-2 w-full"
               max={1}
-              value={Number(s.progress)}
+              value={toPlainNumber(s.progress)}
             />
           )}
           <dl className="mt-2 grid grid-cols-2 gap-x-6 text-sm">

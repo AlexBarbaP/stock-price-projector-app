@@ -9,6 +9,7 @@ import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { problemMessages } from "@/lib/problem";
 import { SettingsSaved } from "./SettingsSaved";
+import { parseIntegerInput } from "@/lib/integer";
 
 type Values = { interval: string; jobTime: string };
 
@@ -33,10 +34,13 @@ function MarketDataForm({ initial }: { initial: Values }) {
       setRequired("The minimum interval is required.");
       return;
     }
+    const interval = parseIntegerInput(values.interval);
+    if (interval === null) {
+      setRequired("The minimum interval must be a whole number of minutes.");
+      return;
+    }
     setRequired(null);
-    save.mutate({
-      body: { min_quote_interval_minutes: Number(values.interval), job_time: values.jobTime },
-    });
+    save.mutate({ body: { min_quote_interval_minutes: interval, job_time: values.jobTime } });
   }
 
   return (

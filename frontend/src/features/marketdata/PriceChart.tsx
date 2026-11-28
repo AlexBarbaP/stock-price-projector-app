@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useEchart } from "@/lib/useEchart";
 import { formatDate, formatPrice } from "@/lib/format";
+import { parseIntegerInput } from "@/lib/integer";
 
 registerEcharts([LineChart, GridComponent, TooltipComponent, DataZoomComponent, CanvasRenderer]);
 
@@ -28,7 +29,7 @@ const TABLE_PAGE = 30;
 function windowStart(dates: string[], years: number | null): string | null {
   const last = dates.at(-1);
   if (years === null || last === undefined) return null;
-  const from = `${Number(last.slice(0, 4)) - years}${last.slice(4)}`;
+  const from = `${(parseIntegerInput(last.slice(0, 4)) ?? 0) - years}${last.slice(4)}`;
   return dates.find((d) => d >= from) ?? dates[0] ?? null;
 }
 

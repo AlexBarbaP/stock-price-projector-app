@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import type { BaselineYearResponse } from "@/api/generated";
 import { formatMoney } from "@/lib/format";
 import { useEchart } from "@/lib/useEchart";
+import { toPlainNumber } from "@/lib/plainNumber";
 
 registerEcharts([BarChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
@@ -30,12 +31,12 @@ export default function BaselineChart({ years }: { years: BaselineYearResponse[]
         {
           name: "Actual proceeds",
           type: "bar",
-          data: ordered.map((y) => Number(y.totals.actual_proceeds)),
+          data: ordered.map((y) => toPlainNumber(y.totals.actual_proceeds)),
         },
         {
           name: "Baseline proceeds",
           type: "bar",
-          data: ordered.map((y) => Number(y.totals.baseline_proceeds)),
+          data: ordered.map((y) => toPlainNumber(y.totals.baseline_proceeds)),
         },
       ],
     });

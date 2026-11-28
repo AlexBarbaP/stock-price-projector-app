@@ -7,6 +7,7 @@ import type { BandResponse, HistoryPointResponse, ModelId } from "@/api/generate
 import { formatPrice } from "@/lib/format";
 import { useEchart } from "@/lib/useEchart";
 import { MODEL_COLOURS } from "./labels";
+import { toPlainNumber } from "@/lib/plainNumber";
 
 registerEcharts([LineChart, GridComponent, MarkLineComponent, TooltipComponent, CanvasRenderer]);
 
@@ -22,8 +23,8 @@ const TARGET = "Target source";
 
 function bandSeries(band: BandResponse, name: string, colour: string, emphasised: boolean) {
   const at = (value: string) => [
-    [band.start_date, Number(band.start_price)],
-    [band.end_date, Number(value)],
+    [band.start_date, toPlainNumber(band.start_price)],
+    [band.end_date, toPlainNumber(value)],
   ];
   const stack = `band-${name}`;
   const width = emphasised ? 2.5 : 1;
@@ -44,7 +45,7 @@ function bandSeries(band: BandResponse, name: string, colour: string, emphasised
       // Stacked on the low line: the height of the low-high band. Drawing only.
       data: [
         [band.start_date, 0],
-        [band.end_date, Number(band.high) - Number(band.low)],
+        [band.end_date, toPlainNumber(band.high) - toPlainNumber(band.low)],
       ],
       lineStyle: { width, color: colour },
       areaStyle: { color: colour, opacity: emphasised ? 0.28 : 0.12 },
@@ -76,7 +77,7 @@ export default function ProjectionChart({
       {
         name: "Price",
         type: "line",
-        data: history.map((p) => [p.date, Number(p.close)]),
+        data: history.map((p) => [p.date, toPlainNumber(p.close)]),
         showSymbol: false,
         sampling: "lttb",
         lineStyle: { width: 1.5, color: "#64748b" },
