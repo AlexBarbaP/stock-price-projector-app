@@ -2,7 +2,6 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
-import { SNAPSHOT_FOLLOW_UP_MS } from "./useRecordSale";
 import { createAppRouter } from "@/router";
 
 const json = (body: unknown, status = 200) =>
@@ -150,6 +149,7 @@ interface Outcomes {
   snapshots?: unknown[];
   snapshotsOlder?: unknown[];
   snapshotsFail?: boolean;
+  baselineProblem?: unknown;
 }
 
 function stubApi(
@@ -173,6 +173,7 @@ function stubApi(
       if (key === "GET /api/v1/withdrawal/plan") return json(body);
       if (key === "POST /api/v1/withdrawal/sales" && onSale) return onSale(request);
       if (key === "GET /api/v1/withdrawal/baseline") {
+        if (outcomes.baselineProblem) return json(outcomes.baselineProblem, 422);
         const cursor = new URL(request.url).searchParams.get("cursor");
         if (cursor === "2026") return json({ items: baselineOlder, next_cursor: null });
         return json({ items: baseline, next_cursor: baselineOlder.length ? "2026" : null });
@@ -211,7 +212,7 @@ function stubApi(
 
 function renderPlan() {
   const router = createAppRouter(createMemoryHistory({ initialEntries: ["/withdrawal-plan"] }));
-  render(<App router={router} />);
+  return render(<App router={router} />);
 }
 
 describe("Withdrawal plan screen", () => {
@@ -406,9 +407,9 @@ describe("Record sale", () => {
     await waitFor(() => expect(longevityGets()).toBeGreaterThan(longevityBefore));
   });
 
-  it("refetches the lifetime snapshots once more after a short delay, when the handler has written the new one", async () => {
-    stubApi(plan(), [], [], () => json(recorded({ plan_pending: true }), 201));
-    const sheet = await openSheet();
+  describe("snapshot polling after a sale", () => {
+    const POLL_MS = 1000;
+    const MAX_MS = 10_000;
     const snapshotGets = () =>
       vi
         .mocked(fetch)
@@ -418,20 +419,58 @@ describe("Record sale", () => {
             r.method === "GET" &&
             r.url.includes("/withdrawal/lifetime-snapshots"),
         ).length;
-    await waitFor(() => expect(snapshotGets()).toBeGreaterThan(0));
 
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
+    async function sell(outcomes: Outcomes) {
+      stubApi(plan(), [], [], () => json(recorded({ plan_pending: true }), 201), [], [], outcomes);
+      const rendered = renderPlan();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Record sale of Example S&P 500" }),
+      );
+      const sheet = await screen.findByRole("dialog");
+      await within(sheet).findByRole("option", { name: "Example S&P 500" });
+      await waitFor(() => expect(snapshotGets()).toBeGreaterThan(0));
+      vi.useFakeTimers({ shouldAdvanceTime: true });
       fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-20" } });
       fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
       await screen.findByRole("status");
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      const afterInvalidation = snapshotGets();
-      await vi.advanceTimersByTimeAsync(SNAPSHOT_FOLLOW_UP_MS + 100);
-      await waitFor(() => expect(snapshotGets()).toBeGreaterThan(afterInvalidation));
-    } finally {
-      vi.useRealTimers();
+      return rendered;
     }
+
+    afterEach(() => vi.useRealTimers());
+
+    it("polls about once a second and stops once a newer snapshot appears", async () => {
+      const outcomes: Outcomes = { snapshots: [snapshot(2025, "30.5", "21.0")] };
+      await sell(outcomes);
+      await vi.advanceTimersByTimeAsync(POLL_MS * 2 + 100);
+      const whileWaiting = snapshotGets();
+
+      outcomes.snapshots = [snapshot(2026, "31.0", "22.0"), snapshot(2025, "30.5", "21.0")];
+      await vi.advanceTimersByTimeAsync(POLL_MS + 100);
+      const afterFound = snapshotGets();
+      expect(afterFound).toBeGreaterThan(whileWaiting);
+
+      await vi.advanceTimersByTimeAsync(MAX_MS);
+      expect(snapshotGets()).toBe(afterFound);
+    });
+
+    it("gives up after 10 seconds without a new snapshot", async () => {
+      await sell({ snapshots: [snapshot(2025, "30.5", "21.0")] });
+      await vi.advanceTimersByTimeAsync(MAX_MS + 100);
+      const atGiveUp = snapshotGets();
+      await vi.advanceTimersByTimeAsync(MAX_MS);
+      expect(snapshotGets()).toBe(atGiveUp);
+    });
+
+    it("stops polling when the page unmounts", async () => {
+      const rendered = await sell({ snapshots: [snapshot(2025, "30.5", "21.0")] });
+      await vi.advanceTimersByTimeAsync(POLL_MS * 2 + 100);
+      rendered.unmount();
+      await vi.advanceTimersByTimeAsync(100);
+      const atUnmount = snapshotGets();
+      await vi.advanceTimersByTimeAsync(MAX_MS);
+      expect(snapshotGets()).toBe(atUnmount);
+    });
   });
 
   it("says the plan will update shortly when it is pending", async () => {
@@ -903,7 +942,27 @@ describe("Record sale", () => {
 
       const panel = await screen.findByRole("region", { name: /baseline comparison/i });
       expect(await within(panel).findByText(/2026: no sales yet/i)).toBeVisible();
-      expect(await within(panel).findByRole("table", { name: /baseline 2025/i })).toBeVisible();
+      const table = await within(panel).findByRole("table", { name: /baseline 2025/i });
+      expect(table).toBeVisible();
+      expect(table.querySelector("caption")).toHaveTextContent("Baseline 2025");
+      expect(table).not.toHaveAttribute("aria-label");
+    });
+
+    it("shows the problem's detail when a Symbol is not quoted in EUR", async () => {
+      stubApi(plan(), [], [], undefined, [], [], {
+        baselineProblem: {
+          type: "currency-not-supported",
+          title: "Unprocessable Entity",
+          status: 422,
+          detail: "EXUS is quoted in USD; the app handles EUR only.",
+        },
+      });
+      renderPlan();
+
+      const panel = await screen.findByRole("region", { name: /baseline comparison/i });
+      expect(await within(panel).findByRole("alert")).toHaveTextContent(
+        "EXUS is quoted in USD; the app handles EUR only.",
+      );
     });
 
     it("shows the panel when no yearly target is set", async () => {

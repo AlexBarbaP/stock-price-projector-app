@@ -10,6 +10,7 @@ import { listWithdrawalBaselineInfiniteOptions } from "@/api/generated/@tanstack
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoney, formatPrice, formatSignedMoney, formatSignedPercent } from "@/lib/format";
+import { problemDetailOr } from "@/lib/problem";
 import { monthName } from "./text";
 
 const BaselineChart = lazy(() => import("./BaselineChart"));
@@ -85,7 +86,10 @@ function YearBlock({ year, names }: { year: BaselineYearResponse; names: Names }
           {partial && " (so far)"}
         </span>
       </h3>
-      <table className="mt-1 w-full text-sm" aria-label={`Baseline ${year.year}`}>
+      <table className="mt-1 w-full text-sm">
+        <caption className="pb-1 text-left text-sm text-muted-foreground">
+          Baseline {year.year}
+        </caption>
         <thead>
           <tr className="border-b text-left">
             <th className="py-1 pr-3">ETF</th>
@@ -190,7 +194,7 @@ export function BaselinePanel({ names, year }: { names: Names; year: number }) {
           {query.isPending && <p className="mt-2 text-sm text-muted-foreground">Loading…</p>}
           {query.isError && (
             <p role="alert" className="mt-2 text-sm text-destructive">
-              Could not load the baseline comparison.
+              {problemDetailOr(query.error, "Could not load the baseline comparison.")}
             </p>
           )}
           {query.isSuccess && years.length === 0 && (

@@ -56,6 +56,13 @@ const estimate = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+class Failure {
+  constructor(
+    readonly status: number,
+    readonly body: unknown,
+  ) {}
+}
+
 function stubApi(byYear: Record<number, unknown>) {
   const calls: string[] = [];
   vi.stubGlobal(
@@ -70,7 +77,10 @@ function stubApi(byYear: Record<number, unknown>) {
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
       const match = /^GET \/api\/v1\/box3\/estimates\/(\d+)$/.exec(key);
-      if (match) return json(await byYear[Number(match[1])]);
+      if (match) {
+        const value = await byYear[Number(match[1])];
+        return value instanceof Failure ? json(value.body, value.status) : json(value);
+      }
       throw new Error(`unexpected request ${key}`);
     }),
   );
@@ -83,6 +93,30 @@ function renderBox3(year = 2025) {
 }
 
 describe("Box 3 estimate page", () => {
+  it("shows the problem's detail when a Symbol is not quoted in EUR", async () => {
+    stubApi({
+      2025: new Failure(422, {
+        type: "currency-not-supported",
+        title: "Unprocessable Entity",
+        status: 422,
+        detail: "EXUS is quoted in USD; the app handles EUR only.",
+      }),
+    });
+    renderBox3();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "EXUS is quoted in USD; the app handles EUR only.",
+    );
+    expect(screen.queryByText("Could not load the estimate.")).toBeNull();
+  });
+
+  it("keeps the generic message when the failure has no detail", async () => {
+    stubApi({ 2025: new Failure(500, {}) });
+    renderBox3();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the estimate.");
+  });
+
   it("shows the holdings on 1 January, the total and the calculation, marked as an estimate", async () => {
     stubApi({ 2025: estimate() });
     renderBox3();

@@ -102,7 +102,7 @@ function NotificationItem({
   const unread = notification.read_at === null;
   const target = notificationLink(notification.link);
   return (
-    <li className={ROW}>
+    <li className={unread ? `${ROW} ${style.frame}` : ROW}>
       <span>
         {unread && (
           <span

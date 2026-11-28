@@ -411,7 +411,37 @@ describe("Notifications screen", () => {
     const limit = within(entry("Limit price reached"));
     expect(limit.getByTestId("kind-limit_price_reached")).toBeVisible();
     expect(limit.getByRole("link", { name: /open/i })).toHaveAttribute("href", "/withdrawal-plan");
-    expect(entry("Limit price reached").className).not.toContain("destructive");
+    expect(entry("Limit price reached").className).toContain("border-l-status-success");
+    expect(entry("Limit price reached").className).not.toContain("status-error");
+  });
+
+  it("frames an unread error kind red, a read limit price and a plain kind not at all", async () => {
+    stubApi({
+      items: [
+        item({ id: "e", kind: "unexpected_error", title: "Boom", read_at: null }),
+        item({
+          id: "l",
+          kind: "limit_price_reached",
+          severity: "info",
+          title: "Limit read",
+          read_at: "2026-11-24T11:30:00Z",
+        }),
+        item({
+          id: "v",
+          kind: "valuation_label_changed",
+          severity: "info",
+          title: "Label",
+          read_at: null,
+        }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("Boom");
+
+    expect(entry("Boom").className).toContain("border-l-status-error");
+    expect(entry("Boom").className).not.toContain("status-success");
+    expect(entry("Limit read").className).not.toContain("border-l-status");
+    expect(entry("Label").className).not.toContain("border-l-status");
   });
 
   it("heads the page with the unread count and where notifications appear", async () => {

@@ -2,10 +2,15 @@ import type { ProblemDetails, ValidationProblem } from "@/api/generated";
 
 const GENERIC = "Something went wrong. Try again.";
 
+/** The problem-details message of a failed call, or `fallback` when it has none. */
+export function problemDetailOr(error: unknown, fallback: string): string {
+  const detail = (error as { detail?: unknown } | null)?.detail;
+  return typeof detail === "string" && detail !== "" ? detail : fallback;
+}
+
 /** The problem-details message of a failed call, or a generic one. */
 export function problemDetail(error: unknown): string {
-  const detail = (error as { detail?: unknown } | null)?.detail;
-  return typeof detail === "string" && detail !== "" ? detail : GENERIC;
+  return problemDetailOr(error, GENERIC);
 }
 
 /**

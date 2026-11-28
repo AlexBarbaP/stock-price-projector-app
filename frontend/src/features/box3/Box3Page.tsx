@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PageHeader } from "@/components/PageHeader";
 import { formatDate, formatMoney, formatPrice, formatRate, formatShares } from "@/lib/format";
 import { parseIntegerInput } from "@/lib/integer";
+import { problemDetailOr } from "@/lib/problem";
 
 const SETTINGS = { to: "/settings", search: { section: "taxation" } } as const;
 
@@ -198,7 +199,7 @@ export function Box3Page({
       {loading && <p className="text-sm text-muted-foreground">Loading estimate…</p>}
       {query.isError && (
         <p role="alert" className="text-sm text-destructive">
-          Could not load the estimate.
+          {problemDetailOr(query.error, "Could not load the estimate.")}
         </p>
       )}
       {data && (
