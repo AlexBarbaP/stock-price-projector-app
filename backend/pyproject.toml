@@ -34,6 +34,7 @@ dev = [
     "pyyaml>=6.0.4",
     "pytest-recording>=0.15.0",
     "vcrpy>=9.4.2",
+    "pytest-randomly>=5.1.0",
 ]
 
 [build-system]
@@ -49,7 +50,7 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
 # Cassettes replay only; recording is an explicit `--record-mode=once` (spec 03, ticket 03).
-addopts = ["--record-mode=none"]
+addopts = ["--record-mode=none", "-p", "no:randomly"]
 pythonpath = ["src", "."]
 
 [tool.ruff]
