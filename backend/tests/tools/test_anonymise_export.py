@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+import tests.guards.fake_identifiers as scanner
 import tools.anonymise_export as mod
 from tests.guards.fake_identifiers import REPO_ROOT, load_allowlist, scan_text
 from tools.anonymise_export import (
@@ -65,7 +66,7 @@ IBKR = (
     '"Quantity","TradePrice","Proceeds","IBCommission"\n'
     f'"{ACC_A}","Alias {ACC_A}","1000200","3000300","ACME","20240102","10","1.50",'
     '"-15.00","-1.00"\n'
-    f'"{ACC_B}","","1000201","3000300","ACME","20240103","-1,000","1.60","1,600.00",'
+    f'"{ACC_B}","","1000201","3000300","ACME","20240103","-1,000.00","1.60","1,600.00",'
     '"-1.00"\n'
     '"ClientAccountID","TransactionID","Description","Amount"\n'
     f'"{ACC_A}","1000200","Fee {MAIL_A}","-2.50"\n'
@@ -127,18 +128,18 @@ def test_ibkr_accounts_and_transaction_ids() -> None:
 def test_scaling_is_exact_and_keeps_formatting() -> None:
     out = anonymise_text(DEGIRO_TX, "degiro-transactions", Decimal("2.5"))
     rows = _rows(out)
-    assert rows[1][6] == "25,0"
+    assert rows[1][6] == "25"  # the source's number of decimals is kept
     assert rows[1][7] == "1,50"  # price unchanged
-    assert rows[1][9] == "-37,500"
-    assert rows[3][9] == "-5.002,500"
+    assert rows[1][9] == "-37,50"
+    assert rows[3][9] == "-5.002,50"
     assert rows[1][0] == "02-01-2024"  # dates unchanged
-    assert '"1,50"' in out and '"-37,500"' in out  # quoting preserved
+    assert '"1,50"' in out and '"-37,50"' in out  # quoting preserved
 
 
 def test_ibkr_scaling_keeps_thousands_separators_and_quotes() -> None:
     out = anonymise_text(IBKR, "ibkr-flex", Decimal(3))
     rows = _rows(out)
-    assert rows[2][6] == "-3,000"
+    assert rows[2][6] == "-3,000.00"
     assert rows[2][8] == "4,800.00"
     assert rows[1][7] == "1.50"
     assert all(line.startswith('"') for line in out.splitlines())
@@ -146,7 +147,7 @@ def test_ibkr_scaling_keeps_thousands_separators_and_quotes() -> None:
 
 def test_scale_is_decimal_not_float() -> None:
     assert scale_number("0.1", Decimal(3), ".", ",") == "0.3"
-    assert scale_number("1.10", Decimal("0.1"), ".", ",") == "0.110"
+    assert scale_number("1.10", Decimal("0.1"), ".", ",") == "0.11"
     assert scale_number("abc", Decimal(3), ".", ",") == "abc"
     assert scale_number("", Decimal(3), ".", ",") == ""
 
@@ -332,3 +333,112 @@ def test_ibkr_trade_currency_columns_are_kept_not_refused() -> None:
     assert rows[1][0] == "EUR"
     assert rows[1][7] == "EUR"
     assert rows[1][4] == "20.00"
+
+
+def test_scaling_keeps_the_source_precision() -> None:
+    assert scale_number("10", Decimal("2.5"), ".", ",") == "25"
+    assert scale_number("84.00", Decimal("0.5"), ".", ",") == "42.00"
+    assert scale_number("-0,12", Decimal("1.5"), ",", ".") == "-0,18"
+    assert scale_number("0.125", Decimal("0.5"), ".", ",") == "0.062"  # half-even, 3 dp kept
+
+
+def test_scaling_never_turns_a_real_amount_into_zero() -> None:
+    assert scale_number("1", Decimal("0.1"), ".", ",") == "0.1"
+
+
+# NB-3 gaps
+
+
+def test_ibkr_account_alias_name_column_is_replaced() -> None:
+    out = anonymise_text(IBKR, "ibkr-flex", Decimal(1))
+    rows = _rows(out)
+    assert rows[1][1] == "Fake Person 1"
+    assert ACC_A not in rows[1][1]
+
+
+def test_degiro_account_scales_change_and_balance() -> None:
+    rows = _rows(anonymise_text(DEGIRO_ACC, "degiro-account", Decimal(3)))
+    assert rows[1][7:11] == ["EUR", "300,00", "EUR", "3.300,00"]
+    assert rows[2][8] == "-1,50"
+
+
+def test_iban_written_with_spaces_is_replaced() -> None:
+    spaced = " ".join(IBAN_A[i : i + 4] for i in range(0, len(IBAN_A), 4))
+    text = f'Date,Description,Change\n02-01-2024,Reference {spaced},"1,00"\n'
+    out = anonymise_text(text, "degiro-account", Decimal(1))
+    assert IBAN_A not in out.replace(" ", "")
+    assert "NL00FAKE" in out
+
+
+# Leftover 6
+
+
+def test_a_data_row_naming_two_columns_is_not_taken_as_a_header() -> None:
+    text = 'Date,Quantity,Price\n02-01-2024,5,"1,50"\nprice,isin,x\n'
+    assert "line 3" in _refused(text)
+
+
+def test_a_later_all_known_header_still_starts_a_new_section() -> None:
+    out = anonymise_text(IBKR, "ibkr-flex", Decimal(1))
+    assert _rows(out)[3] == ["ClientAccountID", "TransactionID", "Description", "Amount"]
+
+
+def test_a_three_letter_word_is_not_a_currency() -> None:
+    assert "line 2" in _refused("Date,Quantity\n02-01-2024,Jan\n")
+    assert "line 2" in _refused("Date,Quantity,\n02-01-2024,5,Bob\n")
+
+
+def test_an_ambiguous_grouped_whole_number_is_refused() -> None:
+    assert "totaleur" in _refused("Date,Total EUR\n02-01-2024,1.500\n")
+    message = _refused('TradeDate,Quantity\n20240102,"1,500"\n', "ibkr-flex")
+    assert "quantity" in message
+
+
+# Leftover 2 and 3
+
+
+def test_scanner_patterns_are_shared_not_copied() -> None:
+    # re.compile caches, so `is` cannot tell a copy from the original: look at the source.
+    source = Path(mod.__file__).read_text()
+    shared = (scanner.EMAIL_PATTERN, scanner.IBAN_PATTERN, scanner.IBKR_ACCOUNT_PATTERN)
+    for pattern in shared:
+        assert pattern.pattern not in source
+    assert mod.EMAIL_PATTERN is scanner.EMAIL_PATTERN
+    assert mod.IBAN_PATTERN is scanner.IBAN_PATTERN
+    assert mod.IBKR_ACCOUNT_PATTERN is scanner.IBKR_ACCOUNT_PATTERN
+    assert mod.FAKE_DOMAINS is scanner.FAKE_DOMAINS
+    assert mod.FAKE_TLDS is scanner.FAKE_TLDS
+
+
+def test_a_tenth_account_is_refused_with_a_clear_message(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rows = "".join(f'"{"U" + str(7654300 + n)}","1"\n' for n in range(10))
+    text = '"ClientAccountID","TransactionID"\n' + rows
+    assert "9" in _refused(text, "ibkr-flex") and "account" in _refused(text, "ibkr-flex")
+    src = tmp_path / "in.csv"
+    src.write_text(text)
+    args = ["--format", "ibkr-flex", "--scale", "1", "--input", str(src)]
+    assert main([*args, "--output", str(tmp_path / "o.csv")]) == 1
+    assert "account" in capsys.readouterr().err
+    assert not (tmp_path / "o.csv").exists()
+
+
+def test_nine_accounts_are_fine() -> None:
+    rows = "".join(f'"{"U" + str(7654300 + n)}","1"\n' for n in range(9))
+    out = anonymise_text('"ClientAccountID","TransactionID"\n' + rows, "ibkr-flex", Decimal(1))
+    assert "U0000009" in out
+
+
+def test_real_sample_headers_are_understood() -> None:
+    """Leftover 1: the committed owner samples (already anonymised) pass through the tool."""
+    base = REPO_ROOT / "backend/tests/portfolio/fixtures/broker_exports"
+    cases = {
+        "degiro/transactions/degiro-transactions.csv": "degiro-transactions",
+        "degiro/account/degiro-account.csv": "degiro-account",
+        "ibkr/flex/ibkr-flex_1.csv": "ibkr-flex",
+        "ibkr/flex/ibkr-flex_2.csv": "ibkr-flex",
+    }
+    for name, fmt in cases.items():
+        text = (base / name).read_text(encoding="utf-8-sig")
+        anonymise_text(text, fmt, Decimal(1))

@@ -50,15 +50,15 @@ EXCLUDE_PARTS = (
 EXCLUDE_NAMES = ("uv.lock", "pnpm-lock.yaml", "package-lock.json", "openapi.json")
 MAX_BYTES = 1_000_000
 
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,}))")
-_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b")
+EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,}))")
+IBAN_PATTERN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b")
 _LABELLED_ACCOUNT = re.compile(
     r"account[ _-]?(?:no|number|nr|id)?\W{1,3}(\d{6,})(?![\w-])", re.IGNORECASE
 )
-_IBKR_ID = re.compile(r"\bU\d{7,8}\b")
+IBKR_ACCOUNT_PATTERN = re.compile(r"\bU\d{7,8}\b")
 
-_FAKE_DOMAINS = {"example.com", "example.org", "example.net"}
-_FAKE_TLDS = {"test", "invalid", "example", "localhost"}
+FAKE_DOMAINS = {"example.com", "example.org", "example.net"}
+FAKE_TLDS = {"test", "invalid", "example", "localhost"}
 
 
 @dataclass(frozen=True)
@@ -96,16 +96,16 @@ def _canonical(value: str) -> str:
 def scan_text(text: str) -> Iterator[tuple[int, str, str]]:
     """Yield (line, kind, value) for every identifier-shaped value, before the allowlist."""
     for number, line in enumerate(text.splitlines(), start=1):
-        for m in _EMAIL.finditer(line):
+        for m in EMAIL_PATTERN.finditer(line):
             domain, tld = m.group(1).lower(), m.group(2).lower()
-            if domain not in _FAKE_DOMAINS and tld not in _FAKE_TLDS:
+            if domain not in FAKE_DOMAINS and tld not in FAKE_TLDS:
                 yield number, "e-mail", m.group(0)
-        for m in _IBAN.finditer(line):
+        for m in IBAN_PATTERN.finditer(line):
             if iban_is_valid(m.group(0)):
                 yield number, "IBAN", m.group(0)
         for m in _LABELLED_ACCOUNT.finditer(line):
             yield number, "broker account", m.group(1)
-        for m in _IBKR_ID.finditer(line):
+        for m in IBKR_ACCOUNT_PATTERN.finditer(line):
             yield number, "broker account", m.group(0)
 
 

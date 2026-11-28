@@ -24,7 +24,17 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
-from tests.guards.fake_identifiers import iban_is_valid, load_allowlist, scan_text
+from app.shared_kernel.currency import ACTIVE_CODES
+from tests.guards.fake_identifiers import (
+    EMAIL_PATTERN,
+    FAKE_DOMAINS,
+    FAKE_TLDS,
+    IBAN_PATTERN,
+    IBKR_ACCOUNT_PATTERN,
+    iban_is_valid,
+    load_allowlist,
+    scan_text,
+)
 
 _BOM = b"\xef\xbb\xbf"
 
@@ -129,11 +139,7 @@ FORMATS: dict[str, FormatSpec] = {
 }
 
 _MIN_HEADER_MATCHES = 2
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,}))")
-_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b")
-_IBKR_ACCOUNT = re.compile(r"\bU\d{7,8}\b")
-_FAKE_DOMAINS = {"example.com", "example.org", "example.net"}
-_FAKE_TLDS = {"test", "invalid", "example", "localhost"}
+_MAX_FAKE_ACCOUNTS = 9  # U0000001-U0000009 are the fake accounts on the fake-identifier allowlist
 _MAX_IBAN_LEN = 34
 _MIN_IBAN_LEN = 15
 
@@ -243,6 +249,11 @@ def scale_number(text: str, scale: Decimal, decimal_sep: str, thousands_sep: str
     with decimal.localcontext() as ctx:
         ctx.prec = 100
         result = value * scale
+        # Keep the source's decimals (half-even); never turn a real amount into zero.
+        places = max(-int(value.as_tuple().exponent), 0)
+        kept = result.quantize(Decimal(1).scaleb(-places), rounding=decimal.ROUND_HALF_EVEN)
+        if kept != 0 or result == 0:
+            result = kept
     out = format(result, "f")
     sign = "-" if out.startswith("-") else ("+" if stripped.startswith("+") else "")
     integer, _, fraction = out.lstrip("-").partition(".")
@@ -258,6 +269,8 @@ def _parse_number(text: str, decimal_sep: str, thousands_sep: str) -> tuple[Deci
     if (sep and not fraction.isdigit()) or decimal_sep in fraction:
         return None
     grouped = thousands_sep in integer
+    if grouped and not sep:
+        return None  # "1.500" could be 1500 or 1.5: refuse rather than guess
     if grouped:
         pattern = rf"\d{{1,3}}(?:{re.escape(thousands_sep)}\d{{3}})+"
         if not re.fullmatch(pattern, integer):
@@ -291,7 +304,7 @@ def _fake_iban(n: int) -> str:
 
 def _replace_email(match: re.Match[str], state: State) -> str:
     domain, tld = match.group(1).lower(), match.group(2).lower()
-    if domain in _FAKE_DOMAINS or tld in _FAKE_TLDS:
+    if domain in FAKE_DOMAINS or tld in FAKE_TLDS:
         return match.group(0)
     return state.fake("email", match.group(0).lower(), lambda n: f"user{n}@example.com")
 
@@ -308,17 +321,23 @@ def _replace_iban(match: re.Match[str], state: State) -> str:
 
 
 def _fake_account(n: int) -> str:
+    if n > _MAX_FAKE_ACCOUNTS:
+        raise AnonymiseError(
+            f"more than {_MAX_FAKE_ACCOUNTS} distinct account numbers: only that many fake "
+            "accounts are on the fake-identifier list; split the export or extend the list"
+        )
     return f"U{n:07d}"
 
 
 def _replace_in_text(text: str, state: State) -> str:
     """Replace e-mails, IBANs and IBKR account numbers wherever they appear in a value."""
-    text = _EMAIL.sub(lambda m: _replace_email(m, state), text)
-    text = _IBAN.sub(lambda m: _replace_iban(m, state), text)
-    return _IBKR_ACCOUNT.sub(lambda m: state.fake("account", m.group(0), _fake_account), text)
+    text = EMAIL_PATTERN.sub(lambda m: _replace_email(m, state), text)
+    text = IBAN_PATTERN.sub(lambda m: _replace_iban(m, state), text)
+    return IBKR_ACCOUNT_PATTERN.sub(
+        lambda m: state.fake("account", m.group(0), _fake_account), text
+    )
 
 
-_CURRENCY = re.compile(r"[A-Za-z]{3}")
 _COUNTERPARTY = re.compile(
     r"\b(?P<kw>from|to|by|van|naar|door|aan)\b\s+(?P<rest>\S.*)$", re.IGNORECASE | re.DOTALL
 )
@@ -346,7 +365,7 @@ def _anonymise_cell(
     stripped = text.strip()
     if not stripped:
         return cell
-    is_currency = _CURRENCY.fullmatch(stripped) is not None
+    is_currency = stripped in ACTIVE_CODES
     amount_slot = column in spec.scale_columns or (column == "" and after in spec.scale_columns)
     if amount_slot and is_currency:
         new = text
@@ -369,7 +388,8 @@ def _anonymise_cell(
     return Cell(new, cell.quoted)
 
 
-def _is_header(record: Record, spec: FormatSpec) -> bool:
+def _is_header(record: Record, spec: FormatSpec, *, strict: bool) -> bool:
+    """A header names at least two known columns; a later one (strict) names only known ones."""
     known = (
         spec.id_columns
         | spec.account_columns
@@ -378,7 +398,9 @@ def _is_header(record: Record, spec: FormatSpec) -> bool:
         | spec.safe_columns
         | spec.description_columns
     )
-    names = {normalise_header(c.text) for c in record.cells}
+    names = {normalise_header(c.text) for c in record.cells if c.text.strip()}
+    if strict and not names <= known:
+        return False
     return len(names & known) >= _MIN_HEADER_MATCHES
 
 
@@ -401,7 +423,7 @@ def anonymise_text(text: str, fmt: str, scale: Decimal) -> str:
         here, line = line, line + _record_line_span(record)
         if _is_blank(record):
             out.append(record)
-        elif _is_header(record, spec):
+        elif _is_header(record, spec, strict=header is not None):
             header = [normalise_header(c.text) for c in record.cells]
             out.append(record)
         else:
