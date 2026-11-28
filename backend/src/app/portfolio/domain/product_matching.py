@@ -85,7 +85,7 @@ def match_product(
             MatchState.MISSING,
             None,
             found,
-            f"No tracked Symbol for {name} ({item.product.isin}); add the listing.",
+            f"No tracked Symbol for {name} ({item.product.isin.value}); add the listing.",
         )
     return ProductMatch(item, MatchState.AMBIGUOUS, None, found, f"Choose the Symbol for {name}.")
 
@@ -126,7 +126,7 @@ def suggest_listing(
     found = [
         candidate
         for candidate in listings
-        if candidate.isin == item.product.isin
+        if candidate.isin == item.product.isin.value
         and candidate.exchange == market_exchange
         and candidate.currency == EUR
     ]

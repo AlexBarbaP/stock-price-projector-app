@@ -212,7 +212,7 @@ class InMemoryMappings:
         return {
             i.product_key: self.stored[key]
             for i in items
-            if (key := (i.source, i.product.isin, i.product.exchange_code)) in self.stored
+            if (key := (i.source, i.product.isin.value, i.product.exchange_code)) in self.stored
         }
 
     async def save(self, mapping: ProductMapping) -> None:

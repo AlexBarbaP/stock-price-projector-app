@@ -21,14 +21,14 @@ class SqlProductMappingRepository:
             return {}
         rows = await self._session.scalars(
             select(ProductMappingTable).where(
-                ProductMappingTable.isin.in_({i.product.isin for i in items})
+                ProductMappingTable.isin.in_({i.product.isin.value for i in items})
             )
         )
         stored = {(r.source, r.isin, r.exchange_code): SymbolId(r.symbol_id) for r in rows}
         return {
             i.product_key: stored[key]
             for i in items
-            if (key := (i.source.value, i.product.isin, i.product.exchange_code)) in stored
+            if (key := (i.source.value, i.product.isin.value, i.product.exchange_code)) in stored
         }
 
     async def save(self, mapping: ProductMapping) -> None:

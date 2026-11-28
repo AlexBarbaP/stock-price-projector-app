@@ -21,10 +21,11 @@ from app.portfolio.domain.imports import (
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
 
 EUR = Currency("EUR")
-PRODUCT = ParsedProduct("Fake Fund", "ZZTEST000004", "XET", EUR)
+PRODUCT = ParsedProduct("Fake Fund", ISIN("ZZTEST000004"), "XET", EUR)
 
 
 def eur(amount: str) -> Money:
@@ -293,3 +294,10 @@ def test_a_trade_whose_price_and_amount_are_in_different_currencies_is_a_row_err
 
     assert isinstance(row, RowError)
     assert isinstance(_read_buy(fees=Money(Decimal("1"), Currency("USD"))), ParsedRow)
+
+
+def test_a_parsed_product_carries_a_checked_isin_not_text():
+    with pytest.raises(InvalidValueError):
+        ParsedProduct("Fake Fund", "ZZTEST000004", "XET", EUR)  # pyright: ignore[reportArgumentType]
+
+    assert PRODUCT.isin == ISIN("ZZTEST000004")

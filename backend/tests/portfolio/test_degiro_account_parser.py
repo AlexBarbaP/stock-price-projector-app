@@ -17,6 +17,7 @@ from app.portfolio.adapters.outbound.degiro_transactions import DegiroTransactio
 from app.portfolio.domain.imports import ImportFormat, ParsedProduct, RowKind
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
 
 BROKER_EXPORTS = Path(__file__).parent / "fixtures/broker_exports/synthetic/degiro"
@@ -25,8 +26,8 @@ HEADER = "Date,Time,Value date,Product,ISIN,Description,FX,Change,,Balance,,Orde
 EUR = Currency("EUR")
 SRC = TransactionSource.DEGIRO_IMPORT
 parser = DegiroAccountParser()
-WORLD = ParsedProduct("SAMPLE WORLD ETF", "ZZTEST000004", "", EUR)
-US = ParsedProduct("SAMPLE US ETF", "ZZTEST000012", "", EUR)
+WORLD = ParsedProduct("SAMPLE WORLD ETF", ISIN("ZZTEST000004"), "", EUR)
+US = ParsedProduct("SAMPLE US ETF", ISIN("ZZTEST000012"), "", EUR)
 
 
 def read(name: str) -> str:

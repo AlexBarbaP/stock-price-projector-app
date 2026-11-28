@@ -16,6 +16,7 @@ from app.portfolio.adapters.outbound.degiro_transactions import DegiroTransactio
 from app.portfolio.domain.imports import ImportFormat, ParsedProduct, RowKind
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
 
 FIXTURES = Path(__file__).parent / "fixtures/broker_exports/synthetic/degiro/transactions"
@@ -52,10 +53,10 @@ def test_the_format_is_degiro_transactions() -> None:
 def test_english_sample_rows_equal_hand_typed_values() -> None:
     result = parser.parse(read("english.csv"))
 
-    world = ParsedProduct("SAMPLE WORLD ETF", "IE00BK5BQT80", "XAM", EUR)
-    developed = ParsedProduct("SAMPLE DEVELOPED ETF", "IE00B4L5Y983", "EAM", EUR)
-    emerging = ParsedProduct("SAMPLE EMERGING ETF", "IE00BKM4GZ66", "XET", EUR)
-    us = ParsedProduct("SAMPLE US ETF", "US0378331005", "NSY", USD)
+    world = ParsedProduct("SAMPLE WORLD ETF", ISIN("IE00BK5BQT80"), "XAM", EUR)
+    developed = ParsedProduct("SAMPLE DEVELOPED ETF", ISIN("IE00B4L5Y983"), "EAM", EUR)
+    emerging = ParsedProduct("SAMPLE EMERGING ETF", ISIN("IE00BKM4GZ66"), "XET", EUR)
+    us = ParsedProduct("SAMPLE US ETF", ISIN("US0378331005"), "NSY", USD)
     assert result.errors == ()
     assert result.ignored == ()
     got = [
@@ -162,7 +163,7 @@ def test_two_parses_of_one_file_agree() -> None:
 def test_dutch_sample_rows_equal_hand_typed_values() -> None:
     result = parser.parse(read("dutch.csv"))
 
-    world = ParsedProduct("SAMPLE WERELD ETF", "IE00BK5BQT80", "XAM", EUR)
+    world = ParsedProduct("SAMPLE WERELD ETF", ISIN("IE00BK5BQT80"), "XAM", EUR)
     assert result.errors == ()
     got = [
         (r.line, r.kind, r.trade_date, r.product, r.quantity, r.price, r.fees) for r in result.rows

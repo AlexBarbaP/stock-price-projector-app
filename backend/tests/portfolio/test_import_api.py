@@ -18,6 +18,7 @@ from app.portfolio.domain.imports import (
     RowError,
 )
 from app.shared_kernel import Currency, Money
+from app.shared_kernel.isin import ISIN
 from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import FakeParser
 from tests.portfolio.import_builders import a_buy
@@ -206,7 +207,7 @@ async def test_the_preview_labels_the_fees_with_their_own_currency(
     usd = Currency("USD")
     trade = replace(
         a_buy(),
-        product=ParsedProduct("Fake US Fund", "ZZTEST000004", "XET", usd),
+        product=ParsedProduct("Fake US Fund", ISIN("ZZTEST000004"), "XET", usd),
         price=Money(Decimal("10"), usd),
         amount=Money(Decimal("35"), usd),
     )

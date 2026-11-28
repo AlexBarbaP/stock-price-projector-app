@@ -27,13 +27,13 @@ class ProductMatcher:
         if not items:
             return ()
         parser = next((p for p in self._parsers if p.format == imp.format), None)
-        candidates = await self._lookup.find_by_isins([i.product.isin for i in items])
+        candidates = await self._lookup.find_by_isins([i.product.isin.value for i in items])
         remembered = await self._mappings.remembered(items)
         return tuple(
             match_product(
                 item,
                 remembered.get(item.product_key),
-                candidates.get(item.product.isin, ()),
+                candidates.get(item.product.isin.value, ()),
                 None if parser is None else parser.market_exchange(item.product.exchange_code),
             )
             for item in items

@@ -19,12 +19,13 @@ from app.portfolio.domain.imports import (
 )
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
 
 FIXTURES = Path(__file__).parent / "fixtures" / "broker_exports" / "synthetic" / "ibkr" / "flex"
 EUR = Currency("EUR")
 USD = Currency("USD")
-IWDA = ParsedProduct("ISHARES CORE MSCI WORLD UCITS ETF", "IE00B4L5Y983", "AEB", EUR)
+IWDA = ParsedProduct("ISHARES CORE MSCI WORLD UCITS ETF", ISIN("IE00B4L5Y983"), "AEB", EUR)
 
 TRADES = (
     '"ClientAccountID","CurrencyPrimary","AssetClass","Symbol","Description","ISIN",'
@@ -95,7 +96,7 @@ def test_sample_rows_ignored_and_errors_equal_the_values_typed_from_the_file() -
         ),
         ParsedRow(
             RowKind.BUY, date(2026, 7, 1),
-            ParsedProduct("APPLE INC", "US0378331005", "NASDAQ", USD), Decimal("3"),
+            ParsedProduct("APPLE INC", ISIN("US0378331005"), "NASDAQ", USD), Decimal("3"),
             Money(Decimal("190.5"), USD), Money(Decimal("571.5"), USD), Money(Decimal("1"), USD),
             "1000000003", src, 5,
         ),

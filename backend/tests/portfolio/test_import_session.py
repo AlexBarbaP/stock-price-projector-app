@@ -29,6 +29,7 @@ from app.portfolio.domain.imports import (
 )
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel import Currency, Money
+from app.shared_kernel.isin import ISIN
 from tests.portfolio.fakes import (
     FAKE_ISIN,
     FakeLookup,
@@ -205,7 +206,7 @@ async def test_usd_fees_on_an_eur_product_trade_block_confirm_by_row():
 
 async def test_the_rows_of_a_non_eur_product_are_covered_by_the_product_reason_alone():
     usd = Currency("USD")
-    product = ParsedProduct("Fake US Fund", FAKE_ISIN, "XET", usd)
+    product = ParsedProduct("Fake US Fund", ISIN(FAKE_ISIN), "XET", usd)
     trade = replace(
         a_buy(),
         product=product,

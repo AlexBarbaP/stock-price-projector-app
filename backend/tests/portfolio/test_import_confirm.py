@@ -33,6 +33,7 @@ from app.portfolio.domain.imports import (
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
 from app.portfolio.domain.transaction import TransactionSource, TransactionType
 from app.shared_kernel import Currency, Money, SymbolId
+from app.shared_kernel.isin import ISIN
 from tests.portfolio.fakes import (
     FakeCatalog,
     FakeLookup,
@@ -74,7 +75,7 @@ def trade(
     return ParsedRow(
         kind=kind,
         trade_date=on,
-        product=ParsedProduct(f"Fake {isin}", isin, "XET", EUR),
+        product=ParsedProduct(f"Fake {isin}", ISIN(isin), "XET", EUR),
         quantity=Decimal(quantity),
         price=Money(Decimal(price), money),
         amount=Money(Decimal(quantity) * Decimal(price), money),
@@ -114,7 +115,7 @@ def dividend(fp: str, amount: str = "3.10") -> ParsedRow:
     return ParsedRow(
         kind=RowKind.DIVIDEND,
         trade_date=DAY,
-        product=ParsedProduct(f"Fake {ISIN_A}", ISIN_A, "XET", EUR),
+        product=ParsedProduct(f"Fake {ISIN_A}", ISIN(ISIN_A), "XET", EUR),
         quantity=None,
         price=None,
         amount=eur(amount),

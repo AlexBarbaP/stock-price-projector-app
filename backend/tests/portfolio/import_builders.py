@@ -10,6 +10,7 @@ from uuid import UUID
 from app.portfolio.domain.imports import ParsedProduct, ParsedRow, RowKind
 from app.portfolio.domain.transaction import EUR, TransactionSource
 from app.shared_kernel import Currency, Money, SymbolId
+from app.shared_kernel.isin import ISIN
 
 START = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
 LINE = 2
@@ -23,7 +24,7 @@ def a_buy(fingerprint: str = "fp-1") -> ParsedRow:
     return ParsedRow(
         kind=RowKind.BUY,
         trade_date=date(2026, 11, 20),
-        product=ParsedProduct("Fake World Fund", "ZZTEST000004", "XET", EUR),
+        product=ParsedProduct("Fake World Fund", ISIN("ZZTEST000004"), "XET", EUR),
         quantity=Decimal("3.5"),
         price=Money(Decimal("100.1234"), EUR),
         amount=Money(Decimal("350.43"), EUR),
@@ -40,7 +41,7 @@ def row(isin: str, code: str = "XET", currency: str = "EUR", fp: str = "fp") -> 
     return ParsedRow(
         kind=RowKind.BUY,
         trade_date=date(2026, 11, 20),
-        product=ParsedProduct(f"Fake {isin}", isin, code, money),
+        product=ParsedProduct(f"Fake {isin}", ISIN(isin), code, money),
         quantity=Decimal("1"),
         price=Money(Decimal("10"), money),
         amount=Money(Decimal("10"), money),

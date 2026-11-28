@@ -55,7 +55,7 @@ class SuggestListings:
             if exchange is None:
                 suggestions.append(suggest_listing(item, (), None))
                 continue
-            isin = item.product.isin
+            isin = item.product.isin.value
             if isin not in asked:
                 asked[isin] = await self._listings(isin)
             suggestions.append(self._suggestion(item, asked[isin], exchange))

@@ -171,7 +171,7 @@ class DegiroTransactionsParser:
 
         trade_date = parse_date(required("date", "The date"))
         name = required("product", "The product name")
-        isin = ISIN(required("isin", "The ISIN")).value
+        isin = ISIN(required("isin", "The ISIN"))
         exchange = required("exchange", "The reference exchange")
         quantity = parse_number(required("quantity", "The quantity"), "The quantity")
         price = parse_number(required("price", "The price"), "The price")
@@ -187,7 +187,7 @@ class DegiroTransactionsParser:
         product = ParsedProduct(name, isin, exchange, trade_currency)
         kind = RowKind.SELL if quantity < 0 else RowKind.BUY
         amount = abs(local)
-        fingerprint = self._fingerprint(seen, trade_date, isin, kind, abs(quantity), amount)
+        fingerprint = self._fingerprint(seen, trade_date, isin.value, kind, abs(quantity), amount)
         return read_row(
             line=line,
             kind=kind,

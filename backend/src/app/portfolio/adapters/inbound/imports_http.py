@@ -100,7 +100,10 @@ class ParsedRowResponse(BaseModel):
         if r.product is not None:
             p = r.product
             product = ParsedProductResponse(
-                name=p.name, isin=p.isin, exchange_code=p.exchange_code, currency=p.currency.code
+                name=p.name,
+                isin=p.isin.value,
+                exchange_code=p.exchange_code,
+                currency=p.currency.code,
             )
         return cls(
             kind=r.kind,
@@ -155,7 +158,7 @@ class ProductMatchResponse(BaseModel):
         return cls(
             key=m.item.product_key,
             name=p.name,
-            isin=p.isin,
+            isin=p.isin.value,
             exchange_code=p.exchange_code,
             currency=p.currency.code,
             state=m.state,

@@ -51,11 +51,13 @@ class SetProductMatch:
         symbol = await self._lookup.get(symbol_id)
         if symbol is None:
             raise SymbolNotTrackedError
-        if symbol.isin != item.product.isin:
+        if symbol.isin != item.product.isin.value:
             raise ProductMatchRefusedError("That Symbol has a different ISIN than the product.")
         if symbol.currency != EUR:
             raise ProductMatchRefusedError("That Symbol is not listed in EUR.")
         await self._mappings.save(
-            ProductMapping(item.source, item.product.isin, item.product.exchange_code, symbol_id)
+            ProductMapping(
+                item.source, item.product.isin.value, item.product.exchange_code, symbol_id
+            )
         )
         return preview_of(imp, await self._reviewer(imp), now)

@@ -17,6 +17,7 @@ from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.transaction import EUR, TransactionSource
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money, round_price, round_quantity
 
@@ -66,9 +67,14 @@ class ParsedProduct:
     """The product as the broker names it."""
 
     name: str
-    isin: str
+    isin: ISIN
     exchange_code: str
     currency: Currency
+
+    def __post_init__(self) -> None:
+        # Runtime guard for parsers that bypass the type hints.
+        if not isinstance(self.isin, ISIN):  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise InvalidValueError("A product's ISIN must be a checked ISIN.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +150,7 @@ class ParsedRow:
 
     def _texts(self) -> tuple[str, ...]:
         p = self.product
-        product = () if p is None else (p.name, p.isin, p.exchange_code)
+        product = () if p is None else (p.name, p.exchange_code)
         return (self.fingerprint, *product)
 
     def _refuse(self, message: str) -> InvalidValueError:
@@ -183,7 +189,7 @@ class ImportProduct:
     @property
     def product_key(self) -> str:
         """Identifies the Product inside an Import (the URL key)."""
-        return f"{self.product.isin}:{self.product.exchange_code}"
+        return f"{self.product.isin.value}:{self.product.exchange_code}"
 
     @property
     def is_eur(self) -> bool:

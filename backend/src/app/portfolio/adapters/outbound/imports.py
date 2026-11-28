@@ -23,6 +23,7 @@ from app.portfolio.domain.imports import (
 )
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
 
 
@@ -44,7 +45,7 @@ def _row_out(r: ParsedRow) -> dict[str, Any]:
         p = r.product
         product = {
             "name": p.name,
-            "isin": p.isin,
+            "isin": p.isin.value,
             "exchange_code": p.exchange_code,
             "currency": p.currency.code,
         }
@@ -69,7 +70,7 @@ def _row_in(d: dict[str, Any]) -> ParsedRow:
         trade_date=date.fromisoformat(d["trade_date"]),
         product=None
         if p is None
-        else ParsedProduct(p["name"], p["isin"], p["exchange_code"], Currency(p["currency"])),
+        else ParsedProduct(p["name"], ISIN(p["isin"]), p["exchange_code"], Currency(p["currency"])),
         quantity=None if d["quantity"] is None else Decimal(d["quantity"]),
         price=_money_in(d["price"]),
         amount=_money_required(d["amount"]),

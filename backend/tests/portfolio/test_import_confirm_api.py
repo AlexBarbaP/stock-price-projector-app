@@ -33,6 +33,7 @@ from app.portfolio.domain.imports import ParsedProduct, ParsedRow, ParseResult, 
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel import Currency, Money, SymbolId
+from app.shared_kernel.isin import ISIN
 from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import SwappableParser
 from tests.support.n_plus_one import query_budget
@@ -57,7 +58,7 @@ def trade(kind: RowKind, isin: str, fp: str, quantity: str = "2", on: date = DAY
     return ParsedRow(
         kind=kind,
         trade_date=on,
-        product=ParsedProduct(f"Fake {isin}", isin, "XET", EUR),
+        product=ParsedProduct(f"Fake {isin}", ISIN(isin), "XET", EUR),
         quantity=Decimal(quantity),
         price=eur("10"),
         amount=Money(Decimal(quantity) * 10, EUR),

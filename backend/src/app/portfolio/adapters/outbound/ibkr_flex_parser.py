@@ -157,10 +157,10 @@ def _product(
     if not isin or not exchange or not name:
         raise _BadRowError("A product needs Description, ISIN and ListingExchange.")
     try:
-        ISIN(isin)
+        checked = ISIN(isin)
     except InvalidValueError as e:
         raise _BadRowError("ISIN is not valid.") from e
-    return ParsedProduct(name, isin, exchange, currency)
+    return ParsedProduct(name, checked, exchange, currency)
 
 
 class _Section:

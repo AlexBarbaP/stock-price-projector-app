@@ -172,14 +172,20 @@ class DegiroAccountParser:
         amount, currency = self._change(fields, header)
         if is_dividend and currency != EUR:
             return IgnoredRow(line, f"Dividend in {currency.code}; the app handles EUR only")
-        isin = ISIN(cell("isin")).value if cell("isin") else ""
-        product = ParsedProduct(cell("product") or isin, isin, "", currency) if isin else None
+        isin = ISIN(cell("isin")) if cell("isin") else None
+        product = (
+            None
+            if isin is None
+            else ParsedProduct(cell("product") or isin.value, isin, "", currency)
+        )
         kind = RowKind.DIVIDEND if is_dividend else RowKind.FEE
         if kind is RowKind.FEE:
             if amount > 0:
                 raise BadValueError("The fee is positive (a refund); refunds are not supported.")
             amount = -amount
-        fingerprint = self._fingerprint(seen, trade_date, isin, kind, amount)
+        fingerprint = self._fingerprint(
+            seen, trade_date, "" if isin is None else isin.value, kind, amount
+        )
         return read_row(
             line=line,
             kind=kind,
