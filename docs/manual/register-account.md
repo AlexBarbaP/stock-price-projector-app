@@ -11,11 +11,16 @@ The app has one account, for you. You create it the first time you open the app.
    - **Confirm password**: type the password again.
 3. Submit. The account is created and you land on the home page.
 
-The screen states the password rule and says that the app has one account and registration then closes.
+The screen is one 400 px card under the app wordmark, with "Single-user app running on this computer." below it. A note under the heading, with a lock icon, says that the app has a single account and registration closes once you create it. A hint under **Password** states the minimum length ("At least 12 characters."), which the app reads from the server. While the account is being created the fields are disabled and the button reads "Creating account…".
 
 ## What you may see
 
-- **Passwords don't match**: shown on the form before anything is sent.
+- **Checks in the browser**: pressing Create account checks every field first and shows all problems at once, under their fields, before anything is sent:
+  - empty identifier: "Enter an e-mail or username."
+  - password shorter than the minimum: "Use at least 12 characters." (the number comes from the server)
+  - empty confirmation: "Confirm your password."
+  - confirmation that differs: "Passwords don't match."
+- **Form-level refusal**: a refusal that belongs to no field shows as a red alert under the heading.
 - **Password or identifier rejected**: the server checks the rules and shows its message next to the field (too short, too long, spaces in the identifier). Fix it and submit again.
 
 ## After registering
