@@ -9,6 +9,7 @@ from app.valuation.domain.target_source import (
     DefaultModel,
     NoticeKind,
     TargetSourceNotice,
+    explain_target_source,
     resolve_target_source,
 )
 from app.valuation.domain.valuation import LabelThresholds, TargetPrices, ValuationLabel
@@ -136,4 +137,47 @@ def test_default_monte_carlo_takes_the_consensus_score_even_if_it_carries_one() 
     assert resolved.score == 20
     assert resolved.notices == (
         TargetSourceNotice(NoticeKind.SCORE_FROM_CONSENSUS, ModelId.MONTE_CARLO),
+    )
+
+
+def _summary(
+    results: tuple[ModelResult, ...], source: Consensus | DefaultModel, weights: ModelWeights
+) -> str:
+    resolved = resolve_target_source(results, consensus(results, weights), source, THRESHOLDS)
+    return explain_target_source(results, resolved, weights)
+
+
+def test_the_summary_names_the_models_without_targets_and_the_re_weighting() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH, TECHNICAL_LONG_WINDOW)
+
+    assert _summary(results, Consensus(), ModelWeights()) == (
+        "equal weights, Monte Carlo not in the score, "
+        "Record high / drawdown and Technical indicators give no targets for this window, "
+        "the others are re-weighted"
+    )
+
+
+def test_the_summary_names_models_left_out_by_weight_zero() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH, TECHNICAL)
+    weights = ModelWeights({ModelId.MONTE_CARLO: 0, ModelId.TREND_CHANNEL: 3})
+
+    assert _summary(results, Consensus(), weights) == (
+        "your weights, Monte Carlo (GBM) left out by weight 0, "
+        "Record high / drawdown gives no targets for this window, the others are re-weighted"
+    )
+
+
+def test_the_summary_of_a_default_model_with_its_own_targets_names_it() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH, TECHNICAL)
+
+    assert _summary(results, DefaultModel(ModelId.TREND_CHANNEL), ModelWeights()) == (
+        "your default model, Log-linear trend channel"
+    )
+
+
+def test_the_summary_of_a_default_monte_carlo_says_the_score_comes_from_the_consensus() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH, TECHNICAL)
+
+    assert _summary(results, DefaultModel(ModelId.MONTE_CARLO), ModelWeights()) == (
+        "your default model, Monte Carlo (GBM), gives no score; the score comes from the consensus"
     )

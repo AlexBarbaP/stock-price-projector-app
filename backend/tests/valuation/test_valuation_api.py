@@ -295,6 +295,7 @@ async def test_technical_accuracy_is_not_applicable_for_a_one_year_window(
         "median_error": None,
         "median_abs_error": None,
         "samples": None,
+        "min_samples": 20,
         "reason": "No targets for windows over 3 months",
     }
 
@@ -311,3 +312,88 @@ async def test_a_short_period_has_not_enough_history_for_a_long_window(
     trend = r.json()["models"][0]["accuracy"]
     assert (trend["status"], trend["samples"], trend["hit_rate"]) == ("not_enough_history", 0, None)
     assert r.json()["target_source"]["accuracy"]["status"] == "not_enough_history"
+
+
+async def test_every_accuracy_carries_the_required_sample_count(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id), params={"window": 5, "window_unit": "years", "period": "6M"}
+    )
+
+    body = r.json()
+    trend = body["models"][0]["accuracy"]
+    assert (trend["status"], trend["samples"], trend["min_samples"]) == (
+        "not_enough_history",
+        0,
+        20,
+    )
+    assert body["target_source"]["accuracy"]["min_samples"] == 20
+
+
+async def test_each_model_row_carries_the_label_of_its_score(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id), params={"window": 1, "window_unit": "months"}
+    )
+
+    models = {m["model"]: m for m in r.json()["models"]}
+    assert models["monte_carlo"]["score"] is None
+    assert models["monte_carlo"]["label"] is None
+    for name in ("trend_channel", "record_high", "technical"):
+        score = models[name]["score"]
+        expected = "overpriced" if score > 33 else "underpriced" if score < -33 else "on_price"
+        assert models[name]["label"] == expected, (name, score)
+
+
+async def test_the_target_source_carries_the_high_versus_the_last_close(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id), params={"window": 1, "window_unit": "months"}
+    )
+
+    body = r.json()
+    last_close = float(body["history"][-1]["close"])
+    high = float(body["target_source"]["targets"]["high"])
+    ratio = body["target_source"]["high_vs_last_close"]
+    assert len(ratio.split(".")[1]) == 4
+    assert float(ratio) == pytest.approx(high / last_close - 1, abs=1e-4)
+
+
+async def test_the_consensus_summary_says_how_the_targets_are_weighted(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id), params={"window": 1, "window_unit": "months"}
+    )
+
+    assert r.json()["target_source"]["summary"] == "equal weights, Monte Carlo not in the score"
+
+
+async def test_the_summary_says_why_a_default_model_fell_back(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+    settings = (await symbols_client.get("/api/v1/valuation/settings")).json()
+    settings["default_model"] = "technical"
+    assert (
+        await symbols_client.put("/api/v1/valuation/settings", json=settings)
+    ).status_code == 200
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id), params={"window": 1, "window_unit": "years", "period": "MAX"}
+    )
+
+    assert r.json()["target_source"]["summary"] == (
+        "your default model, Technical indicators, gives no value for this window"
+    )

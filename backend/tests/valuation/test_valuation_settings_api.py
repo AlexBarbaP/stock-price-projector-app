@@ -32,6 +32,7 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient):
 async def _document(client: AsyncClient) -> dict[str, Any]:
     body = (await client.get(URL)).json()
     del body["settings_version"]
+    del body["weight_shares"]
     return body
 
 
@@ -83,7 +84,7 @@ async def test_an_update_then_a_read_round_trips_and_writes_one_outbox_row(
     assert put.status_code == 200
     assert put.json()["settings_version"] == 1
     got = (await logged_in_client.get(URL)).json()
-    assert got == {**doc, "settings_version": 1}
+    assert {k: v for k, v in got.items() if k != "weight_shares"} == {**doc, "settings_version": 1}
     [row] = await _outbox(engine)
     assert row.event_type == "valuation.ValuationSettingsChanged"
     assert row.payload["settings_version"] == 1
@@ -254,6 +255,87 @@ async def test_stored_settings_drive_the_projection(
     assert width(after) > width(before)
 
 
+async def test_the_monte_carlo_weight_is_stored_as_sent(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    """Spec 14 ticket 05: the backend keeps a non-zero Monte Carlo weight (the form that sent 0
+    was frontend-only, ticket 09)."""
+    doc = await _document(logged_in_client)
+    doc["weights"] = {"trend_channel": 1, "monte_carlo": 25, "record_high": 1, "technical": 1}
+
+    put = await logged_in_client.put(URL, json=doc)
+
+    assert put.json()["weights"]["monte_carlo"] == 25
+    assert (await logged_in_client.get(URL)).json()["weights"]["monte_carlo"] == 25
+
+
+async def test_the_settings_carry_each_models_share_of_targets_and_score(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    doc = await _document(logged_in_client)
+    doc["weights"] = {"trend_channel": 2, "monte_carlo": 4, "record_high": 1, "technical": 1}
+
+    await logged_in_client.put(URL, json=doc)
+    shares = (await logged_in_client.get(URL)).json()["weight_shares"]
+
+    assert shares == {
+        "trend_channel": {"targets": 0.25, "score": 0.5},
+        "monte_carlo": {"targets": 0.5, "score": 0.0},
+        "record_high": {"targets": 0.125, "score": 0.25},
+        "technical": {"targets": 0.125, "score": 0.25},
+    }
+
+
+async def test_the_defaults_endpoint_returns_the_defaults_whatever_is_stored(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    doc = await _document(logged_in_client)
+    doc["thresholds"] = {"lower": -10, "upper": 5}
+    await logged_in_client.put(URL, json=doc)
+
+    r = await logged_in_client.get(f"{URL}/defaults")
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["settings_version"] == 0
+    assert body["thresholds"] == {"lower": -33, "upper": 33}
+    assert body["weights"] == {
+        "trend_channel": 1.0,
+        "monte_carlo": 1.0,
+        "record_high": 1.0,
+        "technical": 1.0,
+    }
+    assert body["weight_shares"]["monte_carlo"] == {"targets": 0.25, "score": 0.0}
+
+
+async def test_reset_restores_the_defaults_and_bumps_the_version(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    doc = await _document(logged_in_client)
+    doc["default_model"] = "technical"
+    doc["thresholds"] = {"lower": -10, "upper": 5}
+    await logged_in_client.put(URL, json=doc)
+
+    r = await logged_in_client.post(f"{URL}/reset")
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["settings_version"] == 2
+    assert body["default_model"] is None
+    assert body["thresholds"] == {"lower": -33, "upper": 33}
+    assert (await logged_in_client.get(URL)).json() == body
+    assert len(await _outbox(engine)) == 2
+
+
+async def test_reset_of_untouched_settings_changes_nothing(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    r = await logged_in_client.post(f"{URL}/reset")
+
+    assert r.json()["settings_version"] == 0
+    assert await _outbox(engine) == []
+
+
 async def test_no_session_is_a_401(migrated_app: FastAPI):
     async with AsyncClient(
         transport=ASGITransport(app=migrated_app, raise_app_exceptions=False),
@@ -261,6 +343,8 @@ async def test_no_session_is_a_401(migrated_app: FastAPI):
     ) as anonymous:
         assert (await anonymous.get(URL)).status_code == 401
         assert (await anonymous.put(URL, json={})).status_code == 401
+        assert (await anonymous.get(f"{URL}/defaults")).status_code == 401
+        assert (await anonymous.post(f"{URL}/reset")).status_code == 401
 
 
 async def test_the_settings_and_the_outbox_row_roll_back_together(engine: AsyncEngine):

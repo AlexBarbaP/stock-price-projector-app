@@ -120,6 +120,8 @@ class AccuracyResponse(BaseModel):
     """Median of (close at window end - fair target) / fair target; negative: too high."""
     median_abs_error: Decimal | None
     samples: int | None
+    min_samples: int
+    """Evaluation dates needed before the result is measured (shows "13 of 20")."""
     reason: str | None
 
     @classmethod
@@ -130,6 +132,7 @@ class AccuracyResponse(BaseModel):
             median_error=view.median_error,
             median_abs_error=view.median_abs_error,
             samples=view.samples,
+            min_samples=view.min_samples,
             reason=view.reason,
         )
 
@@ -146,6 +149,8 @@ class ModelProjectionResponse(BaseModel):
     touch_probability: Decimal | None
     """Monte Carlo only: chance of touching the high target, 4 dp."""
     accuracy: AccuracyResponse
+    label: ValuationLabel | None
+    """The label of `score` under the stored thresholds; null without a score."""
 
     @classmethod
     def of(cls, view: ModelProjection) -> ModelProjectionResponse:
@@ -158,6 +163,7 @@ class ModelProjectionResponse(BaseModel):
             warnings=[WarningResponse.of(w) for w in view.warnings],
             touch_probability=view.touch_probability,
             accuracy=AccuracyResponse.of(_measured(view.accuracy)),
+            label=view.label,
         )
 
 
@@ -195,6 +201,11 @@ class TargetSourceResponse(BaseModel):
     accuracy: AccuracyResponse
     """The consensus's accuracy, or the default model's (the consensus's when its targets
     came from the consensus)."""
+    high_vs_last_close: Decimal | None
+    """`high / last close - 1`, 4 dp (0.0660 is +6,60%); null without targets."""
+    summary: str
+    """Where the targets and score come from: the weighting, models left out, or why a default
+    model fell back to the consensus."""
 
 
 class BandResponse(BaseModel):
@@ -277,6 +288,8 @@ class ProjectionResponse(BaseModel):
                 label=source.label,
                 notices=[NoticeResponse.of(n) for n in source.notices],
                 accuracy=AccuracyResponse.of(_measured(source.accuracy)),
+                high_vs_last_close=source.high_vs_last_close,
+                summary=source.summary,
             ),
             thresholds=ThresholdsBody(
                 lower=projection.thresholds.lower, upper=projection.thresholds.upper

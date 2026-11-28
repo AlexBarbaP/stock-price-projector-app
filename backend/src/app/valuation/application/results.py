@@ -12,6 +12,7 @@ from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.domain.accuracy import DEFAULT_MIN_SAMPLES
 from app.valuation.domain.analysis_period import PeriodPreset, PeriodSuggestionRule
 from app.valuation.domain.consensus import ModelWeights
 from app.valuation.domain.model_result import ModelId
@@ -57,6 +58,8 @@ class AccuracyView:
     median_abs_error: Decimal | None = None
     samples: int | None = None
     reason: str | None = None
+    min_samples: int = DEFAULT_MIN_SAMPLES
+    """The Evaluation dates needed before the result is measured."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +73,8 @@ class ModelProjection:
     """Monte Carlo only: the chance of touching the high target, 4 dp."""
     accuracy: AccuracyView | None = None
     """None when the projection was made without the accuracy check."""
+    label: ValuationLabel | None = None
+    """The label of `score` under the stored thresholds; None without a score."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +102,9 @@ class TargetSourceProjection:
     accuracy: AccuracyView | None = None
     """The consensus's accuracy, or the default model's (the consensus's when its targets fell
     back); None when the projection was made without the accuracy check."""
+    high_vs_last_close: Decimal | None = None
+    """`high / last close - 1`, 4 dp; None without targets."""
+    summary: str = ""
 
 
 @dataclass(frozen=True, slots=True)

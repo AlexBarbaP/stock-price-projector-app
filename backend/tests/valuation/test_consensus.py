@@ -98,3 +98,40 @@ def test_equal_weights_keep_consensus_targets_within_the_model_values(
 def test_model_weights_reject_a_negative_or_non_finite_weight(weight: float) -> None:
     with pytest.raises(InvalidValueError):
         ModelWeights({ModelId.TECHNICAL: weight})
+
+
+def test_target_shares_split_the_weights_over_all_four_models() -> None:
+    weights = ModelWeights(
+        {
+            ModelId.TREND_CHANNEL: 1,
+            ModelId.MONTE_CARLO: 1,
+            ModelId.RECORD_HIGH: 1,
+            ModelId.TECHNICAL: 1,
+        }
+    )
+
+    assert weights.target_share(ModelId.MONTE_CARLO) == pytest.approx(0.25)
+    assert weights.target_share(ModelId.TECHNICAL) == pytest.approx(0.25)
+
+
+def test_score_shares_leave_monte_carlo_out_and_re_weight_the_rest() -> None:
+    weights = ModelWeights(
+        {
+            ModelId.TREND_CHANNEL: 2,
+            ModelId.MONTE_CARLO: 25,
+            ModelId.RECORD_HIGH: 1,
+            ModelId.TECHNICAL: 1,
+        }
+    )
+
+    assert weights.score_share(ModelId.MONTE_CARLO) == 0.0
+    assert weights.score_share(ModelId.TREND_CHANNEL) == pytest.approx(0.5)
+    assert weights.score_share(ModelId.RECORD_HIGH) == pytest.approx(0.25)
+    assert weights.target_share(ModelId.MONTE_CARLO) == pytest.approx(25 / 29)
+
+
+def test_shares_are_zero_when_no_weight_is_left() -> None:
+    weights = ModelWeights({m: 0 for m in ModelId})
+
+    assert weights.target_share(ModelId.TREND_CHANNEL) == 0.0
+    assert weights.score_share(ModelId.TREND_CHANNEL) == 0.0

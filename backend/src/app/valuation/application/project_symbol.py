@@ -68,9 +68,10 @@ from app.valuation.domain.target_source import (
     DefaultModel,
     NoticeKind,
     TargetSourceResult,
+    explain_target_source,
     resolve_target_source,
 )
-from app.valuation.domain.valuation import TargetPrices
+from app.valuation.domain.valuation import LabelThresholds, TargetPrices
 from app.valuation.domain.valuation_settings import ValuationSettings
 
 _PROBABILITY_QUANTUM = Decimal("0.0001")
@@ -114,11 +115,13 @@ def _accuracy_view(accuracy: AccuracyResult | None) -> AccuracyView | None:
             return AccuracyView(AccuracyStatus.NOT_APPLICABLE, reason=accuracy.reason)
 
 
-def _model_view(result: ModelResult) -> ModelProjection:
+def _model_view(result: ModelResult, thresholds: LabelThresholds) -> ModelProjection:
+    score = _score(result.score)
     return ModelProjection(
         model=result.model,
         targets=_targets(result.targets),
-        score=_score(result.score),
+        score=score,
+        label=None if score is None else thresholds.classify(score),
         no_value_reason=result.no_value_reason,
         warnings=tuple(WarningView(w.kind.value, w.have, w.need, w.text) for w in result.warnings),
         touch_probability=(
@@ -132,13 +135,23 @@ def _consensus_view(result: ConsensusResult) -> ConsensusProjection:
     return ConsensusProjection(_targets(result.targets), _score(result.score), result.models_used)
 
 
+def _high_vs_last_close(targets: TargetsView | None, last_close: float) -> Decimal | None:
+    if targets is None:
+        return None
+    ratio = targets.high / _price(last_close) - 1
+    return ratio.quantize(_PROBABILITY_QUANTUM, rounding=ROUND_HALF_EVEN)
+
+
 def _source_view(
-    result: TargetSourceResult, accuracy: AccuracyResult | None
+    result: TargetSourceResult, accuracy: AccuracyResult | None, last_close: float
 ) -> TargetSourceProjection:
     source = result.source
+    targets = _targets(result.targets)
     return TargetSourceProjection(
+        high_vs_last_close=_high_vs_last_close(targets, last_close),
+        summary=result.summary,
         default_model=source.model_id if isinstance(source, DefaultModel) else None,
-        targets=_targets(result.targets),
+        targets=targets,
         score=result.score,
         label=result.label,
         notices=tuple(NoticeView(n.kind.value, n.model, n.text) for n in result.notices),
@@ -292,9 +305,11 @@ class ProjectSymbol:
             window=request.window,
             window_end=horizon.end_date,
             suggested_period=settings.period_rule.suggest(request.window),
-            models=tuple(_model_view(r) for r in results),
+            models=tuple(_model_view(r, settings.thresholds) for r in results),
             consensus=_consensus_view(computed.agreed),
-            target_source=_source_view(computed.source, computed.source_accuracy),
+            target_source=_source_view(
+                computed.source, computed.source_accuracy, series.last_close
+            ),
             thresholds=settings.thresholds,
             history=_history(held, resolved),
             bands=_bands(horizon, results, computed.source),
@@ -345,6 +360,7 @@ def _compute(
     live = tuple(hits.get(model) or fresh[model] for model in ModelId)
     agreed = consensus(live, settings.weights)
     source = resolve_target_source(live, agreed, settings.target_source, settings.thresholds)
+    source = replace(source, summary=explain_target_source(live, source, settings.weights))
     source_accuracy: AccuracyResult | None = None
     if request.include_accuracy:
         fresh, source_accuracy = _with_accuracy(request, series, fresh, hits, source)

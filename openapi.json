@@ -37,6 +37,10 @@
             ],
             "title": "Median Error"
           },
+          "min_samples": {
+            "title": "Min Samples",
+            "type": "integer"
+          },
           "reason": {
             "anyOf": [
               {
@@ -69,6 +73,7 @@
           "median_error",
           "median_abs_error",
           "samples",
+          "min_samples",
           "reason"
         ],
         "title": "AccuracyResponse",
@@ -2133,6 +2138,16 @@
           "accuracy": {
             "$ref": "#/components/schemas/AccuracyResponse"
           },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "model": {
             "$ref": "#/components/schemas/ModelId"
           },
@@ -2199,7 +2214,8 @@
           "no_value_reason",
           "warnings",
           "touch_probability",
-          "accuracy"
+          "accuracy",
+          "label"
         ],
         "title": "ModelProjectionResponse",
         "type": "object"
@@ -4126,6 +4142,17 @@
               }
             ]
           },
+          "high_vs_last_close": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High Vs Last Close"
+          },
           "label": {
             "anyOf": [
               {
@@ -4154,6 +4181,10 @@
             ],
             "title": "Score"
           },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
           "targets": {
             "anyOf": [
               {
@@ -4171,7 +4202,9 @@
           "score",
           "label",
           "notices",
-          "accuracy"
+          "accuracy",
+          "high_vs_last_close",
+          "summary"
         ],
         "title": "TargetSourceResponse",
         "type": "object"
@@ -4666,6 +4699,9 @@
           "thresholds": {
             "$ref": "#/components/schemas/ThresholdsBody"
           },
+          "weight_shares": {
+            "$ref": "#/components/schemas/WeightSharesBody"
+          },
           "weights": {
             "$ref": "#/components/schemas/WeightsBody"
           }
@@ -4677,7 +4713,8 @@
           "parameters",
           "period_rule",
           "min_points",
-          "settings_version"
+          "settings_version",
+          "weight_shares"
         ],
         "title": "ValuationSettingsResponse",
         "type": "object"
@@ -4714,6 +4751,49 @@
         "maximum": 1000.0,
         "minimum": 0.0,
         "type": "number"
+      },
+      "WeightShareBody": {
+        "description": "A model's fractions (0 to 1) of the consensus targets and of the consensus score.",
+        "properties": {
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "targets": {
+            "title": "Targets",
+            "type": "number"
+          }
+        },
+        "required": [
+          "targets",
+          "score"
+        ],
+        "title": "WeightShareBody",
+        "type": "object"
+      },
+      "WeightSharesBody": {
+        "properties": {
+          "monte_carlo": {
+            "$ref": "#/components/schemas/WeightShareBody"
+          },
+          "record_high": {
+            "$ref": "#/components/schemas/WeightShareBody"
+          },
+          "technical": {
+            "$ref": "#/components/schemas/WeightShareBody"
+          },
+          "trend_channel": {
+            "$ref": "#/components/schemas/WeightShareBody"
+          }
+        },
+        "required": [
+          "trend_channel",
+          "monte_carlo",
+          "record_high",
+          "technical"
+        ],
+        "title": "WeightSharesBody",
+        "type": "object"
       },
       "WeightsBody": {
         "description": "Weight of each model in the consensus, 0 to 1000; 0 leaves a model out.",
@@ -7367,6 +7447,70 @@
           }
         },
         "summary": "Update Valuation Settings",
+        "tags": [
+          "valuation"
+        ]
+      }
+    },
+    "/api/v1/valuation/settings/defaults": {
+      "get": {
+        "description": "The defaults the reset restores, as a document at version 0.",
+        "operationId": "getDefaultValuationSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Get Default Valuation Settings",
+        "tags": [
+          "valuation"
+        ]
+      }
+    },
+    "/api/v1/valuation/settings/reset": {
+      "post": {
+        "description": "Replace the whole document with the defaults. Already at the defaults: nothing changes.",
+        "operationId": "resetValuationSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Reset Valuation Settings",
         "tags": [
           "valuation"
         ]

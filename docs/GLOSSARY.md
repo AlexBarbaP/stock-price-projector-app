@@ -59,6 +59,11 @@ The ubiquitous language. Code, tests and docs use these terms exactly as written
 | Accuracy result | The outcome of scoring one model: Measured (Hit rate, Median error, median absolute error and the sample count), Not enough history, or not applicable (the model gives no targets for the window, with a reason). |
 | Not enough history | The Accuracy result when fewer than 20 Evaluation dates have a High and a fair target (dates with a missing target are not counted). It carries the sample count. |
 | Target source accuracy | The Accuracy result of the Target source: the Default model's own result when it gives its own targets, otherwise the Consensus's, scored on the Consensus targets of every model with a weight above 0. Computed per request, never cached. |
+| Target share | A model's weight divided by the sum of all four weights: its fraction of the Consensus targets, 0 to 1. Monte Carlo has a Target share. |
+| Score share | A model's weight divided by the sum of the three non-Monte-Carlo weights: its fraction of the Consensus score, 0 to 1. Monte Carlo's Score share is always 0. |
+| Target source summary | One sentence on where the Target source's targets and score come from: the weighting, the models left out and why, or why a Default model fell back to the Consensus. Built by valuation, shown as written. |
+| High versus last close | The ratio `high / last close - 1` of the Target source's High target to the last close, 4 dp (0.0660 is +6,60%); null without targets. |
+| Required samples | The number of Evaluation dates an Accuracy result needs before it is Measured (20); sent beside the sample count so "not enough history" can say "13 of 20". |
 | Yearly target | The amount the owner wants to withdraw in a calendar year. It is soft: missing it is allowed. |
 | Previous target | The Yearly target of the year before, shown read-only to prefill the form. It is never copied automatically; an unset year has no target until the owner saves one. |
 | Withdrawal settings | The single stored record of the Valuation scaling multipliers (overpriced, on price, underpriced), separate from any Withdrawal year. Defaults 1.50, 0.75, 0.00; shown with two decimals. |

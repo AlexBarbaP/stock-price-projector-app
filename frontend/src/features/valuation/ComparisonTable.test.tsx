@@ -9,6 +9,7 @@ const accuracy = (over: Partial<AccuracyResponse> = {}): AccuracyResponse => ({
   median_error: "-0.0280",
   median_abs_error: "0.0415",
   samples: 42,
+  min_samples: 20,
   reason: null,
   ...over,
 });

@@ -15,6 +15,10 @@ from app.shared_kernel.errors import InvalidValueError
 from app.valuation.adapters.outbound.settings_store import SqlValuationSettingsRepository
 from app.valuation.application.errors import StaleSettingsError
 from app.valuation.application.get_valuation_settings import GetValuationSettings
+from app.valuation.application.reset_valuation_settings import (
+    GetDefaultValuationSettings,
+    ResetValuationSettings,
+)
 from app.valuation.application.results import ValuationSettingsView
 from app.valuation.application.update_valuation_settings import UpdateValuationSettings
 from app.valuation.domain.analysis_period import PeriodPreset, PeriodSuggestionRule
@@ -147,9 +151,26 @@ class ValuationSettingsBody(_SettingsFields):
         }
 
 
+class WeightShareBody(BaseModel):
+    """A model's fractions (0 to 1) of the consensus targets and of the consensus score."""
+
+    targets: float
+    score: float
+    """Always 0 for Monte Carlo: it gives targets but no score."""
+
+
+class WeightSharesBody(BaseModel):
+    trend_channel: WeightShareBody
+    monte_carlo: WeightShareBody
+    record_high: WeightShareBody
+    technical: WeightShareBody
+
+
 class ValuationSettingsResponse(_SettingsFields):
     settings_version: int
     """Goes up by one on every change; 0 until the first save."""
+    weight_shares: WeightSharesBody
+    """Each model's share of the targets and of the score, derived from `weights`."""
 
 
 def _document(settings: ValuationSettingsView) -> ValuationSettingsResponse:
@@ -176,6 +197,14 @@ def _document(settings: ValuationSettingsView) -> ValuationSettingsResponse:
         ),
         min_points=MinPointsBody(**{m.value: n for m, n in settings.min_points.items()}),
         settings_version=settings.settings_version,
+        weight_shares=WeightSharesBody(
+            **{
+                m.value: WeightShareBody(
+                    targets=settings.weights.target_share(m), score=settings.weights.score_share(m)
+                )
+                for m in ModelId
+            }
+        ),
     )
 
 
@@ -190,6 +219,24 @@ def _update(request: Request, session: DbSession) -> UpdateValuationSettings:
         request.app.state.clock,
         request.app.state.ids,
     )
+
+
+def _reset(request: Request, session: DbSession) -> ResetValuationSettings:
+    return ResetValuationSettings(_update(request, session))
+
+
+@router.get("/defaults")
+async def get_default_valuation_settings() -> ValuationSettingsResponse:
+    """The defaults the reset restores, as a document at version 0."""
+    return _document(GetDefaultValuationSettings()())
+
+
+@router.post("/reset")
+async def reset_valuation_settings(
+    command: Annotated[ResetValuationSettings, Depends(_reset)],
+) -> ValuationSettingsResponse:
+    """Replace the whole document with the defaults. Already at the defaults: nothing changes."""
+    return _document(ValuationSettingsView.of(await command()))
 
 
 @router.get("")

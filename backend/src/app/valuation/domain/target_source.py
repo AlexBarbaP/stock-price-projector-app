@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.valuation.domain.consensus import ConsensusResult
+from app.valuation.domain.consensus import ConsensusResult, ModelWeights
 from app.valuation.domain.model_result import ModelId, ModelResult
 from app.valuation.domain.valuation import LabelThresholds, TargetPrices, ValuationLabel
 
@@ -57,6 +57,8 @@ class TargetSourceResult:
     score: int | None
     label: ValuationLabel | None
     notices: tuple[TargetSourceNotice, ...] = ()
+    summary: str = ""
+    """Where the targets and score come from, in a sentence (see `explain_target_source`)."""
 
 
 def resolve_target_source(
@@ -87,3 +89,40 @@ def resolve_target_source(
         label=None if score is None else thresholds.classify(score),
         notices=tuple(notices),
     )
+
+
+def _names(models: Sequence[ModelId]) -> str:
+    return " and ".join(m.display_name for m in models)
+
+
+def _consensus_summary(results: Sequence[ModelResult], weights: ModelWeights) -> str:
+    parts = ["equal weights" if len({weights.of(m) for m in ModelId}) == 1 else "your weights"]
+    weighted = [r for r in results if weights.of(r.model) > 0]
+    left_out = [m for m in ModelId if weights.of(m) == 0]
+    no_targets = [r.model for r in weighted if r.targets is None]
+    if any(r.model is ModelId.MONTE_CARLO for r in weighted):
+        parts.append("Monte Carlo not in the score")
+    if left_out:
+        parts.append(f"{_names(left_out)} left out by weight 0")
+    if no_targets:
+        verb = "gives" if len(no_targets) == 1 else "give"
+        parts.append(f"{_names(no_targets)} {verb} no targets for this window")
+        parts.append("the others are re-weighted")
+    return ", ".join(parts)
+
+
+def explain_target_source(
+    results: Sequence[ModelResult], resolved: TargetSourceResult, weights: ModelWeights
+) -> str:
+    """One sentence on the source of the targets and score: the weighting, the models left out
+    and why, or why a default model fell back to the consensus."""
+    source = resolved.source
+    if isinstance(source, DefaultModel):
+        name = source.model_id.display_name
+        kinds = {n.kind for n in resolved.notices}
+        if NoticeKind.TARGETS_FROM_CONSENSUS in kinds:
+            return f"your default model, {name}, gives no value for this window"
+        if kinds:
+            return f"your default model, {name}, gives no score; the score comes from the consensus"
+        return f"your default model, {name}"
+    return _consensus_summary(results, weights)

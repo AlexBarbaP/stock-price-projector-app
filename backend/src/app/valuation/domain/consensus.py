@@ -32,6 +32,18 @@ class ModelWeights:
     def of(self, model: ModelId) -> float:
         return self._weights[model]
 
+    def target_share(self, model: ModelId) -> float:
+        """The model's fraction of the consensus targets (0 when no weight is left)."""
+        total = math.fsum(self._weights.values())
+        return self._weights[model] / total if total > 0 else 0.0
+
+    def score_share(self, model: ModelId) -> float:
+        """The model's fraction of the consensus score; Monte Carlo never counts in it."""
+        if model is ModelId.MONTE_CARLO:
+            return 0.0
+        total = math.fsum(w for m, w in self._weights.items() if m is not ModelId.MONTE_CARLO)
+        return self._weights[model] / total if total > 0 else 0.0
+
     def __eq__(self, other: object) -> bool:
         return isinstance(other, ModelWeights) and self._weights == other._weights
 

@@ -27,6 +27,10 @@ export type AccuracyResponse = {
      */
     median_error: string | null;
     /**
+     * Min Samples
+     */
+    min_samples: number;
+    /**
      * Reason
      */
     reason: string | null;
@@ -1217,6 +1221,7 @@ export type ModelId = 'trend_channel' | 'monte_carlo' | 'record_high' | 'technic
  */
 export type ModelProjectionResponse = {
     accuracy: AccuracyResponse;
+    label: ValuationLabel | null;
     model: ModelId;
     /**
      * Model Name
@@ -2301,6 +2306,10 @@ export type SystemStatus = {
 export type TargetSourceResponse = {
     accuracy: AccuracyResponse;
     default_model: ModelId | null;
+    /**
+     * High Vs Last Close
+     */
+    high_vs_last_close: string | null;
     label: ValuationLabel | null;
     /**
      * Notices
@@ -2310,6 +2319,10 @@ export type TargetSourceResponse = {
      * Score
      */
     score: number | null;
+    /**
+     * Summary
+     */
+    summary: string;
     targets: TargetsResponse | null;
 };
 
@@ -2589,6 +2602,7 @@ export type ValuationSettingsResponse = {
      */
     settings_version: number;
     thresholds: ThresholdsBody;
+    weight_shares: WeightSharesBody;
     weights: WeightsBody;
 };
 
@@ -2615,6 +2629,32 @@ export type WarningResponse = {
 };
 
 export type Weight = number;
+
+/**
+ * WeightShareBody
+ *
+ * A model's fractions (0 to 1) of the consensus targets and of the consensus score.
+ */
+export type WeightShareBody = {
+    /**
+     * Score
+     */
+    score: number;
+    /**
+     * Targets
+     */
+    targets: number;
+};
+
+/**
+ * WeightSharesBody
+ */
+export type WeightSharesBody = {
+    monte_carlo: WeightShareBody;
+    record_high: WeightShareBody;
+    technical: WeightShareBody;
+    trend_channel: WeightShareBody;
+};
 
 /**
  * WeightsBody
@@ -4141,6 +4181,56 @@ export type UpdateValuationSettingsResponses = {
 };
 
 export type UpdateValuationSettingsResponse = UpdateValuationSettingsResponses[keyof UpdateValuationSettingsResponses];
+
+export type GetDefaultValuationSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/valuation/settings/defaults';
+};
+
+export type GetDefaultValuationSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetDefaultValuationSettingsError = GetDefaultValuationSettingsErrors[keyof GetDefaultValuationSettingsErrors];
+
+export type GetDefaultValuationSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValuationSettingsResponse;
+};
+
+export type GetDefaultValuationSettingsResponse = GetDefaultValuationSettingsResponses[keyof GetDefaultValuationSettingsResponses];
+
+export type ResetValuationSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/valuation/settings/reset';
+};
+
+export type ResetValuationSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type ResetValuationSettingsError = ResetValuationSettingsErrors[keyof ResetValuationSettingsErrors];
+
+export type ResetValuationSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ValuationSettingsResponse;
+};
+
+export type ResetValuationSettingsResponse = ResetValuationSettingsResponses[keyof ResetValuationSettingsResponses];
 
 export type GetSuggestedPeriodData = {
     body?: never;
