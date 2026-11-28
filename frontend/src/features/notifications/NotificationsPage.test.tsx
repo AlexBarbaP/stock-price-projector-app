@@ -304,6 +304,18 @@ describe("Notifications screen", () => {
     expect(within(entry("Title x")).queryByRole("link")).toBeNull();
   });
 
+  it("opens Settings on the Market data section for a market data settings link", async () => {
+    stubApi({
+      items: [item({ id: "m", link: { screen: "market_data_settings", id: null } })],
+    });
+    renderPage();
+    await screen.findByText("Title m");
+
+    expect(
+      within(entry("Title m")).getByRole("link", { name: "Open market data settings" }),
+    ).toHaveAttribute("href", "/settings?section=market-data");
+  });
+
   it("renders a symbol notification's link to the symbol's page", async () => {
     stubApi({ items: [item({ id: "s", link: { screen: "symbol", id: "sym-1" } })] });
     renderPage();
@@ -394,6 +406,13 @@ describe("notificationLink", () => {
     ["symbols", "/symbols"],
   ])("maps %s to %s", (screenName, path) => {
     expect(notificationLink({ screen: screenName, id: null })).toEqual({ to: path });
+  });
+
+  it("maps market_data_settings to the Market data section of Settings", () => {
+    expect(notificationLink({ screen: "market_data_settings", id: null })).toEqual({
+      to: "/settings",
+      search: { section: "market-data" },
+    });
   });
 
   it("maps a symbol link to the symbol's page", () => {

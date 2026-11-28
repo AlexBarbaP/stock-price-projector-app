@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { BandResponse, HistoryPointResponse, ModelId } from "@/api/generated";
 import { formatPrice } from "@/lib/format";
-import { euroAxisLabel } from "@/lib/echartsTheme";
+import { priceAxisLabel } from "@/lib/echartsTheme";
 import { useEchart } from "@/lib/useEchart";
 import { cssToken } from "@/lib/tokens";
 import { MODEL_TOKEN } from "./labels";
@@ -111,7 +111,7 @@ export default function ProjectionChart({
           valueFormatter: (value: number) => formatPrice(String(value)),
         },
         xAxis: { type: "time" },
-        yAxis: { type: "value", scale: true, axisLabel: { formatter: euroAxisLabel } },
+        yAxis: { type: "value", scale: true, axisLabel: { formatter: priceAxisLabel } },
         series,
       },
       true,

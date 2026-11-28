@@ -19,7 +19,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { formatRelative } from "@/lib/format";
 import { useUnreadCount } from "./unread";
 import { kindStyle } from "./kinds";
-import { notificationLink } from "./links";
+import { notificationLink, notificationLinkLabel } from "./links";
 
 type Filter = "all" | "unread";
 
@@ -87,7 +87,7 @@ function NotificationItem({
               {...target}
               className="font-medium text-primary underline-offset-4 hover:underline"
             >
-              Open
+              {notificationLinkLabel(notification.link)}
             </Link>
           )}
         </div>

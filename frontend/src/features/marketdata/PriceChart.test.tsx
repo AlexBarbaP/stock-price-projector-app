@@ -28,7 +28,7 @@ describe("PriceChart", () => {
     const { container } = render(<PriceChart dates={dates} closes={closes} name="Fund" />);
     expect(init).toHaveBeenCalledWith(expect.anything(), "etfPlanner", { renderer: "svg" });
     const option = setOption.mock.calls[0][0];
-    expect(option.yAxis.axisLabel.formatter(3940).replaceAll("\u00a0", " ")).toBe("€ 3.940");
+    expect(option.yAxis.axisLabel.formatter(3940).replaceAll("\u00a0", " ")).toBe("€ 3.940,00");
     expect(option.dataZoom.map((z: { type: string }) => z.type)).toEqual(["inside", "slider"]);
     expect(option.series).toHaveLength(1);
     expect(option.series[0].data).toHaveLength(dates.length);

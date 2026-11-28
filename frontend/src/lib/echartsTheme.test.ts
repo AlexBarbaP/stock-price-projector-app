@@ -12,7 +12,7 @@ vi.mock("echarts/components", () => ({
 }));
 vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
 
-const { ETF_THEME, registerEtfTheme, euroAxisLabel, etfThemeOptions } =
+const { ETF_THEME, registerEtfTheme, euroAxisLabel, priceAxisLabel, etfThemeOptions } =
   await import("./echartsTheme");
 
 afterEach(() => {
@@ -61,5 +61,20 @@ describe("etfThemeOptions recipe", () => {
 describe("euroAxisLabel", () => {
   it("writes an axis value as euros with Dutch grouping", () => {
     expect(euroAxisLabel(12000).replaceAll("\u00a0", " ")).toBe("€ 12.000");
+  });
+});
+
+describe("priceAxisLabel", () => {
+  it("keeps narrow-range price ticks distinct", () => {
+    const labels = [29.5, 29.75, 30, 30.25, 30.5].map((v) =>
+      priceAxisLabel(v).replaceAll("\u00a0", " "),
+    );
+    expect(new Set(labels).size).toBe(5);
+    expect(labels[0]).toBe("€ 29,50");
+    expect(labels[3]).toBe("€ 30,25");
+  });
+
+  it("leaves whole-euro labels to the portfolio-value axes", () => {
+    expect(euroAxisLabel(30.25).replaceAll("\u00a0", " ")).toBe("€ 30");
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { euroAxisLabel } from "@/lib/echartsTheme";
+import { priceAxisLabel } from "@/lib/echartsTheme";
 import { useEchart } from "@/lib/useEchart";
 import { formatDate, formatPrice } from "@/lib/format";
 import { cssToken } from "@/lib/tokens";
@@ -48,7 +48,7 @@ export default function PriceChart({ dates, closes, name }: PriceChartProps) {
         valueFormatter: (value: number) => formatPrice(String(value)),
       },
       xAxis: { type: "category", data: dates, boundaryGap: false },
-      yAxis: { type: "value", scale: true, axisLabel: { formatter: euroAxisLabel } },
+      yAxis: { type: "value", scale: true, axisLabel: { formatter: priceAxisLabel } },
       dataZoom: [
         { type: "inside", filterMode: "filter" },
         { type: "slider", height: 24, bottom: 16 },

@@ -8,7 +8,7 @@ import {
 } from "echarts/components";
 import { registerTheme, use as registerEcharts } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
-import { formatMoneyWhole } from "./format";
+import { formatMoneyWhole, formatPrice } from "./format";
 import { cssToken } from "./tokens";
 
 /** The one ECharts theme every chart picks by name (docs/designs/source/design-system/implementation.md). */
@@ -25,8 +25,11 @@ registerEcharts([
   SVGRenderer,
 ]);
 
-/** A value axis label as whole euros with Dutch grouping ("€ 12.000"); money stays a number only for drawing. */
+/** A portfolio-value axis label as whole euros with Dutch grouping ("€ 12.000"); money stays a number only for drawing. */
 export const euroAxisLabel = (value: number): string => formatMoneyWhole(String(value));
+
+/** A price axis label in the price format (2 to 4 dp, "€ 30,25") so narrow-range ticks stay distinct. */
+export const priceAxisLabel = (value: number): string => formatPrice(String(value));
 
 /** The theme, with every colour and the font read from the CSS tokens when it is built. */
 export function etfThemeOptions() {
