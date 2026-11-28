@@ -8,6 +8,7 @@ import type {
   ProductMatchResponse,
 } from "@/api/generated";
 import { App } from "@/App";
+import { formatMoney } from "@/lib/format";
 import { createAppRouter } from "@/router";
 
 const json = (body: unknown, status = 200) =>
@@ -45,6 +46,7 @@ const row = (over: Partial<ParsedRowResponse> = {}): ParsedRowResponse => ({
   amount: "800.00",
   fees: "1.00",
   currency: "EUR",
+  fees_currency: "EUR",
   fingerprint: "fp-2",
   source: "degiro_import",
   status: "new",
@@ -180,6 +182,20 @@ describe("Preview", () => {
     expect(within(first).getByText("IE00FAKE0001")).toBeVisible();
     expect(within(first).getByText("new")).toBeVisible();
     expect(screen.getByText(/line 4: deposit, not a wallet transaction/i)).toBeVisible();
+  });
+
+  it("labels the fees with their own currency, not the trade's", async () => {
+    const usdTrade = row({ currency: "USD", fees_currency: "EUR" });
+    stubApi({ [IMPORTS]: () => json(preview({ rows: [usdTrade] }), 201) });
+    renderImport();
+    await goTo("Preview");
+    const table = screen.getByRole("table", { name: /parsed rows/i });
+    const first = within(table).getAllByRole("row")[1] as HTMLElement;
+    const [amount, fees] = within(first)
+      .getAllByRole("cell")
+      .slice(7, 9)
+      .map((cell) => cell.textContent);
+    expect([amount, fees]).toEqual([formatMoney("800.00", "USD"), formatMoney("1.00", "EUR")]);
   });
 
   it("blocks Continue with the API's reason while rows are unreadable", async () => {

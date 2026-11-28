@@ -43,7 +43,9 @@ export function RowsTable({
                 {r.price === null ? "–" : formatPrice(r.price)}
               </td>
               <td className="p-2 text-right tabular-nums">{formatMoney(r.amount, r.currency)}</td>
-              <td className="p-2 text-right tabular-nums">{formatMoney(r.fees, r.currency)}</td>
+              <td className="p-2 text-right tabular-nums">
+                {formatMoney(r.fees, r.fees_currency)}
+              </td>
               {withStatus && <td className="p-2">{r.status}</td>}
             </tr>
           ))}

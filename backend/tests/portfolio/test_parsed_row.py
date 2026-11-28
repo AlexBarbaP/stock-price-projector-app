@@ -285,3 +285,11 @@ def test_an_import_refuses_rows_from_another_source_than_its_format():
 
     with pytest.raises(InvalidValueError):
         Import.start(UUID(int=1), ImportFormat.IBKR_FLEX, degiro_row, now)
+
+
+def test_a_trade_whose_price_and_amount_are_in_different_currencies_is_a_row_error():
+    """The preview shows one currency for the price and the amount; the fees carry their own."""
+    row = _read_buy(amount=Money(Decimal("20"), Currency("USD")))
+
+    assert isinstance(row, RowError)
+    assert isinstance(_read_buy(fees=Money(Decimal("1"), Currency("USD"))), ParsedRow)

@@ -84,7 +84,9 @@ class ParsedRowResponse(BaseModel):
     amount: Decimal
     fees: Decimal
     currency: str
-    """The currency of price, amount and fees."""
+    """The currency of price and amount."""
+    fees_currency: str
+    """The currency of the fees: DEGIRO charges EUR fees on a trade in another currency."""
     fingerprint: str
     source: TransactionSource
     line: int
@@ -109,6 +111,7 @@ class ParsedRowResponse(BaseModel):
             amount=r.amount.amount,
             fees=r.fees.amount,
             currency=r.amount.currency.code,
+            fees_currency=r.fees.currency.code,
             fingerprint=r.fingerprint,
             source=r.source,
             line=r.line,

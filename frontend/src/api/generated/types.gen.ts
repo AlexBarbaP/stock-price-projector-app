@@ -1444,6 +1444,10 @@ export type ParsedRowResponse = {
      */
     fees: string;
     /**
+     * Fees Currency
+     */
+    fees_currency: string;
+    /**
      * Fingerprint
      */
     fingerprint: string;

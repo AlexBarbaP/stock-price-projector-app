@@ -2512,6 +2512,10 @@
             "title": "Fees",
             "type": "string"
           },
+          "fees_currency": {
+            "title": "Fees Currency",
+            "type": "string"
+          },
           "fingerprint": {
             "title": "Fingerprint",
             "type": "string"
@@ -2576,6 +2580,7 @@
           "amount",
           "fees",
           "currency",
+          "fees_currency",
           "fingerprint",
           "source",
           "line",

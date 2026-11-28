@@ -1,5 +1,7 @@
 """POST/GET/DELETE /imports on real Postgres with a fake parser (HTTP seam)."""
 
+from dataclasses import replace
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
@@ -8,7 +10,14 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.portfolio.domain.imports import IgnoredRow, ImportFormat, ParseResult, RowError
+from app.portfolio.domain.imports import (
+    IgnoredRow,
+    ImportFormat,
+    ParsedProduct,
+    ParseResult,
+    RowError,
+)
+from app.shared_kernel import Currency, Money
 from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import FakeParser
 from tests.portfolio.import_builders import a_buy
@@ -65,6 +74,7 @@ async def test_create_answers_201_with_the_preview(client: AsyncClient):
         "amount": "350.43",
         "fees": "1.00",
         "currency": "EUR",
+        "fees_currency": "EUR",
         "fingerprint": "x",
         "source": "degiro_import",
         "line": 2,
@@ -187,3 +197,23 @@ async def test_every_endpoint_needs_a_session(migrated_app: FastAPI):
         assert (await anonymous.post(URL, json=UPLOAD)).status_code == 401
         assert (await anonymous.get(f"{URL}/{uuid4()}")).status_code == 401
         assert (await anonymous.delete(f"{URL}/{uuid4()}")).status_code == 401
+
+
+async def test_the_preview_labels_the_fees_with_their_own_currency(
+    client: AsyncClient, migrated_app: FastAPI
+):
+    """DEGIRO charges EUR fees on a USD trade: one currency label would mislabel the fees."""
+    usd = Currency("USD")
+    trade = replace(
+        a_buy(),
+        product=ParsedProduct("Fake US Fund", "ZZTEST000004", "XET", usd),
+        price=Money(Decimal("10"), usd),
+        amount=Money(Decimal("35"), usd),
+    )
+    migrated_app.state.statement_parsers = [
+        FakeParser(ImportFormat.DEGIRO_TRANSACTIONS, "FAKE-A", ParseResult((trade,), (), ()))
+    ]
+
+    row = (await client.post(URL, json=UPLOAD)).json()["rows"][0]
+
+    assert (row["currency"], row["fees_currency"]) == ("USD", "EUR")

@@ -81,7 +81,8 @@ class ParsedRow:
     negative buy total) before building the row.
 
     - buy and sell: a product, a quantity above zero, a price above zero, fees of zero or more.
-      The amount is informational.
+      The amount is informational. The price and the amount share one currency; the fees may
+      be in another (DEGIRO charges EUR fees on a trade in USD).
     - fee: no quantity and no price, an amount above zero, fees of exactly zero. The product is
       None for an account-level fee.
     - dividend: as a fee, and a product.
@@ -152,6 +153,8 @@ class ParsedRow:
     def _check_trade(self) -> None:
         if self.product is None:
             raise self._refuse(f"A {self.kind} needs a product.")
+        if self.price is not None and self.price.currency != self.amount.currency:
+            raise self._refuse("The price and the amount are in different currencies.")
         if self.quantity is None or round_quantity(self.quantity) <= 0:
             raise self._refuse(f"A {self.kind} needs a quantity above zero.")
         if self.price is None or round_price(self.price.amount) <= 0:
