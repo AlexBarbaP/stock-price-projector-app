@@ -21,7 +21,7 @@ You can pick or drop another file right away.
 
 The Preview lists every row the app read from the file, with its line number, type, date, product, ISIN, quantity, price, amount, fees and status. The amount is shown in its currency and the fees in theirs, which can differ. Compare it with your broker's statement. Above the table, four counts show how many rows are **new**, **duplicates**, **ignored** and **unreadable**.
 
-- **Ignored rows** are rows the app skips on purpose (for example lines that are not transactions). Each one is listed as "Line N: reason".
+- **Ignored rows** are rows the app skips on purpose (for example lines that are not transactions, and a dividend in a currency other than EUR, shown as "Dividend in <CUR>; the app handles EUR only"). An ignored row never blocks the import. Each one is listed as "Line N: reason".
 - **Unreadable rows** are rows the app could not understand. Each is listed as "Line N: reason". A NUL character in a cell, a number of 10^12 or more, or a number that is not finite is also unreadable (a NUL shows in the reason as U+FFFD). While any row is unreadable, nothing can be imported and **Continue** stays off: fix the file, or fetch a fresh export, and upload it again (**Cancel import** first).
 
 ## 3. Match
