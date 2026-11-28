@@ -35,3 +35,7 @@ gitleaks runs as `gitleaks git` (committed history) in `make check`, not `gitlea
 - One command gates every task; the milestone gate adds a real browser and coverage numbers.
 - New journeys (01, 08, 10) add files under `frontend/e2e/`; the gate picks them up.
 - Each omission above needs its own decision when it is picked up; until then the PRD text is ahead of the tooling.
+
+## Update 2026-11-28 (spec 13 ticket 04): random backend test order in the gate
+
+`pytest-randomly` is a backend dev dependency, switched off by default with `-p no:randomly` in the pytest `addopts`, so `make check`, the merge queue and normal runs keep file order. The milestone gate turns it on: once the owner applies the gate patch (`.backlog/13/owner-patches/04-gate-random-order.patch`, an edit to `scripts/gate.sh`, which agents may not edit), `make gate` runs the backend tests with `-p randomly --randomly-seed=<seed>`. A later `-p randomly` re-enables the plugin that `addopts` blocked (pytest 8.1 or later). The seed is `GATE_TEST_SEED` if set, otherwise random; the gate echoes it and writes a "Backend test order" section into `gate-report.md` with the seed and a replay command (`GATE_TEST_SEED=<seed> make gate`, or `cd backend && uv run pytest -p randomly --randomly-seed=<seed>`). The section says "confirmed" only when pytest-randomly's `Using --randomly-seed=<seed>` header is in the backend test log. Until the patch is applied, the gate runs in file order like `make check`. Apply the patch only after pytest-randomly has landed, or the backend-tests step fails on import.
