@@ -38,18 +38,32 @@ export default tseslint.config(
           message: `parseFloat is banned in feature code. ${USE_PARSERS}`,
         },
         {
-          selector:
-            "CallExpression[callee.object.name='Number'][callee.property.name='parseFloat']",
-          message: `Number.parseFloat is banned in feature code. ${USE_PARSERS}`,
+          selector: "CallExpression[callee.property.name='parseFloat']",
+          message: `Number.parseFloat, window.parseFloat and globalThis.parseFloat are banned in feature code. ${USE_PARSERS}`,
         },
         {
           selector:
-            "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.value=','][arguments.1.value='.']",
+            "CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.value=','][arguments.1.value='.'], CallExpression[callee.property.name=/^replace(All)?$/][arguments.0.regex.pattern=','][arguments.1.value='.']",
           message: `Replacing the comma by a dot is banned in feature code. ${USE_PARSERS}`,
         },
         {
           selector: "CallExpression[callee.name='Number']",
           message: `Number( is banned in feature code. ${USE_PARSERS}`,
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name=/^(globalThis|window|self)$/][callee.property.name='Number']",
+          message: `globalThis.Number( and window.Number( are banned in feature code. ${USE_PARSERS}`,
+        },
+        {
+          selector: "NewExpression[callee.name='Number']",
+          message: `new Number( is banned in feature code. ${USE_PARSERS}`,
+        },
+        {
+          selector:
+            "CallExpression[callee.name='toPlainNumber'] > MemberExpression.arguments[property.name='value'][object.name=/^(input|target|event|e)$/], CallExpression[callee.name='toPlainNumber'] > MemberExpression.arguments[property.name='value'][object.property.name='target']",
+          message:
+            "toPlainNumber is for API strings and parser output only, never for typed input (.value). Use parseDecimalInput or parseIntegerInput.",
         },
       ],
     },

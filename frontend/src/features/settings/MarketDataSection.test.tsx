@@ -70,6 +70,21 @@ describe("Market data section", () => {
     expect(sent).toEqual({ min_quote_interval_minutes: 30, job_time: "07:45" });
   });
 
+  it("refuses a fractional interval without sending", async () => {
+    const put = vi.fn(() => json(CURRENT));
+    renderSection(put);
+
+    fireEvent.change(await screen.findByLabelText("Minimum quote refresh interval (minutes)"), {
+      target: { value: "1.5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText("The minimum interval must be a whole number of minutes."),
+    ).toBeVisible();
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it("shows the API's message on the field for a 422", async () => {
     renderSection(() =>
       json(

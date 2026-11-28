@@ -79,6 +79,18 @@ describe("Taxation section", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("refuses a year that is not a whole number, without sending", async () => {
+    const put = vi.fn(() => json(RATES_2025));
+    renderSection([RATES_2025], put);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add year" }));
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2026.5" } });
+    fireEvent.click(screen.getAllByRole("button", { name: /^Save/ }).at(-1)!);
+
+    expect(await screen.findByText("Enter the year as a whole number.")).toBeVisible();
+    expect(put).not.toHaveBeenCalled();
+  });
+
   it("clears a local error when the field is edited", async () => {
     renderSection([RATES_2025]);
 
