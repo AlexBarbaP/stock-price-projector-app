@@ -16,6 +16,17 @@ const field =
 
 /** D00 Input (bundle.css .ep-input, .ep-adorn), with an optional prefix and suffix. */
 function Input({ className, type, prefix, suffix, numeric = false, ...props }: InputProps) {
+  const adornId = React.useId();
+  const prefixId = `${adornId}-prefix`;
+  const suffixId = `${adornId}-suffix`;
+  const describedBy =
+    [
+      props["aria-describedby"],
+      prefix !== undefined ? prefixId : undefined,
+      suffix !== undefined ? suffixId : undefined,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
   const numbers = numeric && "tnum text-right";
   if (prefix === undefined && suffix === undefined) {
     return (
@@ -38,7 +49,7 @@ function Input({ className, type, prefix, suffix, numeric = false, ...props }: I
       )}
     >
       {prefix !== undefined && (
-        <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+        <span id={prefixId} className="shrink-0 text-muted-foreground">
           {prefix}
         </span>
       )}
@@ -50,9 +61,10 @@ function Input({ className, type, prefix, suffix, numeric = false, ...props }: I
           numbers,
         )}
         {...props}
+        aria-describedby={describedBy}
       />
       {suffix !== undefined && (
-        <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+        <span id={suffixId} className="shrink-0 text-muted-foreground">
           {suffix}
         </span>
       )}

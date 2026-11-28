@@ -16,6 +16,14 @@ describe("KpiTile", () => {
     expect(within(tile).getByText("+€ 412,00 today")).toBeVisible();
   });
 
+  it("labels the tile with an h2 by default and an h3 when asked", () => {
+    const { rerender } = render(<KpiTile label="Withdrawn" value="€ 1,00" />);
+    expect(screen.getByRole("heading", { level: 2, name: "Withdrawn" })).toBeVisible();
+
+    rerender(<KpiTile label="Withdrawn" value="€ 1,00" headingLevel={3} />);
+    expect(screen.getByRole("heading", { level: 3, name: "Withdrawn" })).toBeVisible();
+  });
+
   it("shows the value in the kpi style with tabular numerals", () => {
     render(<KpiTile label="Portfolio value" value="€ 182.410,37" />);
 

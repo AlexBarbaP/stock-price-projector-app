@@ -14,12 +14,14 @@ describe("Switch", () => {
     expect(control).toHaveAttribute("aria-checked", "true");
   });
 
-  it("is a native button, so it takes focus and Space or Enter toggle it", () => {
-    render(<Switch aria-label="Notify me" defaultChecked />);
+  it("is a focusable native button (the browser turns Space and Enter into a click)", () => {
+    render(<Switch aria-label="Notify me" />);
 
     const control = screen.getByRole("switch", { name: "Notify me" });
+    control.focus();
+    expect(control).toHaveFocus();
     expect(control.tagName).toBe("BUTTON");
-    expect(control).toHaveAttribute("aria-checked", "true");
+    expect(control).toHaveAttribute("type", "button");
   });
 
   it("does not change when disabled", () => {

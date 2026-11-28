@@ -16,7 +16,7 @@ describe("Stepper", () => {
     const list = screen.getByRole("list", { name: "Import steps" });
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(5);
-    expect(items[3]).toHaveTextContent("4Duplicates");
+    expect(items[3]).toHaveTextContent(/^4Duplicates$/);
   });
 
   it("marks the current step for assistive technology", () => {

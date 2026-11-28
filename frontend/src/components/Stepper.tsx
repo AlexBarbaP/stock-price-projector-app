@@ -43,10 +43,11 @@ export function Stepper({
       {steps.map((step, index) => {
         const last = index === steps.length - 1;
         const words = STATE_WORDS[step.state];
+        const icon = step.state === "done" || step.state === "blocked";
         const content = (
           <>
             <span
-              aria-hidden="true"
+              aria-hidden={icon ? "true" : undefined}
               className={cn(
                 "tnum grid size-6 shrink-0 place-items-center rounded-full text-xs",
                 CIRCLE[step.state],
@@ -56,7 +57,7 @@ export function Stepper({
               {step.state === "blocked" && <X className="size-3.5" />}
               {step.state !== "done" && step.state !== "blocked" && index + 1}
             </span>
-            <span className="sr-only">{index + 1}</span>
+            {icon && <span className="sr-only">{index + 1}</span>}
             <span>{step.label}</span>
             {words && <span className="sr-only">({words})</span>}
           </>

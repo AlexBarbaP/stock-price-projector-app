@@ -20,7 +20,7 @@ const STALE = "border-status-warning-border bg-status-warning-subtle text-status
 /**
  * D00 DataAgeBadge (bundle.css .ep-age): "Prices as of 21 nov, 18:35" with a clock on the muted
  * fill; "Stale: prices from 20 nov" with a triangle in the warning tone; the full timestamp in a
- * tooltip. Presentation only: the API decides whether the data is stale.
+ * hover tooltip and the title (no tab stop, so a table row gets none). Presentation only: the API decides whether the data is stale.
  */
 export function DataAgeBadge({ asOf, stale, live = false }: DataAgeBadgeProps) {
   const role = live ? "status" : undefined;
@@ -37,7 +37,11 @@ export function DataAgeBadge({ asOf, stale, live = false }: DataAgeBadgeProps) {
     <span role={role} className="inline-flex">
       <Tooltip>
         <TooltipTrigger asChild>
-          <span tabIndex={0} data-stale={stale} className={cn(base, stale ? STALE : FRESH)}>
+          <span
+            data-stale={stale}
+            title={`Last quote stored ${formatDateTimeWithYear(asOf)}`}
+            className={cn(base, stale ? STALE : FRESH)}
+          >
             {stale ? (
               <AlertTriangle aria-hidden="true" data-icon="alert-triangle" />
             ) : (

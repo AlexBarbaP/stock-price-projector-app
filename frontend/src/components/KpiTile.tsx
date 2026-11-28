@@ -14,6 +14,8 @@ type KpiTileProps = {
   loading?: boolean;
   /** Under the figures: a Progress bar or one action. */
   children?: ReactNode;
+  /** The label's heading level: 2 under a page h1 (Dashboard), 3 inside a section. */
+  headingLevel?: 2 | 3;
   className?: string;
 };
 
@@ -28,9 +30,11 @@ export function KpiTile({
   sub,
   loading = false,
   children,
+  headingLevel = 2,
   className,
 }: KpiTileProps) {
   const labelId = useId();
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <section
       aria-labelledby={labelId}
@@ -42,9 +46,9 @@ export function KpiTile({
       )}
     >
       <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted-foreground">
-        <h3 id={labelId} className="font-medium">
+        <Heading id={labelId} className="font-medium">
           {label}
-        </h3>
+        </Heading>
         {labelSlot}
       </div>
       {loading ? <Skeleton className="h-[30px] w-40" /> : <p className="tnum text-kpi">{value}</p>}

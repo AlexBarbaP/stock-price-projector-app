@@ -46,7 +46,7 @@ describe("DataAgeBadge", () => {
     expect(screen.getByRole("status")).toHaveTextContent("25 nov, 00:30");
   });
 
-  it("shows the full timestamp in a tooltip on keyboard focus", async () => {
+  it("shows the full timestamp in a tooltip on focus", async () => {
     render(<DataAgeBadge asOf="2026-11-21T17:35:00Z" stale={false} />);
 
     fireEvent.focus(screen.getByText("Prices as of 21 nov, 18:35").closest("[data-stale]")!);
@@ -54,6 +54,14 @@ describe("DataAgeBadge", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "Last quote stored 21 nov 2026, 18:35",
     );
+  });
+
+  it("adds no tab stop and keeps the full timestamp in its title", () => {
+    render(<DataAgeBadge asOf="2026-11-21T17:35:00Z" stale={false} />);
+
+    const badge = screen.getByText("Prices as of 21 nov, 18:35").closest("[data-stale]")!;
+    expect(badge).not.toHaveAttribute("tabindex");
+    expect(badge).toHaveAttribute("title", "Last quote stored 21 nov 2026, 18:35");
   });
 
   it("says there is no price yet when the price is missing", () => {

@@ -21,7 +21,7 @@ describe("Input", () => {
     expect(input).toHaveValue("98,40");
     expect(screen.getByText("€")).toBeVisible();
     expect(screen.getByText("per share")).toBeVisible();
-    expect(screen.getByText("€")).toHaveAttribute("aria-hidden", "true");
+    expect(input).toHaveAccessibleDescription("€ per share");
   });
 
   it("right-aligns a number with tabular numerals", () => {

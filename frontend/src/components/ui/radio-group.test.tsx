@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { RadioCard, RadioGroup, RadioGroupItem } from "./radio-group";
 
 describe("RadioGroup", () => {
-  it("is a radio group whose arrow keys move the choice", () => {
+  it("is a radio group whose arrow keys move the choice", async () => {
     const onValueChange = vi.fn();
     render(
       <RadioGroup aria-label="Unit" defaultValue="months" onValueChange={onValueChange}>
@@ -22,11 +22,13 @@ describe("RadioGroup", () => {
     const months = screen.getByRole("radio", { name: "months" });
     expect(months).toBeChecked();
 
+    months.focus();
     fireEvent.keyDown(months, { key: "ArrowDown" });
-    fireEvent.click(screen.getByRole("radio", { name: "years" }));
 
+    const years = screen.getByRole("radio", { name: "years" });
+    await waitFor(() => expect(years).toHaveFocus());
+    await waitFor(() => expect(years).toBeChecked());
     expect(onValueChange).toHaveBeenCalledWith("years");
-    expect(screen.getByRole("radio", { name: "years" })).toBeChecked();
     expect(months).not.toBeChecked();
   });
 });
