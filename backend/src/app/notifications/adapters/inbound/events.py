@@ -4,7 +4,6 @@ Handlers run in the dispatcher's transaction on the `notifications` schema and n
 roll back the `HandlerContext` session. Titles and messages are never logged.
 """
 
-import calendar
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from datetime import datetime
@@ -135,12 +134,29 @@ def label_changed_request(
     )
 
 
+_MONTH_NAMES = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+"""Fixed English names: `calendar.month_name` follows the process locale."""
+
+
 def plan_month_started_request(event: PlanMonthStarted) -> NotificationRequest:
     """D03: "<Month> plan is ready: sell ≈ €<amount>." (or "nothing to sell this month."),
     linking to the Withdrawal plan. The key `month:<YYYY-MM>` is one per plan month, so a
     second event for the same month is a no-op and a later month is never swallowed."""
     year, month = (int(part) for part in event.plan_month.split("-"))
-    name = calendar.month_name[month]
+    name = _MONTH_NAMES[month - 1]
     if event.month_amount is None or event.month_amount <= 0:
         outcome = "nothing to sell this month."
     else:

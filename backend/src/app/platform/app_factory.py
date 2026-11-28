@@ -169,6 +169,7 @@ def create_app(
         finally:
             await scheduler.stop()
             await dispatcher.stop()
+            app.state.compute.shutdown()
             await engine.dispose()
 
     app = FastAPI(

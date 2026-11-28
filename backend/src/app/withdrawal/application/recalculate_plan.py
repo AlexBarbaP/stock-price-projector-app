@@ -177,9 +177,10 @@ class RecalculatePlan:
         if year is not None and year != today.year:
             return None
         await self._snapshots.lock_year(today.year)
-        latest_day = await self._snapshots.latest_plan_date(today.year)
-        if not_before_latest and latest_day is not None and latest_day > today:
-            return None
+        if not_before_latest:
+            latest_day = await self._snapshots.latest_plan_date(today.year)
+            if latest_day is not None and latest_day > today:
+                return None
         withdrawal_year = await self._years.get(today.year)  # once, after the lock
         if withdrawal_year is None:
             return None

@@ -91,3 +91,11 @@ async def test_compute_executors_raise_the_functions_error():
 
 async def test_inline_compute_executor_runs_in_place():
     assert await InlineComputeExecutor().run(_where, "y") == ("y:none", True)
+
+
+async def test_thread_compute_executor_shutdown_refuses_new_work():
+    executor = ThreadComputeExecutor()
+    assert await executor.run(_where, "z") == ("z:none", False)
+    executor.shutdown()
+    with pytest.raises(RuntimeError):
+        await executor.run(_where, "z")

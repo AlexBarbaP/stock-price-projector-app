@@ -195,3 +195,11 @@ async def test_a_401_without_a_session_cookie_logs_no_expiry(
     assert r.status_code == 401
     out = capsys.readouterr().out
     assert "auth.session_expired" not in out
+
+
+async def test_the_compute_pool_shuts_down_when_the_app_stops(migrated_app: FastAPI):
+    async with migrated_app.router.lifespan_context(migrated_app):
+        assert await migrated_app.state.compute.run(len, "abc") == 3
+
+    with pytest.raises(RuntimeError):
+        await migrated_app.state.compute.run(len, "abc")
