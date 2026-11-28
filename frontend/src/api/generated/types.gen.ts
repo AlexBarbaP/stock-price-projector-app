@@ -443,6 +443,42 @@ export type CreateImportRequest = {
 };
 
 /**
+ * CurrencyNotSupportedProblem
+ *
+ * A 422: a Symbol's Quoted closes are not in EUR.
+ */
+export type CurrencyNotSupportedProblem = {
+    /**
+     * Currency
+     */
+    currency: string;
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: string;
+};
+
+/**
  * CursorPage[BaselineYearResponse]
  */
 export type CursorPageBaselineYearResponse = {
@@ -4349,9 +4385,11 @@ export type ListWithdrawalBaselineErrors = {
      */
     401: ProblemDetails;
     /**
-     * Invalid cursor or limit
+     * Response 422 Listwithdrawalbaseline
+     *
+     * Invalid cursor or limit, or a Symbol not quoted in EUR
      */
-    422: ValidationProblem;
+    422: ValidationProblem | CurrencyNotSupportedProblem;
 };
 
 export type ListWithdrawalBaselineError = ListWithdrawalBaselineErrors[keyof ListWithdrawalBaselineErrors];

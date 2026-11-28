@@ -795,6 +795,51 @@
         "title": "CreateImportRequest",
         "type": "object"
       },
+      "CurrencyNotSupportedProblem": {
+        "description": "A 422: a Symbol's Quoted closes are not in EUR.",
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "symbol_id",
+          "currency"
+        ],
+        "title": "CurrencyNotSupportedProblem",
+        "type": "object"
+      },
       "CursorPage_BaselineYearResponse_": {
         "properties": {
           "items": {
@@ -7779,11 +7824,19 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationProblem"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CurrencyNotSupportedProblem"
+                    }
+                  ],
+                  "title": "Response 422 Listwithdrawalbaseline"
                 }
               }
             },
-            "description": "Invalid cursor or limit"
+            "description": "Invalid cursor or limit, or a Symbol not quoted in EUR"
           }
         },
         "summary": "List Withdrawal Baseline",

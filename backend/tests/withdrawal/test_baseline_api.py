@@ -13,11 +13,13 @@ import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-from app.marketdata.application.api import PricePoint, PriceSeries
+from app.marketdata.application.api import PricePoint, PriceSeries, SymbolSummary
+from app.marketdata.domain.symbol import BackfillState
 from app.platform.clock import FixedClock
 from app.portfolio.application.api import CashFlow, TransactionType
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 from tests.withdrawal.fakes import A, B, FakePortfolio, symbol
 
@@ -41,7 +43,8 @@ def sell(day: date, symbol_id: SymbolId, quantity: str, price: str) -> CashFlow:
 
 @dataclass
 class FakeMarketdata:
-    """Closes by symbol: (day, close) points; counts the batch calls."""
+    """Quoted closes by symbol: (day, close) points; counts the batch calls. `adjusted` holds
+    the adjusted closes, which the Baseline must never read."""
 
     closes: dict[SymbolId, list[tuple[date, str]]] = field(
         default_factory=dict[SymbolId, list[tuple[date, str]]]
@@ -49,9 +52,44 @@ class FakeMarketdata:
     calls: list[tuple[tuple[SymbolId, ...], DateRange]] = field(
         default_factory=list[tuple[tuple[SymbolId, ...], DateRange]]
     )
+    adjusted: dict[SymbolId, list[tuple[date, str]]] = field(
+        default_factory=dict[SymbolId, list[tuple[date, str]]]
+    )
     currency: Currency = EUR
 
     async def adjusted_close_series_batch(
+        self, symbol_ids: Sequence[SymbolId], period: DateRange
+    ) -> Mapping[SymbolId, PriceSeries]:
+        return {
+            s: PriceSeries(
+                s,
+                self.currency,
+                [
+                    PricePoint(d, Decimal(c))
+                    for d, c in sorted(self.adjusted.get(s, []))
+                    if period.contains(d)
+                ],
+            )
+            for s in symbol_ids
+        }
+
+    async def symbol_summaries(
+        self, symbol_ids: Sequence[SymbolId]
+    ) -> Mapping[SymbolId, SymbolSummary]:
+        return {
+            s: SymbolSummary(
+                s,
+                ISIN("IE00B4L5Y983"),
+                "AMS",
+                "IWDA",
+                "World ETF",
+                self.currency,
+                BackfillState.COMPLETE,
+            )
+            for s in symbol_ids
+        }
+
+    async def quoted_close_series_batch(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, PriceSeries]:
         self.calls.append((tuple(symbol_ids), period))
@@ -404,8 +442,54 @@ async def test_a_non_euro_close_is_not_relabelled_as_euro(
     marketdata.closes = {A: [(date(2025, 5, 2), "90")]}
     marketdata.currency = Currency("USD")
 
-    # The domain refuses a non-EUR close (a 500 today); it is no longer relabelled as EUR.
-    assert (await logged_in_client.get(BASELINE)).status_code == 500
+    r = await logged_in_client.get(BASELINE)
+
+    assert r.status_code == 422
+    assert r.headers["content-type"].startswith("application/problem+json")
+    body = r.json()
+    assert body["type"] == "currency-not-supported"
+    assert body["symbol_id"] == str(A.value)
+    assert body["currency"] == "USD"
+    assert body["detail"] == "IWDA is quoted in USD; the app handles EUR only."
+
+
+async def test_a_split_after_the_sale_year_leaves_the_baseline_unchanged(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [sell(date(2025, 5, 5), A, "10", "100")]
+    marketdata.closes = {A: [(date(2025, 5, 2), "90")]}
+    # A later 1:10 split divides every adjusted close by 10; Quoted closes stay as traded.
+    marketdata.adjusted = {A: [(date(2025, 5, 2), "9")]}
+
+    r = await logged_in_client.get(BASELINE)
+
+    assert r.status_code == 200
+    symbol_item = by_symbol(r.json()["items"][0])[str(A.value)]
+    assert Decimal(symbol_item["baseline_average_price"]) == Decimal("90")
+    assert [Decimal(m["close"]) for m in symbol_item["baseline_months"]] == [Decimal("90")]
+
+
+async def test_a_month_with_only_an_adjusted_close_is_a_missing_month(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [sell(date(2025, 5, 5), A, "10", "100")]
+    marketdata.closes = {A: [(date(2025, 5, 2), "90")]}
+    marketdata.adjusted = {A: [(date(2025, 5, 2), "9"), (date(2025, 6, 2), "9")]}
+
+    r = await logged_in_client.get(BASELINE)
+
+    assert r.status_code == 200
+    symbol_item = by_symbol(r.json()["items"][0])[str(A.value)]
+    assert [m["month"] for m in symbol_item["baseline_months"]] == [5]
+    assert 6 in [m["month"] for m in symbol_item["missing_months"]]
 
 
 @pytest.mark.parametrize(

@@ -12,14 +12,19 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from app.platform.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, CursorPage
-from app.platform.problems import ValidationProblem, invalid_cursor_problem
+from app.platform.problems import (
+    ProblemDetails,
+    ProblemError,
+    ValidationProblem,
+    invalid_cursor_problem,
+)
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money, round_percent, round_price, round_quantity
 from app.withdrawal.adapters.outbound.baseline_inputs import (
     MarketdataFirstCloses,
     PortfolioApiSaleHistory,
 )
-from app.withdrawal.application.errors import InvalidCursorError
+from app.withdrawal.application.errors import CurrencyNotSupportedError, InvalidCursorError
 from app.withdrawal.application.get_baseline import (
     GetBaseline,
     MissingCloseReason,
@@ -145,6 +150,26 @@ def _opt(money: Money | None, shown: Callable[[Money], Decimal]) -> Decimal | No
     return None if money is None else shown(money)
 
 
+class CurrencyNotSupportedProblem(ProblemDetails):
+    """A 422: a Symbol's Quoted closes are not in EUR."""
+
+    symbol_id: UUID
+    currency: str
+
+
+async def _currency_problem(request: Request, e: CurrencyNotSupportedError) -> ProblemError:
+    summaries = await request.app.state.marketdata_api.symbol_summaries([e.symbol_id])
+    summary = summaries.get(e.symbol_id)
+    name = summary.ticker if summary is not None else "The Symbol"
+    return ProblemError(
+        422,
+        f"{name} is quoted in {e.currency}; the app handles EUR only.",
+        type="currency-not-supported",
+        symbol_id=e.symbol_id.value,
+        currency=str(e.currency),
+    )
+
+
 def _get_baseline(request: Request) -> GetBaseline:
     state = request.app.state
     return GetBaseline(
@@ -156,9 +181,15 @@ def _get_baseline(request: Request) -> GetBaseline:
 
 @router.get(
     "/baseline",
-    responses={422: {"model": ValidationProblem, "description": "Invalid cursor or limit"}},
+    responses={
+        422: {
+            "model": ValidationProblem | CurrencyNotSupportedProblem,
+            "description": "Invalid cursor or limit, or a Symbol not quoted in EUR",
+        }
+    },
 )
 async def list_withdrawal_baseline(
+    request: Request,
     query: Annotated[GetBaseline, Depends(_get_baseline)],
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
@@ -170,6 +201,8 @@ async def list_withdrawal_baseline(
         page = await query(cursor=cursor, limit=limit)
     except InvalidCursorError as e:
         raise invalid_cursor_problem() from e
+    except CurrencyNotSupportedError as e:
+        raise await _currency_problem(request, e) from e
     return CursorPage[BaselineYearResponse](
         items=[BaselineYearResponse.of(c, page.today) for c in page.items],
         next_cursor=page.next_cursor,

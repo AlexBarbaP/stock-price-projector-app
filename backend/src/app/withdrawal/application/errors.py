@@ -5,6 +5,9 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
+from app.shared_kernel.currency import Currency
+from app.shared_kernel.symbol_id import SymbolId
+
 
 class SaleRefusal(StrEnum):
     OVERSELL = "oversell"
@@ -15,6 +18,15 @@ class SaleRefusal(StrEnum):
 
 class InvalidCursorError(ValueError):
     """A history cursor this API did not produce."""
+
+
+class CurrencyNotSupportedError(Exception):
+    """A Symbol's Quoted closes are not in EUR, the only currency the Baseline handles."""
+
+    def __init__(self, symbol_id: SymbolId, currency: Currency) -> None:
+        super().__init__(f"{symbol_id} is quoted in {currency}")
+        self.symbol_id = symbol_id
+        self.currency = currency
 
 
 @dataclass(frozen=True, slots=True)

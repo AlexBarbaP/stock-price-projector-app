@@ -7,6 +7,7 @@ from app.portfolio.application.api import PortfolioApi, TransactionType
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
+from app.withdrawal.application.errors import CurrencyNotSupportedError
 from app.withdrawal.application.ports.outbound.baseline_inputs import YearMonth
 from app.withdrawal.domain.baseline_comparison import EUR, SaleInYear
 
@@ -39,9 +40,15 @@ class MarketdataFirstCloses:
     async def first_closes(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, Mapping[YearMonth, Money]]:
-        batch = await self._marketdata.adjusted_close_series_batch(symbol_ids, period)
+        """First Quoted close of each month (the close as traded, not split-adjusted).
+
+        Raises `CurrencyNotSupportedError` for a Symbol with closes quoted in another currency.
+        """
+        batch = await self._marketdata.quoted_close_series_batch(symbol_ids, period)
         result: dict[SymbolId, dict[YearMonth, Money]] = {}
         for symbol_id, series in batch.items():
+            if series.points and series.currency != EUR:
+                raise CurrencyNotSupportedError(symbol_id, series.currency)
             firsts = result.setdefault(symbol_id, {})
             for point in series.points:  # sorted by day: the first of a month wins
                 firsts.setdefault(
