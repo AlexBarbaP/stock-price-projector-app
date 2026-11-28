@@ -61,4 +61,22 @@ describe("ProjectionChart", () => {
     ).find((s) => s.name === "Price");
     expect(price?.markLine?.data).toEqual([expect.objectContaining({ xAxis: "2026-11-20" })]);
   });
+
+  it("fills the target source band at 0.20 and a model band at 0.08", () => {
+    render(
+      <ProjectionChart
+        history={history}
+        bands={[band(null), band("trend_channel")]}
+        hidden={[]}
+        modelNames={names}
+      />,
+    );
+    const series = setOption.mock.calls.at(-1)?.[0].series as {
+      name: string;
+      areaStyle?: { opacity: number };
+    }[];
+    const opacity = (n: string) => series.find((s) => s.name === n)?.areaStyle?.opacity;
+    expect(opacity("Target source range")).toBe(0.2);
+    expect(opacity("Trend range")).toBe(0.08);
+  });
 });

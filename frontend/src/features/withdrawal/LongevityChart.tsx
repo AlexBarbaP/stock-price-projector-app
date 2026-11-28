@@ -14,7 +14,7 @@ export default function LongevityChart({ snapshots }: { snapshots: LifetimeSnaps
     chart.current?.setOption({
       animation: false,
       grid: { left: 48, right: 24, top: 40, bottom: 32 },
-      legend: { top: 0 },
+      legend: { left: "center" },
       tooltip: {
         trigger: "axis",
         formatter: (params: { seriesName: string; dataIndex: number; axisValueLabel: string }[]) =>
@@ -31,10 +31,19 @@ export default function LongevityChart({ snapshots }: { snapshots: LifetimeSnaps
       xAxis: { type: "category", data: ordered.map((s) => String(s.year)) },
       yAxis: { type: "value", name: "Years" },
       series: [
-        { name: "Median", type: "line", data: ordered.map((s) => toPlainNumber(s.median.years)) },
+        {
+          name: "Median",
+          type: "line",
+          // The theme draws lines without markers; a lone saved year would be invisible.
+          symbol: "circle",
+          showSymbol: true,
+          data: ordered.map((s) => toPlainNumber(s.median.years)),
+        },
         {
           name: "Pessimistic",
           type: "line",
+          symbol: "circle",
+          showSymbol: true,
           data: ordered.map((s) => toPlainNumber(s.pessimistic.years)),
         },
       ],

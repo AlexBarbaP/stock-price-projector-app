@@ -36,7 +36,7 @@ export function AppShell() {
     <div className="flex min-h-screen bg-background">
       <nav
         aria-label="Main"
-        className="sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-1 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground"
+        className="sticky top-0 flex h-screen w-(--sidebar-width) shrink-0 flex-col gap-1 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground"
       >
         <Wordmark className="px-3 pt-1 pb-4" />
         <ul className="flex flex-col gap-0.5">
@@ -63,7 +63,7 @@ export function AppShell() {
           <LogOutButton />
         </div>
       </nav>
-      <main className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-6 px-8 pt-6 pb-8">
+      <main className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col px-8 pt-6 pb-8">
         <Outlet />
       </main>
     </div>

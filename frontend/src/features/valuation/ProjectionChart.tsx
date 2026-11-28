@@ -44,7 +44,7 @@ function bandSeries(band: BandResponse, name: string, colour: string, emphasised
         [band.end_date, toPlainNumber(band.high) - toPlainNumber(band.low)],
       ],
       lineStyle: { width, color: colour },
-      areaStyle: { color: colour, opacity: emphasised ? 0.28 : 0.12 },
+      areaStyle: { color: colour, opacity: emphasised ? 0.2 : 0.08 },
       itemStyle: { color: colour },
       tooltip: { show: false },
     },

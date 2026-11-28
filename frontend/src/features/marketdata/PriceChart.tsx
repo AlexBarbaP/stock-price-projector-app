@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { euroAxisLabel } from "@/lib/echartsTheme";
 import { useEchart } from "@/lib/useEchart";
 import { formatDate, formatPrice } from "@/lib/format";
+import { cssToken } from "@/lib/tokens";
 import { toPlainNumber } from "@/lib/plainNumber";
 
 export type PriceChartProps = {
@@ -59,7 +60,8 @@ export default function PriceChart({ dates, closes, name }: PriceChartProps) {
           data: closes.map(Number),
           showSymbol: false,
           sampling: "lttb",
-          lineStyle: { width: 1.5 },
+          lineStyle: { width: 1.5, color: cssToken("chart-price") },
+          itemStyle: { color: cssToken("chart-price") },
         },
       ],
     });

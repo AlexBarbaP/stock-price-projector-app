@@ -46,6 +46,18 @@ describe("etfThemeOptions", () => {
   });
 });
 
+describe("etfThemeOptions recipe", () => {
+  it("follows the design recipe for tooltip, zoom and the line default", () => {
+    document.documentElement.style.setProperty("--shadow-md", "0 4px 12px red");
+    const theme = etfThemeOptions();
+    expect(theme.tooltip.trigger).toBe("axis");
+    expect(theme.tooltip.extraCssText).toContain("box-shadow:0 4px 12px red;");
+    expect(theme.dataZoom[0]).toMatchObject({ type: "slider", height: 28, bottom: 16 });
+    expect(theme.dataZoom[1]).toEqual({ type: "inside" });
+    expect(theme.line.symbol).toBe("none");
+  });
+});
+
 describe("euroAxisLabel", () => {
   it("writes an axis value as euros with Dutch grouping", () => {
     expect(euroAxisLabel(12000).replaceAll("\u00a0", " ")).toBe("€ 12.000");

@@ -49,4 +49,15 @@ describe("LongevityChart", () => {
     expect(row("Median", 0, 28)).toContain("28,0 years");
     expect(row("Pessimistic", 1, 21)).toContain("21,0 years");
   });
+
+  it("keeps a single saved year visible with a marker on each series, legend clear of the axis name", () => {
+    render(<LongevityChart snapshots={[snap(2026, "6.6", "6.3")]} />);
+    const option = setOption.mock.calls[setOption.mock.calls.length - 1]?.[0];
+    expect(option.series).toHaveLength(2);
+    for (const s of option.series) {
+      expect(s.symbol).toBe("circle");
+      expect(s.showSymbol).toBe(true);
+    }
+    expect(option.legend.left).toBe("center");
+  });
 });

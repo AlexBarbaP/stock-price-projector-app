@@ -53,6 +53,8 @@ export function etfThemeOptions() {
       axisTick: { lineStyle: { color: axis } },
       axisLabel: { color: muted },
     },
+    // Defaults from the recipe; every chart sets its own grid in its screen task.
+    grid: { left: 64, right: 96, top: 48, bottom: 72 },
     legend: {
       top: 0,
       left: 0,
@@ -64,17 +66,20 @@ export function etfThemeOptions() {
       inactiveColor: cssToken("chart-zoom"),
     },
     tooltip: {
+      trigger: "axis",
       backgroundColor: cssToken("popover"),
       borderColor: cssToken("border"),
       borderWidth: 1,
       padding: [8, 12],
       textStyle: { color: cssToken("popover-foreground"), fontSize: 12 },
-      extraCssText: "border-radius:8px;font-variant-numeric:tabular-nums;",
+      extraCssText: `box-shadow:${cssToken("shadow-md")};border-radius:8px;font-variant-numeric:tabular-nums;`,
       axisPointer: { type: "line", lineStyle: { color: axis, width: 1 } },
     },
     dataZoom: [
       {
         type: "slider",
+        height: 28,
+        bottom: 16,
         borderColor: cssToken("chart-zoom"),
         backgroundColor: cssToken("muted"),
         fillerColor: cssToken("chart-zoom-fill"),
@@ -85,6 +90,7 @@ export function etfThemeOptions() {
         },
         textStyle: { color: muted },
       },
+      { type: "inside" },
     ],
     line: { symbol: "none", lineStyle: { width: 1.5 } },
     bar: { itemStyle: { borderRadius: [4, 4, 0, 0] } },

@@ -15,7 +15,7 @@ export type NavItem = {
   label: string;
   to: AppPath;
   icon: LucideIcon;
-  /** `coming-soon` items open a placeholder page and carry a "Coming soon" badge. */
+  /** `coming-soon` items carry a "Coming soon" badge; no placeholder page exists yet (decision, SH-23). */
   status: "ready" | "coming-soon";
   /** Sub-screens that keep this entry highlighted (Box 3 under Wallet). */
   also?: string[];

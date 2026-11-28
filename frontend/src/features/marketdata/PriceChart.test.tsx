@@ -35,6 +35,15 @@ describe("PriceChart", () => {
     expect(container.querySelectorAll("*").length).toBeLessThan(30);
   });
 
+  it("draws the price line in the chart-price token", () => {
+    document.documentElement.style.setProperty("--chart-price", "#123456");
+    render(<PriceChart dates={dates} closes={closes} name="Fund" />);
+    const option = setOption.mock.calls[setOption.mock.calls.length - 1][0];
+    expect(option.series[0].lineStyle.color).toBe("#123456");
+    expect(option.series[0].itemStyle.color).toBe("#123456");
+    document.documentElement.removeAttribute("style");
+  });
+
   it("zooms with the 1Y, 5Y and Max presets", () => {
     render(<PriceChart dates={dates} closes={closes} name="Fund" />);
     const last = dates.at(-1);

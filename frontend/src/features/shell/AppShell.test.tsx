@@ -88,17 +88,34 @@ describe("navigation", () => {
     expect(nav.querySelector("button svg")).not.toBeNull();
   });
 
-  it("marks the current page with the active bar, fill and weight", async () => {
+  it("marks only the current page with the active bar, fill and weight", async () => {
     stubApi({});
     renderAt("/wallet");
 
     const nav = await screen.findByRole("navigation", { name: "Main" });
     const active = within(nav).getByRole("link", { name: "Wallet" });
+    expect(active).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute(
+      "aria-current",
+    );
+    expect(nav.querySelectorAll("[aria-current]")).toHaveLength(1);
     expect(active.className).toContain("aria-[current=page]:bg-sidebar-accent");
     expect(active.className).toContain("aria-[current=page]:font-semibold");
     expect(active.className).toContain(
       "aria-[current=page]:shadow-[inset_3px_0_0_var(--sidebar-primary)]",
     );
+  });
+
+  it("keeps one 24px gap under the page header: the header margin, not a column gap", async () => {
+    stubApi({});
+    renderAt("/wallet");
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const main = screen.getByRole("main");
+    expect(main).not.toHaveClass("gap-6");
+    expect(screen.getByRole("banner")).toHaveClass("mb-6");
+    expect(nav).toHaveClass("w-(--sidebar-width)");
+    expect(nav).not.toHaveClass("w-60");
   });
 
   it("keeps Wallet active on the Box 3 page", async () => {
@@ -163,7 +180,7 @@ describe("navigation", () => {
 
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(nav.className).toContain("bg-sidebar");
-    expect(nav.className).toContain("w-60");
+    expect(nav.className).toContain("w-(--sidebar-width)");
     expect(nav.className).toContain("border-sidebar-border");
   });
 
