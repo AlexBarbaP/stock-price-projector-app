@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.architecture import rules
+from tests.architecture import context_map, rules
 from tests.architecture.contracts import build_config, render_toml, run_lint_imports
 
 MODS = ("alpha", "beta")
@@ -269,3 +269,79 @@ def test_public_setter_rule_allows_frozen_and_private_state(tmp_path: Path) -> N
     )
     root = make_tree(tmp_path, {"alpha/domain/agg.py": src})
     assert rules.check_no_public_setters(root) == []
+
+
+# --- context map edges ---------------------------------------------------------------------------
+
+SUBSCRIBER_FILE = (
+    f"from {PKG}.alpha.application.api import Recorded, TransactionEdited\n"
+    f"from {PKG}.ports.events import EventDeadLettered, subscribe, subscribe_many\n"
+    "def subscriptions():\n"
+    "    return [\n"
+    '        subscribe(Recorded, "beta.on_recorded", "beta", h),\n'
+    "        *[\n"
+    '            subscribe_many(t, "beta.on_" + n, "beta", h)\n'
+    '            for t, n in ((TransactionEdited, "edited"),)\n'
+    "        ],\n"
+    '        subscribe(EventDeadLettered, "beta.on_dead", "beta", h),\n'
+    "    ]\n"
+)
+EVENT_TABLES = "def upgrade():\n    create_event_tables('x')\n"
+MAP_HEAD = "# Map\n\n```mermaid\nflowchart LR\n    alpha[A]\n    beta[B]\n"
+MAP_EDGES = [
+    '    alpha -- "Recorded / Edited (annotation)" --> beta',
+    '    alpha -. "EventDeadLettered" .-> beta',
+]
+EXPAND = {"Edited": "TransactionEdited"}
+
+
+def planted_map(tmp_path: Path, edges: list[str]) -> Path:
+    path = tmp_path / "context-map.md"
+    path.write_text(MAP_HEAD + "\n".join(edges) + "\n```\n\nProse.\n")
+    return path
+
+
+def context_map_tree(tmp_path: Path) -> Path:
+    return make_tree(
+        tmp_path,
+        {
+            "beta/adapters/inbound/events.py": SUBSCRIBER_FILE,
+            "alpha/migrations/versions/0002.py": EVENT_TABLES,
+            "beta/migrations/versions/0002.py": EVENT_TABLES,
+        },
+    )
+
+
+def test_context_map_matching_edges_pass(tmp_path: Path) -> None:
+    root = context_map_tree(tmp_path)
+    assert context_map.check_context_map_edges(root, planted_map(tmp_path, MAP_EDGES), EXPAND) == []
+
+
+def test_context_map_edge_removed_from_map_is_named(tmp_path: Path) -> None:
+    root = context_map_tree(tmp_path)
+    found = context_map.check_context_map_edges(root, planted_map(tmp_path, MAP_EDGES[:1]), EXPAND)
+    assert len(found) == 1
+    assert "alpha" in found[0] and "EventDeadLettered" in found[0] and "beta" in found[0]
+    assert "not in the map" in found[0]
+
+
+def test_context_map_extra_edge_in_map_is_named(tmp_path: Path) -> None:
+    root = context_map_tree(tmp_path)
+    edges = [*MAP_EDGES, '    beta -- "Ghost" --> alpha']
+    found = context_map.check_context_map_edges(root, planted_map(tmp_path, edges), EXPAND)
+    assert len(found) == 1
+    assert "Ghost" in found[0] and "beta" in found[0] and "alpha" in found[0]
+    assert "no subscription" in found[0]
+
+
+def test_context_map_abbreviation_comes_from_the_table(tmp_path: Path) -> None:
+    root = context_map_tree(tmp_path)
+    found = context_map.check_context_map_edges(root, planted_map(tmp_path, MAP_EDGES), {})
+    assert len(found) == 2
+    assert all("Edited" in f for f in found)
+
+
+def test_context_map_self_edges_are_ignored(tmp_path: Path) -> None:
+    root = context_map_tree(tmp_path)
+    edges = [*MAP_EDGES, '    beta -- "Own (own handler)" --> beta']
+    assert context_map.check_context_map_edges(root, planted_map(tmp_path, edges), EXPAND) == []

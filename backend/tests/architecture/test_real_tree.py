@@ -3,7 +3,7 @@
 import tomllib
 from pathlib import Path
 
-from tests.architecture import rules
+from tests.architecture import context_map, rules
 from tests.architecture.contracts import (
     EXTERNALS,
     MODULES,
@@ -83,3 +83,8 @@ def test_ast_rule_scopes_are_not_empty() -> None:
     for m in rules.modules(ROOT):
         assert list(rules._py(m / "adapters" / "outbound")), m.name  # pyright: ignore[reportPrivateUsage]
         assert list(rules._py(m / "migrations")), m.name  # pyright: ignore[reportPrivateUsage]
+
+
+def test_context_map_edges_match_real_subscriptions() -> None:
+    map_path = BACKEND.parent / "docs" / "context-map.md"
+    assert context_map.check_context_map_edges(ROOT, map_path, context_map.ABBREVIATIONS) == []
