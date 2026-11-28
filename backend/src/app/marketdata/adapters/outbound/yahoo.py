@@ -12,7 +12,10 @@ it can (an ISIN the lookup cannot confirm is trusted), and the exchange and curr
 
 Budget accounting is per provider round trip (decision 08): every `yfinance` call through
 `Resilience` spends one budget call, so a name or ticker search costs one call for the quote list
-plus up to two per result (ISIN check and chart metadata), not one per search.
+plus up to two per result (ISIN check and chart metadata), not one per search. A ticker the ISIN
+check cannot confirm costs three more (the same-name rule, `_isin_by_name`). An ISIN search adds the
+name follow-up: one more search plus one chart call per candidate it keeps looking at, at most
+`MAX_SEARCH_RESULTS` in all (ADR 0042).
 
 Exchange codes: Yahoo's European codes are mapped to ISO 10383 MICs (`XAMS`, `XETR`, ...); any
 code not in the table, such as the US `NMS`/`NYQ`, passes through as Yahoo spells it.
@@ -142,18 +145,27 @@ def _search_quotes(query: str) -> list[dict[str, Any]]:
     return [q for q in found if q.get("quoteType") in _LISTED_TYPES and q.get("symbol")]
 
 
-def _isin_for(ticker: str) -> ISIN | None:
-    """The ISIN `yfinance` finds for a ticker, or None.
-
-    The lookup (markets.businessinsider.com) matches by name and is wrong for many European
-    tickers, so an ISIN counts only if Yahoo's own ISIN search lists this ticker under it.
-    """
+def _isin_listing(ticker: str) -> tuple[ISIN, list[str]] | None:
+    """The ISIN `yfinance` finds for a ticker and the tickers Yahoo's ISIN search lists under it,
+    or None when the lookup finds no ISIN. The lookup (markets.businessinsider.com) matches by
+    name and is wrong for many European tickers: the listed tickers are what can confirm it."""
     try:
         isin = ISIN(str(yf.Ticker(ticker).get_isin()))  # "-" when nothing matched
     except InvalidValueError:
         return None
-    listed = _search_quotes(isin.value)
-    return isin if any(q["symbol"] == ticker for q in listed) else None
+    return isin, [str(q["symbol"]) for q in _search_quotes(isin.value)]
+
+
+def _isin_for(ticker: str) -> ISIN | None:
+    """The ISIN `yfinance` finds for a ticker, or None.
+
+    An ISIN counts only if Yahoo's own ISIN search lists this ticker under it.
+    """
+    found = _isin_listing(ticker)
+    if found is None:
+        return None
+    isin, listed = found
+    return isin if ticker in listed else None
 
 
 _NO_BARS_REASONS = ("Invalid input - start date", "Data doesn't exist")
@@ -193,6 +205,19 @@ def _currency(meta: dict[str, Any]) -> tuple[Currency, Decimal]:
 
 def _price(value: Any, divisor: Decimal) -> Decimal:
     return round_price(from_model_float(float(value)) / divisor)
+
+
+def _listings_of(outcomes: list[Listing | BaseException | None]) -> list[Listing]:
+    """The listings among the lookups' outcomes. Raises when nothing could be looked up because
+    the provider was unavailable (rather than say "no results"), or on an unexpected failure."""
+    listings = [o for o in outcomes if isinstance(o, Listing)]
+    failures = [o for o in outcomes if isinstance(o, ProviderUnavailableError)]
+    if failures and not listings:
+        raise failures[0]
+    unexpected = [o for o in outcomes if isinstance(o, BaseException) and o not in failures]
+    if unexpected:
+        raise unexpected[0]
+    return listings
 
 
 def _normalised(name: str) -> str:
@@ -237,6 +262,8 @@ class YahooMarketDataProvider:
                 try:
                     isin = known or await self._call(lambda: _isin_for(ticker))
                     if isin is None:
+                        isin = await self._isin_by_name(ticker)
+                    if isin is None:
                         return None
                     meta = await self._call(lambda: _metadata(ticker))
                     if meta.get("longName"):
@@ -250,16 +277,25 @@ class YahooMarketDataProvider:
         outcomes = await asyncio.gather(
             *(enrich(q) for q in quotes[:MAX_ENRICHED_RESULTS]), return_exceptions=True
         )
-        listings = [o for o in outcomes if isinstance(o, Listing)]
-        failures = [o for o in outcomes if isinstance(o, ProviderUnavailableError)]
-        if failures and not listings:
-            raise failures[0]  # nothing could be looked up: say so rather than "no results"
-        unexpected = [o for o in outcomes if isinstance(o, BaseException) and o not in failures]
-        if unexpected:
-            raise unexpected[0]
+        listings = _listings_of(outcomes)
         if known and listings and listings[0].ticker in long_named:
             listings += await self._other_listings(known, listings)
         return listings[:MAX_SEARCH_RESULTS]
+
+    async def _isin_by_name(self, ticker: str) -> ISIN | None:
+        """The ISIN of a ticker Yahoo's ISIN search does not list: kept when its `longName` equals
+        that of the listing the ISIN search does find (the same rule as `_other_listings`).
+
+        Three more round trips (the lookup again, and the metadata of both tickers), only for a
+        ticker the plain check could not confirm.
+        """
+        found = await self._call(lambda: _isin_listing(ticker))
+        if found is None or not found[1]:
+            return None
+        isin, listed = found
+        mine = _normalised(str((await self._call(lambda: _metadata(ticker))).get("longName") or ""))
+        theirs = await self._call(lambda: _metadata(listed[0]))
+        return isin if mine and mine == _normalised(str(theirs.get("longName") or "")) else None
 
     async def _other_listings(self, isin: ISIN, found: list[Listing]) -> list[Listing]:
         """The fund's other listings: a name search, keeping those with the same provider name.

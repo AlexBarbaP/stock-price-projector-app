@@ -17,6 +17,7 @@ from app.platform.migrate import run_migrations
 from app.platform.settings import Settings
 from tests.support.daily_chain import daily_chain as daily_chain  # fixture, any dir
 from tests.support.n_plus_one import query_budget
+from tests.support.open_transactions import open_transactions as open_transactions  # fixture
 from tests.support.timings import reported
 
 # Background jobs stay off unless a test turns them on (spec 03, ticket 13).

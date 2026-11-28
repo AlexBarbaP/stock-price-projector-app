@@ -3,9 +3,8 @@
 from app.marketdata.application.api import SymbolAdded
 from app.marketdata.application.errors import ListingMismatchError, SymbolAlreadyAddedError
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
-from app.marketdata.application.ports.outbound.symbols import SymbolRepository
+from app.marketdata.application.ports.outbound.symbol_units import SymbolUnits
 from app.marketdata.domain.symbol import Symbol
-from app.ports.events import EventPublisher
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.isin import ISIN
@@ -16,20 +15,21 @@ class AddSymbol:
     def __init__(
         self,
         provider: MarketDataProvider,
-        symbols: SymbolRepository,
-        publisher: EventPublisher,
+        units: SymbolUnits,
         clock: Clock,
         ids: IdGenerator,
     ) -> None:
         self._provider = provider
-        self._symbols = symbols
-        self._publisher = publisher
+        self._units = units
         self._clock = clock
         self._ids = ids
 
     async def __call__(self, isin: ISIN, exchange: str, ticker: str) -> Symbol:
-        if await self._symbols.listing_exists(isin, exchange, ticker):
-            raise SymbolAlreadyAddedError
+        """The provider is asked between two transactions (ADR 0027): the duplicate check first,
+        so an added listing costs no provider call, then the write, which checks again."""
+        async with self._units.begin() as scope:
+            if await scope.symbols.listing_exists(isin, exchange, ticker):
+                raise SymbolAlreadyAddedError
         listing = await self._provider.resolve(isin, exchange, ticker)
         if listing.isin != isin:
             raise ListingMismatchError("The provider returned a different listing.")
@@ -41,15 +41,19 @@ class AddSymbol:
             listing.name,
             listing.currency,
         )
-        await self._symbols.add(symbol)
-        await self._publisher.publish(
-            SymbolAdded(
-                event_id=self._ids.new_id(),
-                occurred_at=self._clock.now(),
-                symbol_id=symbol.symbol_id.value,
-                isin=symbol.isin.value,
-                exchange=symbol.exchange,
-                ticker=symbol.ticker,
+        async with self._units.begin() as scope:
+            # Another request may have added it while the provider answered.
+            if await scope.symbols.listing_exists(isin, exchange, ticker):
+                raise SymbolAlreadyAddedError
+            await scope.symbols.add(symbol)
+            await scope.publisher.publish(
+                SymbolAdded(
+                    event_id=self._ids.new_id(),
+                    occurred_at=self._clock.now(),
+                    symbol_id=symbol.symbol_id.value,
+                    isin=symbol.isin.value,
+                    exchange=symbol.exchange,
+                    ticker=symbol.ticker,
+                )
             )
-        )
         return symbol

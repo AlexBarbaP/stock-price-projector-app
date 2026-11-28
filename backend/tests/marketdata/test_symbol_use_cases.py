@@ -37,8 +37,8 @@ from tests.marketdata.fakes import (
     FakeSymbolUsage,
     InMemoryPrices,
     InMemoryQuotes,
-    InMemorySymbolReader,
     InMemorySymbols,
+    InMemorySymbolUnits,
     RecordingPublisher,
     listing,
 )
@@ -51,7 +51,8 @@ FAKE = ISIN(FAKE_ISIN)
 def _add_symbol(
     provider: FakeMarketDataProvider, symbols: InMemorySymbols, publisher: RecordingPublisher
 ) -> AddSymbol:
-    return AddSymbol(provider, symbols, publisher, FixedClock(AT), SequentialIdGenerator())
+    units = InMemorySymbolUnits(symbols, publisher)
+    return AddSymbol(provider, units, FixedClock(AT), SequentialIdGenerator())
 
 
 async def test_adding_a_listing_stores_a_pending_symbol_and_publishes_symbol_added():
@@ -222,9 +223,10 @@ class _Search:
 
     def __init__(self, provider: FakeMarketDataProvider, *tracked: tuple[str, str, str, UUID]):
         self.symbols = InMemorySymbols()
-        self.reader = InMemorySymbolReader(self.symbols)
+        units = InMemorySymbolUnits(self.symbols)
+        self.reader = units.reader
         self._tracked = tracked
-        self._query = SearchSymbols(provider, self.reader)
+        self._query = SearchSymbols(provider, units)
 
     async def __call__(self, query: str) -> list[ListingView]:
         for isin, exchange, ticker, symbol_id in self._tracked:

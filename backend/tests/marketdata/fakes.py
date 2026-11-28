@@ -18,6 +18,7 @@ from app.marketdata.application.ports.outbound.backfill_units import BackfillSco
 from app.marketdata.application.ports.outbound.daily_price_units import DailyPriceScope
 from app.marketdata.application.ports.outbound.price_reader import PriceReading
 from app.marketdata.application.ports.outbound.quote_units import QuoteScope
+from app.marketdata.application.ports.outbound.symbol_units import SymbolScope
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.job_run import JobRun, JobRunStatus
 from app.marketdata.domain.listing import Listing, ListingKey
@@ -422,3 +423,16 @@ def budget_exhausted(announce: bool = True) -> ProviderUnavailableError:
     return ProviderUnavailableError(
         "budget spent", reason=UnavailableReason.BUDGET_EXHAUSTED, announce=announce
     )
+
+
+class InMemorySymbolUnits:
+    """Every scope shares the same in-memory symbols and publisher."""
+
+    def __init__(self, symbols: InMemorySymbols, publisher: RecordingPublisher | None = None):
+        self.symbols = symbols
+        self.publisher = publisher or RecordingPublisher()
+        self.reader = InMemorySymbolReader(symbols)
+
+    @asynccontextmanager
+    async def begin(self) -> AsyncGenerator[SymbolScope]:
+        yield SymbolScope(self.symbols, self.reader, self.publisher)

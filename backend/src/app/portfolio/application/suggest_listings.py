@@ -11,9 +11,8 @@ from app.portfolio.application.errors import MarketDataUnavailableError
 from app.portfolio.application.ports.outbound.broker_statement_parser import (
     BrokerStatementParser,
 )
-from app.portfolio.application.ports.outbound.imports import ImportRepository
 from app.portfolio.application.ports.outbound.listing_finder import ListingFinder
-from app.portfolio.application.product_matcher import ProductMatcher
+from app.portfolio.application.ports.outbound.suggest_units import SuggestUnits
 from app.portfolio.domain.imports import ImportProduct
 from app.portfolio.domain.product_matching import (
     Listing,
@@ -29,24 +28,24 @@ UNAVAILABLE_REASON = "Market data is unavailable right now"
 class SuggestListings:
     def __init__(
         self,
-        imports: ImportRepository,
+        units: SuggestUnits,
         clock: Clock,
-        matcher: ProductMatcher,
         parsers: Sequence[BrokerStatementParser],
         finder: ListingFinder,
     ) -> None:
-        self._imports = imports
+        self._units = units
         self._clock = clock
-        self._matcher = matcher
         self._parsers = parsers
         self._finder = finder
 
     async def __call__(self, import_id: UUID) -> tuple[ListingSuggestion, ...]:
         """One per `missing` Product, in Product order. Raises `ImportNotFoundError` or
         `ImportExpiredError`."""
-        imp = await live_import(self._imports, import_id, self._clock.now())
+        # One read transaction; the provider is asked after it closed (ADR 0027).
+        async with self._units.begin() as scope:
+            imp = await live_import(scope.imports, import_id, self._clock.now())
+            missing = [m.item for m in await scope.matcher(imp) if m.state is MatchState.MISSING]
         parser = next((p for p in self._parsers if p.format == imp.format), None)
-        missing = [m.item for m in await self._matcher(imp) if m.state is MatchState.MISSING]
         asked: dict[str, Sequence[Listing] | None] = {}
         suggestions: list[ListingSuggestion] = []
         for item in missing:

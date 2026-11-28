@@ -7,6 +7,7 @@ The error cassette is the quote cassette with the chart response replaced by a 5
 be asked to fail, and an unknown ticker sends yfinance through Yahoo's consent pages).
 """
 
+import threading
 import time
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
@@ -128,6 +129,11 @@ def _one_request_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(yahoo_module, "SEARCH_CONCURRENCY", 1)
 
 
+def _assert_no_unrecorded_request(misses: list[str]) -> None:
+    if misses:
+        raise AssertionError("requests missing from the cassette: " + "; ".join(misses))
+
+
 @pytest.fixture(autouse=True)
 def _no_unrecorded_request(
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
@@ -149,7 +155,7 @@ def _no_unrecorded_request(
     yield
     if request.node.name == "test_an_http_error_from_yahoo_is_a_provider_error":
         return  # the hand-edited 500 cassette: yfinance's follow-up consent request is unrecorded
-    assert misses == [], "a request is missing from the cassette"
+    _assert_no_unrecorded_request(misses)
 
 
 class _Naps:
@@ -829,3 +835,129 @@ async def test_name_search_metadata_lookups_stop_at_the_result_cap(
 
     assert len(found) == yahoo_module.MAX_SEARCH_RESULTS
     assert len(looked_up) == yahoo_module.MAX_SEARCH_RESULTS  # the ISIN hit plus 19 candidates
+
+
+async def test_a_name_search_candidate_whose_metadata_is_unavailable_is_skipped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One candidate being unreachable never fails the ISIN search or hides the others."""
+    provider = _fund_provider(
+        monkeypatch,
+        by_name=["HDLV.DE", "HDLV.AS"],
+        names={"HDLV.L": FUND_NAME, "HDLV.DE": FUND_NAME, "HDLV.AS": FUND_NAME},
+        searches=[],
+    )
+    original = yahoo_module._metadata  # pyright: ignore[reportPrivateUsage]
+
+    def down(ticker: str) -> dict[str, Any]:
+        if ticker == "HDLV.DE":
+            raise ProviderUnavailableError("down")
+        return original(ticker)
+
+    monkeypatch.setattr(yahoo_module, "_metadata", down)
+
+    found = await provider.search("IE00BWTN6Y99")
+
+    assert [x.ticker for x in found] == ["HDLV.L", "HDLV.AS"]
+
+
+async def test_lookups_run_concurrently_up_to_the_search_concurrency(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The other tests pin the concurrency to 1 for stable cassettes; here it is the real 4."""
+    monkeypatch.setattr(yahoo_module, "SEARCH_CONCURRENCY", 4)
+    tickers = [f"T{i}.DE" for i in range(8)]
+    lock = threading.Lock()
+    running = 0
+    most = 0
+
+    def search(_query: str) -> list[dict[str, Any]]:
+        return [{"symbol": t} for t in tickers]
+
+    def metadata(_ticker: str) -> dict[str, Any]:
+        nonlocal running, most
+        with lock:
+            running += 1
+            most = max(most, running)
+        time.sleep(0.05)
+        with lock:
+            running -= 1
+        return {"currency": "EUR", "exchangeName": "GER", "longName": FUND_NAME}
+
+    monkeypatch.setattr(yahoo_module, "_search_quotes", search)
+    monkeypatch.setattr(yahoo_module, "_isin_for", _isin_lookup_says(WORLD_ISIN))
+    monkeypatch.setattr(yahoo_module, "_metadata", metadata)
+
+    found = await _provider().search("some fund")
+
+    assert [x.ticker for x in found] == tickers  # concurrent, yet in result order
+    assert most == 4
+
+
+def _same_name_provider(
+    monkeypatch: pytest.MonkeyPatch, names: dict[str, str | None]
+) -> YahooMarketDataProvider:
+    """A ticker query for a listing Yahoo's ISIN search does not list under its ISIN; the ISIN
+    search lists the fund's London ticker (HDLV.L) instead."""
+
+    def search(_query: str) -> list[dict[str, Any]]:
+        return [{"symbol": "HDLV.DE"}]
+
+    def metadata(ticker: str) -> dict[str, Any]:
+        meta: dict[str, Any] = {"currency": "EUR", "exchangeName": "GER"}
+        if names[ticker]:
+            meta["longName"] = names[ticker]
+        return meta
+
+    def lookup(_ticker: str) -> tuple[ISIN, list[str]]:
+        return WORLD_ISIN, ["HDLV.L"]
+
+    monkeypatch.setattr(yahoo_module, "_search_quotes", search)
+    monkeypatch.setattr(yahoo_module, "_isin_for", _no_isin)
+    monkeypatch.setattr(yahoo_module, "_isin_listing", lookup)
+    monkeypatch.setattr(yahoo_module, "_metadata", metadata)
+    return _provider()
+
+
+async def test_a_ticker_query_keeps_a_listing_with_the_same_name_as_the_isins_listing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = _same_name_provider(
+        monkeypatch, {"HDLV.L": FUND_NAME, "HDLV.DE": f" {FUND_NAME.upper()} "}
+    )
+
+    found = await provider.search("HDLV.DE")
+
+    assert [(x.ticker, x.isin) for x in found] == [("HDLV.DE", WORLD_ISIN)]
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        {"HDLV.L": FUND_NAME, "HDLV.DE": FUND_NAME.replace("Dist", "Acc")},  # another share class
+        {"HDLV.L": FUND_NAME, "HDLV.DE": None},  # no long name on the ticker
+        {"HDLV.L": None, "HDLV.DE": None},  # no long name on either side
+    ],
+)
+async def test_a_ticker_query_drops_a_listing_the_same_name_rule_does_not_confirm(
+    monkeypatch: pytest.MonkeyPatch, names: dict[str, str | None]
+) -> None:
+    assert await _same_name_provider(monkeypatch, names).search("HDLV.DE") == []
+
+
+def test_the_isin_listing_of_a_ticker_is_the_lookup_and_the_tickers_listed_under_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(yahoo_module, "yf", _FakeYf("US0378331005", ["A.L", "A.DE"]))
+    assert yahoo_module._isin_listing("A.DE") == (  # pyright: ignore[reportPrivateUsage]
+        APPLE_ISIN,
+        ["A.L", "A.DE"],
+    )
+
+    monkeypatch.setattr(yahoo_module, "yf", _FakeYf("-", ["A.L"]))
+    assert yahoo_module._isin_listing("A.DE") is None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_missing_cassette_request_is_named_in_the_failure() -> None:
+    with pytest.raises(AssertionError, match=r"\(GET\) https://query1\.finance\.yahoo\.com/x"):
+        _assert_no_unrecorded_request(["<Request (GET) https://query1.finance.yahoo.com/x>"])

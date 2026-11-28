@@ -11,6 +11,7 @@ from app.marketdata.adapters.outbound.prices import SqlPriceStore
 from app.marketdata.adapters.outbound.quote_units import SqlQuoteUnits
 from app.marketdata.adapters.outbound.quotes import SqlPriceReader, SqlQuoteStore
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
+from app.marketdata.adapters.outbound.symbol_units import SqlSymbolUnits
 from app.marketdata.adapters.outbound.symbol_usage import PortfolioSymbolUsage
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.commands.add_symbol import AddSymbol
@@ -77,15 +78,19 @@ class AddSymbolRequest(BaseModel):
     ticker: str = Field(min_length=1)
 
 
+def _units(request: Request) -> SqlSymbolUnits:
+    state = request.app.state
+    return SqlSymbolUnits(state.session_factory, state.dispatcher.wake)
+
+
 def _add(
     request: Request,
-    session: DbSession,
     provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
 ) -> AddSymbol:
+    # Its own short transactions: the provider is never called inside one (ADR 0027).
     return AddSymbol(
         provider,
-        SqlSymbolRepository(session),
-        OutboxEventPublisher(session, "marketdata", request.app.state.dispatcher.wake),
+        _units(request),
         request.app.state.clock,
         request.app.state.ids,
     )
@@ -142,10 +147,10 @@ def _refresh_view(refresh: QuoteRefresh) -> QuoteRefreshView:
 
 
 def _search(
-    session: DbSession,
+    request: Request,
     provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
 ) -> SearchSymbols:
-    return SearchSymbols(provider, SqlSymbolReader(session))
+    return SearchSymbols(provider, _units(request))
 
 
 def _series(request: Request, session: DbSession) -> GetPriceSeries:
@@ -170,10 +175,10 @@ def _not_found() -> ProblemError:
     },
 )
 async def add_symbol(
+    request: Request,
     body: AddSymbolRequest,
     response: Response,
     command: Annotated[AddSymbol, Depends(_add)],
-    query: Annotated[GetSymbol, Depends(_get)],
 ) -> SymbolView:
     """Re-resolve the listing at the provider and add it as a Symbol (EUR listings only)."""
     try:
@@ -193,7 +198,9 @@ async def add_symbol(
     except ProviderError as e:
         raise ProblemError(502, "The market data provider could not resolve the listing.") from e
     response.headers["Location"] = f"/api/v1/symbols/{symbol.symbol_id}"
-    return await query(symbol.symbol_id)
+    # Read in a transaction of its own: none is open while the provider answers.
+    async with request.app.state.session_factory() as session, session.begin():
+        return await _get(session, _latest(request, session))(symbol.symbol_id)
 
 
 @router.get(

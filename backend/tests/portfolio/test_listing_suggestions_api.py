@@ -16,6 +16,7 @@ from tests.marketdata.fakes import FakeMarketDataProvider, listing
 from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import FakeParser
 from tests.portfolio.import_builders import row, sid
+from tests.support.open_transactions import OpenTransactions
 
 URL = "/api/v1/imports"
 UPLOAD = {"filename": "a.csv", "content": "FAKE rows"}
@@ -110,3 +111,32 @@ async def test_an_unknown_import_answers_404(client: AsyncClient):
     r = await client.get(f"{URL}/00000000-0000-7000-8000-000000000999/suggestions")
 
     assert r.status_code == 404
+
+
+class ProbingProvider(CountingProvider):
+    """Records the open transactions and checked-out connections at each search."""
+
+    def __init__(self, engine: AsyncEngine, open_transactions: OpenTransactions) -> None:
+        super().__init__(listing(isin=MISSING_ISIN, ticker="MISS.DE"))
+        self._engine = engine
+        self._open = open_transactions
+        self.held: list[int] = []
+
+    async def search(self, query: str) -> list[Listing]:
+        pool: Any = self._engine.pool
+        self.held.append(pool.checkedout() + self._open.count)
+        return await super().search(query)
+
+
+async def test_the_provider_is_asked_with_no_transaction_open(
+    client: AsyncClient,
+    migrated_app: FastAPI,
+    open_transactions: OpenTransactions,
+):
+    probe = ProbingProvider(migrated_app.state.engine, open_transactions)
+    migrated_app.state.market_data_provider = probe
+
+    await suggestions(client)
+
+    assert probe.held
+    assert set(probe.held) == {0}

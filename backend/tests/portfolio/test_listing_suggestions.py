@@ -3,6 +3,8 @@
 The fake listing finder stands in for Market Data's published interface: no live network.
 """
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from uuid import UUID
 
@@ -12,6 +14,7 @@ from app.platform.clock import FixedClock
 from app.platform.ids import SequentialIdGenerator
 from app.portfolio.application.commands.import_session import CreateImport
 from app.portfolio.application.import_review import ImportReviewer
+from app.portfolio.application.ports.outbound.suggest_units import SuggestScope
 from app.portfolio.application.product_matcher import ProductMatcher
 from app.portfolio.application.suggest_listings import SuggestListings
 from app.portfolio.domain.errors import ImportExpiredError
@@ -40,6 +43,15 @@ def listing(
     return Listing(isin, exchange, ticker, "Fake World Fund", Currency(currency))
 
 
+class InMemorySuggestUnits:
+    def __init__(self, imports: InMemoryImports, matcher: ProductMatcher) -> None:
+        self._scope = SuggestScope(imports, matcher)
+
+    @asynccontextmanager
+    async def begin(self) -> AsyncGenerator[SuggestScope]:
+        yield self._scope
+
+
 class Rig:
     def __init__(
         self, *rows: ParsedRow, finder: FakeListingFinder, lookup: FakeLookup | None = None
@@ -58,7 +70,9 @@ class Rig:
             SequentialIdGenerator(),
             ImportReviewer(matcher, InMemoryImportedReferences(InMemoryLedgers())),
         )
-        self.suggest = SuggestListings(self.imports, self.clock, matcher, [parser], finder)
+        self.suggest = SuggestListings(
+            InMemorySuggestUnits(self.imports, matcher), self.clock, [parser], finder
+        )
 
     async def import_id(self) -> UUID:
         return (await self.create("a.csv", "FAKE")).import_id

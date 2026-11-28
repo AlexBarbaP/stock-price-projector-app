@@ -1,7 +1,7 @@
 """Query: search the provider for listings and mark which can be added."""
 
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
-from app.marketdata.application.ports.outbound.symbol_reader import SymbolReader
+from app.marketdata.application.ports.outbound.symbol_units import SymbolUnits
 from app.marketdata.application.queries.views import ListingView
 from app.shared_kernel.currency import Currency
 
@@ -12,14 +12,16 @@ _EUR = Currency("EUR")
 
 
 class SearchSymbols:
-    def __init__(self, provider: MarketDataProvider, reader: SymbolReader) -> None:
+    def __init__(self, provider: MarketDataProvider, units: SymbolUnits) -> None:
         self._provider = provider
-        self._reader = reader
+        self._units = units
 
     async def __call__(self, query: str) -> list[ListingView]:
         """Raises `ProviderError` or `ProviderUnavailableError`: search has no stored fallback."""
         listings = (await self._provider.search(query))[:MAX_RESULTS]
-        tracked = await self._reader.symbol_ids_of_listings([item.key for item in listings])
+        # The provider answers before any transaction opens (ADR 0027).
+        async with self._units.begin() as scope:
+            tracked = await scope.reader.symbol_ids_of_listings([item.key for item in listings])
         results: list[ListingView] = []
         for item in listings:
             symbol_id = tracked.get(item.key)

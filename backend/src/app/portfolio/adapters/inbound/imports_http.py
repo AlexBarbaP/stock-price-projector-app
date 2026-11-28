@@ -22,6 +22,7 @@ from app.portfolio.adapters.outbound.imports import SqlImportRepository
 from app.portfolio.adapters.outbound.ledgers import SqlLedgerRepository
 from app.portfolio.adapters.outbound.listing_finder import MarketdataListingFinder
 from app.portfolio.adapters.outbound.product_mappings import SqlProductMappingRepository
+from app.portfolio.adapters.outbound.suggest_units import SqlSuggestUnits
 from app.portfolio.adapters.outbound.symbol_catalog import MarketdataSymbolCatalog
 from app.portfolio.adapters.outbound.symbol_lookup import MarketdataSymbolLookup
 from app.portfolio.application.commands.confirm_import import ConfirmImport, ConfirmResult
@@ -341,16 +342,15 @@ def _show(request: Request, session: DbSession) -> ShowImport:
     )
 
 
-def _suggest(request: Request, session: DbSession) -> SuggestListings:
-    parsers = request.app.state.statement_parsers
+def _suggest(request: Request) -> SuggestListings:
+    # Its own short transaction: the provider is never called inside one (ADR 0027).
+    state = request.app.state
+    parsers = state.statement_parsers
     return SuggestListings(
-        SqlImportRepository(session),
-        request.app.state.clock,
-        ProductMatcher(
-            parsers,
-            MarketdataSymbolLookup(request.app.state.marketdata_api),
-            SqlProductMappingRepository(session),
+        SqlSuggestUnits(
+            state.session_factory, parsers, MarketdataSymbolLookup(state.marketdata_api)
         ),
+        state.clock,
         parsers,
         MarketdataListingFinder(request.app.state.marketdata_api),
     )

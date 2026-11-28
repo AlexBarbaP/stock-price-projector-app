@@ -1,7 +1,8 @@
 """The Symbol repository, the outbox and the published interface on real Postgres."""
 
-from collections.abc import AsyncIterator, Generator
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator, AsyncIterator, Generator
+from contextlib import asynccontextmanager, contextmanager
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.marketdata.adapters.inbound.api import SqlMarketdataApi
 from app.marketdata.adapters.outbound.backfill_units import SqlBackfillUnits
+from app.marketdata.adapters.outbound.symbol_units import SqlSymbolUnits
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.api import PricesUpdated, SymbolAdded
 from app.marketdata.application.commands.add_symbol import AddSymbol
@@ -22,11 +24,11 @@ from app.marketdata.application.commands.backfill_price_history import (
     InFlightBackfills,
 )
 from app.marketdata.application.errors import SymbolAlreadyAddedError
+from app.marketdata.application.ports.outbound.symbol_units import SymbolScope
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.symbol import BackfillState, Symbol
 from app.marketdata.domain.trading_calendar import TradingCalendar
 from app.platform.clock import FixedClock
-from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.ids import SequentialIdGenerator
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
@@ -51,23 +53,36 @@ async def _outbox_count(engine: AsyncEngine) -> int:
         return (await conn.execute(text("SELECT count(*) FROM marketdata.outbox"))).scalar_one()
 
 
-async def test_a_rolled_back_add_leaves_no_symbol_and_no_outbox_row(
+class _FailingPublisher:
+    """Writes the event, then fails: the symbol written before it must roll back with it."""
+
+    def __init__(self, real: Any) -> None:
+        self._real = real
+
+    async def publish(self, event: Any) -> None:
+        await self._real.publish(event)
+        raise RuntimeError("publish failed")
+
+
+class _FailingUnits(SqlSymbolUnits):
+    @asynccontextmanager
+    async def begin(self) -> AsyncGenerator[SymbolScope]:
+        async with super().begin() as scope:
+            yield replace(scope, publisher=_FailingPublisher(scope.publisher))
+
+
+async def test_a_failed_add_leaves_no_symbol_and_no_outbox_row(
     factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
 ):
-    class AbortError(Exception):
-        pass
+    add = AddSymbol(
+        FakeMarketDataProvider(listing()),
+        _FailingUnits(factory),
+        FixedClock(AT),
+        SequentialIdGenerator(),
+    )
 
-    with pytest.raises(AbortError):
-        async with factory() as session, session.begin():
-            add = AddSymbol(
-                FakeMarketDataProvider(listing()),
-                SqlSymbolRepository(session),
-                OutboxEventPublisher(session, "marketdata"),
-                FixedClock(AT),
-                SequentialIdGenerator(),
-            )
-            await add(ISIN(FAKE_ISIN), "XETR", "FAKE.DE")
-            raise AbortError
+    with pytest.raises(RuntimeError):
+        await add(ISIN(FAKE_ISIN), "XETR", "FAKE.DE")
 
     async with marketdata_engine.connect() as conn:
         symbols = (await conn.execute(text("SELECT count(*) FROM marketdata.symbol"))).scalar_one()
@@ -77,15 +92,13 @@ async def test_a_rolled_back_add_leaves_no_symbol_and_no_outbox_row(
 async def test_a_committed_add_writes_the_symbol_and_its_event_together(
     factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
 ):
-    async with factory() as session, session.begin():
-        add = AddSymbol(
-            FakeMarketDataProvider(listing()),
-            SqlSymbolRepository(session),
-            OutboxEventPublisher(session, "marketdata"),
-            FixedClock(AT),
-            SequentialIdGenerator(),
-        )
-        await add(ISIN(FAKE_ISIN), "XETR", "FAKE.DE")
+    add = AddSymbol(
+        FakeMarketDataProvider(listing()),
+        SqlSymbolUnits(factory),
+        FixedClock(AT),
+        SequentialIdGenerator(),
+    )
+    await add(ISIN(FAKE_ISIN), "XETR", "FAKE.DE")
 
     async with marketdata_engine.connect() as conn:
         rows = (await conn.execute(text("SELECT event_type, payload FROM marketdata.outbox"))).all()
