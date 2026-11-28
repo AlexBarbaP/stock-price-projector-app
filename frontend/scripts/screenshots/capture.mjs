@@ -1,0 +1,405 @@
+// Playwright walk of the screenshot stack: auth screens, first-run (empty) screens, seeding, every
+// route with data, and the states the designs show. Fake data only. Starting points were the
+// design audit's shots, states, notif, import2 and wptables scripts.
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { chromium } from "@playwright/test";
+
+const FIXTURES = path.resolve(import.meta.dirname, "fixtures");
+const OWNER = "owner@example.com";
+// Fake password for the throwaway stack only (same literal as the e2e journeys).
+const PASSWORD = ["smoke", "test", "pass", "phrase"].join("-");
+
+const ROUTES = [
+  ["dashboard", "/"],
+  ["withdrawal-plan", "/withdrawal-plan"],
+  ["wallet", "/wallet"],
+  ["box3", "/box3"],
+  ["import", "/import"],
+  ["notifications", "/notifications"],
+  ["symbols", "/symbols"],
+  ["settings-account", "/settings?section=account"],
+  ["settings-market-data", "/settings?section=market-data"],
+  ["settings-valuation", "/settings?section=valuation"],
+  ["settings-withdrawal", "/settings?section=withdrawal"],
+  ["settings-taxation", "/settings?section=taxation"],
+];
+
+const LOADING = [
+  ["dashboard", "/"],
+  ["wallet", "/wallet"],
+  ["box3", "/box3"],
+  ["notifications", "/notifications"],
+  ["symbols", "/symbols"],
+  ["withdrawal-plan", "/withdrawal-plan"],
+  ["settings-valuation", "/settings?section=valuation"],
+];
+
+const slug = (text) => text.replace(/\W+/g, "-").toLowerCase();
+
+export async function capture({ baseUrl, outDir }) {
+  mkdirSync(outDir, { recursive: true });
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const api = page.request;
+  const written = [];
+  const failed = [];
+
+  const go = (route) => page.goto(baseUrl + route);
+  const settle = async () => {
+    await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(700);
+  };
+  async function shot(name, { full = true, settled = true } = {}) {
+    if (settled) await settle();
+    await page.screenshot({ path: path.join(outDir, `${name}.png`), fullPage: full });
+    written.push(name);
+    console.log("shot", name);
+  }
+  async function step(name, fn) {
+    try {
+      await fn();
+    } catch (error) {
+      console.log("FAILED", name, String(error).split("\n")[0].slice(0, 200));
+      await page
+        .screenshot({ path: path.join(outDir, `FAILED-${slug(name)}.png`), fullPage: true })
+        .catch(() => {});
+    }
+  }
+  async function walk(prefix, routes) {
+    for (const [name, route] of routes) {
+      try {
+        await go(route);
+        await shot(`${prefix}-${name}`);
+      } catch (error) {
+        failed.push(`${prefix}-${name}`);
+        console.log("FAILED", prefix, name, String(error).split("\n")[0].slice(0, 200));
+      }
+    }
+  }
+  const search = () => page.getByLabel("Search by name, ticker or ISIN");
+
+  async function authScreens() {
+    await go("/");
+    await page.getByRole("heading", { name: "Create your account" }).waitFor();
+    await shot("auth-register");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await shot("auth-register-errors");
+    await page.getByLabel("E-mail or username").fill(OWNER);
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByLabel("Confirm password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByRole("heading", { name: "Log in" }).waitFor();
+    await shot("auth-login");
+    await page.getByLabel("E-mail or username").fill(OWNER);
+    await page.getByLabel("Password").fill("wrong-pass-phrase-here");
+    await page.getByRole("button", { name: "Log in" }).click();
+    await shot("auth-login-wrong");
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await page.getByRole("button", { name: "Log out" }).waitFor();
+  }
+
+  async function addFund(query, name) {
+    await go("/symbols");
+    await search().fill(query);
+    const add = page.getByRole("button", { name: new RegExp(`^Add ${name}`) });
+    await add
+      .or(page.getByRole("button", { name: "Added" }))
+      .first()
+      .waitFor({ timeout: 15000 });
+    if (query === "fake growth") await shot("state-symbols-search-results");
+    if (await add.isVisible()) await add.click();
+    await page.waitForTimeout(1500);
+  }
+
+  async function seed() {
+    await addFund("fake world", "Fake World Fund");
+    await addFund("fake growth", "Fake Growth Fund");
+    await addFund("fake steady", "Fake Steady Fund");
+    await page.waitForTimeout(15000); // price backfills
+    const symbols = (await (await api.get(`${baseUrl}/api/v1/symbols`)).json()).items;
+    const byName = Object.fromEntries(symbols.map((s) => [s.name, s.id]));
+    const trades = [
+      ["buy", "2020-01-02", "Fake Steady Fund", "1000", "10"],
+      ["buy", "2021-03-01", "Fake Growth Fund", "200", "50"],
+      ["buy", "2025-01-05", "Fake World Fund", "50", "100"],
+      ["sell", "2025-02-03", "Fake World Fund", "10", "110"],
+    ];
+    for (const [type, trade_date, name, quantity, price] of trades) {
+      const r = await api.post(`${baseUrl}/api/v1/transactions`, {
+        data: { type, trade_date, symbol_id: byName[name], quantity, price, fees: "1" },
+      });
+      console.log("trade", type, name, r.status());
+    }
+    const plan = await (await api.get(`${baseUrl}/api/v1/withdrawal/plan`)).json();
+    const target = await api.put(`${baseUrl}/api/v1/withdrawal/years/${plan.year}`, {
+      data: { target: "24000" },
+    });
+    console.log("target", plan.year, target.status());
+    await page.waitForTimeout(8000);
+  }
+
+  async function loadingStates() {
+    const symbols = (await (await api.get(`${baseUrl}/api/v1/symbols`)).json()).items;
+    const growth = symbols.find((s) => s.name === "Fake Growth Fund");
+    const slow = /\/api\/v1\/(?!auth)/;
+    await page.route(slow, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      await route.continue().catch(() => {});
+    });
+    for (const [name, route] of [...LOADING, ["symbol", `/symbols/${growth.id}`]]) {
+      await step(`loading-${name}`, async () => {
+        await go(route);
+        await page.waitForTimeout(1500);
+        await shot(`state-loading-${name}`, { settled: false });
+      });
+    }
+    await page.unroute(slow);
+    await page.waitForTimeout(4500);
+    return growth;
+  }
+
+  async function symbolStates(growth) {
+    await step("symbols-no-results", async () => {
+      await go("/symbols");
+      await search().fill("qqqzzz nothing");
+      await page.waitForTimeout(1500);
+      await shot("state-symbols-no-results");
+      await search().fill("fake");
+      await page.waitForTimeout(1500);
+      await shot("state-symbols-results-added");
+    });
+    await step("valuation-windows", async () => {
+      await go(`/symbols/${growth.id}`);
+      const presets = page.getByRole("group", { name: "Sell window presets" }).getByRole("button");
+      await presets.first().waitFor();
+      await presets.last().click();
+      await shot("state-valuation-long-window");
+      await presets.first().click();
+      await shot("state-valuation-short-window");
+    });
+  }
+
+  async function walletStates() {
+    const openSheet = async () => {
+      await go("/wallet");
+      await page.getByRole("button", { name: "Add transaction" }).click();
+      return page.getByRole("dialog");
+    };
+    const fill = async (sheet, type, quantity) => {
+      await sheet.getByLabel("Type").selectOption({ label: type });
+      await sheet.getByLabel("Date").fill("2026-11-02");
+      await sheet.getByLabel("Symbol").selectOption({ label: "Fake World Fund" });
+      await sheet.getByLabel("Quantity").fill(quantity);
+      await sheet.getByLabel("Price").fill("100");
+    };
+    await step("wallet-add-transaction", async () => {
+      await openSheet();
+      await shot("state-wallet-add-transaction", { full: false });
+    });
+    await step("wallet-add-buy", async () => {
+      await fill(await openSheet(), "Buy", "5");
+      await shot("state-wallet-add-buy", { full: false });
+    });
+    await step("wallet-add-dividend", async () => {
+      const sheet = await openSheet();
+      await sheet.getByLabel("Type").selectOption({ label: "Dividend" });
+      await shot("state-wallet-add-dividend", { full: false });
+    });
+    await step("wallet-form-errors", async () => {
+      const sheet = await openSheet();
+      await sheet.getByRole("button", { name: "Save" }).click();
+      await shot("state-wallet-form-errors", { full: false });
+    });
+    await step("wallet-oversell", async () => {
+      const sheet = await openSheet();
+      await fill(sheet, "Sell", "9999");
+      await page.waitForTimeout(1500);
+      await shot("state-wallet-oversell-before-save", { full: false });
+      await sheet.getByRole("button", { name: "Save" }).click();
+      await shot("state-wallet-oversell-after-save", { full: false });
+    });
+    await step("wallet-delete-confirm", async () => {
+      await go("/wallet");
+      await page
+        .getByRole("button", { name: /^Delete / })
+        .first()
+        .click();
+      await shot("state-wallet-delete-confirm", { full: false });
+    });
+    await step("wallet-no-match", async () => {
+      await go("/wallet");
+      const filters = page
+        .getByRole("group", { name: "Filter transactions" })
+        .or(page.getByLabel("Filter transactions"));
+      await filters.getByLabel("Type").selectOption({ label: "Dividend" });
+      await shot("state-wallet-filter-no-match");
+    });
+    await step("wallet-performance-table", async () => {
+      await go("/wallet");
+      await page.getByRole("button", { name: "Table view" }).first().click();
+      await shot("state-wallet-performance-table");
+    });
+  }
+
+  async function box3AndSettingsStates() {
+    await step("box3", async () => {
+      await go("/box3");
+      await shot("state-box3-missing-rates");
+      for (const year of [2025, 2026]) {
+        const r = await api.put(`${baseUrl}/api/v1/box3/rates/${year}`, {
+          data: {
+            deemed_return: "0.0588",
+            allowance_per_person: "57684",
+            rate: "0.36",
+            fiscal_partner: false,
+          },
+        });
+        console.log("rates", year, r.status());
+      }
+      await go("/box3");
+      await shot("state-box3-with-rates");
+      await go("/settings?section=taxation");
+      await shot("state-settings-taxation-with-rates");
+    });
+    await step("settings-withdrawal-error", async () => {
+      await go("/settings?section=withdrawal");
+      await page.getByLabel("Yearly target (€)").fill("abc");
+      await page.getByRole("button", { name: "Save target" }).click();
+      await shot("state-settings-withdrawal-error");
+    });
+    await step("settings-saved", async () => {
+      await go("/settings?section=market-data");
+      await page.getByRole("button", { name: /^Save/ }).first().click();
+      await page.waitForTimeout(600);
+      await shot("state-settings-market-data-saved", { settled: false });
+    });
+  }
+
+  async function importStates() {
+    const csv = path.join(FIXTURES, "degiro-sample.csv");
+    for (const run of ["first", "second"]) {
+      await step(`import-${run}`, async () => {
+        await go("/import");
+        const again = page.getByRole("button", { name: "Start again" });
+        if (await again.isVisible().catch(() => false)) await again.click();
+        await page.locator("#import-file").setInputFiles(csv);
+        await shot(`state-import-${run}-1-upload`);
+        for (let i = 2; i <= 7; i++) {
+          for (const radio of await page.getByRole("radio").all()) {
+            if (!(await radio.isChecked())) await radio.check().catch(() => {});
+          }
+          if (i > 2 && (await page.getByRole("radio").count()) > 0) {
+            await page.waitForTimeout(800);
+            await shot(`state-import-${run}-${i - 1}b-match-resolved`);
+          }
+          const next = page
+            .getByRole("button", { name: /^(Continue|Confirm|Import|Finish)/ })
+            .last();
+          const ready = await next.isEnabled().catch(() => false);
+          if (!ready) {
+            console.log(run, "stopped before step", i);
+            break;
+          }
+          const label = slug((await next.innerText()).trim());
+          await next.click();
+          await shot(`state-import-${run}-${i}-after-${label}`);
+        }
+      });
+    }
+  }
+
+  async function withdrawalStates() {
+    await step("withdrawal-tables", async () => {
+      await go("/withdrawal-plan");
+      const toggle = page.getByRole("button", { name: "Show as table" });
+      await toggle.first().waitFor();
+      await page.waitForTimeout(1500);
+      for (let n = 0; n < 5 && (await toggle.count()) > 0; n++) {
+        await toggle.first().click();
+        await page.waitForTimeout(400);
+      }
+      await shot("state-withdrawal-plan-tables");
+    });
+    await step("withdrawal-what-if", async () => {
+      await page.getByLabel(/What-if yearly target/).fill("30000");
+      await page.getByRole("button", { name: "Try target" }).click();
+      await page.waitForTimeout(3000);
+      await shot("state-withdrawal-plan-what-if");
+    });
+    await step("withdrawal-record-sale", async () => {
+      await go("/withdrawal-plan");
+      await page
+        .getByRole("button", { name: /^Record sale of/ })
+        .first()
+        .click();
+      const sheet = page.getByRole("dialog");
+      await sheet.waitFor();
+      await shot("state-withdrawal-record-sale", { full: false });
+      await sheet.getByLabel("Quantity").fill("999999");
+      await page.waitForTimeout(1500);
+      await shot("state-withdrawal-record-sale-oversell", { full: false });
+      await sheet.getByRole("button", { name: "Save" }).click();
+      await shot("state-withdrawal-record-sale-oversell-after-save", { full: false });
+    });
+    await step("withdrawal-sale-recorded", async () => {
+      await go("/withdrawal-plan");
+      await page
+        .getByRole("button", { name: /^Record sale of/ })
+        .first()
+        .click();
+      const sheet = page.getByRole("dialog");
+      await sheet.getByRole("button", { name: "Save" }).click();
+      await page.waitForTimeout(1200);
+      await shot("state-withdrawal-sale-recorded", { settled: false });
+      await page.waitForTimeout(6000);
+      await go("/withdrawal-plan");
+      await shot("state-withdrawal-plan-after-sale");
+    });
+  }
+
+  async function notificationStates() {
+    await step("notifications", async () => {
+      await go("/");
+      await shot("state-dashboard-with-notifications");
+      await go("/notifications");
+      await shot("state-notifications-rows-all");
+      const unread = page
+        .getByRole("tab", { name: /Unread/ })
+        .or(page.getByRole("button", { name: /^Unread/ }));
+      await unread.first().click();
+      await shot("state-notifications-rows-unread");
+      const markAll = page.getByRole("button", { name: /Mark all as read/ });
+      if (await markAll.isEnabled().catch(() => false)) {
+        await markAll.click();
+        await shot("state-notifications-rows-all-read");
+      } else {
+        console.log("nothing unread: skipped state-notifications-rows-all-read");
+      }
+    });
+  }
+
+  try {
+    await authScreens();
+    await walk("empty", ROUTES);
+    await seed();
+    const symbols = (await (await api.get(`${baseUrl}/api/v1/symbols`)).json()).items;
+    const symbolRoutes = symbols.map((s) => [`symbol-${slug(s.name)}`, `/symbols/${s.id}`]);
+    await walk("route", [...ROUTES, ...symbolRoutes]);
+    const growth = await loadingStates();
+    await symbolStates(growth);
+    await walletStates();
+    await box3AndSettingsStates();
+    await importStates();
+    await withdrawalStates();
+    await notificationStates();
+    await go("/");
+    await shot("state-dashboard-final");
+  } finally {
+    await browser.close();
+  }
+  return { written, failed };
+}

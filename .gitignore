@@ -34,6 +34,7 @@ backups/
 .gate/
 gate-report.md
 frontend/test-results/
+frontend/screenshots/
 frontend/playwright-report/
 frontend/coverage/
 backend/.coverage

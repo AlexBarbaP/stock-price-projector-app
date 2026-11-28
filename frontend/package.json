@@ -16,7 +16,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "screenshots": "node scripts/screenshots/run.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",
