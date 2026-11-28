@@ -286,6 +286,7 @@ SUBSCRIBER_FILE = (
     '        subscribe(EventDeadLettered, "beta.on_dead", "beta", h),\n'
     "    ]\n"
 )
+EVENT_CLASSES = "class Recorded: ...\nclass TransactionEdited: ...\n"
 EVENT_TABLES = "def upgrade():\n    create_event_tables('x')\n"
 MAP_HEAD = "# Map\n\n```mermaid\nflowchart LR\n    alpha[A]\n    beta[B]\n"
 MAP_EDGES = [
@@ -306,6 +307,7 @@ def context_map_tree(tmp_path: Path) -> Path:
         tmp_path,
         {
             "beta/adapters/inbound/events.py": SUBSCRIBER_FILE,
+            "alpha/domain/events.py": EVENT_CLASSES,
             "alpha/migrations/versions/0002.py": EVENT_TABLES,
             "beta/migrations/versions/0002.py": EVENT_TABLES,
         },
@@ -345,3 +347,95 @@ def test_context_map_self_edges_are_ignored(tmp_path: Path) -> None:
     root = context_map_tree(tmp_path)
     edges = [*MAP_EDGES, '    beta -- "Own (own handler)" --> beta']
     assert context_map.check_context_map_edges(root, planted_map(tmp_path, edges), EXPAND) == []
+
+
+def _check(tmp_path: Path, files: dict[str, str], edges: list[str] | None = None) -> list[str]:
+    base = {
+        "alpha/domain/events.py": EVENT_CLASSES,
+        "alpha/migrations/versions/0002.py": EVENT_TABLES,
+        "beta/migrations/versions/0002.py": EVENT_TABLES,
+    }
+    root = make_tree(tmp_path, {**base, **files})
+    return context_map.check_context_map_edges(root, planted_map(tmp_path, edges or []), EXPAND)
+
+
+def _sub(import_line: str, call: str) -> dict[str, str]:
+    return {"beta/adapters/inbound/events.py": f"{import_line}\n{call}\n"}
+
+
+def test_context_map_publisher_is_the_defining_module_through_a_re_export(tmp_path: Path) -> None:
+    files = {
+        **_sub(
+            f"from {PKG}.beta.application.api import Recorded",
+            'subscribe(Recorded, "b", "beta", h)',
+        ),
+        "beta/application/api.py": f"from {PKG}.alpha.application.api import Recorded\n",
+        "alpha/application/api.py": f"from {PKG}.alpha.domain.events import Recorded\n",
+    }
+    found = _check(tmp_path, files, ['    alpha -- "Recorded" --> beta'])
+    assert found == []
+    found = _check(tmp_path / "x", files, [])
+    assert found == ["alpha --Recorded--> beta: subscribed in code, not in the map"]
+
+
+def test_context_map_event_without_a_definition_is_a_problem(tmp_path: Path) -> None:
+    files = _sub(
+        f"from {PKG}.alpha.application.api import Ghost", 'subscribe(Ghost, "b", "beta", h)'
+    )
+    found = _check(tmp_path, files)
+    assert len(found) == 1 and "Ghost" in found[0] and "no definition" in found[0]
+
+
+def test_context_map_event_defined_twice_is_a_problem(tmp_path: Path) -> None:
+    files = {
+        **_sub(
+            f"from {PKG}.alpha.application.api import Recorded",
+            'subscribe(Recorded, "b", "beta", h)',
+        ),
+        "beta/domain/events.py": "class Recorded: ...\n",
+    }
+    found = _check(tmp_path, files)
+    assert len(found) == 1 and "Recorded" in found[0] and "more than one" in found[0]
+
+
+@pytest.mark.parametrize("call", ["events.subscribe", "ports.events.subscribe_many"])
+def test_context_map_attribute_subscribe_calls_are_collected(tmp_path: Path, call: str) -> None:
+    files = _sub(
+        f"from {PKG}.alpha.application.api import Recorded", f'{call}(Recorded, "b", "beta", h)'
+    )
+    assert _check(tmp_path, files) == [
+        "alpha --Recorded--> beta: subscribed in code, not in the map"
+    ]
+
+
+def test_context_map_attribute_subscribe_without_readable_event_is_a_problem(
+    tmp_path: Path,
+) -> None:
+    found = _check(tmp_path, _sub("", 'events.subscribe(event_type=E, name="b")'))
+    assert len(found) == 1 and "cannot tell" in found[0]
+
+
+def test_context_map_aliased_import_reports_the_real_event_name(tmp_path: Path) -> None:
+    files = _sub(
+        f"from {PKG}.alpha.application.api import Recorded as R", 'subscribe(R, "b", "beta", h)'
+    )
+    assert _check(tmp_path, files) == [
+        "alpha --Recorded--> beta: subscribed in code, not in the map"
+    ]
+
+
+def test_context_map_loop_value_that_is_not_imported_is_a_problem(tmp_path: Path) -> None:
+    call = 'for t, n in ((Local, "a"),):\n    subscribe(t, n, "beta", h)'
+    found = _check(tmp_path, _sub("class Local: ...", call))
+    assert len(found) == 1 and "cannot tell" in found[0]
+
+
+def test_context_map_unrecognised_edge_syntax_is_a_problem(tmp_path: Path) -> None:
+    found = _check(tmp_path, {}, ['    alpha -->|"Recorded"| beta'])
+    assert len(found) == 1 and "alpha" in found[0] and "edge syntax" in found[0]
+
+
+def test_context_map_code_side_self_subscription_is_ignored(tmp_path: Path) -> None:
+    files = _sub(f"from {PKG}.beta.application.api import Own", 'subscribe(Own, "b", "beta", h)')
+    files["beta/domain/events.py"] = "class Own: ...\n"
+    assert _check(tmp_path, files) == []

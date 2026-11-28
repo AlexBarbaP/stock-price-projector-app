@@ -4,7 +4,8 @@ equal the real cross-module event subscriptions.
 An edge is a (publisher module, event, subscriber module) triple. Self edges are left out on
 both sides. The map side reads the `flowchart` block; the code side reads every `subscribe` and
 `subscribe_many` call under `root` by AST (subscriber: the module whose file makes the call;
-publisher: the module the event class is imported from, the module that defines it). The shared
+publisher: the module that defines the event class (domain or application), found by class
+name, so a re-export through an `application.api` still resolves to the defining module). The shared
 `EventDeadLettered` stands for the edge from every publishing module (one whose migrations call
 `create_event_tables`) to its subscriber.
 """
@@ -30,6 +31,7 @@ ABBREVIATIONS = {
 
 _FENCE = re.compile(r"```mermaid\n(.*?)```", re.DOTALL)
 _EDGE = re.compile(r'^\s*(\w+)\s+(-\.|--)\s*"([^"]*)"\s*(?:\.->|-->)\s*(\w+)\s*$')
+_ARROW = re.compile(r"-->|\.->|==>|---|-\.-")
 _PARENS = re.compile(r"\([^)]*\)")
 
 
@@ -38,30 +40,45 @@ def _label_events(label: str, expand: dict[str, str]) -> list[str]:
     return [expand.get(n, n) for n in names if n]
 
 
-def map_edges(map_path: Path, expand: dict[str, str]) -> set[Edge]:
-    """The (publisher, event, subscriber) triples drawn in the first mermaid block."""
+def map_edges(map_path: Path, expand: dict[str, str]) -> tuple[set[Edge], list[str]]:
+    """The (publisher, event, subscriber) triples drawn in the first mermaid block, and a problem
+    for every arrow line in an edge syntax this rule does not read."""
     match = _FENCE.search(map_path.read_text())
     assert match, f"{map_path}: no mermaid block"
     edges: set[Edge] = set()
+    problems: list[str] = []
     for line in match.group(1).splitlines():
         m = _EDGE.match(line)
         if not m:
+            if _ARROW.search(line):
+                problems.append(f"{map_path.name}: unrecognised edge syntax: {line.strip()}")
             continue
         publisher, arrow, label, subscriber = m.groups()
         events = [DEAD_LETTER] if arrow == "-." else _label_events(label, expand)
         edges.update((publisher, event, subscriber) for event in events)
-    return {e for e in edges if e[0] != e[2]}
+    return {e for e in edges if e[0] != e[2]}, problems
 
 
 def _imports(tree: ast.Module, package: str) -> dict[str, str]:
-    """Imported name -> top-level module it comes from (the segment after `package`)."""
+    """Local name -> original name, for names imported from inside `package`."""
     found: dict[str, str] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module:
             parts = node.module.split(".")
             if parts[0] == package and len(parts) > 1:
                 for alias in node.names:
-                    found[alias.asname or alias.name] = parts[1]
+                    found[alias.asname or alias.name] = alias.name
+    return found
+
+
+def _definitions(root: Path) -> dict[str, list[str]]:
+    """Class name -> modules whose domain or published interface defines a class of that name."""
+    found: dict[str, list[str]] = {}
+    for module in rules.modules(root):
+        for path in [*rules._py(module / "domain"), *rules._py(module / "application")]:  # pyright: ignore[reportPrivateUsage]
+            for node in ast.walk(rules._parse(path)):  # pyright: ignore[reportPrivateUsage]
+                if isinstance(node, ast.ClassDef) and module.name not in found.get(node.name, []):
+                    found.setdefault(node.name, []).append(module.name)
     return found
 
 
@@ -81,13 +98,21 @@ def _loop_values(tree: ast.Module, name: str) -> list[str]:
 
 
 def _is_subscribe(node: ast.Call) -> bool:
-    return isinstance(node.func, ast.Name) and node.func.id in ("subscribe", "subscribe_many")
+    names = ("subscribe", "subscribe_many")
+    func = node.func
+    return (isinstance(func, ast.Name) and func.id in names) or (
+        isinstance(func, ast.Attribute) and func.attr in names
+    )
 
 
-def _event_names(tree: ast.Module, arg: ast.expr, imported: dict[str, str]) -> list[str]:
-    if isinstance(arg, ast.Name):
-        return [arg.id] if arg.id in imported else _loop_values(tree, arg.id)
-    return []
+def _event_names(tree: ast.Module, arg: ast.expr, imported: dict[str, str]) -> list[str] | None:
+    """Original event names, or None when any of them cannot be read."""
+    if not isinstance(arg, ast.Name):
+        return None
+    locals_ = [arg.id] if arg.id in imported else _loop_values(tree, arg.id)
+    if not locals_ or any(n not in imported for n in locals_):
+        return None
+    return [imported[n] for n in locals_]
 
 
 def _publishing_modules(root: Path) -> list[str]:
@@ -98,25 +123,38 @@ def _publishing_modules(root: Path) -> list[str]:
     ]
 
 
+def _publisher(
+    name: str, defined: dict[str, list[str]], where: str, problems: list[str]
+) -> str | None:
+    owners = defined.get(name, [])
+    if len(owners) == 1:
+        return owners[0]
+    kind = "no definition" if not owners else f"more than one definition ({', '.join(owners)})"
+    problems.append(f"{where}: event {name} has {kind} in any module")
+    return None
+
+
 def code_edges(root: Path) -> tuple[set[Edge], list[str]]:
     """The triples the real subscriptions make, and a problem for every call it cannot read."""
     edges: set[Edge] = set()
     problems: list[str] = []
     publishers = _publishing_modules(root)
+    defined = _definitions(root)
     for module in rules.modules(root):
         for path in rules._py(module):  # pyright: ignore[reportPrivateUsage]
             tree = rules._parse(path)  # pyright: ignore[reportPrivateUsage]
             imported = _imports(tree, root.name)
             for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call) and _is_subscribe(n)):
-                names = _event_names(tree, call.args[0], imported) if call.args else []
-                if not names:
-                    where = rules._where(root, path, call)  # pyright: ignore[reportPrivateUsage]
+                where = rules._where(root, path, call)  # pyright: ignore[reportPrivateUsage]
+                names = _event_names(tree, call.args[0], imported) if call.args else None
+                if names is None:
                     problems.append(f"{where}: cannot tell which event this subscription is for")
+                    continue
                 for name in names:
                     if name == DEAD_LETTER:
                         edges.update((p, name, module.name) for p in publishers)
-                    else:
-                        edges.add((imported[name], name, module.name))
+                    elif (publisher := _publisher(name, defined, where, problems)) is not None:
+                        edges.add((publisher, name, module.name))
     return {e for e in edges if e[0] != e[2]}, problems
 
 
@@ -125,9 +163,10 @@ def _show(edge: Edge) -> str:
 
 
 def check_context_map_edges(root: Path, map_path: Path, expand: dict[str, str]) -> list[str]:
-    drawn = map_edges(map_path, expand)
+    drawn, map_problems = map_edges(map_path, expand)
     real, problems = code_edges(root)
     return [
+        *map_problems,
         *problems,
         *(f"{_show(e)}: subscribed in code, not in the map" for e in sorted(real - drawn)),
         *(f"{_show(e)}: in the map, no subscription in code" for e in sorted(drawn - real)),
