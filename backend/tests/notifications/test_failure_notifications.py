@@ -41,6 +41,7 @@ from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.api import ValuationLabelChanged
 from app.valuation.domain.valuation import ValuationLabel
 from tests.marketdata.fakes import EUR, FAKE_ISIN, OTHER_FAKE_ISIN
+from tests.support.events import clear_event_tables
 from tests.support.n_plus_one import query_budget
 
 AT = datetime(2026, 11, 24, 9, 30, tzinfo=UTC)
@@ -72,6 +73,7 @@ async def engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
             Symbol(SymbolId(SECOND), ISIN(OTHER_FAKE_ISIN), "XETR", "BBB.DE", "Beta Fund", EUR)
         )
     yield eng
+    await clear_event_tables(eng)
     await eng.dispose()
 
 

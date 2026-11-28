@@ -31,6 +31,7 @@ from app.taxation.adapters.outbound.holding_movements import SqlSharesHeldReader
 from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import SwappableParser
 from tests.portfolio.test_import_confirm_api import ISINS, account_fee, sid, trade, upload
+from tests.support.events import truncate_event_tables
 
 NOW = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
 JAN_1 = date(2026, 1, 1)
@@ -53,9 +54,10 @@ async def _clear(engine: AsyncEngine) -> None:
                 "TRUNCATE portfolio.ledger, portfolio.transaction, portfolio.outbox,"
                 " portfolio.outbox_delivery, portfolio.product_mapping, portfolio.import,"
                 " marketdata.symbol, marketdata.price_daily,"
-                " taxation.holding_movement, taxation.inbox"
+                " taxation.holding_movement"
             )
         )
+        await truncate_event_tables(conn)
 
 
 @pytest.fixture

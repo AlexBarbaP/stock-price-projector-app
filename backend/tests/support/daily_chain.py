@@ -31,6 +31,7 @@ from app.platform.settings import Settings
 from app.ports.events import HandlerContext, Subscription, subscribe
 from app.shared_kernel.symbol_id import SymbolId
 from tests.marketdata.fakes import FakeMarketDataProvider
+from tests.support.events import truncate_event_tables
 from tests.support.n_plus_one import query_budget
 
 # Wednesday 2026-11-25, 21:00 in Amsterdam: the 18:30 job time has passed.
@@ -178,19 +179,22 @@ _TRUNCATE = (
     "TRUNCATE marketdata.symbol, marketdata.price_daily,"
     " marketdata.quoted_fill_attempt, marketdata.job_run,"
     " marketdata.quote, marketdata.market_data_settings, marketdata.request_budget,"
-    " marketdata.outbox, marketdata.outbox_delivery, notifications.inbox,"
-    " notifications.notification, notifications.outbox, notifications.outbox_delivery,"
-    " valuation.label_board, valuation.label_announcement, valuation.outbox,"
-    " valuation.outbox_delivery, valuation.inbox, valuation.projection_cache,"
-    " valuation.valuation_settings, withdrawal.withdrawal_year, withdrawal.plan_snapshot,"
-    " withdrawal.lifetime_snapshot, withdrawal.plan_month_announcement, withdrawal.outbox,"
-    " withdrawal.outbox_delivery, withdrawal.inbox CASCADE"
+    " notifications.notification, valuation.label_board, valuation.label_announcement,"
+    " valuation.projection_cache, valuation.valuation_settings, withdrawal.withdrawal_year,"
+    " withdrawal.plan_snapshot, withdrawal.lifetime_snapshot, withdrawal.plan_month_announcement"
+    " CASCADE"
 )
 
 
 async def _reset(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         await conn.execute(text(_TRUNCATE))
+        # Every module's outbox, deliveries and inbox, not only the chain's own: the drain
+        # delivers any event left behind, and a portfolio test's TransactionsChanged gave the
+        # plan-month alert an extra `transactions-changed` snapshot. The failing order is in the
+        # docstring of test_an_event_an_earlier_test_left_in_another_modules_outbox_is_not_delivered
+        # (tests/daily_chain/test_plan_month_alert.py).
+        await truncate_event_tables(conn)
         # The one settings row survives a truncate; a test that changed it must not leak (the
         # withdrawal settings tests leave overpriced = 3, and the plan-month alert then said
         # EUR 12,000.00, not 9,000.00). Reproduce by removing this UPDATE and the reset in the

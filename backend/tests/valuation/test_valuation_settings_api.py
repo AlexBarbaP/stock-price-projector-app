@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from tests.marketdata.fakes import FAKE_ISIN
+from tests.support.events import clear_event_tables
 
 URL = "/api/v1/valuation/settings"
 PROJECTION = "/api/v1/valuation/symbols/{}/projection"
@@ -28,6 +29,7 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient):
     yield eng
     async with eng.begin() as conn:  # the defaults again: no settings test leaks to another file
         await conn.execute(text("TRUNCATE valuation.valuation_settings"))
+    await clear_event_tables(eng)
     await eng.dispose()
 
 

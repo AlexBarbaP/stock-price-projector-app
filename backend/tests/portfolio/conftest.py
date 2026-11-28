@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async
 
 from app.shared_kernel import SymbolId
 from tests.portfolio.builders import SYMBOL
+from tests.support.events import clear_event_tables
 
 
 @pytest.fixture
@@ -25,6 +26,7 @@ async def portfolio_engine(
             )
         )
     yield eng
+    await clear_event_tables(eng)  # a recorded transaction must not reach a later drain
     await eng.dispose()
 
 

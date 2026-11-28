@@ -27,6 +27,7 @@ from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 from tests.conftest import OWNER_IDENTIFIER, OWNER_PASSWORD
 from tests.marketdata.fakes import EUR, FAKE_ISIN, FakeMarketDataProvider, listing
+from tests.support.events import clear_event_tables
 
 # Wednesday 2026-11-25, 21:00 in Amsterdam: Monday to Wednesday are owed.
 AT = datetime(2026, 11, 25, 20, 0, tzinfo=UTC)
@@ -47,6 +48,7 @@ async def engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
             )
         )
     yield eng
+    await clear_event_tables(eng)
     await eng.dispose()
 
 

@@ -27,6 +27,7 @@ from app.platform.ids import SequentialIdGenerator
 from app.platform.settings import Settings
 from app.ports.events import DomainEvent, EventDeadLettered, HandlerContext, subscribe
 from tests.notifications.fakes import NoSymbolsMarketdata
+from tests.support.events import clear_event_tables
 
 # The dead-letter handler reads no Symbols.
 NO_MARKETDATA = NoSymbolsMarketdata()
@@ -68,6 +69,7 @@ async def engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
     yield eng
     async with eng.begin() as conn:
         await conn.execute(text(f'DROP SCHEMA "{PUBLISHER}" CASCADE'))
+    await clear_event_tables(eng)
     await eng.dispose()
 
 

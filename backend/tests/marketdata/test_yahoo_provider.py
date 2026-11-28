@@ -124,7 +124,7 @@ def _yfinance_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator
     # tests/marketdata/test_yahoo_provider.py` or the quote test on its own. Dropping the cache
     # makes each test look its timezones up again, from its own cassette.
     tz_caches: Any = yahoo_module.yf.cache._TzCacheManager  # pyright: ignore[reportPrivateUsage]
-    tz_caches._tz_cache = None
+    monkeypatch.setattr(tz_caches, "_tz_cache", None)
     monkeypatch.setattr(yahoo_module.yf.cache, "get_cookie_cache", lambda: _NoCookieCache())
     # yfinance shares one session (cookie and crumb) process-wide; a cassette must not depend on
     # which test ran first, so every test starts with a cold session.

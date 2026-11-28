@@ -16,6 +16,7 @@ from tests.marketdata.fakes import (
     FakeMarketDataProvider,
     listing,
 )
+from tests.support.events import clear_event_tables
 
 
 @pytest.fixture
@@ -34,6 +35,9 @@ async def marketdata_engine(
             )
         )
     yield eng
+    async with eng.begin() as conn:  # the default settings again for any later test
+        await conn.execute(text("TRUNCATE marketdata.market_data_settings"))
+    await clear_event_tables(eng)
     await eng.dispose()
 
 

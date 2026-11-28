@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from tests.marketdata.fakes import FAKE_ISIN
+from tests.support.events import clear_event_tables
 
 PROBLEM = "application/problem+json"
 FAKE_DE = {"isin": FAKE_ISIN, "exchange": "XETR", "ticker": "FAKE.DE"}
@@ -24,8 +25,9 @@ async def client(symbols_client: AsyncClient, migrated_url: str) -> AsyncIterato
                 " portfolio.outbox_delivery"
             )
         )
-    await eng.dispose()
     yield symbols_client
+    await clear_event_tables(eng)
+    await eng.dispose()
 
 
 async def _buy(client: AsyncClient, symbol_id: str) -> str:

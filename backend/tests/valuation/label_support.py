@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.shared_kernel.symbol_id import SymbolId
 from tests.portfolio.conftest import add_tracked_symbol
+from tests.support.events import truncate_event_tables
 
 ISINS = ["ZZTEST000004", "ZZTEST000012", "ZZTEST000020", "ZZTEST000038", "ZZTEST000046"]
 
@@ -26,6 +27,7 @@ async def reset(engine: AsyncEngine) -> None:
                 " valuation.outbox_delivery, valuation.inbox, valuation.valuation_settings"
             )
         )
+        await truncate_event_tables(conn)
 
 
 async def add_symbol_with_prices(

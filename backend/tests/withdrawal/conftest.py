@@ -17,6 +17,7 @@ from app.platform.ids import Uuid7Generator
 from app.platform.settings import Settings
 from app.portfolio.application.api import TransactionType
 from app.withdrawal.adapters.inbound.events import subscriptions
+from tests.support.events import clear_event_tables
 from tests.withdrawal.fakes import (
     OCTOBER_15,
     A,
@@ -56,6 +57,7 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient) -> AsyncItera
     yield eng
     async with eng.begin() as conn:
         await conn.execute(text(_DEFAULT_SCALING))
+    await clear_event_tables(eng)
     await eng.dispose()
 
 

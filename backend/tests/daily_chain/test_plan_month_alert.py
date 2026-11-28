@@ -8,6 +8,7 @@ one starts at `DailyPricesUpdated`.
 
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -17,8 +18,14 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
 from app.notifications.application.commands.raise_notification import RaiseNotification
+from app.platform.database import create_session_factory
 from app.platform.events.outbox import OutboxEventPublisher
-from app.portfolio.application.api import TransactionType
+from app.portfolio.application.api import (
+    TransactionRecorded,
+    TransactionSnapshot,
+    TransactionSource,
+    TransactionType,
+)
 from app.ports.events import DomainEvent
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.api import RecalculationSource, ValuationsRecalculated
@@ -172,8 +179,11 @@ async def test_a_scaling_an_earlier_test_left_behind_does_not_reach_the_plan(
 ) -> None:
     """Spec 13 decision 8: the withdrawal settings tests leave overpriced = 3 in the one settings
     row, which no truncate clears. When they ran first, November's alert said EUR 12,000.00.
-    Failing order: `uv run pytest -p no:randomly tests/withdrawal/test_withdrawal_inputs_api.py
-    tests/daily_chain/test_plan_month_alert.py` (with both settings resets removed)."""
+    This test plants the leak itself, so it guards the reset in the daily-chain `_reset`: it fails
+    when that UPDATE is removed. The leaker's side (the `engine` teardown in
+    tests/withdrawal/conftest.py) is shown by the failing order `uv run pytest -p no:randomly
+    tests/withdrawal/test_withdrawal_inputs_api.py tests/daily_chain/test_plan_month_alert.py`,
+    which needs both resets removed."""
     earlier_test = create_async_engine(migrated_url)
     async with earlier_test.begin() as conn:
         await conn.execute(text("UPDATE withdrawal.withdrawal_settings SET overpriced = 3"))
@@ -186,6 +196,45 @@ async def test_a_scaling_an_earlier_test_left_behind_does_not_reach_the_plan(
         [(_, message, *_)] = await plan.notifications()
 
     assert message == "November 2026 plan is ready: sell ≈ €9,000.00."
+
+
+async def test_an_event_an_earlier_test_left_in_another_modules_outbox_is_not_delivered(
+    migrated_url: str,
+) -> None:
+    """Spec 13 decision 8: the portfolio tests leave their `TransactionRecorded` events in
+    `portfolio.outbox`. The chain's drain delivered them, and withdrawal stored an extra
+    `(2026-11-25, transactions-changed)` snapshot. This test plants such an event itself, so it
+    guards the event-table truncate in the daily-chain `_reset`. Failing order (with that truncate
+    narrowed to the chain's own modules and the portfolio fixture's teardown removed):
+    `uv run pytest -p no:randomly tests/portfolio/test_edit_delete_api.py
+    tests/daily_chain/test_plan_month_alert.py::test_a_redelivery_a_rerun_day_and_a_settings_rerun_add_nothing`."""
+    left_behind = TransactionRecorded(
+        event_id=UUID(int=0x5001),
+        occurred_at=datetime(2026, 11, 20, 12, 0, tzinfo=UTC),
+        transaction=TransactionSnapshot(
+            transaction_id=UUID(int=0x5002),
+            type=TransactionType.BUY,
+            symbol_id=FUND.value,
+            trade_date=date(2026, 11, 20),
+            quantity=Decimal(1),
+            price=Decimal(50),
+            amount=Decimal(-50),
+            fees=Decimal(0),
+            source=TransactionSource.MANUAL,
+        ),
+    )
+    earlier_test = create_async_engine(migrated_url)
+    async with create_session_factory(earlier_test)() as session, session.begin():
+        await OutboxEventPublisher(session, "portfolio").publish(left_behind)
+    await earlier_test.dispose()
+
+    async with open_daily_chain(migrated_url) as chain:
+        plan = PlanChain(chain)
+        await plan.set_target()
+        await plan.publish(plan.recalculated(DEC_1))
+        snapshots = await plan.snapshots()
+
+    assert snapshots == [(DEC_1, "daily")]
 
 
 async def test_a_catch_up_plans_each_month_and_announces_the_latest_once(plan: PlanChain) -> None:
