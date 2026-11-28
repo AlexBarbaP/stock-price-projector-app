@@ -27,7 +27,13 @@ class PriceStore(Protocol):
         ...
 
     async def symbols_lacking_quoted_closes(self) -> Sequence[SymbolId]:
-        """Every Symbol with a stored day that has no Quoted close, one query."""
+        """Every Symbol with a stored day that has no Quoted close and that no earlier re-fetch
+        covered (a day up to `mark_quoted_fill_attempted`'s day), one query."""
+        ...
+
+    async def mark_quoted_fill_attempted(self, symbol_id: SymbolId, through: date) -> None:
+        """Record that a re-fetch covered the Symbol's days up to `through`: a day still without
+        a Quoted close then is one the provider cannot give."""
         ...
 
     async def delete_all(self, symbol_id: SymbolId) -> None:

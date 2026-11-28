@@ -174,7 +174,8 @@ class DailyChain:
 
 
 _TRUNCATE = (
-    "TRUNCATE marketdata.symbol, marketdata.price_daily, marketdata.job_run,"
+    "TRUNCATE marketdata.symbol, marketdata.price_daily,"
+    " marketdata.quoted_fill_attempt, marketdata.job_run,"
     " marketdata.quote, marketdata.market_data_settings, marketdata.request_budget,"
     " marketdata.outbox, marketdata.outbox_delivery, notifications.inbox,"
     " notifications.notification, notifications.outbox, notifications.outbox_delivery,"

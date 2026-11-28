@@ -235,7 +235,11 @@ def _bars(frame: Any, divisor: Decimal) -> list[PriceBar]:
     undone (None where Yahoo has none). Both are in the major unit at price precision."""
     adjusted = {s: value for s, value in frame["Adj Close"].items() if not _is_missing(value)}
     closes = frame["Close"]
-    factors = _later_split_factors(frame.get("Stock Splits"), list(adjusted))
+    splits = frame.get("Stock Splits")
+    # Over every row of the chart, priced or not: a split on a row without a price (or after the
+    # last priced one) still undoes Yahoo's adjustment of every earlier day.
+    stamps = {*adjusted, *closes.keys(), *({} if splits is None else dict(splits.items()))}
+    factors = _later_split_factors(splits, list(stamps))
     bars: list[PriceBar] = []
     for stamp, value in adjusted.items():
         close = closes.get(stamp)

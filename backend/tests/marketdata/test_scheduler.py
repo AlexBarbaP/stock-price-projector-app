@@ -41,7 +41,8 @@ async def engine(migrated_url: str) -> AsyncIterator[AsyncEngine]:
         await conn.execute(
             text(
                 "TRUNCATE identity.account, identity.session, marketdata.symbol,"
-                " marketdata.price_daily, marketdata.job_run, marketdata.outbox,"
+                " marketdata.price_daily,"
+                " marketdata.quoted_fill_attempt, marketdata.job_run, marketdata.outbox,"
                 " marketdata.outbox_delivery, marketdata.inbox, notifications.notification"
             )
         )

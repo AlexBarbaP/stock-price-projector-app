@@ -3,11 +3,11 @@
 from collections.abc import Mapping, Sequence
 from datetime import date
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.marketdata.adapters.outbound.tables import PriceDailyRow
+from app.marketdata.adapters.outbound.tables import PriceDailyRow, QuotedFillAttemptRow
 from app.marketdata.domain.price import PriceBar
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.rounding import round_price
@@ -85,15 +85,40 @@ class SqlPriceStore:
     async def symbols_lacking_quoted_closes(self) -> Sequence[SymbolId]:
         result = await self._session.execute(
             select(PriceDailyRow.symbol_id)
-            .where(PriceDailyRow.quoted_close.is_(None))
+            .outerjoin(
+                QuotedFillAttemptRow, QuotedFillAttemptRow.symbol_id == PriceDailyRow.symbol_id
+            )
+            .where(
+                PriceDailyRow.quoted_close.is_(None),
+                or_(
+                    QuotedFillAttemptRow.through_day.is_(None),
+                    PriceDailyRow.day > QuotedFillAttemptRow.through_day,
+                ),
+            )
             .distinct()
             .order_by(PriceDailyRow.symbol_id)
         )
         return [SymbolId(symbol_id) for symbol_id in result.scalars()]
 
+    async def mark_quoted_fill_attempted(self, symbol_id: SymbolId, through: date) -> None:
+        stmt = insert(QuotedFillAttemptRow).values(symbol_id=symbol_id.value, through_day=through)
+        await self._session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[QuotedFillAttemptRow.symbol_id],
+                set_={
+                    "through_day": func.greatest(
+                        stmt.excluded.through_day, QuotedFillAttemptRow.through_day
+                    )
+                },
+            )
+        )
+
     async def delete_all(self, symbol_id: SymbolId) -> None:
         await self._session.execute(
             delete(PriceDailyRow).where(PriceDailyRow.symbol_id == symbol_id.value)
+        )
+        await self._session.execute(
+            delete(QuotedFillAttemptRow).where(QuotedFillAttemptRow.symbol_id == symbol_id.value)
         )
 
     async def series(

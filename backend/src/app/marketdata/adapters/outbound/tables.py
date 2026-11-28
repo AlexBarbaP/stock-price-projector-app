@@ -53,6 +53,17 @@ class PriceDailyRow(Base):
     quoted_close: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
 
 
+class QuotedFillAttemptRow(Base):
+    """The newest day a Quoted-close re-fetch covered for a Symbol: a day without a Quoted close
+    up to it is one the provider could not give, so it is not asked for again (ADR 0055). No
+    foreign key: the Symbol is referenced by ID."""
+
+    __tablename__ = "quoted_fill_attempt"
+
+    symbol_id: Mapped[UUID] = mapped_column(primary_key=True)
+    through_day: Mapped[date] = mapped_column(Date)
+
+
 class QuoteRow(Base):
     """A Symbol's latest delayed quote. No foreign key: the Symbol is referenced by ID."""
 

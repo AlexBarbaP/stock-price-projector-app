@@ -119,12 +119,14 @@ class BackfillPriceHistory:
         newest_due = self._calendar.latest_due_day(self._clock.now(), settings.job_time)
         bars = bars_through(history, newest_due)
         if not bars:
-            await self._fail(symbol_id, REASON_NO_HISTORY)
+            await self._fail(symbol_id, REASON_NO_HISTORY, attempted_through=newest_due)
             return 1
-        await self._complete(symbol_id, bars)
+        await self._complete(symbol_id, bars, attempted_through=newest_due)
         return 1
 
-    async def _complete(self, symbol_id: SymbolId, bars: list[PriceBar]) -> None:
+    async def _complete(
+        self, symbol_id: SymbolId, bars: list[PriceBar], *, attempted_through: date
+    ) -> None:
         first_day = min(bar.day for bar in bars)
         last_day = max(bar.day for bar in bars)
         async with self._units.begin() as scope:
@@ -133,6 +135,8 @@ class BackfillPriceHistory:
             if symbol is None:
                 return
             await scope.prices.upsert(symbol.symbol_id, bars)
+            # A stored day the provider did not give a Quoted close for is not asked for again.
+            await scope.prices.mark_quoted_fill_attempted(symbol.symbol_id, attempted_through)
             symbol.complete_backfill(first_day, self._clock.now())
             await scope.symbols.update(symbol)
             await scope.publisher.publish(
@@ -144,11 +148,17 @@ class BackfillPriceHistory:
                 )
             )
 
-    async def _fail(self, symbol_id: SymbolId, reason: FailureReason) -> None:
+    async def _fail(
+        self, symbol_id: SymbolId, reason: FailureReason, *, attempted_through: date | None = None
+    ) -> None:
         async with self._units.begin() as scope:
             symbol = await scope.symbols.get(symbol_id, for_update=True)
             if symbol is None:
                 return
+            if attempted_through is not None:
+                # A provider with no history at all (a delisted Symbol) was asked and cannot give
+                # one: the start-up re-fetch does not ask again.
+                await scope.prices.mark_quoted_fill_attempted(symbol_id, attempted_through)
             symbol.fail_backfill()
             await scope.symbols.update(symbol)
             await scope.publisher.publish(

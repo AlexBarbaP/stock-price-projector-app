@@ -134,3 +134,60 @@ async def test_a_failed_re_fetch_is_reported_like_a_failed_backfill(
     assert payload["scope"] == "backfill"
     assert payload["symbol_ids"] == [str(BARE.value)]
     assert payload["reason"] == FailureReason.PROVIDER_ERROR.value
+
+
+async def _insert_row(
+    factory: async_sessionmaker[AsyncSession], symbol_id: SymbolId, day: date
+) -> None:
+    async with factory() as session, session.begin():
+        await session.execute(
+            text(
+                "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close, quoted_close)"
+                " VALUES (:id, :day, 39.0000, NULL)"
+            ),
+            {"id": symbol_id.value, "day": day},
+        )
+
+
+async def test_a_stored_day_the_provider_no_longer_returns_is_fetched_once_only(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    await _seed(factory)
+    await _insert_row(factory, BARE, date(2026, 11, 20))  # the provider's history starts on MON
+    provider = FakeMarketDataProvider(history=HISTORY)
+
+    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
+    events = await _outbox(marketdata_engine)
+    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
+
+    assert provider.history_requests == [("FAKE2.DE", date(1970, 1, 1))]
+    assert await _state(marketdata_engine, BARE) == "complete"
+    assert await _outbox(marketdata_engine) == events == [PricesUpdated.event_type]
+
+
+async def test_a_delisted_symbol_is_not_failed_again_at_every_start(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    await _seed(factory)
+    provider = FakeMarketDataProvider(history=[])
+
+    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
+    events = await _outbox(marketdata_engine)
+    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
+
+    assert provider.history_requests == [("FAKE2.DE", date(1970, 1, 1))]
+    assert events == [PriceUpdateFailed.event_type]
+    assert await _outbox(marketdata_engine) == events
+
+
+async def test_a_day_stored_after_the_attempt_without_a_quoted_close_is_filled(
+    factory: async_sessionmaker[AsyncSession],
+):
+    await _seed(factory)
+    provider = FakeMarketDataProvider(history=HISTORY)
+    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
+    await _insert_row(factory, BARE, date(2026, 11, 26))
+
+    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
+
+    assert len(provider.history_requests) == 2

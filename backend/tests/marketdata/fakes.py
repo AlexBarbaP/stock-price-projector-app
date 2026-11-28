@@ -162,6 +162,10 @@ class InMemoryPrices:
         """Adjusted closes."""
         self.quoted: dict[tuple[SymbolId, date], Decimal] = {}
         self.upsert_many_calls = 0
+        self.fill_attempts: dict[SymbolId, date] = {}
+
+    async def mark_quoted_fill_attempted(self, symbol_id: SymbolId, through: date) -> None:
+        self.fill_attempts[symbol_id] = max(through, self.fill_attempts.get(symbol_id, through))
 
     async def upsert(self, symbol_id: SymbolId, bars: Sequence[PriceBar]) -> None:
         for bar in bars:
@@ -182,7 +186,11 @@ class InMemoryPrices:
         return found
 
     async def symbols_lacking_quoted_closes(self) -> Sequence[SymbolId]:
-        lacking = {key[0] for key in self.rows if key not in self.quoted}
+        lacking = {
+            key[0]
+            for key in self.rows
+            if key not in self.quoted and key[1] > self.fill_attempts.get(key[0], date.min)
+        }
         return sorted(lacking, key=lambda i: i.value)
 
     async def delete_all(self, symbol_id: SymbolId) -> None:

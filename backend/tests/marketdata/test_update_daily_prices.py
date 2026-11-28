@@ -132,6 +132,24 @@ async def test_prices_updated_carries_the_trading_day_and_last_price_date():
     assert (event.symbol_id, event.trading_day, event.last_price_date) == (FIRST.value, WED, WED)
 
 
+async def test_the_daily_run_stores_a_quoted_close_for_each_new_day():
+    history = [
+        PriceBar(MON, Decimal("50.1000"), Decimal("51.1000")),
+        PriceBar(TUE, Decimal("50.2000"), Decimal("51.2000")),
+    ]
+    world = _World(FakeMarketDataProvider(history=history))
+    await world.with_stored(FIRST, "FAKE.DE", FRIDAY)
+    await world.with_success_on(FRIDAY)
+
+    await world.update()
+
+    assert world.prices.quoted == {
+        (FIRST, MON): Decimal("51.1000"),
+        (FIRST, TUE): Decimal("51.2000"),
+    }
+    assert world.prices.rows[(FIRST, MON)] == Decimal("50.1000")
+
+
 async def test_a_succeeded_day_is_skipped_across_restarts():
     world = _World(FakeMarketDataProvider(history=[_bar(WED)]))
     await world.with_stored(FIRST, "FAKE.DE", TUE)
