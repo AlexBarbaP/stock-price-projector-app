@@ -35,3 +35,7 @@ Model work in the chain runs in a compute executor, off the event loop, so reque
 ## Update 2026-11-26 (close of spec 12): one command, two aggregates
 
 `RecalculateDailyPlan` stores the plan snapshots and records the plan-month announcement in one command and one unit of work. This is a deliberate exception to "one command changes one aggregate": the announced month must move in the same transaction as the snapshot that starts it, or a failure between the two would announce a month twice or never. (aligned at close)
+
+## Update 2026-11-28 (spec 13 ticket 12): the notifications chain-step line is a pass-level rule
+
+The notifications `chain_step` line describes the whole handler pass, not only its newest event. `job_run_id` (the line's correlation ID) comes from the newest event in the pass that has one. `is_latest` is true if any event in the pass belongs to a daily run, and is absent otherwise: a pass of settings-rerun events alone logs no `is_latest` and a null correlation ID. The valuation settings rerun line carries no `is_latest` (only `source` "settings", `settings_events` and the counts). Withdrawal logs no step line for settings-source events.

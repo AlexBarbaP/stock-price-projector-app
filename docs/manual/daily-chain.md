@@ -41,10 +41,10 @@ Each of the three chain steps writes one structured JSON log line named `chain_s
 | Field | Meaning |
 | --- | --- |
 | `step` | `valuation`, `withdrawal` or `notifications` |
-| `correlation_id` | The ID of the daily job run. The same ID is on every step of one run. Empty for a rerun caused by a Valuation settings change |
+| `correlation_id` | The ID of the daily job run. The same ID is on every step of one run. Empty for a rerun caused by a Valuation settings change. On the notifications step it is the ID from the newest event in the pass that has one, so it is empty only when no event in the pass came from a daily run |
 | `duration_ms` | How long the step took, in milliseconds |
 | `trading_day` | The newest trading day of the pass (`YYYY-MM-DD`). On the notifications step it is the price date of a label change or limit event and absent for a new plan month |
-| `is_latest` | Whether the pass includes the latest day of the run. On the notifications step it is true only for events from a daily job run and empty otherwise (for example a label change from a settings rerun) |
+| `is_latest` | Whether the pass includes the latest day of the run. On the notifications step it is true if any event in the pass comes from a daily job run, and absent otherwise (a pass of settings-rerun events alone, with no `is_latest` and an empty `correlation_id`). The valuation line of a settings rerun carries no `is_latest`, and the withdrawal step writes no line for settings-caused events |
 | `source` | `settings` on the valuation line of a settings rerun; absent on daily runs |
 | `settings_events` | How many Valuation settings changes the rerun covered (settings rerun only) |
 | `trading_days` | How many trading days the pass handled (valuation and withdrawal) |
