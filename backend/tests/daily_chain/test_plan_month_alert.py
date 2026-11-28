@@ -7,7 +7,7 @@ one starts at `DailyPricesUpdated`.
 """
 
 from collections.abc import AsyncIterator, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -275,11 +275,14 @@ async def test_a_failure_after_the_plan_committed_keeps_it_and_the_alert_comes_o
     assert await plan.announced() == ["2026-12"]
     assert await plan.notifications() == []
 
+    retry_at = datetime(2026, 11, 25, 23, 0, tzinfo=UTC)
     async with plan.chain.engine.begin() as conn:
+        # Due by the fake clock, not the database's: the dispatcher compares against the Clock.
         await conn.execute(
-            text("UPDATE withdrawal.outbox_delivery SET next_attempt_at = now() - interval '1 day'")
+            text("UPDATE withdrawal.outbox_delivery SET next_attempt_at = :due"),
+            {"due": retry_at - timedelta(days=1)},
         )
-    plan.chain.clock.advance(datetime(2026, 11, 25, 23, 0, tzinfo=UTC) - plan.chain.clock.now())
+    plan.chain.clock.advance(retry_at - plan.chain.clock.now())
     await plan.chain.drain()
 
     assert len(await plan.notifications()) == 1
