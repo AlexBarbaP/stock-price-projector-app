@@ -1,9 +1,11 @@
 """Target-source resolution (spec 08 Grill Decisions 13 and 14, plan shared contract)."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.valuation.domain.consensus import ConsensusResult, ModelWeights, consensus
-from app.valuation.domain.model_result import ModelId, ModelResult
+from app.valuation.domain.model_result import ModelId, ModelResult, ModelWarning
 from app.valuation.domain.target_source import (
     Consensus,
     DefaultModel,
@@ -17,6 +19,7 @@ from app.valuation.domain.valuation import LabelThresholds, TargetPrices, Valuat
 TREND = ModelResult(ModelId.TREND_CHANNEL, TargetPrices(90.0, 100.0, 110.0), score=50.0)
 MONTE_CARLO = ModelResult(ModelId.MONTE_CARLO, TargetPrices(80.0, 100.0, 120.0))
 RECORD_HIGH = ModelResult.no_value(ModelId.RECORD_HIGH, "too few closes")
+RECORD_HIGH_OK = ModelResult(ModelId.RECORD_HIGH, TargetPrices(95.0, 100.0, 105.0), score=70.0)
 TECHNICAL_LONG_WINDOW = ModelResult.no_value(
     ModelId.TECHNICAL, "targets only for windows up to 3 months", score=-10.0
 )
@@ -141,29 +144,95 @@ def test_default_monte_carlo_takes_the_consensus_score_even_if_it_carries_one() 
 
 
 def _summary(
-    results: tuple[ModelResult, ...], source: Consensus | DefaultModel, weights: ModelWeights
+    results: tuple[ModelResult, ...],
+    source: Consensus | DefaultModel,
+    weights: ModelWeights,
+    period: str = "3Y",
 ) -> str:
     resolved = resolve_target_source(results, consensus(results, weights), source, THRESHOLDS)
-    return explain_target_source(results, resolved, weights)
+    return explain_target_source(results, resolved, weights, period)
 
 
-def test_the_summary_names_the_models_without_targets_and_the_re_weighting() -> None:
-    results = (TREND, MONTE_CARLO, RECORD_HIGH, TECHNICAL_LONG_WINDOW)
+def _few(model: ModelResult) -> ModelResult:
+    warning = ModelWarning.too_few_data(model.model, have=127, need=250)
+    return replace(model, warnings=(warning,))
+
+
+def test_the_summary_names_the_one_model_without_targets_and_the_re_weighting() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL_LONG_WINDOW)
 
     assert _summary(results, Consensus(), ModelWeights()) == (
-        "equal weights, Monte Carlo not in the score, "
+        "Technical indicators gives no targets for this window, the others are re-weighted"
+    )
+
+
+def test_the_summary_joins_three_names_with_commas_and_and() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH, TECHNICAL_LONG_WINDOW)
+    weights = ModelWeights({ModelId.TREND_CHANNEL: 0})
+
+    assert _summary(results, Consensus(), weights) == (
         "Record high / drawdown and Technical indicators give no targets for this window, "
         "the others are re-weighted"
+    )
+    all_but_one = (
+        ModelResult.no_value(ModelId.TREND_CHANNEL, "x"),
+        ModelResult.no_value(ModelId.MONTE_CARLO, "x"),
+        RECORD_HIGH,
+        TECHNICAL_LONG_WINDOW,
+    )
+    assert _summary(all_but_one, Consensus(), ModelWeights()) == (
+        "Log-linear trend channel, Monte Carlo (GBM), Record high / drawdown and "
+        "Technical indicators give no targets for this window, the others are re-weighted"
+    )
+
+
+def test_the_summary_counts_the_models_with_too_few_data_points_in_the_period() -> None:
+    results = (_few(TREND), MONTE_CARLO, _few(RECORD_HIGH_OK), _few(TECHNICAL))
+
+    assert _summary(results, Consensus(), ModelWeights(), "6M") == (
+        "three models have too few data points in 6M"
+    )
+
+
+def test_the_summary_of_one_model_with_too_few_data_points_is_singular() -> None:
+    results = (_few(TREND), MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL)
+
+    assert _summary(results, Consensus(), ModelWeights(), "6M") == (
+        "one model has too few data points in 6M"
+    )
+
+
+def test_a_model_without_targets_comes_before_too_few_data_points() -> None:
+    results = (_few(TREND), MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL_LONG_WINDOW)
+
+    assert _summary(results, Consensus(), ModelWeights(), "6M") == (
+        "Technical indicators gives no targets for this window, the others are re-weighted"
+    )
+
+
+def test_the_summary_without_a_problem_names_the_weighting() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL)
+
+    assert _summary(results, Consensus(), ModelWeights()) == (
+        "equal weights, Monte Carlo not in the score"
     )
 
 
 def test_the_summary_names_models_left_out_by_weight_zero() -> None:
-    results = (TREND, MONTE_CARLO, RECORD_HIGH, TECHNICAL)
+    results = (TREND, MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL)
     weights = ModelWeights({ModelId.MONTE_CARLO: 0, ModelId.TREND_CHANNEL: 3})
 
     assert _summary(results, Consensus(), weights) == (
-        "your weights, Monte Carlo (GBM) left out by weight 0, "
-        "Record high / drawdown gives no targets for this window, the others are re-weighted"
+        "your weights, Monte Carlo (GBM) left out by weight 0"
+    )
+
+
+def test_the_summary_with_every_weight_at_zero_says_no_model_counts() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL)
+    weights = ModelWeights({m: 0 for m in ModelId})
+
+    assert _summary(results, Consensus(), weights) == (
+        "every weight is 0, so no model counts in the consensus"
     )
 
 

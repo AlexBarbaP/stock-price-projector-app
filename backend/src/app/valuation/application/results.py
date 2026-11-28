@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from enum import StrEnum
 
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.money import Money
+from app.shared_kernel.rounding import from_model_float
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.domain.accuracy import DEFAULT_MIN_SAMPLES
 from app.valuation.domain.analysis_period import PeriodPreset, PeriodSuggestionRule
@@ -20,6 +21,14 @@ from app.valuation.domain.sell_window import SellWindow
 from app.valuation.domain.target_source import TargetSource
 from app.valuation.domain.valuation import LabelThresholds, ValuationLabel
 from app.valuation.domain.valuation_settings import ModelParameters, ValuationSettings
+
+_RATIO_QUANTUM = Decimal("0.0001")
+
+
+def ratio_4dp(value: float) -> Decimal:
+    """A probability or ratio to 4 dp, half-even (ADR 0044); not a price, though the places
+    match. The one conversion from model floats to the boundary."""
+    return from_model_float(float(value)).quantize(_RATIO_QUANTUM, rounding=ROUND_HALF_EVEN)
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +192,14 @@ class SymbolLabelView:
 
 
 @dataclass(frozen=True, slots=True)
+class WeightShareView:
+    """A model's fractions (0 to 1, 4 dp) of the consensus targets and of the consensus score."""
+
+    targets: Decimal
+    score: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class ValuationSettingsView:
     """The stored valuation settings as a query returns them (the defaults at version 0)."""
 
@@ -193,6 +210,7 @@ class ValuationSettingsView:
     period_rule: PeriodSuggestionRule
     min_points: Mapping[ModelId, int]
     settings_version: int
+    weight_shares: Mapping[ModelId, WeightShareView]
 
     @classmethod
     def of(cls, settings: ValuationSettings) -> ValuationSettingsView:
@@ -204,4 +222,11 @@ class ValuationSettingsView:
             period_rule=settings.period_rule,
             min_points=settings.min_points,
             settings_version=settings.settings_version,
+            weight_shares={
+                m: WeightShareView(
+                    ratio_4dp(settings.weights.target_share(m)),
+                    ratio_4dp(settings.weights.score_share(m)),
+                )
+                for m in ModelId
+            },
         )

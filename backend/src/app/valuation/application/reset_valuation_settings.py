@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.valuation.application.results import ValuationSettingsView
 from app.valuation.application.update_valuation_settings import UpdateValuationSettings
-from app.valuation.domain.valuation_settings import ValuationSettings
+from app.valuation.domain.valuation_settings import SECTIONS, ValuationSettings
 
 
 class GetDefaultValuationSettings:
@@ -22,11 +22,4 @@ class ResetValuationSettings:
 
     async def __call__(self) -> ValuationSettings:
         defaults = ValuationSettings()
-        return await self._update(
-            target_source=defaults.target_source,
-            weights=defaults.weights,
-            thresholds=defaults.thresholds,
-            parameters=defaults.parameters,
-            period_rule=defaults.period_rule,
-            min_points=defaults.min_points,
-        )
+        return await self._update(**{section: getattr(defaults, section) for section in SECTIONS})

@@ -92,30 +92,44 @@ def resolve_target_source(
 
 
 def _names(models: Sequence[ModelId]) -> str:
-    return " and ".join(m.display_name for m in models)
+    names = [m.display_name for m in models]
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def _consensus_summary(results: Sequence[ModelResult], weights: ModelWeights) -> str:
-    parts = ["equal weights" if len({weights.of(m) for m in ModelId}) == 1 else "your weights"]
+_COUNT_WORDS = ("no", "one", "two", "three", "four")
+
+
+def _consensus_summary(results: Sequence[ModelResult], weights: ModelWeights, period: str) -> str:
     weighted = [r for r in results if weights.of(r.model) > 0]
-    left_out = [m for m in ModelId if weights.of(m) == 0]
+    if not weighted:
+        return "every weight is 0, so no model counts in the consensus"
     no_targets = [r.model for r in weighted if r.targets is None]
-    if any(r.model is ModelId.MONTE_CARLO for r in weighted):
-        parts.append("Monte Carlo not in the score")
-    if left_out:
-        parts.append(f"{_names(left_out)} left out by weight 0")
     if no_targets:
         verb = "gives" if len(no_targets) == 1 else "give"
-        parts.append(f"{_names(no_targets)} {verb} no targets for this window")
-        parts.append("the others are re-weighted")
+        return f"{_names(no_targets)} {verb} no targets for this window, the others are re-weighted"
+    few = [r for r in weighted if r.warnings]
+    if few:
+        count = _COUNT_WORDS[len(few)]
+        noun = "model has" if len(few) == 1 else "models have"
+        return f"{count} {noun} too few data points in {period}"
+    parts = ["equal weights" if len({weights.of(m) for m in ModelId}) == 1 else "your weights"]
+    if any(r.model is ModelId.MONTE_CARLO for r in weighted):
+        parts.append("Monte Carlo not in the score")
+    left_out = [m for m in ModelId if weights.of(m) == 0]
+    if left_out:
+        parts.append(f"{_names(left_out)} left out by weight 0")
     return ", ".join(parts)
 
 
 def explain_target_source(
-    results: Sequence[ModelResult], resolved: TargetSourceResult, weights: ModelWeights
+    results: Sequence[ModelResult],
+    resolved: TargetSourceResult,
+    weights: ModelWeights,
+    period: str,
 ) -> str:
-    """One sentence on the source of the targets and score: the weighting, the models left out
-    and why, or why a default model fell back to the consensus."""
+    """One sentence on the source of the targets and score, in the design's wording: why a
+    default model fell back to the consensus, which models give no targets, how many have too
+    few data points in `period`, or else the weighting."""
     source = resolved.source
     if isinstance(source, DefaultModel):
         name = source.model_id.display_name
@@ -125,4 +139,4 @@ def explain_target_source(
         if kinds:
             return f"your default model, {name}, gives no score; the score comes from the consensus"
         return f"your default model, {name}"
-    return _consensus_summary(results, weights)
+    return _consensus_summary(results, weights, period)

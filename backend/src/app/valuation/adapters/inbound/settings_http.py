@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -154,8 +155,8 @@ class ValuationSettingsBody(_SettingsFields):
 class WeightShareBody(BaseModel):
     """A model's fractions (0 to 1) of the consensus targets and of the consensus score."""
 
-    targets: float
-    score: float
+    targets: Decimal
+    score: Decimal
     """Always 0 for Monte Carlo: it gives targets but no score."""
 
 
@@ -200,7 +201,8 @@ def _document(settings: ValuationSettingsView) -> ValuationSettingsResponse:
         weight_shares=WeightSharesBody(
             **{
                 m.value: WeightShareBody(
-                    targets=settings.weights.target_share(m), score=settings.weights.score_share(m)
+                    targets=settings.weight_shares[m].targets,
+                    score=settings.weight_shares[m].score,
                 )
                 for m in ModelId
             }

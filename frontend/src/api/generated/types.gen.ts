@@ -2639,11 +2639,11 @@ export type WeightShareBody = {
     /**
      * Score
      */
-    score: number;
+    score: string;
     /**
      * Targets
      */
-    targets: number;
+    targets: string;
 };
 
 /**

@@ -36,6 +36,7 @@ from app.valuation.application.results import (
     TargetSourceProjection,
     TargetsView,
     WarningView,
+    ratio_4dp,
 )
 from app.valuation.domain.accuracy import (
     AccuracyResult,
@@ -81,12 +82,6 @@ def _price(value: float) -> Decimal:
     return round_price(from_model_float(float(value)))
 
 
-def _ratio_4dp(value: float) -> Decimal:
-    """A probability or ratio to 4 dp, half-even (ADR 0044); not a price, though the places
-    match."""
-    return from_model_float(float(value)).quantize(_PROBABILITY_QUANTUM, rounding=ROUND_HALF_EVEN)
-
-
 def _targets(targets: TargetPrices | None) -> TargetsView | None:
     if targets is None:
         return None
@@ -104,9 +99,9 @@ def _accuracy_view(accuracy: AccuracyResult | None) -> AccuracyView | None:
         case Measured():
             return AccuracyView(
                 AccuracyStatus.MEASURED,
-                hit_rate=_ratio_4dp(accuracy.hit_rate),
-                median_error=_ratio_4dp(accuracy.median_error),
-                median_abs_error=_ratio_4dp(accuracy.median_abs_error),
+                hit_rate=ratio_4dp(accuracy.hit_rate),
+                median_error=ratio_4dp(accuracy.median_error),
+                median_abs_error=ratio_4dp(accuracy.median_abs_error),
                 samples=accuracy.samples,
             )
         case NotEnoughHistory():
@@ -125,7 +120,7 @@ def _model_view(result: ModelResult, thresholds: LabelThresholds) -> ModelProjec
         no_value_reason=result.no_value_reason,
         warnings=tuple(WarningView(w.kind.value, w.have, w.need, w.text) for w in result.warnings),
         touch_probability=(
-            None if result.touch_probability is None else _ratio_4dp(result.touch_probability)
+            None if result.touch_probability is None else ratio_4dp(result.touch_probability)
         ),
         accuracy=_accuracy_view(result.accuracy),
     )
@@ -360,7 +355,9 @@ def _compute(
     live = tuple(hits.get(model) or fresh[model] for model in ModelId)
     agreed = consensus(live, settings.weights)
     source = resolve_target_source(live, agreed, settings.target_source, settings.thresholds)
-    source = replace(source, summary=explain_target_source(live, source, settings.weights))
+    source = replace(
+        source, summary=explain_target_source(live, source, settings.weights, str(request.period))
+    )
     source_accuracy: AccuracyResult | None = None
     if request.include_accuracy:
         fresh, source_accuracy = _with_accuracy(request, series, fresh, hits, source)

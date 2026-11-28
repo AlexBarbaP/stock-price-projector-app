@@ -4757,11 +4757,11 @@
         "properties": {
           "score": {
             "title": "Score",
-            "type": "number"
+            "type": "string"
           },
           "targets": {
             "title": "Targets",
-            "type": "number"
+            "type": "string"
           }
         },
         "required": [

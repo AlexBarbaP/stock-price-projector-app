@@ -397,3 +397,21 @@ async def test_the_summary_says_why_a_default_model_fell_back(
     assert r.json()["target_source"]["summary"] == (
         "your default model, Technical indicators, gives no value for this window"
     )
+
+
+async def test_the_summary_counts_the_models_with_too_few_data_points_in_the_period(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    await symbols_client.post("/api/v1/valuation/settings/reset")
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id),
+        params={"window": 1, "window_unit": "months", "period": "6M"},
+    )
+
+    warned = [m for m in r.json()["models"] if m["warnings"]]
+    assert warned
+    count = {1: "one", 2: "two", 3: "three", 4: "four"}[len(warned)]
+    noun = "model has" if len(warned) == 1 else "models have"
+    assert r.json()["target_source"]["summary"] == f"{count} {noun} too few data points in 6M"

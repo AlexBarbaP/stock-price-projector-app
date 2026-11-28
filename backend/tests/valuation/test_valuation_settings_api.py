@@ -279,11 +279,24 @@ async def test_the_settings_carry_each_models_share_of_targets_and_score(
     shares = (await logged_in_client.get(URL)).json()["weight_shares"]
 
     assert shares == {
-        "trend_channel": {"targets": 0.25, "score": 0.5},
-        "monte_carlo": {"targets": 0.5, "score": 0.0},
-        "record_high": {"targets": 0.125, "score": 0.25},
-        "technical": {"targets": 0.125, "score": 0.25},
+        "trend_channel": {"targets": "0.2500", "score": "0.5000"},
+        "monte_carlo": {"targets": "0.5000", "score": "0.0000"},
+        "record_high": {"targets": "0.1250", "score": "0.2500"},
+        "technical": {"targets": "0.1250", "score": "0.2500"},
     }
+
+
+async def test_the_shares_are_rounded_to_four_places(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    doc = await _document(logged_in_client)
+    doc["weights"] = {"trend_channel": 1, "monte_carlo": 0, "record_high": 1, "technical": 1}
+
+    await logged_in_client.put(URL, json=doc)
+    shares = (await logged_in_client.get(URL)).json()["weight_shares"]
+
+    assert shares["trend_channel"] == {"targets": "0.3333", "score": "0.3333"}
+    assert shares["monte_carlo"] == {"targets": "0.0000", "score": "0.0000"}
 
 
 async def test_the_defaults_endpoint_returns_the_defaults_whatever_is_stored(
@@ -305,7 +318,7 @@ async def test_the_defaults_endpoint_returns_the_defaults_whatever_is_stored(
         "record_high": 1.0,
         "technical": 1.0,
     }
-    assert body["weight_shares"]["monte_carlo"] == {"targets": 0.25, "score": 0.0}
+    assert body["weight_shares"]["monte_carlo"] == {"targets": "0.2500", "score": "0.0000"}
 
 
 async def test_reset_restores_the_defaults_and_bumps_the_version(
@@ -314,15 +327,29 @@ async def test_reset_restores_the_defaults_and_bumps_the_version(
     doc = await _document(logged_in_client)
     doc["default_model"] = "technical"
     doc["thresholds"] = {"lower": -10, "upper": 5}
-    await logged_in_client.put(URL, json=doc)
+    doc["weights"] = {"trend_channel": 2, "monte_carlo": 3, "record_high": 4, "technical": 5}
+    doc["parameters"]["trend_channel_k"] = 3
+    doc["parameters"]["monte_carlo_paths"] = 2000
+    doc["parameters"]["technical"]["rsi_length"] = 21
+    doc["period_rule"]["longer"] = "1Y"
+    doc["min_points"] = {
+        "trend_channel": 299,
+        "monte_carlo": 298,
+        "record_high": 297,
+        "technical": 296,
+    }
+    put = await logged_in_client.put(URL, json=doc)
+    assert put.status_code == 200, put.text
 
     r = await logged_in_client.post(f"{URL}/reset")
+    defaults = (await logged_in_client.get(f"{URL}/defaults")).json()
 
     assert r.status_code == 200
     body = r.json()
     assert body["settings_version"] == 2
-    assert body["default_model"] is None
-    assert body["thresholds"] == {"lower": -33, "upper": 33}
+    assert {k: v for k, v in body.items() if k != "settings_version"} == {
+        k: v for k, v in defaults.items() if k != "settings_version"
+    }
     assert (await logged_in_client.get(URL)).json() == body
     assert len(await _outbox(engine)) == 2
 
