@@ -8,7 +8,7 @@ You manage Symbols on the **Symbols page** (next section) or through the API (th
 
 Open it from the **Symbols** tile on the Dashboard (link **Search symbols**) or at `/symbols`. There is no menu entry for it yet.
 
-**The list.** One row per tracked listing, in the order you added them, with: name (a link to the [Symbol screen](symbol-screen.md)), ISIN, exchange, ticker, last price, a data-age badge and the backfill state. One ETF on two exchanges is two rows.
+**The list.** One row per tracked listing, sorted by name, with: name (a link to the [Symbol screen](symbol-screen.md)), ISIN, exchange (its name beside the code, for example "XETRA" for XETR; a code the app does not know is shown as it is), ticker, last price, a data-age badge and the backfill state. One ETF on two exchanges is two rows.
 
 - **Last price** is shown in euro in Dutch format (for example "€ 98,31"); a symbol with no price shows "–".
 - **Data-age badge** reads "Prices as of 21 nov 2026, 18:35 · 2 h old" (Amsterdam time; "just now", "N min old", "N h old" or "N d old"). When the last refresh failed and the price is the stored one, the badge turns amber and starts with "Stale". A symbol with no price yet (for example a new one) shows "No price yet".
@@ -52,7 +52,7 @@ Refused additions:
 
 `GET /api/v1/symbols/search?q=...` asks the market-data provider for listings. It matches name, ticker or ISIN. `q` needs at least 2 characters (shorter gives 422). You get at most 20 results.
 
-Each result shows the ISIN, exchange, ticker, name and currency, plus whether it can be added:
+Each result shows the ISIN, exchange (with `exchange_name`), ticker, name and currency, plus the provider's first trading date when it reports one, plus whether it can be added:
 
 - `can_add: true`: an EUR listing you have not added yet.
 - `can_add: false` with reason "Only EUR listings can be added": the listing is priced in another currency.
@@ -62,7 +62,7 @@ One ISIN on two exchanges shows as two results, each with its own status. An ISI
 
 ## Looking at symbols
 
-- `GET /api/v1/symbols` lists the added symbols in the order you added them, in pages (`limit`, `cursor`).
+- `GET /api/v1/symbols` lists the added symbols sorted by name (then ID), in pages (`limit`, `cursor`; a cursor from before this change is refused as invalid). Each symbol carries `exchange_name` beside `exchange`.
 - `GET /api/v1/symbols/{id}` shows one; an unknown ID gives 404 "Symbol not found."
 
 Both show the symbol's **latest price** (see "Latest price and quotes" below).
@@ -77,8 +77,8 @@ A symbol that has transactions cannot be removed: the app refuses with 409 "This
 
 A symbol's price history is its daily adjusted closing prices, from its first trading day. Loading all of it is the **backfill**. The backfill state on a symbol tells you where it stands:
 
-- `pending`: just added, nothing fetched.
-- `backfilling`: the app is downloading the history from the provider right now.
+- `pending`: just added, nothing fetched. The symbol may already show a first trading date: the provider's hint (Yahoo `firstTradeDate`), kept from the add. The backfill overwrites it with the real first stored day.
+- `backfilling`: the app is downloading the history from the provider right now; the provider's first-trading-date hint, if any, is still shown meanwhile.
 - `complete`: the whole history is stored. The symbol then shows its first trading date and when the backfill finished.
 - `failed`: the provider was unavailable, returned an error, or had no history. Running the backfill again retries it; it never stores a day twice.
 
