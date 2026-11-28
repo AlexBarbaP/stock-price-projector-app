@@ -6,7 +6,8 @@
 the transaction of the last write. Re-running it stores no duplicates. A Symbol that is already
 `complete` (a redelivered `SymbolAdded`) is left alone, unless the call asks to fill its Quoted
 closes: then it is backfilled again (`complete` -> `backfilling` -> `complete` or `failed`,
-reported the same way) and the stored days get both closes (ADR 0055). The history is cut at the
+reported the same way; a provider with no history at all leaves it `complete`, with no
+failure) and the stored days get both closes (ADR 0055). The history is cut at the
 newest trading day whose job time has passed, so no unfinished day's bar is stored.
 """
 
@@ -93,6 +94,7 @@ class BackfillPriceHistory:
             self._in_flight.release(symbol_id)
 
     async def _run(self, symbol_id: SymbolId, fill_quoted_closes: bool) -> int:
+        refill = False  # a complete Symbol being backfilled again to fill its Quoted closes
         async with self._units.begin() as scope:
             symbol = await scope.symbols.get(symbol_id)
             if symbol is None:
@@ -101,6 +103,7 @@ class BackfillPriceHistory:
                 symbol.start_backfill()
             elif fill_quoted_closes:
                 symbol.restart_backfill()
+                refill = True
             else:
                 return 0
             await scope.symbols.update(symbol)
@@ -118,11 +121,26 @@ class BackfillPriceHistory:
         # Never store the bar of a day that is not due yet: the daily job fetches it.
         newest_due = self._calendar.latest_due_day(self._clock.now(), settings.job_time)
         bars = bars_through(history, newest_due)
-        if not bars:
-            await self._fail(symbol_id, REASON_NO_HISTORY, attempted_through=newest_due)
+        if not bars and refill:
+            await self._keep_history(symbol_id, newest_due)
             return 1
-        await self._complete(symbol_id, bars, attempted_through=newest_due)
+        if not bars:
+            await self._fail(symbol_id, REASON_NO_HISTORY)
+            return 1
+        # A stored day after the provider's newest bar is asked for again at the next start.
+        await self._complete(symbol_id, bars, attempted_through=max(bar.day for bar in bars))
         return 1
+
+    async def _keep_history(self, symbol_id: SymbolId, attempted_through: date) -> None:
+        """A provider with no history at all for a complete Symbol (delisted) cannot fill its
+        Quoted closes: record the attempt and keep the Symbol complete, without a failure."""
+        async with self._units.begin() as scope:
+            symbol = await scope.symbols.get(symbol_id, for_update=True)
+            if symbol is None:
+                return
+            await scope.prices.mark_quoted_fill_attempted(symbol_id, attempted_through)
+            symbol.keep_history_after_empty_refill()
+            await scope.symbols.update(symbol)
 
     async def _complete(
         self, symbol_id: SymbolId, bars: list[PriceBar], *, attempted_through: date
@@ -148,17 +166,11 @@ class BackfillPriceHistory:
                 )
             )
 
-    async def _fail(
-        self, symbol_id: SymbolId, reason: FailureReason, *, attempted_through: date | None = None
-    ) -> None:
+    async def _fail(self, symbol_id: SymbolId, reason: FailureReason) -> None:
         async with self._units.begin() as scope:
             symbol = await scope.symbols.get(symbol_id, for_update=True)
             if symbol is None:
                 return
-            if attempted_through is not None:
-                # A provider with no history at all (a delisted Symbol) was asked and cannot give
-                # one: the start-up re-fetch does not ask again.
-                await scope.prices.mark_quoted_fill_attempted(symbol_id, attempted_through)
             symbol.fail_backfill()
             await scope.symbols.update(symbol)
             await scope.publisher.publish(

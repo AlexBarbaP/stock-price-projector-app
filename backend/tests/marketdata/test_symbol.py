@@ -113,3 +113,18 @@ def test_only_a_complete_backfill_can_be_restarted_and_it_completes_again():
     symbol.complete_backfill(FIRST_DAY, FINISHED)
 
     assert symbol.backfill_state is BackfillState.COMPLETE
+
+
+def test_an_empty_refill_returns_a_complete_symbol_to_complete_and_only_while_backfilling():
+    symbol = _symbol()
+    symbol.start_backfill()
+    symbol.complete_backfill(FIRST_DAY, FINISHED)
+    with pytest.raises(InvalidValueError):
+        symbol.keep_history_after_empty_refill()
+
+    symbol.restart_backfill()
+    symbol.keep_history_after_empty_refill()
+
+    assert symbol.backfill_state is BackfillState.COMPLETE
+    assert symbol.first_trading_date == FIRST_DAY
+    assert symbol.backfill_finished_at == FINISHED

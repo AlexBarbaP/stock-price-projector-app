@@ -75,6 +75,12 @@ class Symbol:
         self._backfill_finished_at = finished_at
         self._backfill_state = BackfillState.COMPLETE
 
+    def keep_history_after_empty_refill(self) -> None:
+        """A refill of a complete Symbol got no history: its stored history is intact, so it
+        is `complete` again (not `failed`). Only while backfilling."""
+        self._require_backfilling()
+        self._backfill_state = BackfillState.COMPLETE
+
     def fail_backfill(self) -> None:
         self._require_backfilling()
         self._backfill_state = BackfillState.FAILED

@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.marketdata.adapters.inbound.api import SqlMarketdataApi
+from app.marketdata.adapters.inbound.daily_job import run_daily_prices
 from app.marketdata.adapters.inbound.quoted_close_fill import run_quoted_close_fill
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.api import FailureReason, PricesUpdated, PriceUpdateFailed
@@ -165,19 +166,21 @@ async def test_a_stored_day_the_provider_no_longer_returns_is_fetched_once_only(
     assert await _outbox(marketdata_engine) == events == [PricesUpdated.event_type]
 
 
-async def test_a_delisted_symbol_is_not_failed_again_at_every_start(
+async def test_a_delisted_symbol_stays_complete_and_is_asked_once_across_start_and_daily_run(
     factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
 ):
     await _seed(factory)
     provider = FakeMarketDataProvider(history=[])
+    app = _app(factory)
 
-    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
-    events = await _outbox(marketdata_engine)
-    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
+    for _ in range(2):  # two starts: the fill, then the daily run whose resume retries
+        await run_quoted_close_fill(app, provider, InFlightBackfills())
+        await run_daily_prices(app, provider, InFlightBackfills())
 
-    assert provider.history_requests == [("FAKE2.DE", date(1970, 1, 1))]
-    assert events == [PriceUpdateFailed.event_type]
-    assert await _outbox(marketdata_engine) == events
+    full_history = [r for r in provider.history_requests if r == ("FAKE2.DE", date(1970, 1, 1))]
+    assert len(full_history) == 1
+    assert await _state(marketdata_engine, BARE) == "complete"
+    assert PriceUpdateFailed.event_type not in await _outbox(marketdata_engine)
 
 
 async def test_a_day_stored_after_the_attempt_without_a_quoted_close_is_filled(
@@ -187,6 +190,21 @@ async def test_a_day_stored_after_the_attempt_without_a_quoted_close_is_filled(
     provider = FakeMarketDataProvider(history=HISTORY)
     await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
     await _insert_row(factory, BARE, date(2026, 11, 26))
+
+    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
+
+    assert len(provider.history_requests) == 2
+
+
+async def test_a_day_the_provider_had_not_published_at_the_attempt_is_filled_later(
+    factory: async_sessionmaker[AsyncSession],
+):
+    """The provider's newest bar is TUE while WED is already due: WED, stored later without a
+    Quoted close, must still be filled at the next start."""
+    await _seed(factory)
+    provider = FakeMarketDataProvider(history=HISTORY)
+    await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
+    await _insert_row(factory, BARE, date(2026, 11, 25))
 
     await run_quoted_close_fill(_app(factory), provider, InFlightBackfills())
 

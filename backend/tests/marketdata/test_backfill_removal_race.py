@@ -80,6 +80,7 @@ def _remove(session: AsyncSession) -> RemoveSymbol:
 _COUNTS = {
     "symbol": "SELECT count(*) FROM marketdata.symbol",
     "price_daily": "SELECT count(*) FROM marketdata.price_daily",
+    "quoted_fill_attempt": "SELECT count(*) FROM marketdata.quoted_fill_attempt",
 }
 
 
@@ -114,6 +115,7 @@ async def test_a_removal_waits_for_a_backfill_writing_and_then_deletes_its_price
         locked = await SqlSymbolRepository(writer).get(SYMBOL_ID, for_update=True)
         assert locked is not None
         await SqlPriceStore(writer).upsert(SYMBOL_ID, HISTORY)  # the backfill's write
+        await SqlPriceStore(writer).mark_quoted_fill_attempted(SYMBOL_ID, HISTORY[-1].day)
         removal = asyncio.create_task(_removal(factory))
         await asyncio.sleep(PAUSE)
         assert not removal.done()  # blocked on the row lock
@@ -123,6 +125,7 @@ async def test_a_removal_waits_for_a_backfill_writing_and_then_deletes_its_price
 
     assert await _count(marketdata_engine, "symbol") == 0
     assert await _count(marketdata_engine, "price_daily") == 0
+    assert await _count(marketdata_engine, "quoted_fill_attempt") == 0
 
 
 async def _removal(factory: async_sessionmaker[AsyncSession]) -> None:
