@@ -36,7 +36,11 @@ Hard stops:
 Role path rules, on the paths of the same diff (deleted, binary, empty and mode-only changes
 included): the implementer may not
 touch `docs/adr/` or `docs/manual/`; the doc-writer may touch only those and `docs/GLOSSARY.md`,
-`docs/context-map.md`; the reviewer may change nothing.
+`docs/context-map.md`; the reviewer may change nothing. One exception for the implementer: a
+`docs/` path changed in the diff only by squashed merge-round commits (non-merge commits in
+`ref..HEAD` carrying the trailer `Merge-round: squash`, written by the owner-approved
+merge-then-squash repair that folds the doc-writer's checked docs into one commit) and not
+uncommitted is accepted and listed under `squashed_docs`.
 
 Each new hard stop is written to `<main checkout>/.backlog/<spec>/hard-stops/<NN>-<n>.md` (front
 matter `task`, `kind`, `status: open`, `answer`). A finding identical (task, kind, file, detail) to
@@ -560,9 +564,39 @@ def role_rule(role: str, path: str) -> str | None:
     return None if in_docs or path in DOC_WRITER_FILES else "doc-writer-docs-only"
 
 
-def role_violations(role: str, paths: Iterable[str]) -> list[dict[str, str]]:
-    found = ((path, role_rule(role, path)) for path in paths)
+def role_violations(
+    role: str, paths: Iterable[str], accepted: frozenset[str] = frozenset()
+) -> list[dict[str, str]]:
+    found = ((path, role_rule(role, path)) for path in paths if path not in accepted)
     return [{"path": path, "rule": rule} for path, rule in found if rule]
+
+
+SQUASH_TRAILER, SQUASH_VALUE = "Merge-round", "squash"
+
+
+def commit_paths(worktree: Path, sha: str) -> set[str]:
+    return set(
+        split_z(git(worktree, "diff-tree", "-r", "--root", "--no-commit-id", "--name-only",
+                    "-z", "--no-renames", sha))
+    )  # fmt: skip
+
+
+def squashed_docs(diff: Diff) -> frozenset[str]:
+    """`docs/` paths that only squashed merge-round commits (trailer `Merge-round: squash`)
+    change in `ref..HEAD`, and that have no uncommitted change when the diff is live."""
+    fmt = f"--format=%H %(trailers:key={SQUASH_TRAILER},valueonly,separator=%x2C)"
+    log = git(diff.worktree, "log", "--no-merges", "-z", fmt, f"{diff.ref}..HEAD")
+    squashed: set[str] = set()
+    other: set[str] = set()
+    for entry in split_z(log):
+        sha, _, values = entry.strip().partition(" ")
+        is_squash = SQUASH_VALUE in (v.strip().lower() for v in values.split(","))
+        (squashed if is_squash else other).update(commit_paths(diff.worktree, sha))
+    if diff.live:
+        other.update(split_z(git(diff.worktree, "diff", "--name-only", "-z", "--no-renames",
+                                 "HEAD")))  # fmt: skip
+        other.update(untracked(diff.worktree))
+    return frozenset(p for p in squashed - other if p.startswith("docs/"))
 
 
 # --- hard-stop files -------------------------------------------------------------------------
@@ -738,7 +772,8 @@ def cmd_check(args: argparse.Namespace) -> int:
         + source_host_findings(diff)
     )
     failing, answered, new = record_findings(stops_dir(root, spec), spec, task, findings)
-    violations = role_violations(args.role, sorted(diff.changes))
+    accepted: frozenset[str] = squashed_docs(diff) if args.role == "implementer" else frozenset()
+    violations = role_violations(args.role, sorted(diff.changes), accepted)
     for item in failing:
         say(f"hard stop ({item['kind']}): {item['detail']} [{item['file']}:{item['line']}]")
     for item in violations:
@@ -753,6 +788,7 @@ def cmd_check(args: argparse.Namespace) -> int:
             "live": diff.live,
             "hard_stops": failing,
             "role_violations": violations,
+            "squashed_docs": sorted(accepted),
             "answered": answered,
             "new_stops": new,
         }

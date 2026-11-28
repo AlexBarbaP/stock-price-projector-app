@@ -4,6 +4,9 @@
   queue_ticket.py write   post-commit and post-rewrite hooks: write or replace this branch's
                           ticket (ready=false); never for a task parked in .backlog/parked/
   queue_ticket.py ready   `make ready`: mark the ticket ready if its head is the current HEAD
+                          and HEAD merges into main without conflict (`git merge-tree
+                          --write-tree`, git 2.38+; read-only for refs, index and worktree);
+                          otherwise refuse and name the conflicting files
 
 Stdlib only, Python 3.9+ (runs under the system python3 from git hooks and make).
 `write` never fails a commit: it always exits 0, and says loudly on stderr when it could not
@@ -31,6 +34,7 @@ BRANCH_RE = re.compile(
 )
 LOCK_NAME = ".lock"
 DETACHED = "HEAD"  # what `rev-parse --abbrev-ref HEAD` prints mid-rebase
+MAIN_REF = "refs/heads/main"
 
 Ticket = dict[str, Any]
 
@@ -166,6 +170,28 @@ def ready() -> int:
     return 0
 
 
+def merge_conflicts(head: str) -> list[str]:
+    """Files that would conflict if `head` were merged into main (empty when it merges
+    cleanly). `git merge-tree --write-tree` writes only objects: no ref, index or worktree."""
+    result = subprocess.run(  # noqa: S603 (fixed argv, no shell)
+        ["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z",  # noqa: S607
+         MAIN_REF, head],
+        capture_output=True,
+        text=True,
+        check=False,
+    )  # fmt: skip
+    if result.returncode == 0:
+        return []
+    if result.returncode != 1:  # 1 means conflicts; anything else is an error
+        raise RefusalError(
+            "cannot check for conflicts with main (`git merge-tree --write-tree` needs git "
+            f"2.38+): {result.stderr.strip()}"
+        )
+    # -z --name-only: the tree id, then each conflicted path, NUL-terminated
+    names = [name for name in result.stdout.split("\0")[1:] if name]
+    return list(dict.fromkeys(names))
+
+
 def mark_ready() -> str:
     branch = git("rev-parse", "--abbrev-ref", "HEAD")
     parsed = parse_branch(branch)
@@ -175,6 +201,12 @@ def mark_ready() -> str:
         )
     path = queue_dir() / (parsed[1] + ".json")
     head = git("rev-parse", "HEAD")
+    conflicts = merge_conflicts(head)
+    if conflicts:
+        raise RefusalError(
+            "{} would conflict with main in: {}. Resolve them against main (rebase, or merge "
+            "main in), commit, then `make ready` again".format(branch, ", ".join(conflicts))
+        )
     with queue_lock(path.parent):
         ticket = load(path)
         if ticket is None:

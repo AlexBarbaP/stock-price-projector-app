@@ -61,7 +61,7 @@ Gate tiers and omissions: ADR 0007.
 | `make lint` | ruff check + format check, ESLint, Prettier check | 00b ticket 01 (done) |
 | `make typecheck` | pyright strict (backend), `tsc` (frontend) | 00b ticket 01 (done) |
 | `make hooks` | Install the pre-commit, post-commit and post-rewrite hooks (ruff, Prettier, gitleaks; merge-queue ticket, refreshed after rebase/amend), shared by all worktrees; needs `brew install gitleaks` | 00b ticket 01, 00c ticket 03 (done) |
-| `make ready` | Mark this task branch's merge-queue ticket `ready: true`; refuses unless the ticket's head is the current HEAD. Last step of every task | 00c ticket 03 (done) |
+| `make ready` | Mark this task branch's merge-queue ticket `ready: true`; refuses unless the ticket's head is the current HEAD, and refuses (naming the files) when HEAD would conflict with `main` (`git merge-tree`, git 2.38+). Last step of every task | 00c ticket 03, 13 docs task (done) |
 | `make check` | Fast gate per task: lint, types, all tests, gitleaks, codegen no-diff; names the failing step. No `.env` or stack needed | 00b ticket 04 (done) |
 | `make merge-ff BRANCH=<name> [EXPECT=<sha>]` | Fast-forward `main` to the branch tip (with `EXPECT`, only if the tip is exactly that SHA); refuses non-fast-forwards; never touches uncommitted work outside a checkout of `main`. The only allowed way to move `main` (orchestrator only) | 00c ticket 02 (done) |
 | `make task-up TASK=<spec-id>-<NN>-<slug> SLOT=<1..3>` / `make task-down TASK=<spec-id>-<NN>[-<slug>] [FORCE=1]` | Create or tear down a task worktree stack (see "Task stacks"); `make task-list` / `make task-clean` show slots and drop stale ones (orchestrator only) | 00d ticket 01 (done) |

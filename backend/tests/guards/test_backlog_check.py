@@ -641,6 +641,60 @@ def test_implementer_default_covers_the_whole_task_branch(repo: Path) -> None:
     ]
 
 
+SQUASH_MESSAGE = "feat(portfolio): squashed onto main\n\nMerge-round: squash\n"
+ADR, MANUAL = "docs/adr/0099-x.md", "docs/manual/guide.md"
+
+
+def squash_commit(root: Path, message: str = SQUASH_MESSAGE) -> None:
+    """The merge-then-squash repair: code and the doc-writer's docs in one commit."""
+    write(root, "backend/src/app/a.py", "X = 1\n")
+    write(root, ADR, "text\n")
+    write(root, MANUAL, "text\n")
+    commit(root, message)
+
+
+def test_implementer_accepts_docs_of_a_squashed_merge_round_commit(repo: Path) -> None:
+    squash_commit(repo)
+    code, payload = check(repo)
+    assert (code, payload["role_violations"]) == (0, [])
+    assert payload["squashed_docs"] == [ADR, MANUAL]
+
+
+def test_squash_commit_without_the_trailer_is_still_a_violation(repo: Path) -> None:
+    squash_commit(repo, "feat(portfolio): squashed onto main\n\nSquashed by hand.\n")
+    code, payload = check(repo)
+    assert code == 1
+    assert [v["path"] for v in payload["role_violations"]] == [ADR, MANUAL]
+    assert payload["squashed_docs"] == []
+
+
+@pytest.mark.parametrize("committed", [True, False], ids=["later-commit", "uncommitted"])
+def test_docs_changed_again_after_the_squash_are_still_a_violation(
+    repo: Path, committed: bool
+) -> None:
+    squash_commit(repo)
+    write(repo, MANUAL, "implementer edit\n")
+    if committed:
+        commit(repo, "implementer docs edit")
+    code, payload = check(repo, "implementer", "--live")
+    assert code == 1
+    assert payload["role_violations"] == [{"path": MANUAL, "rule": "implementer-no-adr-or-manual"}]
+    assert payload["squashed_docs"] == [ADR]
+
+
+def test_squash_trailer_never_widens_the_doc_writer_or_reviewer(repo: Path) -> None:
+    start = git(repo, "rev-parse", "HEAD")
+    squash_commit(repo)
+    assert check(repo, "doc-writer")[1]["role_violations"] == [
+        {"path": "backend/src/app/a.py", "rule": "doc-writer-docs-only"}
+    ]
+    code, payload = check(repo, "reviewer", "--since", start)
+    assert code == 1
+    assert {v["path"] for v in payload["role_violations"]} == {
+        ADR, MANUAL, "backend/src/app/a.py"
+    }  # fmt: skip
+
+
 # --- hard-stop files -----------------------------------------------------------------------
 
 

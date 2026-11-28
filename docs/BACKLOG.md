@@ -26,9 +26,9 @@ These are Rollout step 1 in the agentic workflow PRD. They aren't specs.
 | # | Item | Who | State |
 | --- | --- | --- | --- |
 | P1 | `git init` in this folder, first commit holding the PRDs, specs and this backlog | Agent, with the owner's OK | Done |
-| P2 | Private GitHub repository created and added as `origin` | Owner | Open |
-| P3 | Docker + Compose, uv, pnpm, Node 26, Python 3.14, make and the Playwright browsers installed on the Mac | Owner | Open (to be checked) |
-| P4 | `/setup-matt-pocock-skills` configured with a local-files tracker (specs in `docs/specs/`, plans in `docs/plans/`) | Owner + agent | Open |
+| P2 | Private GitHub repository created and added as `origin` | Owner | Done |
+| P3 | Docker + Compose, uv, pnpm, Node 26, Python 3.14, make and the Playwright browsers installed on the Mac | Owner | Done |
+| P4 | `/setup-matt-pocock-skills` configured with a local-files tracker (specs in `docs/specs/`, plans in `docs/plans/`) | Owner + agent | Done |
 
 ## Design track (in parallel with the Foundation)
 
@@ -69,6 +69,7 @@ Design readiness: `ready-to-design` when every design it depends on is `approved
 | 15 | [10 Withdrawal plan](specs/10-withdrawal-plan.md) | F23–F28, F12 (record-sale quick action), F35, e2e journey 3, Dashboard plan + yearly-progress tiles | 04, 08, D02, D09 | high | complex | ✓ | ✓ | done | waiting-on-deps | — |
 | 16 | [11 Plan outcomes: baseline and longevity](specs/11-plan-outcomes.md) | F29, F30, timing test extended | 10, D09 | high | complex | ✓ | | done | waiting-on-deps | — |
 | 17 | [12 Daily recalculation and alerts](specs/12-daily-recalculation-alerts.md) | F28 (daily trigger), F31 (recalculation + limit-price, label-change, new-month alerts), hybrid-cache precompute | 10, 09 | high | standard | ✓ | ✓ | done | waiting-on-deps | — |
+| 18 | [13 Cleanup: quoted closes, open questions and agent guardrails](specs/13-cleanup-closes-and-guardrails.md) | F14, F15, F29, F31 (open questions from 11/12), Q3, Q7, Q8 (agent guardrails), leftovers of 11 and 12 | 07, 11, 12 | high | standard | ✓ | ✓ | planned | waiting-on-deps | The owner applies script patches 02 and 03 in the docs task, and 04 after pytest-randomly lands |
 | — | [99 Deployment hardening](specs/99-deployment-hardening.md) | H1–H5 | 01 | high | complex | ✓ | ✓ | draft | parked | Not scheduled. Required only before the app is ever deployed. |
 
 ### Swaps allowed in the order

@@ -1,0 +1,29 @@
+# 0055. Quoted closes stored beside adjusted closes
+
+- **Status:** accepted
+- **Date:** 2026-11-28
+
+## Context
+
+Marketdata stores one close per Symbol and day: the provider's Adjusted close (ADR 0040 flagged this as an open owner question). An Adjusted close is right for models, because a series of them reads as total return. It is wrong wherever an amount must be what something was really worth on a day:
+
+- A later 1:10 split rewrites every earlier Adjusted close to a tenth, so the withdrawal baseline would show about +900% against the owner's real sales.
+- A distributing ETF's earlier Adjusted closes sit below what was quoted, and they move again with each new distribution, so a past year's Box 3 value on 1 January changes after the year has ended.
+- Past days of Portfolio value understate holdings, and performance counts dividends twice, once in the price and once as received.
+
+The provider's daily response already carries both closes; the adapter keeps only the adjusted one. Spec 13 settles the question.
+
+## Decision
+
+Marketdata stores a Quoted close beside the Adjusted close in the same daily price row (a new nullable column), and publishes a second series function for it. Existing functions keep returning Adjusted closes, so valuation, projections, the accuracy check, longevity and the limit-price check do not change.
+
+Box 3, the baseline and past days of Portfolio value read Quoted closes. A day without a Quoted close has no price for them: it is a missing price, and the Adjusted close never stands in for it.
+
+Existing Symbols get their Quoted closes from a one-off re-fetch that runs on its own at start, through the backfill machinery, for every Symbol whose stored days lack one.
+
+## Consequences
+
+- Two kinds of close exist, so every reader names the kind it wants. The glossary defines Adjusted close and Quoted close, and the published interface names both.
+- Until the re-fetch finishes, Box 3, the baseline and past Portfolio value show missing prices for the days not yet filled, rather than mixing in adjusted values.
+- Rows written after a re-adjustment keep their Quoted close, because a quoted price never changes afterwards; only the Adjusted close is rewritten.
+- A separate table was rejected: it would need its own backfill state and upsert path for one extra number per row.

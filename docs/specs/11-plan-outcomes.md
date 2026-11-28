@@ -69,7 +69,7 @@ Both are estimates and carry the advice notice (F35). The longevity simulation i
 - **Seam 1 (proposed — confirm in grill):** the pure baseline function. Worked examples: three sales in one year at known prices against known first-trading-day closes, with expected averages computed by hand. A year with no sales. Sales in only some months.
 - **Seam 2 (proposed — confirm in grill):** the pure longevity function with a fixed seed. Worked example with zero volatility, where depletion years can be computed exactly (for example, €100k at 0% drift with a €10k target gives 10 years). Then sanity checks with volatility.
 - **Property-based (Hypothesis):**
-  - the euros sold in the baseline equal the actual euros sold that year (each month sells the same euro amount at that month's first trading-day close), within Decimal precision;
+  - the euros sold in the baseline equal the actual euros sold that year (each month sells the same euro amount at that month's first trading-day close), exactly (aligned by spec 13);
   - pessimistic ≤ median;
   - a higher target never lengthens the median lifetime;
   - zero holdings give 0 years;

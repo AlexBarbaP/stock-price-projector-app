@@ -58,3 +58,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0052](0052-plan-snapshots-deduplicated-by-inputs-fingerprint.md) | Plan snapshots deduplicated by inputs fingerprint | accepted |
 | [0053](0053-daily-recalculation-chain.md) | Daily recalculation chain: per-day trigger, net-change catch-up, dedup keys, step metrics | accepted |
 | [0054](0054-pure-model-work-runs-in-a-compute-executor.md) | Pure model work runs in a compute executor | accepted |
+| [0055](0055-quoted-closes-stored-beside-adjusted-closes.md) | Quoted closes stored beside adjusted closes | accepted |

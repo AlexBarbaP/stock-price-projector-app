@@ -34,3 +34,12 @@ The orchestrator is Opus. No agent ever uses the Fable model.
 - Role discipline is enforced by a script reading diffs, not by trusting prompts.
 - The doc-writer's commit is the orchestrator's, so the docs check runs before it.
 - The review cap bounds cost; unresolved findings reach the owner as a hard stop, not as silent debt.
+
+## Update 2026-11-28 (spec 13 docs task): docs in a squashed merge-round commit
+
+The implementer's path rule gains one exception. A `docs/` path is accepted, and listed under `squashed_docs` in the check output, when two things hold:
+
+- in `ref..HEAD`, only non-merge commits carrying the trailer `Merge-round: squash` change it;
+- it has no uncommitted change.
+
+That trailer marks the repair that folds the doc-writer's already-checked docs into one commit after a merge round. Whoever squashes must add the trailer. `/build`'s squash step says so.

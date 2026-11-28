@@ -130,6 +130,42 @@ def test_ready_refuses_when_head_moved_without_a_ticket_refresh(repo: Path) -> N
     assert read(tickets(repo)[0])["ready"] is False
 
 
+def edit_main(repo: Path, name: str, text: str) -> None:
+    """Commit `text` to `name` on main (an earlier landing), then return to the task branch."""
+    git(repo, "switch", "-q", "main")
+    (repo / name).write_text(text)
+    git(repo, "add", name)
+    git(repo, "commit", "-q", "-m", f"main {name}")
+    git(repo, "switch", "-q", BRANCH)
+
+
+def test_ready_refuses_and_names_the_files_when_head_would_conflict_with_main(
+    repo: Path,
+) -> None:
+    edit_main(repo, "seed", "main side")
+    edit_main(repo, "other", "main side")
+    (repo / "seed").write_text("task side")  # content conflict
+    (repo / "other").write_text("task side")  # add/add conflict
+    git(repo, "add", "seed", "other")
+    git(repo, "commit", "-q", "-m", "task side")
+    assert script(repo, "write").returncode == 0
+    main_before = git(repo, "rev-parse", "main")
+    result = script(repo, "ready")
+    assert result.returncode == 1
+    assert "would conflict with main" in result.stderr
+    assert "other, seed" in result.stderr
+    assert read(tickets(repo)[0])["ready"] is False
+    assert git(repo, "rev-parse", "main") == main_before
+    assert git(repo, "status", "--porcelain", "--untracked-files=no") == ""
+
+
+def test_ready_passes_when_main_moved_without_a_conflict(repo: Path) -> None:
+    edit_main(repo, "main-only", "main side")
+    commit(repo, "a")
+    assert script(repo, "ready").returncode == 0
+    assert read(tickets(repo)[0])["ready"] is True
+
+
 def test_ready_refuses_without_a_ticket(repo: Path) -> None:
     result = script(repo, "ready")
     assert result.returncode != 0
