@@ -21,17 +21,13 @@ How the portfolio did over time: one **Portfolio value** and one **Net invested*
 ## How a day is priced
 
 - "Today" is the Amsterdam date, as for every other date in the app.
-- Past days use the Symbol's adjusted close. On a day without a close (weekend, holiday) the last earlier close is carried forward.
+- Past days use the Symbol's last Quoted close on or before that day (the price as quoted that day, never adjusted afterwards). On a day without a close (weekend, holiday) the last earlier Quoted close is carried forward. A distributing ETF's history therefore shows what was really quoted, and its dividends are not counted twice.
 - Today uses the Latest price, which is the newer of the stored Quote and the last close. If a held Symbol has no Latest price today, the carried-forward close is used.
-- A Symbol with no price at all is left out of the value and listed in `missing_prices`.
+- A held Symbol with no Quoted close on or before a past day adds nothing to that day and is listed in `missing_prices`; the adjusted close never stands in. A Symbol with no price at all is left out of the value and listed the same way.
 
-### Caveat: adjusted closes
+### Caveat: the last step
 
-Past values use adjusted closes, so they are not exact in every case.
-
-- **Splits**: values before a split are inexact. This is accepted for now because ETF splits are rare.
-- **Distributing ETFs**: each later distribution lowers the adjusted close of earlier days, so past values can change slightly after a distribution.
-- **The last step**: today's point uses the Latest price, not an adjusted close, so the step from yesterday to today can jump.
+Past days use Quoted closes and today uses the Latest price, so the step from yesterday to today can jump. Quoted closes are never adjusted, so a later split or distribution does not change past values. Days stored before the Quoted-close upgrade are filled at start (see [Symbols](symbols.md)); until then they show as missing prices.
 
 ## The Performance section on the Wallet
 
