@@ -32,6 +32,7 @@ from app.portfolio.domain.imports import (
     RowKind,
     read_row,
 )
+from app.portfolio.domain.transaction import EUR
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.isin import ISIN
@@ -86,8 +87,6 @@ _EXCHANGES = {
     "STU": "XSTU",
 }
 """DEGIRO reference exchange codes to Market Data's exchange identifiers (ISO 10383 MICs)."""
-
-_EUR = Currency("EUR")
 
 
 class _Header:
@@ -178,8 +177,8 @@ class DegiroTransactionsParser:
         price = parse_number(required("price", "The price"), "The price")
         local = parse_number(required("local_value", "The local value"), "The local value")
         trade_currency = currency_of("price", None)
-        fee = self._fee(cell("fees"), currency_of("fees", _EUR))
-        autofx = self._fee(cell("autofx"), _EUR, "The AutoFX fee")
+        fee = self._fee(cell("fees"), currency_of("fees", EUR))
+        autofx = self._fee(cell("autofx"), EUR, "The AutoFX fee")
         if autofx.amount:
             if autofx.currency != fee.currency:
                 raise BadValueError("The AutoFX fee (EUR) and the fee are in different currencies.")

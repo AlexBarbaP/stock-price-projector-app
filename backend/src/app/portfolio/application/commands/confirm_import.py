@@ -23,9 +23,9 @@ from app.portfolio.application.ports.outbound.imports import ImportRepository
 from app.portfolio.application.ports.outbound.ledgers import LedgerRepository
 from app.portfolio.application.ports.outbound.symbol_catalog import SymbolCatalog
 from app.portfolio.domain.errors import NegativeHoldingError
-from app.portfolio.domain.imports import EUR, Import, ImportProduct, ParsedRow, RowStatus
+from app.portfolio.domain.imports import Import, ImportProduct, ParsedRow, RowStatus
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
-from app.portfolio.domain.transaction import Transaction, TransactionType
+from app.portfolio.domain.transaction import EUR, Transaction, TransactionType
 from app.ports.events import EventPublisher
 from app.ports.ids import IdGenerator
 from app.ports.symbol_lock import SymbolLock

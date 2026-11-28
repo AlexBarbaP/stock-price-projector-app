@@ -28,7 +28,7 @@ from tests.portfolio.fakes import (
     InMemoryMappings,
     tracked,
 )
-from tests.portfolio.test_product_matching import START, row
+from tests.portfolio.import_builders import START, row
 
 ISIN_A = "ZZTEST000004"
 ISIN_B = "ZZTEST000012"

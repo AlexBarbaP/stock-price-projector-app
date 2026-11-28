@@ -1,7 +1,6 @@
 """Import session use cases with in-memory fakes (seam b): upload, preview, cancel, expiry."""
 
-from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -20,14 +19,10 @@ from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.imports import (
     IgnoredRow,
     ImportFormat,
-    ParsedProduct,
-    ParsedRow,
     ParseResult,
     RowError,
-    RowKind,
 )
-from app.portfolio.domain.transaction import TransactionSource
-from app.shared_kernel import Currency, Money
+from app.shared_kernel import Currency
 from tests.portfolio.fakes import (
     FAKE_ISIN,
     FakeLookup,
@@ -38,25 +33,11 @@ from tests.portfolio.fakes import (
     InMemoryMappings,
     tracked,
 )
+from tests.portfolio.import_builders import a_buy
 
 START = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
 EUR = Currency("EUR")
 LINE = 2
-
-
-def a_buy(fingerprint: str = "fp-1") -> ParsedRow:
-    return ParsedRow(
-        kind=RowKind.BUY,
-        trade_date=date(2026, 11, 20),
-        product=ParsedProduct("Fake World Fund", "ZZTEST000004", "XET", EUR),
-        quantity=Decimal("3.5"),
-        price=Money(Decimal("100.1234"), EUR),
-        amount=Money(Decimal("350.43"), EUR),
-        fees=Money(Decimal("1.00"), EUR),
-        fingerprint=fingerprint,
-        source=TransactionSource.DEGIRO_IMPORT,
-        line=LINE,
-    )
 
 
 CLEAN = ParseResult(rows=(a_buy(),), ignored=(IgnoredRow(3, "A cash sweep."),), errors=())

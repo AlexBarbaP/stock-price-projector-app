@@ -15,8 +15,7 @@ from app.shared_kernel.currency import Currency
 from tests.marketdata.fakes import FakeMarketDataProvider, listing
 from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import FakeParser
-from tests.portfolio.test_import_matching_api import sid
-from tests.portfolio.test_product_matching import row
+from tests.portfolio.import_builders import row, sid
 
 URL = "/api/v1/imports"
 UPLOAD = {"filename": "a.csv", "content": "FAKE rows"}

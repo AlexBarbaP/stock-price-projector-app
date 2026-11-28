@@ -9,8 +9,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from app.portfolio.domain.imports import EUR, ImportProduct
-from app.portfolio.domain.transaction import TransactionSource
+from app.portfolio.domain.imports import ImportProduct
+from app.portfolio.domain.transaction import EUR, TransactionSource
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.symbol_id import SymbolId
 

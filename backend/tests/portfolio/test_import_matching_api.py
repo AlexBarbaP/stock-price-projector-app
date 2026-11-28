@@ -10,10 +10,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.portfolio.domain.imports import ImportFormat, ParseResult
-from app.shared_kernel import SymbolId
 from tests.portfolio.conftest import add_tracked_symbol
 from tests.portfolio.fakes import FakeParser
-from tests.portfolio.test_product_matching import row
+from tests.portfolio.import_builders import row, sid
 
 URL = "/api/v1/imports"
 UPLOAD = {"filename": "a.csv", "content": "FAKE rows"}
@@ -21,10 +20,6 @@ ISINS = ["ZZTEST000004", "ZZTEST000012", "ZZTEST000020", "ZZTEST000038", "ZZTEST
 USD_ISIN = "ZZTEST000053"
 AMBIGUOUS_ISIN = "ZZTEST000061"
 MISSING_ISIN = "ZZTEST000079"
-
-
-def sid(n: int) -> SymbolId:
-    return SymbolId(UUID(f"00000000-0000-7000-8000-{n:012d}"))
 
 
 @pytest.fixture

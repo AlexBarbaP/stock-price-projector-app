@@ -10,20 +10,15 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import Protocol
 from uuid import UUID
 
 from app.portfolio.domain.errors import ImportExpiredError
-from app.portfolio.domain.transaction import TransactionSource
+from app.portfolio.domain.transaction import EUR, TransactionSource
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money, round_price, round_quantity
-
-EUR = Currency("EUR")
-
-if TYPE_CHECKING:
-    from app.portfolio.domain.product_matching import ProductMatch
 
 NUL = "\x00"
 """Postgres stores no NUL in text, so no NUL from a file may reach a stored Import."""
@@ -256,6 +251,14 @@ class ParseResult:
     errors: tuple[RowError, ...]
 
 
+class _WithReason(Protocol):
+    """What confirmability needs of a product match (`ProductMatch` has it); a protocol, so
+    this module does not import product matching, which builds on `ImportProduct`."""
+
+    @property
+    def reason(self) -> str | None: ...
+
+
 @dataclass(frozen=True, slots=True)
 class Confirmability:
     can_confirm: bool
@@ -318,7 +321,7 @@ class Import:
             seen.add(key)
         return tuple(statuses)
 
-    def confirmability(self, now: datetime, matches: Sequence[ProductMatch]) -> Confirmability:
+    def confirmability(self, now: datetime, matches: Sequence[_WithReason]) -> Confirmability:
         """Whether confirm is allowed, and the reasons when it is not."""
         self.ensure_live(now)
         reasons: list[str] = []

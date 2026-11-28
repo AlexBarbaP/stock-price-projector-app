@@ -41,6 +41,7 @@ from app.portfolio.domain.imports import (
     RowKind,
     read_row,
 )
+from app.portfolio.domain.transaction import EUR
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.isin import ISIN
@@ -60,7 +61,6 @@ _NAMES = {
 }
 _REQUIRED = ("date", "description", "change", "isin", "product", "order_id")
 _CLAIMING = ("description", "change", "balance", "product", "isin")
-EUR = Currency("EUR")
 _CODE = re.compile(r"[A-Za-z]{3}")
 
 _WITHHOLDING = ("dividend tax", "dividendbelasting", "retención del dividendo")

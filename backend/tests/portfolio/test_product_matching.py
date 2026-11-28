@@ -1,7 +1,6 @@
 """Product matching and remembered mappings with in-memory fakes (seam b)."""
 
-from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from datetime import timedelta
 from uuid import UUID
 
 import pytest
@@ -24,14 +23,12 @@ from app.portfolio.application.product_matcher import ProductMatcher
 from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.imports import (
     ImportFormat,
-    ParsedProduct,
     ParsedRow,
     ParseResult,
-    RowKind,
 )
 from app.portfolio.domain.product_matching import MatchState
 from app.portfolio.domain.transaction import TransactionSource
-from app.shared_kernel import Currency, Money, SymbolId
+from app.shared_kernel import SymbolId
 from tests.portfolio.fakes import (
     FakeLookup,
     FakeParser,
@@ -41,29 +38,13 @@ from tests.portfolio.fakes import (
     InMemoryMappings,
     tracked,
 )
+from tests.portfolio.import_builders import START, row
 
-START = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
 ISIN_A = "ZZTEST000004"
 ISIN_B = "ZZTEST000012"
 
 
 LINE = 2
-
-
-def row(isin: str, code: str = "XET", currency: str = "EUR", fp: str = "fp") -> ParsedRow:
-    eur = Currency(currency)
-    return ParsedRow(
-        kind=RowKind.BUY,
-        trade_date=date(2026, 11, 20),
-        product=ParsedProduct(f"Fake {isin}", isin, code, eur),
-        quantity=Decimal("1"),
-        price=Money(Decimal("10"), eur),
-        amount=Money(Decimal("10"), eur),
-        fees=Money(Decimal("0"), eur),
-        fingerprint=fp,
-        source=TransactionSource.DEGIRO_IMPORT,
-        line=LINE,
-    )
 
 
 class Rig:

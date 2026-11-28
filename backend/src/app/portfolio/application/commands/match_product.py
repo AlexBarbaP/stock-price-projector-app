@@ -12,8 +12,8 @@ from app.portfolio.application.import_review import ImportReviewer
 from app.portfolio.application.ports.outbound.imports import ImportRepository
 from app.portfolio.application.ports.outbound.product_mappings import ProductMappingRepository
 from app.portfolio.application.ports.outbound.symbol_lookup import SymbolLookup
-from app.portfolio.domain.imports import EUR
 from app.portfolio.domain.product_matching import ProductMapping
+from app.portfolio.domain.transaction import EUR
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.symbol_id import SymbolId
 
