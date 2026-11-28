@@ -307,3 +307,26 @@ async def test_a_rollback_leaves_neither_the_transaction_nor_the_event(
         await session.rollback()
 
     assert await _counts(portfolio_engine) == (0, 0)
+
+
+# Postgres takes at most 32,767 bind parameters per statement; a Transaction row has 11 columns,
+# so one multi-row VALUES insert breaks above 2,978 rows.
+ABOVE_THE_PARAMETER_LIMIT = 3_000
+
+
+async def test_saving_more_rows_than_one_statement_can_bind_is_a_bounded_number_of_statements(
+    sessions: Sessions,
+):
+    rows = [buy(D1, "1", "1", fees="0.5") for _ in range(ABOVE_THE_PARAMETER_LIMIT)]
+    charges = [fee(D2, "1") for _ in range(ABOVE_THE_PARAMETER_LIMIT)]
+    ledger, account = SymbolLedger(SYMBOL), AccountLedger()
+    ledger.record_all(rows)
+    account.record_all(charges)
+
+    async with sessions() as session, session.begin():
+        with query_budget() as counts:
+            await SqlLedgerRepository(session).save_all([ledger, account])
+
+    assert sum(counts.values()) <= 4
+    assert (await _load(sessions)).transactions == tuple(rows)
+    assert (await _load(sessions, None)).transactions == tuple(charges)

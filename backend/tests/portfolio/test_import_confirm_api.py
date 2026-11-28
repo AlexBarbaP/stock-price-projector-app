@@ -290,3 +290,17 @@ async def test_a_fault_after_rows_are_written_rolls_everything_back(
     assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.ledger") == 0
     assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.outbox") == 0
     assert (await client.get(f"{URL}/{preview['id']}")).status_code == 200
+
+
+async def test_confirm_writes_more_rows_than_one_insert_statement_can_bind(
+    client: AsyncClient, parser: SwappableParser, portfolio_engine: AsyncEngine
+):
+    """11 bind parameters a Transaction: a one-statement VALUES insert breaks above 2,978 rows."""
+    many = [trade(RowKind.BUY, ISINS[0], f"fp-{n}", quantity="1") for n in range(3_000)]
+    preview = await upload(client, parser, [*many, account_fee("fp-fee")])
+
+    r = await client.post(f"{URL}/{preview['id']}/confirm")
+
+    assert r.status_code == 200, r.text
+    assert r.json() == {"written": 3_001, "skipped": 0}
+    assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.transaction") == 3_001

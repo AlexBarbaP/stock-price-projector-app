@@ -5,7 +5,21 @@ from decimal import Decimal
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, Table, delete, insert, select, tuple_, update
+from sqlalchemy import (
+    CursorResult,
+    Table,
+    bindparam,
+    delete,
+    func,
+    insert,
+    select,
+    tuple_,
+    update,
+)
+from sqlalchemy import (
+    cast as sql_cast,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -161,7 +175,7 @@ class SqlLedgerRepository:
                 delete(_TRANSACTIONS).where(_TRANSACTIONS.c.id.in_(removed))
             )
         if added:
-            await self._session.execute(insert(_TRANSACTIONS).values(added))
+            await self._session.execute(_insert_rows(), _columns_of(added))
 
     async def _bump_versions(self, loaded_versions: dict[UUID, int]) -> None:
         """A first save inserts the ledger row (a racing first save inserts nothing); a later
@@ -184,6 +198,41 @@ class SqlLedgerRepository:
             )
             if cast("CursorResult[Any]", result).rowcount != len(later):
                 raise ConcurrentChangeError
+
+
+_INSERTED = (
+    "id",
+    "ledger_key",
+    "type",
+    "trade_date",
+    "symbol_id",
+    "quantity",
+    "price",
+    "amount",
+    "fees",
+    "source",
+    "external_reference",
+)
+
+
+def _insert_rows() -> Any:
+    """One INSERT whatever the row count: each column travels as one array parameter, unnested
+    in order (`WITH ORDINALITY`), so `recorded_seq` follows the list. A multi-row VALUES insert
+    binds 11 parameters a row and breaks Postgres's 32,767-parameter limit above 2,978 rows."""
+    arrays = [sql_cast(bindparam(name), ARRAY(_TRANSACTIONS.c[name].type)) for name in _INSERTED]
+    rows = (
+        func.unnest(*arrays)
+        .table_valued(*_INSERTED, with_ordinality="position")
+        .render_derived(name="new_rows")
+    )
+    return insert(_TRANSACTIONS).from_select(
+        list(_INSERTED),
+        select(*(rows.c[name] for name in _INSERTED)).order_by(rows.c.position),
+    )
+
+
+def _columns_of(added: Sequence[dict[str, Any]]) -> dict[str, list[Any]]:
+    return {name: [row[name] for row in added] for name in _INSERTED}
 
 
 def _symbol_of(ledger: SymbolLedger | AccountLedger) -> SymbolId | None:

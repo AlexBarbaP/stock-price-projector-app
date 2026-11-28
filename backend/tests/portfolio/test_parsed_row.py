@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 
 from app.portfolio.domain.imports import (
+    IgnoredRow,
     Import,
     ImportFormat,
     ParsedProduct,
@@ -191,3 +192,9 @@ def test_a_mistyped_field_is_a_row_error_not_an_exception():
     assert isinstance(row, RowError)
     assert row.line == 6
     assert not row.reason.startswith("Line")
+
+
+def test_a_reason_quoting_a_nul_from_the_file_shows_it_as_a_replacement_character():
+    """Postgres stores no NUL in text: a reason that quotes a cell must not carry one."""
+    assert RowError(4, "Unknown value: B\x00Y.").reason == "Unknown value: B\ufffdY."
+    assert IgnoredRow(4, "Cash\x00 sweep.").reason == "Cash\ufffd sweep."

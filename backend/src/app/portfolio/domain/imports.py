@@ -25,6 +25,9 @@ EUR = Currency("EUR")
 if TYPE_CHECKING:
     from app.portfolio.domain.product_matching import ProductMatch
 
+NUL = "\x00"
+"""Postgres stores no NUL in text, so no NUL from a file may reach a stored Import."""
+
 IMPORT_EXPIRY = timedelta(hours=24)
 """How long an unconfirmed Import lives (Import expiry)."""
 
@@ -101,12 +104,19 @@ class ParsedRow:
     def __post_init__(self) -> None:
         if self.line < 1:
             raise InvalidValueError("A line counts from 1.")
+        if any(NUL in text for text in self._texts()):
+            raise self._refuse("The row holds a NUL character.")
         if self.quantity is not None and not isinstance(self.quantity, Decimal):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise self._refuse("The quantity must be a Decimal.")
         if self.kind in (RowKind.BUY, RowKind.SELL):
             self._check_trade()
         else:
             self._check_cash()
+
+    def _texts(self) -> tuple[str, ...]:
+        p = self.product
+        product = () if p is None else (p.name, p.isin, p.exchange_code)
+        return (self.fingerprint, *product)
 
     def _refuse(self, message: str) -> InvalidValueError:
         return InvalidValueError(message)
@@ -156,13 +166,23 @@ class IgnoredRow:
     line: int
     reason: str
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "reason", _without_nul(self.reason))
+
 
 @dataclass(frozen=True, slots=True)
 class RowError:
-    """A row that could not be read."""
+    """A row that could not be read. A reason may quote a cell; a NUL in it is shown as U+FFFD."""
 
     line: int
     reason: str
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "reason", _without_nul(self.reason))
+
+
+def _without_nul(reason: str) -> str:
+    return reason.replace(NUL, "\N{REPLACEMENT CHARACTER}")
 
 
 def read_row(
