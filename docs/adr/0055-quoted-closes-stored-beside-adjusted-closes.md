@@ -33,4 +33,13 @@ Existing Symbols get their Quoted closes from a one-off re-fetch that runs on it
 - The Quoted close is derived, not read directly: the provider's chart call is no longer auto-adjusted, and its `Close` is already divided by later splits. The adapter multiplies it by the product of the split ratios after each day, so a later split does not rewrite it. The Adjusted close is the chart's `Adj Close`, unchanged in value.
 - The upsert keeps a known Quoted close: `quoted_close = coalesce(new, stored)`. A bar without one never erases it; a bar with one sets it.
 - The re-fetch is a separate command run by the start-up job before the daily run. It reuses the backfill (a complete Symbol goes back to backfilling), so a failed fill leaves the Symbol failed and the daily resume retries it.
-- Known limit: a Symbol whose days the provider cannot return keeps NULL Quoted closes and is re-fetched at every start.
+- Known limit (superseded by the second update below): a Symbol whose days the provider cannot return keeps NULL Quoted closes and was re-fetched at every start.
+
+## Update 2026-11-28 (spec 13 ticket 14)
+
+- A table `marketdata.quoted_fill_attempt` (migration `0008`, one row per Symbol, no foreign key) holds `through_day`: the newest day a Quoted-close re-fetch covered, which is the day of the newest bar the provider returned. A re-backfill only moves it forward. Removing the Symbol deletes the row with its prices.
+- The start-up fill skips a Symbol whose days without a Quoted close all lie on or before `through_day`: the provider could not give them, so a later start does not ask again. A day stored after `through_day` without a Quoted close is still filled, so a new gap is retried (one call per start for that edge only).
+- A refill of a `complete` Symbol that gets no history at all (a delisted one) records the attempt through the newest due day and returns the Symbol to `complete` (`Symbol.keep_history_after_empty_refill`). It does not turn `failed` and publishes no `PriceUpdateFailed`, so the daily resume (which only touches Symbols that are not `complete`) does not retry it. A provider error during a refill still fails the Symbol as before, and a new Symbol's first backfill with no history still fails with `no_history`.
+- Split factors in the adapter now come from every row of the chart, not only the priced ones. A split on a row without a price, or after the last priced row, still multiplies every earlier day's Quoted close.
+- Known limit: a delisted Symbol whose single refill meets a transient provider error becomes `failed` with no marker; the daily resume then fails it with `no_history` at each start and daily run until it is removed.
+
