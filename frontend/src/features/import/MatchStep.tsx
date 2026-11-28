@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   ImportPreviewResponse,
   ListingResponse,
@@ -59,8 +59,11 @@ function Product({
       <p className="text-xs text-muted-foreground">
         {product.isin} · broker exchange {product.exchange_code} · {product.currency}
       </p>
-      {product.state === "matched" && <p>{`Matched${chosen ? `: ${chosen.exchange}` : ""}`}</p>}
-      {product.state === "ambiguous" && (
+      {product.state === "matched" && (
+        <p>{`Matched${chosen ? `: ${chosen.exchange} (${chosen.ticker})` : ""}`}</p>
+      )}
+      {(product.state === "ambiguous" ||
+        (product.state === "matched" && product.candidates.length > 1)) && (
         <fieldset className="space-y-1">
           <legend className="text-sm">Choose the listing for {product.name}</legend>
           {product.candidates.map((c) => (
@@ -130,6 +133,10 @@ export function MatchStep({
     staleTime: Infinity,
     retry: false,
   });
+  const suggestionsGone = suggestions.isError && isGone(suggestions.error);
+  useEffect(() => {
+    if (suggestionsGone) onGone();
+  }, [suggestionsGone, onGone]);
   const byKey = new Map((suggestions.data?.products ?? []).map((s) => [s.key, s]));
   const addable = preview.products.flatMap((p) => {
     const listing = p.state === "missing" ? byKey.get(p.key)?.suggestion : null;
@@ -162,7 +169,7 @@ export function MatchStep({
     onRefresh();
   };
   const busy = choose.isPending || adding;
-  const blocked = preview.products.some((p) => p.state !== "matched");
+  const blocked = !preview.can_confirm;
   return (
     <section aria-labelledby="match-heading" className="space-y-4">
       <h2 id="match-heading" className="text-lg font-semibold">

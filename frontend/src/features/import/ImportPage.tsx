@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ImportPreviewResponse } from "@/api/generated";
 import {
   cancelImportMutation,
@@ -53,6 +53,7 @@ export function ImportPage() {
     retry: false,
   });
   const cancel = useMutation(cancelImportMutation());
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   const reset = () => {
     setImportId(null);
@@ -94,6 +95,7 @@ export function ImportPage() {
   } else if (step === 0) {
     body = (
       <div className="space-y-3">
+        <h2 className="text-lg font-semibold">Upload</h2>
         <p className="text-sm font-medium">{`Detected: ${formatLabels[preview.format]}`}</p>
       </div>
     );
@@ -117,6 +119,17 @@ export function ImportPage() {
     );
   }
 
+  const ready = preview !== undefined;
+  // Each new step: focus its heading, which announces it and keeps focus when Continue or
+  // Confirm unmount.
+  useEffect(() => {
+    if (!ready) return;
+    const heading = bodyRef.current?.querySelector("h2");
+    if (!heading) return;
+    heading.setAttribute("tabindex", "-1");
+    heading.focus();
+  }, [ready, step, done, importId]);
+
   const showNav = preview !== undefined && !gone && !done;
   return (
     <>
@@ -125,7 +138,7 @@ export function ImportPage() {
         description="Bring in a broker CSV export. Nothing is saved until you confirm."
       />
       {!done && <Stepper current={step} />}
-      {body}
+      <div ref={bodyRef}>{body}</div>
       {showNav && (
         <div className="mt-6 flex gap-2">
           <Button variant="outline" onClick={cancelImport}>

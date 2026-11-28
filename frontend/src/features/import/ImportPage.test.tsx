@@ -639,3 +639,120 @@ describe("Cancel and expiry", () => {
     await waitFor(() => expect(stored).toBe(""));
   });
 });
+
+describe("Focus and announcements", () => {
+  it("moves focus to the heading of each new step, also when Continue unmounts", async () => {
+    stubApi({ [IMPORTS]: () => json(preview(), 201) });
+    renderImport();
+    await goTo("Match");
+    expect(screen.getByRole("heading", { level: 2, name: "Match" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Duplicates" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Confirm" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: /^back$/i }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Duplicates" })).toHaveFocus();
+  });
+
+  it("moves focus to the success frame, a live region, when confirm succeeds", async () => {
+    stubApi({
+      [IMPORTS]: () => json(preview(), 201),
+      [`POST ${ONE}/confirm`]: () => json({ written: 1, skipped: 1 }),
+      "GET /api/v1/wallet/transactions": () => json({ items: [], next_cursor: null }),
+    });
+    renderImport();
+    await goTo("Confirm");
+    fireEvent.click(screen.getByRole("button", { name: /confirm import/i }));
+    const heading = await screen.findByRole("heading", { level: 2, name: "Import complete" });
+    expect(heading).toHaveFocus();
+    expect(heading.closest("section")).toHaveAttribute("role", "status");
+  });
+});
+
+describe("Match follow-ups", () => {
+  const twoListings = product({
+    key: "IE00FAKE0002:AEX",
+    name: "Example World ETF",
+    isin: "IE00FAKE0002",
+    exchange_code: "AEX",
+    state: "matched",
+    symbol_id: "sym-x",
+    candidates: [
+      { symbol_id: "sym-x", name: "Example World ETF", exchange: "XETRA", ticker: "EXS5" },
+      {
+        symbol_id: "sym-a",
+        name: "Example World ETF",
+        exchange: "Euronext Amsterdam",
+        ticker: "EXSA",
+      },
+    ],
+  });
+
+  it("shows the ticker on a matched product", async () => {
+    stubApi({ [IMPORTS]: () => json(preview(), 201) });
+    renderImport();
+    await goTo("Match");
+    expect(screen.getByText(/matched: xetra \(exs5\)/i)).toBeVisible();
+  });
+
+  it("lets the owner change the choice of a matched product with several listings", async () => {
+    const bodies: unknown[] = [];
+    stubApi({
+      [IMPORTS]: () => json(preview({ products: [twoListings] }), 201),
+      [`PUT ${ONE}/products/IE00FAKE0002%3AAEX`]: async (r) => {
+        const body = (await r.json()) as { symbol_id: string };
+        bodies.push(body);
+        return json(preview({ products: [{ ...twoListings, symbol_id: body.symbol_id }] }));
+      },
+    });
+    renderImport();
+    await goTo("Match");
+    expect(screen.getByRole("radio", { name: /xetra/i })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: /euronext amsterdam/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: /euronext amsterdam/i })).toBeChecked(),
+    );
+    expect(bodies).toEqual([{ symbol_id: "sym-a" }]);
+  });
+
+  it("blocks Continue and shows the reasons from can_confirm, not from product states", async () => {
+    stubApi({
+      [IMPORTS]: () =>
+        json(preview({ can_confirm: false, reasons: ["Another rule refuses this import"] }), 201),
+    });
+    renderImport();
+    await goTo("Match");
+    expect(screen.getByText("Another rule refuses this import")).toBeVisible();
+    expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
+  });
+
+  it("shows the expired frame when the suggestions answer 410", async () => {
+    const missing = product({ state: "missing", symbol_id: null, candidates: [] });
+    stubApi({
+      [IMPORTS]: () => json(preview({ products: [missing], can_confirm: false }), 201),
+      [SUGGESTIONS]: () => problem(410, "This import expired.", { type: "import-expired" }),
+    });
+    renderImport();
+    await goTo("Match");
+    expect(await screen.findByText(/this import expired or no longer exists/i)).toBeVisible();
+  });
+
+  it.each([
+    [409, "That Symbol already exists."],
+    [422, "The ISIN is not valid."],
+    [502, "The market data provider answered badly."],
+  ])("shows a %i add error on that product", async (status, detail) => {
+    const missing = product({ state: "missing", symbol_id: null, candidates: [] });
+    stubApi({
+      [IMPORTS]: () => json(preview({ products: [missing], can_confirm: false }), 201),
+      [SUGGESTIONS]: () => json({ products: [suggested(missing, "EXF1.DE")] }),
+      [SYMBOLS]: () => problem(status, detail),
+      [`GET ${ONE}`]: () => json(preview({ products: [missing], can_confirm: false })),
+    });
+    renderImport();
+    await goTo("Match");
+    fireEvent.click(await screen.findByRole("button", { name: /add and match/i }));
+    expect(await screen.findByText(detail)).toBeVisible();
+    expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
+  });
+});

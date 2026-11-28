@@ -60,7 +60,7 @@ export function ConfirmStep({
   if (confirm.isSuccess) {
     const { written, skipped } = confirm.data;
     return (
-      <section aria-labelledby="done-heading" className="space-y-3">
+      <section aria-labelledby="done-heading" role="status" className="space-y-3">
         <h2 id="done-heading" className="text-lg font-semibold">
           {written === 0 ? "Nothing new to import" : "Import complete"}
         </h2>
