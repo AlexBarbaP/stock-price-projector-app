@@ -2,9 +2,12 @@
 
 Buys and sells, each with its trade's fees. DEGIRO writes a sell as a negative quantity and fees
 as negative numbers; the parser turns both into the positive magnitudes `ParsedRow` wants. The
-trade's currency is the price's. A positive fee (a refund) is a Row error: `ParsedRow` has no
-negative fees. The fingerprint is `source|date|ISIN|kind|quantity|amount|n` where `n` counts
-identical rows of the file so far (Grill Decision 6); the order ID is not part of it.
+trade's currency is the price's. The amount is the local value, in its own currency column, which
+must be the price's currency (the row is refused otherwise) and carry the money's direction:
+negative for a buy, positive for a sell. A positive fee (a refund) is a Row error: `ParsedRow` has
+no negative fees. The fingerprint is `source|date|ISIN|kind|quantity|amount|n`, quantity and
+amount rounded as stored (ADR 0004), where `n` counts identical rows of the file so far (Grill
+Decision 6); the order ID is not part of it.
 
 Header columns are matched by name in English or Dutch; DEGIRO leaves the header of each currency
 column empty, and it belongs to the named column before it.
@@ -136,6 +139,12 @@ class DegiroTransactionsParser:
         price = parse_number(required("price", "The price"), "The price")
         local = parse_number(required("local_value", "The local value"), "The local value")
         trade_currency = currency_of("price", None)
+        local_currency = currency_of("local_value", None)
+        if quantity and not (local < 0 < quantity or quantity < 0 < local):
+            raise BadValueError(
+                "The local value's sign does not match the quantity: a buy pays (negative), "
+                "a sell receives (positive)."
+            )
         fee = self._fee(header.cell(fields, "fees"), currency_of("fees", EUR))
         autofx = self._fee(header.cell(fields, "autofx"), EUR, "The AutoFX fee")
         if autofx.amount:
@@ -145,18 +154,19 @@ class DegiroTransactionsParser:
 
         product = ParsedProduct(name, isin, exchange, trade_currency)
         kind = RowKind.SELL if quantity < 0 else RowKind.BUY
-        amount = abs(local)
+        amount = local.copy_abs()
+        size = quantity.copy_abs()
         return read_row(
             line=line,
             kind=kind,
             trade_date=trade_date,
             product=product,
-            quantity=abs(quantity),
+            quantity=size,
             price=Money(price, trade_currency),
-            amount=Money(amount, trade_currency),
+            amount=Money(amount, local_currency),
             fees=fee,
             fingerprint=fingerprint_base(
-                self.format.source, trade_date, isin.value, kind, abs(quantity), amount
+                self.format.source, trade_date, isin.value, kind, size, amount
             ),
             source=self.format.source,
         )
@@ -168,4 +178,4 @@ class DegiroTransactionsParser:
         value = parse_number(text, what)
         if value > 0:
             raise BadValueError(f"{what} is positive (a refund); refunds are not supported.")
-        return Money(-value, currency)
+        return Money(value.copy_negate(), currency)

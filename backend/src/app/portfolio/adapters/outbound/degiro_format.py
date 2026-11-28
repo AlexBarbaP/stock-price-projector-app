@@ -24,11 +24,13 @@ from app.portfolio.domain.imports import (
 )
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.rounding import round_money, round_quantity
 
 BOM = "﻿"
 
-_NUMBER = re.compile(r"-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?")
-_DATE = re.compile(r"\d{2}-\d{2}-\d{4}")
+# ASCII digits only: `\d` would match other scripts' digits, which `Decimal` reads too.
+_NUMBER = re.compile(r"-?(?:[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(?:,[0-9]+)?")
+_DATE = re.compile(r"[0-9]{2}-[0-9]{2}-[0-9]{4}")
 
 
 class BadValueError(ValueError):
@@ -42,7 +44,7 @@ def parse_number(text: str, what: str) -> Decimal:
     if not _NUMBER.fullmatch(cleaned):
         raise BadValueError(f"{what} is not a number: {text!r}.")
     value = Decimal(cleaned.replace(".", "").replace(",", "."))
-    if abs(value) >= MAX_MAGNITUDE:
+    if value.copy_abs() >= MAX_MAGNITUDE:
         raise BadValueError(f"{what} is too large: {text!r}.")
     return value
 
@@ -246,9 +248,12 @@ def fingerprint_base(
     quantity: Decimal | None,
     amount: Decimal,
 ) -> str:
-    """`source|date|ISIN|kind|quantity|amount`, the Row fingerprint without its ordinal."""
-    shown = "" if quantity is None else _plain(quantity)
-    return f"{source.value}|{trade_date.isoformat()}|{isin}|{kind.value}|{shown}|{_plain(amount)}"
+    """`source|date|ISIN|kind|quantity|amount`, the Row fingerprint without its ordinal. The
+    quantity and amount are rounded as they are stored (ADR 0004), so a re-export that writes
+    fewer or more digits of one row gives the same fingerprint."""
+    shown = "" if quantity is None else _plain(round_quantity(quantity))
+    money = _plain(round_money(amount))
+    return f"{source.value}|{trade_date.isoformat()}|{isin}|{kind.value}|{shown}|{money}"
 
 
 def _plain(value: Decimal) -> str:

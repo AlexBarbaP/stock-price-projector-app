@@ -446,3 +446,86 @@ def test_a_row_refused_by_the_parsed_row_rules_does_not_take_an_ordinal() -> Non
         "degiro_import|2023-01-02|ZZTEST000004|buy|10|1035.4|1",
         "degiro_import|2023-01-02|ZZTEST000004|buy|10|1035.4|2",
     ]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        GOOD.replace(",10,", ",\u0661\u0660,"),  # Arabic-Indic digits in the quantity
+        GOOD.replace(
+            "02-01-2023", "\u0660\u0662-\u0660\u0661-\u0662\u0660\u0662\u0663"
+        ),  # and in the date
+    ],
+    ids=["quantity", "date"],
+)
+def test_digits_outside_ascii_are_a_row_error(fields: str) -> None:
+    result = parser.parse(row(fields))
+
+    assert result.rows == ()
+    assert [e.line for e in result.errors] == [2]
+
+
+def test_a_long_sell_quantity_keeps_every_digit() -> None:
+    long = "1,234567890123456789012345678901"
+    sell = GOOD.replace(",10,", f',"-{long}",').replace('"-1.035,40"', '"1.035,40"')
+    result = parser.parse(row(sell))
+
+    assert result.errors == ()
+    assert [r.quantity for r in result.rows] == [Decimal("1.234567890123456789012345678901")]
+
+
+def test_a_local_value_in_another_currency_than_the_price_is_a_row_error() -> None:
+    result = parser.parse(
+        row(GOOD.replace('"-1.035,40",EUR,"-1.035,40"', '"-1.035,40",USD,"-1.035,40"'))
+    )
+
+    assert result.rows == ()
+    assert [e.line for e in result.errors] == [2]
+    assert "currenc" in result.errors[0].reason
+
+
+def test_a_missing_local_value_currency_is_a_row_error() -> None:
+    result = parser.parse(
+        row(GOOD.replace('"-1.035,40",EUR,"-1.035,40"', '"-1.035,40",,"-1.035,40"'))
+    )
+
+    assert result.rows == ()
+    assert [e.line for e in result.errors] == [2]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        GOOD.replace('"-1.035,40",EUR,"-1.035,40"', '"1.035,40",EUR,"-1.035,40"'),
+        GOOD.replace(",10,", ",-10,"),
+        GOOD.replace('"-1.035,40",EUR,"-1.035,40"', '"0,00",EUR,"-1.035,40"'),
+    ],
+    ids=["buy-with-money-in", "sell-with-money-out", "zero-local-value"],
+)
+def test_a_local_value_whose_sign_does_not_match_the_quantity_is_a_row_error(fields: str) -> None:
+    result = parser.parse(row(fields))
+
+    assert result.rows == ()
+    assert [e.line for e in result.errors] == [2]
+    assert "local value" in result.errors[0].reason.lower()
+
+
+def test_the_fingerprint_holds_the_amount_and_quantity_as_stored() -> None:
+    precise = GOOD.replace(",10,", ',"10,0000004",').replace('"-1.035,40",EUR', '"-1.035,4012",EUR')
+    result = parser.parse(row(precise))
+
+    assert [r.fingerprint for r in result.rows] == [
+        "degiro_import|2023-01-02|ZZTEST000004|buy|10|1035.4|1"
+    ]
+
+
+def test_an_autofx_row_has_the_fingerprint_of_the_same_row_without_autofx() -> None:
+    lines = read("english_autofx.csv").splitlines()
+    header = lines[0].replace("AutoFX Fee,", "")
+    plain = lines[2].replace('"-0,83",', "")
+
+    with_autofx = parser.parse(f"{lines[0]}\n{lines[2]}\n").rows
+    without = parser.parse(f"{header}\n{plain}\n").rows
+
+    assert [r.fees for r in with_autofx] == [eur("1.83")]
+    assert [r.fingerprint for r in with_autofx] == [r.fingerprint for r in without]

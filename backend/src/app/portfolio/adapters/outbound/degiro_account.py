@@ -146,7 +146,7 @@ class DegiroAccountParser:
         if kind is RowKind.FEE:
             if amount > 0:
                 raise BadValueError("The fee is positive (a refund); refunds are not supported.")
-            amount = -amount
+            amount = amount.copy_negate()
         fingerprint = fingerprint_base(
             self.format.source, trade_date, "" if isin is None else isin.value, kind, None, amount
         )

@@ -428,3 +428,13 @@ def test_the_spanish_sample_reads_eight_fees_and_ignores_the_rest() -> None:
     assert len(result.rows) == 8
     assert len(result.ignored) == 270
     assert {(r.kind, r.amount) for r in result.rows} == {(RowKind.FEE, Money(Decimal("0.30"), EUR))}
+
+
+def test_the_fingerprint_holds_the_amount_as_stored() -> None:
+    result = parser.parse(
+        row(
+            '15-01-2023,07:00,15-01-2023,,,DEGIRO Exchange Connection Fee,,EUR,"-2,5012",EUR,"1,00",'
+        )
+    )
+
+    assert [r.fingerprint for r in result.rows] == ["degiro_import|2023-01-15||fee||2.5|1"]
