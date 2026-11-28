@@ -1,17 +1,19 @@
 import { init, type ECharts } from "echarts/core";
+import { ETF_THEME, registerEtfTheme } from "./echartsTheme";
 import { useEffect, useRef, type RefObject } from "react";
 
 /**
- * One canvas ECharts instance on `host`: created on mount, resized with the window, disposed on
- * unmount. Callers register their own echarts components and set options on `chart.current`.
- * Shared by the price chart and the performance chart.
+ * One SVG ECharts instance, on the shared theme, on `host`: created on mount, resized with the window, disposed on
+ * unmount. Components and the theme are registered once in `echartsTheme`; callers set options
+ * on `chart.current`. Shared by every chart.
  */
 export function useEchart(host: RefObject<HTMLDivElement | null>) {
   const chart = useRef<ECharts | null>(null);
 
   useEffect(() => {
     if (!host.current) return;
-    const instance = init(host.current, undefined, { renderer: "canvas" });
+    registerEtfTheme();
+    const instance = init(host.current, ETF_THEME, { renderer: "svg" });
     chart.current = instance;
     const onResize = () => instance.resize();
     window.addEventListener("resize", onResize);

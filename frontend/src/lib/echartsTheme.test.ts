@@ -1,0 +1,53 @@
+import { vi } from "vitest";
+
+const registerTheme = vi.fn();
+vi.mock("echarts/core", () => ({ init: vi.fn(), use: vi.fn(), registerTheme }));
+vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {} }));
+vi.mock("echarts/components", () => ({
+  GridComponent: {},
+  TooltipComponent: {},
+  LegendComponent: {},
+  DataZoomComponent: {},
+  MarkLineComponent: {},
+}));
+vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
+
+const { ETF_THEME, registerEtfTheme, euroAxisLabel, etfThemeOptions } =
+  await import("./echartsTheme");
+
+afterEach(() => {
+  document.documentElement.removeAttribute("style");
+});
+
+describe("registerEtfTheme", () => {
+  it("registers the theme once under its name, however often it is asked", () => {
+    registerEtfTheme();
+    registerEtfTheme();
+    expect(registerTheme).toHaveBeenCalledTimes(1);
+    expect(registerTheme.mock.calls[0]?.[0]).toBe(ETF_THEME);
+  });
+});
+
+describe("etfThemeOptions", () => {
+  it("takes colours and fonts from the design tokens", () => {
+    const root = document.documentElement.style;
+    root.setProperty("--chart-1", "#111111");
+    root.setProperty("--chart-axis", "#222222");
+    root.setProperty("--chart-grid", "#333333");
+    root.setProperty("--muted-foreground", "#444444");
+    root.setProperty("--font-sans", '"IBM Plex Sans", sans-serif');
+    const theme = etfThemeOptions();
+    expect(theme.color[0]).toBe("#111111");
+    expect(theme.textStyle.fontFamily).toBe('"IBM Plex Sans", sans-serif');
+    expect(theme.textStyle.color).toBe("#444444");
+    expect(theme.valueAxis.axisLabel.color).toBe("#444444");
+    expect(theme.valueAxis.splitLine.lineStyle.color).toBe("#333333");
+    expect(theme.categoryAxis.axisLine.lineStyle.color).toBe("#222222");
+  });
+});
+
+describe("euroAxisLabel", () => {
+  it("writes an axis value as euros with Dutch grouping", () => {
+    expect(euroAxisLabel(12000).replaceAll("\u00a0", " ")).toBe("€ 12.000");
+  });
+});

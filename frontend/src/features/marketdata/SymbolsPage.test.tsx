@@ -494,7 +494,9 @@ describe("Dashboard entry point", () => {
     stubApi({ symbols: [] });
     renderAt("/");
 
-    const link = await screen.findByRole("link", { name: "Search symbols" });
+    // The sidebar footer has its own "Search symbols" entry; this is the Dashboard tile's.
+    const main = await screen.findByRole("main");
+    const link = await within(main).findByRole("link", { name: "Search symbols" });
     expect(link).toHaveAttribute("href", "/symbols");
   });
 });

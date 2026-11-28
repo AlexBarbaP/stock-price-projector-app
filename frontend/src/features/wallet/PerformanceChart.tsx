@@ -1,26 +1,10 @@
-import { CanvasRenderer } from "echarts/renderers";
-import { LineChart } from "echarts/charts";
-import {
-  DataZoomComponent,
-  GridComponent,
-  TooltipComponent,
-  LegendComponent,
-} from "echarts/components";
-import { use as registerEcharts } from "echarts/core";
 import { useEffect, useRef } from "react";
 import type { PerformancePointResponse } from "@/api/generated";
+import { euroAxisLabel } from "@/lib/echartsTheme";
+import { cssToken } from "@/lib/tokens";
 import { useEchart } from "@/lib/useEchart";
 import { formatDate, formatMoney, formatSignedMoney, formatSignedPercent } from "@/lib/format";
 import { toPlainNumber } from "@/lib/plainNumber";
-
-registerEcharts([
-  LineChart,
-  GridComponent,
-  TooltipComponent,
-  DataZoomComponent,
-  LegendComponent,
-  CanvasRenderer,
-]);
 
 /** The tooltip text for one day: every figure is the API's, only formatted. */
 export function tooltipText(p: PerformancePointResponse): string {
@@ -52,7 +36,7 @@ export default function PerformanceChart({ points }: { points: PerformancePointR
         },
       },
       xAxis: { type: "category", data: points.map((p) => p.date), boundaryGap: false },
-      yAxis: { type: "value", scale: true },
+      yAxis: { type: "value", scale: true, axisLabel: { formatter: euroAxisLabel } },
       dataZoom: [
         { type: "inside", filterMode: "filter" },
         { type: "slider", height: 24, bottom: 16 },
@@ -64,7 +48,8 @@ export default function PerformanceChart({ points }: { points: PerformancePointR
           data: points.map((p) => toPlainNumber(p.value)),
           showSymbol: false,
           sampling: "lttb",
-          lineStyle: { width: 1.5 },
+          lineStyle: { width: 1.5, color: cssToken("chart-5") },
+          itemStyle: { color: cssToken("chart-5") },
         },
         {
           name: "Net invested",
@@ -72,7 +57,8 @@ export default function PerformanceChart({ points }: { points: PerformancePointR
           data: points.map((p) => toPlainNumber(p.net_invested)),
           showSymbol: false,
           sampling: "lttb",
-          lineStyle: { width: 1.5, type: "dashed" },
+          lineStyle: { width: 1.5, type: "dashed", color: cssToken("chart-axis") },
+          itemStyle: { color: cssToken("chart-axis") },
         },
       ],
     });

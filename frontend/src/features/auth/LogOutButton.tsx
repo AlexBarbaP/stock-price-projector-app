@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { logOutMutation } from "@/api/generated/@tanstack/react-query.gen";
-import { Button } from "@/components/ui/button";
+import { LogOut } from "lucide-react";
+import { navRow } from "@/features/shell/navRow";
 import { ENDS_SESSION } from "./session";
 
 /** Ends the session, forgets cached data and goes to Login. */
@@ -20,8 +21,14 @@ export function LogOutButton() {
     },
   });
   return (
-    <Button variant="outline" disabled={logOut.isPending} onClick={() => logOut.mutate({})}>
+    <button
+      type="button"
+      className={navRow}
+      disabled={logOut.isPending}
+      onClick={() => logOut.mutate({})}
+    >
+      <LogOut aria-hidden="true" />
       Log out
-    </Button>
+    </button>
   );
 }

@@ -1,14 +1,8 @@
-import { LineChart } from "echarts/charts";
-import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
-import { use as registerEcharts } from "echarts/core";
-import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 import type { LifetimeSnapshotItem } from "@/api/generated";
 import { useEchart } from "@/lib/useEchart";
 import { lifetimeText } from "./text";
 import { toPlainNumber } from "@/lib/plainNumber";
-
-registerEcharts([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
 /** Oldest year first on the axis; every figure is the API's years, only formatted. */
 export default function LongevityChart({ snapshots }: { snapshots: LifetimeSnapshotItem[] }) {

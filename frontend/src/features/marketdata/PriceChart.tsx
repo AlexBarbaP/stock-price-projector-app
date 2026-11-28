@@ -1,14 +1,9 @@
-import { CanvasRenderer } from "echarts/renderers";
-import { LineChart } from "echarts/charts";
-import { DataZoomComponent, GridComponent, TooltipComponent } from "echarts/components";
-import { use as registerEcharts } from "echarts/core";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { euroAxisLabel } from "@/lib/echartsTheme";
 import { useEchart } from "@/lib/useEchart";
 import { formatDate, formatPrice } from "@/lib/format";
 import { toPlainNumber } from "@/lib/plainNumber";
-
-registerEcharts([LineChart, GridComponent, TooltipComponent, DataZoomComponent, CanvasRenderer]);
 
 export type PriceChartProps = {
   /** ISO dates, oldest first, as the API sends them. */
@@ -52,7 +47,7 @@ export default function PriceChart({ dates, closes, name }: PriceChartProps) {
         valueFormatter: (value: number) => formatPrice(String(value)),
       },
       xAxis: { type: "category", data: dates, boundaryGap: false },
-      yAxis: { type: "value", scale: true },
+      yAxis: { type: "value", scale: true, axisLabel: { formatter: euroAxisLabel } },
       dataZoom: [
         { type: "inside", filterMode: "filter" },
         { type: "slider", height: 24, bottom: 16 },

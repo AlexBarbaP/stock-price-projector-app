@@ -53,6 +53,10 @@ export const formatMoney = (amount: string, currency = "EUR") =>
 export const formatSignedMoney = (amount: string, currency = "EUR") =>
   withCurrency(amount, currency, "always", 2, 2);
 
+/** Display only: a whole-euro amount for chart axes, "€ 12.000"; "−€ 1.500" when negative. */
+export const formatMoneyWhole = (amount: string, currency = "EUR") =>
+  withCurrency(amount, currency, "negative", 0, 0);
+
 const shares = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 0,
   maximumFractionDigits: 6,

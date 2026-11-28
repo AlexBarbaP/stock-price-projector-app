@@ -3,14 +3,16 @@ import { vi } from "vitest";
 
 const setOption = vi.fn();
 const init = vi.fn(() => ({ setOption, resize: vi.fn(), dispose: vi.fn() }));
-vi.mock("echarts/core", () => ({ init, use: vi.fn() }));
-vi.mock("echarts/charts", () => ({ LineChart: {} }));
+vi.mock("echarts/core", () => ({ init, use: vi.fn(), registerTheme: vi.fn() }));
+vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {} }));
 vi.mock("echarts/components", () => ({
+  DataZoomComponent: {},
   GridComponent: {},
+  LegendComponent: {},
   MarkLineComponent: {},
   TooltipComponent: {},
 }));
-vi.mock("echarts/renderers", () => ({ CanvasRenderer: {} }));
+vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
 
 const { default: ProjectionChart } = await import("./ProjectionChart");
 
@@ -30,7 +32,7 @@ const seriesNames = () =>
   (setOption.mock.calls.at(-1)?.[0].series as { name: string }[]).map((s) => s.name);
 
 describe("ProjectionChart", () => {
-  it("draws price, the target source band and each visible model band on canvas", () => {
+  it("draws price, the target source band and each visible model band as SVG on the shared theme", () => {
     render(
       <ProjectionChart
         history={history}
@@ -39,7 +41,7 @@ describe("ProjectionChart", () => {
         modelNames={names}
       />,
     );
-    expect(init).toHaveBeenCalledWith(expect.anything(), undefined, { renderer: "canvas" });
+    expect(init).toHaveBeenCalledWith(expect.anything(), "etfPlanner", { renderer: "svg" });
     const drawn = seriesNames();
     expect(drawn).toContain("Price");
     expect(drawn).toContain("Target source fair");

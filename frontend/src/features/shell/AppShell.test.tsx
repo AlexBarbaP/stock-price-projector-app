@@ -1,5 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { dashboardTiles } from "@/features/dashboard/tiles";
@@ -48,7 +49,7 @@ afterEach(() => {
 });
 
 describe("navigation", () => {
-  it("lists all six items, none marked coming soon", async () => {
+  it("lists all six items, none marked coming soon, then the footer group in order", async () => {
     stubApi({});
     renderAt("/");
 
@@ -61,8 +62,109 @@ describe("navigation", () => {
       "Import",
       "Notifications",
       "Settings",
+      "Search symbols",
     ]);
     expect(within(nav).queryByText("Coming soon")).toBeNull();
+    expect(await within(nav).findByText("owner@example.com")).toBeVisible();
+    const footer = within(nav).getByRole("group", { name: "Account" });
+    expect(Array.from(footer.querySelectorAll("a, button, p")).map((el) => el.textContent)).toEqual(
+      ["Search symbols", "owner@example.com", "Log out"],
+    );
+    expect(within(nav).getByRole("button", { name: "Log out" })).toBeVisible();
+  });
+
+  it("shows the app icon with the name, and an icon on every entry", async () => {
+    stubApi({});
+    renderAt("/");
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getByText("Stock Price Projector")).toBeVisible();
+    expect(nav.querySelector("[data-slot=wordmark] svg")).not.toBeNull();
+    for (const link of within(nav).getAllByRole("link")) {
+      const icon = link.querySelector("svg");
+      expect(icon, link.textContent ?? "").not.toBeNull();
+      expect(icon).toHaveAttribute("stroke-width", "1.75");
+    }
+    expect(nav.querySelector("button svg")).not.toBeNull();
+  });
+
+  it("marks the current page with the active bar, fill and weight", async () => {
+    stubApi({});
+    renderAt("/wallet");
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const active = within(nav).getByRole("link", { name: "Wallet" });
+    expect(active.className).toContain("aria-[current=page]:bg-sidebar-accent");
+    expect(active.className).toContain("aria-[current=page]:font-semibold");
+    expect(active.className).toContain(
+      "aria-[current=page]:shadow-[inset_3px_0_0_var(--sidebar-primary)]",
+    );
+  });
+
+  it("keeps Wallet active on the Box 3 page", async () => {
+    stubApi({});
+    renderAt("/box3");
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Wallet" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("keeps Search symbols active on a Symbol page and on the symbol list", async () => {
+    stubApi({});
+    renderAt("/symbols/abc");
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const search = within(nav).getByRole("link", { name: "Search symbols" });
+    expect(search).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Wallet" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks only Dashboard on the home page, not every path prefix", async () => {
+    stubApi({});
+    renderAt("/settings");
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("shows the unread count on the unread token, and nothing at 0", async () => {
+    stubApi({ "GET /api/v1/notifications/unread-count": () => json({ count: 3 }) });
+    renderAt("/");
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const badge = (await within(nav).findByText("3 unread notifications")).parentElement;
+    expect(badge?.className).toContain("bg-unread");
+    expect(badge?.className).toContain("h-5");
+    expect(badge?.className).toContain("min-w-5");
+  });
+
+  it("gives the content column the designed width and padding", async () => {
+    stubApi({});
+    renderAt("/");
+
+    const main = await screen.findByRole("main");
+    expect(main.className).toContain("max-w-[1440px]");
+    expect(main.className).toContain("px-8");
+    expect(main.className).toContain("pt-6");
+    expect(main.className).toContain("pb-8");
+  });
+
+  it("puts the sidebar on the sidebar token at 240px", async () => {
+    stubApi({});
+    renderAt("/");
+
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(nav.className).toContain("bg-sidebar");
+    expect(nav.className).toContain("w-60");
+    expect(nav.className).toContain("border-sidebar-border");
   });
 
   it("marks the current page and shows the signed-in identifier", async () => {
@@ -141,5 +243,15 @@ describe("landing page", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
     expect(router.state.location.pathname).toBe("/");
+  });
+});
+
+describe("favicon", () => {
+  it("is the app icon, linked from the document", () => {
+    const html = readFileSync(`${process.cwd()}/index.html`, "utf8");
+    expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg" />');
+    const svg = readFileSync(`${process.cwd()}/public/favicon.svg`, "utf8");
+    expect(svg).toContain('viewBox="0 0 22 22"');
+    expect(svg).toContain("#1f3d63");
   });
 });

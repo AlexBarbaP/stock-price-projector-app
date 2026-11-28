@@ -5,14 +5,16 @@ const setOption = vi.fn();
 const dispatchAction = vi.fn();
 const resize = vi.fn();
 const init = vi.fn(() => ({ setOption, dispatchAction, resize, dispose: vi.fn() }));
-vi.mock("echarts/core", () => ({ init, use: vi.fn() }));
-vi.mock("echarts/charts", () => ({ LineChart: {} }));
+vi.mock("echarts/core", () => ({ init, use: vi.fn(), registerTheme: vi.fn() }));
+vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {} }));
 vi.mock("echarts/components", () => ({
   DataZoomComponent: {},
   GridComponent: {},
+  LegendComponent: {},
+  MarkLineComponent: {},
   TooltipComponent: {},
 }));
-vi.mock("echarts/renderers", () => ({ CanvasRenderer: {} }));
+vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
 
 const { default: PriceChart } = await import("./PriceChart");
 
@@ -22,10 +24,11 @@ const dates = Array.from({ length: 15 * 365 }, (_, i) =>
 const closes = dates.map((_, i) => String(50 + i / 100));
 
 describe("PriceChart", () => {
-  it("renders on canvas with slider and inside zoom, one series, no per-point DOM", () => {
+  it("renders as SVG on the shared theme with slider and inside zoom, one series, no per-point DOM", () => {
     const { container } = render(<PriceChart dates={dates} closes={closes} name="Fund" />);
-    expect(init).toHaveBeenCalledWith(expect.anything(), undefined, { renderer: "canvas" });
+    expect(init).toHaveBeenCalledWith(expect.anything(), "etfPlanner", { renderer: "svg" });
     const option = setOption.mock.calls[0][0];
+    expect(option.yAxis.axisLabel.formatter(3940).replaceAll("\u00a0", " ")).toBe("€ 3.940");
     expect(option.dataZoom.map((z: { type: string }) => z.type)).toEqual(["inside", "slider"]);
     expect(option.series).toHaveLength(1);
     expect(option.series[0].data).toHaveLength(dates.length);

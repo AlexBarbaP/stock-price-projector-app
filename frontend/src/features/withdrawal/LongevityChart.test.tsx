@@ -4,14 +4,16 @@ import type { LifetimeSnapshotItem } from "@/api/generated";
 
 const setOption = vi.fn();
 const init = vi.fn(() => ({ setOption, resize: vi.fn(), dispose: vi.fn() }));
-vi.mock("echarts/core", () => ({ init, use: vi.fn() }));
-vi.mock("echarts/charts", () => ({ LineChart: {} }));
+vi.mock("echarts/core", () => ({ init, use: vi.fn(), registerTheme: vi.fn() }));
+vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {} }));
 vi.mock("echarts/components", () => ({
+  DataZoomComponent: {},
   GridComponent: {},
-  TooltipComponent: {},
   LegendComponent: {},
+  MarkLineComponent: {},
+  TooltipComponent: {},
 }));
-vi.mock("echarts/renderers", () => ({ CanvasRenderer: {} }));
+vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
 
 const { default: LongevityChart } = await import("./LongevityChart");
 

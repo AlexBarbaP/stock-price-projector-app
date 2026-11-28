@@ -1,16 +1,11 @@
-import { LineChart } from "echarts/charts";
-import { GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
-import { use as registerEcharts } from "echarts/core";
-import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 import type { BandResponse, HistoryPointResponse, ModelId } from "@/api/generated";
 import { formatPrice } from "@/lib/format";
+import { euroAxisLabel } from "@/lib/echartsTheme";
 import { useEchart } from "@/lib/useEchart";
 import { cssToken } from "@/lib/tokens";
 import { MODEL_TOKEN } from "./labels";
 import { toPlainNumber } from "@/lib/plainNumber";
-
-registerEcharts([LineChart, GridComponent, MarkLineComponent, TooltipComponent, CanvasRenderer]);
 
 export type ProjectionChartProps = {
   history: HistoryPointResponse[];
@@ -116,7 +111,7 @@ export default function ProjectionChart({
           valueFormatter: (value: number) => formatPrice(String(value)),
         },
         xAxis: { type: "time" },
-        yAxis: { type: "value", scale: true },
+        yAxis: { type: "value", scale: true, axisLabel: { formatter: euroAxisLabel } },
         series,
       },
       true,

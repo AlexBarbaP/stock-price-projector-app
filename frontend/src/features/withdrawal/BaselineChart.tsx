@@ -1,14 +1,10 @@
-import { BarChart } from "echarts/charts";
-import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
-import { use as registerEcharts } from "echarts/core";
-import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 import type { BaselineYearResponse } from "@/api/generated";
 import { formatMoney } from "@/lib/format";
+import { euroAxisLabel } from "@/lib/echartsTheme";
+import { cssToken } from "@/lib/tokens";
 import { useEchart } from "@/lib/useEchart";
 import { toPlainNumber } from "@/lib/plainNumber";
-
-registerEcharts([BarChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
 
 /** Oldest year first on the axis; every figure is the API's total, only formatted. */
 export default function BaselineChart({ years }: { years: BaselineYearResponse[] }) {
@@ -26,16 +22,18 @@ export default function BaselineChart({ years }: { years: BaselineYearResponse[]
         valueFormatter: (value: number) => formatMoney(String(value)),
       },
       xAxis: { type: "category", data: ordered.map((y) => String(y.year)) },
-      yAxis: { type: "value" },
+      yAxis: { type: "value", axisLabel: { formatter: euroAxisLabel } },
       series: [
         {
           name: "Actual proceeds",
           type: "bar",
+          itemStyle: { color: cssToken("chart-5") },
           data: ordered.map((y) => toPlainNumber(y.totals.actual_proceeds)),
         },
         {
           name: "Baseline proceeds",
           type: "bar",
+          itemStyle: { color: cssToken("chart-axis") },
           data: ordered.map((y) => toPlainNumber(y.totals.baseline_proceeds)),
         },
       ],

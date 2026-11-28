@@ -7,6 +7,7 @@ import {
   formatFraction,
   formatInstantDate,
   formatMoney,
+  formatMoneyWhole,
   formatMonth,
   formatMultiplier,
   formatPercent,
@@ -248,5 +249,16 @@ describe("formatScore", () => {
     [0, "0"],
   ])("writes a valuation score %s with its sign as %s", (score, text) => {
     expect(formatScore(score)).toBe(text);
+  });
+});
+
+describe("formatMoneyWhole", () => {
+  it("groups thousands the Dutch way, with no decimals, for chart axes", () => {
+    expect(plain(formatMoneyWhole("12000"))).toBe("€ 12.000");
+    expect(plain(formatMoneyWhole("1234567.4"))).toBe("€ 1.234.567");
+  });
+
+  it("writes a negative amount with the true minus sign", () => {
+    expect(plain(formatMoneyWhole("-1500"))).toBe("\u2212€ 1.500");
   });
 });
