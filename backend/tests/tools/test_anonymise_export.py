@@ -342,6 +342,19 @@ def test_scaling_keeps_the_source_precision() -> None:
     assert scale_number("0.125", Decimal("0.5"), ".", ",") == "0.062"  # half-even, 3 dp kept
 
 
+def test_quantity_stays_exact_so_amount_is_quantity_times_price() -> None:
+    text = (
+        '"ClientAccountID","TransactionID","Quantity","TradePrice","Proceeds"\n'
+        f'"{ACC_A}","1000200","10","95.00","-950.00"\n'
+        f'"{ACC_A}","1000201","1","95.00","-95.00"\n'
+    )
+    rows = _rows(anonymise_text(text, "ibkr-flex", Decimal("0.37")))
+    assert rows[1][2:] == ["3.7", "95.00", "-351.50"]
+    assert Decimal(rows[1][2]) * Decimal(rows[1][3]) == -Decimal(rows[1][4])
+    assert rows[2][2] == "0.37"  # a quantity is exact, not rounded to the source's decimals
+    assert scale_number("1", Decimal("0.1234567"), ".", ",", quantity=True) == "0.123457"
+
+
 def test_scaling_never_turns_a_real_amount_into_zero() -> None:
     assert scale_number("1", Decimal("0.1"), ".", ",") == "0.1"
 

@@ -236,8 +236,17 @@ def normalise_header(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-def scale_number(text: str, scale: Decimal, decimal_sep: str, thousands_sep: str) -> str:
+_QUANTITY_COLUMNS = frozenset({"quantity"})
+_QUANTITY_PLACES = 6  # share quantities (ADR 0004)
+
+
+def scale_number(
+    text: str, scale: Decimal, decimal_sep: str, thousands_sep: str, *, quantity: bool = False
+) -> str:
     """Multiply a formatted number by `scale` in decimal, keeping its separators.
+
+    A money amount keeps the source's decimals (half-even). A quantity stays exact, so
+    amount = quantity x price still holds; it is rounded half-even to 6 dp only if longer.
 
     Text that is not a number in the given format (blank, words) is returned unchanged.
     """
@@ -251,8 +260,11 @@ def scale_number(text: str, scale: Decimal, decimal_sep: str, thousands_sep: str
         result = value * scale
         # Keep the source's decimals (half-even); never turn a real amount into zero.
         places = max(-int(value.as_tuple().exponent), 0)
+        if quantity:
+            exact = max(-int(result.normalize().as_tuple().exponent), places, 0)
+            places = min(exact, _QUANTITY_PLACES)
         kept = result.quantize(Decimal(1).scaleb(-places), rounding=decimal.ROUND_HALF_EVEN)
-        if kept != 0 or result == 0:
+        if quantity or kept != 0 or result == 0:
             result = kept
     out = format(result, "f")
     sign = "-" if out.startswith("-") else ("+" if stripped.startswith("+") else "")
@@ -372,7 +384,14 @@ def _anonymise_cell(
     elif amount_slot:
         if _parse_number(stripped, spec.decimal_sep, spec.thousands_sep) is None:
             return None
-        new = scale_number(text, scale, spec.decimal_sep, spec.thousands_sep)
+        scaled_column = column if column in spec.scale_columns else after
+        new = scale_number(
+            text,
+            scale,
+            spec.decimal_sep,
+            spec.thousands_sep,
+            quantity=scaled_column in _QUANTITY_COLUMNS,
+        )
     elif column in spec.account_columns:
         new = state.fake("account", text, _fake_account)
     elif column in spec.id_columns:
