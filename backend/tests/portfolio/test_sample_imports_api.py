@@ -82,6 +82,10 @@ def per_isin(body: dict[str, Any]) -> dict[str, tuple[str, str, str]]:
     }
 
 
+def basis_and_gain(body: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    return {row["isin"]: (row["cost_basis"], row["realized_gain"]) for row in body["rows"]}
+
+
 async def sources(engine: AsyncEngine) -> set[str]:
     async with engine.connect() as conn:
         return {r[0] for r in await conn.execute(text("SELECT source FROM portfolio.transaction"))}
@@ -110,6 +114,16 @@ async def test_degiro_transactions_sample_gives_the_hand_typed_holdings(
         HIGH_DIV: ("0.000000", "0.60", "0.00"),
     }
     assert body["totals"]["fees_paid"] == "6.48"
+    # Average-cost method, fees never in the cost. Read from the 54 rows, per product: the open
+    # IT sector lots cost 21745.954320 (kept 761.52 shares); the four closed products have no
+    # basis left and realised 737.6724, 1011.048, 561.6306 and -4.38 (each rounded to 2 dp).
+    assert basis_and_gain(body) == {
+        IT_SECTOR: ("21745.95", "0.00"),
+        ALL_WORLD: ("0.00", "737.67"),
+        CORE_SP500: ("0.00", "1011.05"),
+        CORE_WORLD: ("0.00", "561.63"),
+        HIGH_DIV: ("0.00", "-4.38"),
+    }
     assert await sources(portfolio_engine) == {"degiro_import"}
 
 
@@ -199,6 +213,8 @@ async def test_ibkr_flex_1_sample_gives_the_hand_typed_holdings(
     body = await holdings(client)
     # 84.00 + 105.60 shares; fees 1.5138900 and 2.39316, each rounded to 2 dp when stored.
     assert per_isin(body) == {IT_SECTOR: ("189.600000", "3.90", "0.00")}
+    # 84 x 36.045 = 3027.78 and 105.60 x 45.325 = 4786.32; nothing sold.
+    assert basis_and_gain(body) == {IT_SECTOR: ("7814.10", "0.00")}
     assert await sources(portfolio_engine) == {"ibkr_import"}
 
 
@@ -213,6 +229,8 @@ async def test_ibkr_flex_2_sample_gives_the_hand_typed_holdings_and_account_fees
     # The 14 buys; their fees, each rounded to 2 dp when stored, add to 7.92. The 17 "Other Fees"
     # rows, rounded the same way, add to 4.40 and have no Symbol.
     assert per_isin(body) == {IT_SECTOR: ("481.080000", "7.92", "0.00")}
+    # Sum of quantity x price over the 14 buys is 15148.4748; nothing sold.
+    assert basis_and_gain(body) == {IT_SECTOR: ("15148.47", "0.00")}
     assert body["totals"]["fees_paid"] == "12.32"
     assert await sources(portfolio_engine) == {"ibkr_import"}
 
@@ -226,4 +244,30 @@ async def test_the_same_ibkr_sample_twice_adds_nothing(client: AsyncClient):
 
     assert again["counts"]["new"] == 0
     assert await confirm(client, again) == {"written": 0, "skipped": 31}
+    assert await holdings(client) == before
+
+
+async def test_the_same_degiro_account_sample_twice_adds_nothing(client: AsyncClient):
+    content = DEGIRO_ACCOUNT.read_text("utf-8")
+    await confirm(client, await import_text(client, content, "account.csv"))
+    before = await holdings(client)
+
+    again = await import_text(client, content, "account.csv")
+
+    assert again["counts"]["duplicate"] == 8
+    assert again["counts"]["new"] == 0
+    assert await confirm(client, again) == {"written": 0, "skipped": 8}
+    assert await holdings(client) == before
+
+
+async def test_the_same_ibkr_flex_1_sample_twice_adds_nothing(client: AsyncClient):
+    content = IBKR_FLEX_1.read_text("utf-8")
+    await confirm(client, await import_text(client, content, "flex_1.csv"))
+    before = await holdings(client)
+
+    again = await import_text(client, content, "flex_1.csv")
+
+    assert again["counts"]["duplicate"] == 2
+    assert again["counts"]["new"] == 0
+    assert await confirm(client, again) == {"written": 0, "skipped": 2}
     assert await holdings(client) == before
