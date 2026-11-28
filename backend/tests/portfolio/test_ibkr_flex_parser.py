@@ -327,3 +327,66 @@ def test_ibkr_error_reasons_do_not_start_with_the_line() -> None:
 
     assert not result.errors[0].reason.startswith("Line")
     assert not bad.errors[0].reason.startswith("Line")
+
+
+DEGIRO = Path(__file__).parent / "fixtures" / "broker_exports" / "degiro"
+
+
+@pytest.mark.parametrize(
+    "name", ["transactions/degiro-transactions.csv", "account/degiro-account.csv"]
+)
+def test_detect_refuses_the_real_degiro_fixtures(name: str) -> None:
+    assert not IbkrFlexParser().detect((DEGIRO / name).read_text())
+
+
+def test_a_positive_commission_is_a_clear_row_error_even_under_half_a_cent() -> None:
+    for fee in ("1.25", "0.004", "0.001"):
+        error = only_error(TRADES, trade(fee=fee))
+        assert error.line == 2
+        assert (
+            error.reason
+            == "IBCommission is positive; IBKR writes a commission as zero or negative."
+        )
+
+
+def test_a_positive_other_fee_is_a_clear_row_error() -> None:
+    error = only_error(CASH, cash(kind="Other Fees", amount="5"))
+    assert error.reason == "Other Fees Amount is positive; only a charge (negative) is read."
+
+
+def test_an_other_fee_under_half_a_cent_is_a_clear_row_error() -> None:
+    error = only_error(CASH, cash(kind="Other Fees", amount="-0.004"))
+    assert error.reason == "Other Fees Amount rounds to zero cents."
+
+
+def test_non_ascii_digits_are_not_numbers() -> None:
+    assert only_error(TRADES, trade(qty="\u0661\u0660")).line == 2  # Arabic-Indic digits
+
+
+BOUNDARIES = (
+    '"BOF","U0000001","Q","1","20260101","20261231","20261231","20261231"',
+    '"BOA","U0000001"',
+    '"BOS","TRNT","Trades"',
+    '"EOS","TRNT","1"',
+    '"BOS","CTRN","Cash"',
+    '"EOS","CTRN","1"',
+    '"EOA","U0000001"',
+    '"EOF","1"',
+)
+
+
+def test_boa_bos_eoa_lines_are_skipped_and_counted() -> None:
+    lines = (
+        BOUNDARIES[0], BOUNDARIES[1], BOUNDARIES[2], TRADES, trade("1"), BOUNDARIES[3],
+        BOUNDARIES[4], CASH, cash("2"), BOUNDARIES[5], BOUNDARIES[6], BOUNDARIES[7],
+    )  # fmt: skip
+    result = parse(*lines)
+
+    assert result.errors == ()
+    assert [(r.fingerprint, r.line) for r in result.rows] == [("1", 5), ("2", 9)]
+    assert IbkrFlexParser().detect("\n".join(lines) + "\n")
+
+
+def test_detect_sees_the_header_after_bof_boa_and_bos() -> None:
+    text = "\n".join((*BOUNDARIES[:3], TRADES)) + "\n"
+    assert IbkrFlexParser().detect(text)

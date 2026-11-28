@@ -2,7 +2,8 @@
 
 Layout it reads (IBKR's documented Flex Query CSV with section headers):
 
-- Optional `BOF`, `EOS` and `EOF` lines (first cell) are skipped, and so are blank lines.
+- Optional `BOF`, `BOA`, `BOS`, `EOS`, `EOA` and `EOF` lines (first cell) are skipped, and so are
+  blank lines.
 - A section starts with a header row (it has a `TransactionID` column) and runs to the next header
   row. A header with `Buy/Sell` is a Trades section; one with `Type` is a Cash Transactions
   section. Headers can repeat.
@@ -40,9 +41,10 @@ from app.shared_kernel.currency import Currency
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
+from app.shared_kernel.rounding import round_money
 
-_BOUNDARY_LINES: Final = frozenset({"BOF", "EOS", "EOF"})
-_NUMBER: Final = re.compile(r"[+-]?\d{1,15}(\.\d{1,10})?")
+_BOUNDARY_LINES: Final = frozenset({"BOF", "BOA", "BOS", "EOS", "EOA", "EOF"})
+_NUMBER: Final = re.compile(r"[+-]?[0-9]{1,15}(\.[0-9]{1,10})?")
 
 _TRADE_REQUIRED: Final = (
     "CurrencyPrimary",
@@ -320,7 +322,11 @@ def _trade(line: int, cells: dict[str, str]) -> ParsedRow | RowError:
     )
     if (side == "BUY") != (quantity > 0):
         raise _BadRowError("Quantity has the wrong sign for Buy/Sell (a sell is negative).")
-    quantity = abs(quantity)
+    if commission > 0:
+        raise _BadRowError(
+            "IBCommission is positive; IBKR writes a commission as zero or negative."
+        )
+    quantity = quantity.copy_abs()
     return read_row(
         line=line,
         kind=RowKind.BUY if side == "BUY" else RowKind.SELL,
@@ -329,10 +335,17 @@ def _trade(line: int, cells: dict[str, str]) -> ParsedRow | RowError:
         quantity=quantity,
         price=Money(price, currency),
         amount=Money(quantity * price, currency),
-        fees=Money(-commission, currency),
+        fees=Money(commission.copy_abs(), currency),
         fingerprint=_transaction_id(cells),
         source=_SOURCE,
     )
+
+
+def _check_fee_amount(amount: Decimal) -> None:
+    if amount > 0:
+        raise _BadRowError("Other Fees Amount is positive; only a charge (negative) is read.")
+    if round_money(amount) == 0:
+        raise _BadRowError("Other Fees Amount rounds to zero cents.")
 
 
 def _cash(line: int, cells: dict[str, str]) -> ParsedRow | IgnoredRow | RowError:
@@ -344,6 +357,8 @@ def _cash(line: int, cells: dict[str, str]) -> ParsedRow | IgnoredRow | RowError
     currency = _currency(cells)
     amount = _decimal(cells, "Amount")
     dividend = kind == "Dividends"
+    if not dividend:
+        _check_fee_amount(amount)
     return read_row(
         line=line,
         kind=RowKind.DIVIDEND if dividend else RowKind.FEE,
