@@ -134,13 +134,13 @@ describe("Wallet performance section", () => {
     renderWallet();
     await screen.findByTestId("chart");
     await waitFor(() => expect(screen.getByText(/Prices as of/)).toBeVisible());
-    expect(screen.queryByText("Stale")).toBeNull();
+    expect(screen.queryByText(/^Stale: prices from/)).toBeNull();
   });
 
   it("flags the prices as stale when the refresh failed for a held Symbol", async () => {
     stubApi(performance(), [{ symbol_id: "sym-9", stale: true }]);
     renderWallet();
-    expect(await screen.findByText("Stale")).toBeVisible();
+    expect(await screen.findByText(/^Stale: prices from/)).toBeVisible();
   });
 
   it("does not flag Stale when the only failed refresh is for a Symbol already sold", async () => {
@@ -152,7 +152,7 @@ describe("Wallet performance section", () => {
     renderWallet();
     await screen.findByTestId("chart");
     await waitFor(() => expect(screen.getByText(/Prices as of/)).toBeVisible());
-    expect(screen.queryByText("Stale")).toBeNull();
+    expect(screen.queryByText(/^Stale: prices from/)).toBeNull();
   });
 
   it("uses 'it' for one Symbol without a price and 'they' for several", async () => {

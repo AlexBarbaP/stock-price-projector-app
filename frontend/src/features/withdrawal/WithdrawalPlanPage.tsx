@@ -1,3 +1,4 @@
+import { AdviceNotice } from "@/components/AdviceNotice";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -12,18 +13,12 @@ import {
 } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PageHeader } from "@/features/shell/PageHeader";
-import { ValuationLabelBadge } from "@/features/valuation/ValuationLabelBadge";
+import { PageHeader } from "@/components/PageHeader";
+import { ValuationLabelBadge } from "@/components/ValuationLabelBadge";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
 import { formatInstantDate, formatMoney, formatMultiplier } from "@/lib/format";
-import {
-  AdviceNotice,
-  NothingToSell,
-  SaleLine,
-  SETTINGS_LINK,
-  WithdrawnOfTarget,
-} from "./PlanBits";
+import { NothingToSell, SaleLine, SETTINGS_LINK, WithdrawnOfTarget } from "./PlanBits";
 import { BaselinePanel } from "./BaselinePanel";
 import { LongevityPanel } from "./LongevityPanel";
 import { sheetValues, useRecordSale } from "./useRecordSale";
@@ -135,7 +130,7 @@ function MonthRow({
           <td className="py-2 pr-3">
             {plan.portfolio_label && <ValuationLabelBadge label={plan.portfolio_label} />}{" "}
             {plan.multiplier && (
-              <span className="tabular-nums">×{formatMultiplier(plan.multiplier)}</span>
+              <span className="tabular-nums">× {formatMultiplier(plan.multiplier)}</span>
             )}
           </td>
           <td className="py-2 pr-3 text-right tabular-nums">
@@ -200,7 +195,7 @@ function HistoryEntry({ item }: { item: PlanHistoryItem }) {
         <span className="ml-2">
           <ValuationLabelBadge label={item.portfolio_label} />
           {item.multiplier && (
-            <span className="ml-1 tabular-nums">×{formatMultiplier(item.multiplier)}</span>
+            <span className="ml-1 tabular-nums">× {formatMultiplier(item.multiplier)}</span>
           )}
         </span>
       )}
@@ -284,7 +279,7 @@ export function WithdrawalPlanPage() {
     <>
       <PageHeader
         title="Withdrawal plan"
-        description="What to sell each month to reach your yearly target."
+        meta="What to sell each month to reach your yearly target."
       />
       {query.isPending && <p className="text-sm text-muted-foreground">Loading plan…</p>}
       {query.isError && (

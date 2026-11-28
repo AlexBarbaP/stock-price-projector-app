@@ -1,54 +1,57 @@
-import { formatDateTime } from "@/lib/format";
+import { AlertTriangle, Clock } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatDateTime, formatDateTimeWithYear, formatInstantShortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type DataAgeBadgeProps = {
   /** When the price was taken (ISO 8601); null when there is no price. */
   asOf: string | null;
-  /** Age of the price in seconds, as the API computed it; null when there is no price. */
-  dataAge: number | null;
-  /** The provider failed, so this is the last stored price. */
+  /** The API says the data is stale (the provider failed or the quote is too old). */
   stale: boolean;
   /** Announce changes to screen readers (one screen header); off in lists and tables. */
   live?: boolean;
 };
 
-/** Presentation only: the API decides the age and whether the data is stale. */
-export function ageLabel(seconds: number): string {
-  if (seconds < 60) return "just now";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min old`;
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)} h old`;
-  return `${Math.floor(seconds / 86_400)} d old`;
-}
-
 const base =
-  "inline-flex w-fit items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium";
+  "tnum inline-flex h-6 w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2 text-xs font-medium [&_svg]:size-[13px] [&_svg]:shrink-0";
+const FRESH = "border-border bg-muted text-muted-foreground";
+const STALE = "border-status-warning-border bg-status-warning-subtle text-status-warning-text";
 
-/** D04: how old a price is. Warning style when stale; "No price yet" when missing. */
-export function DataAgeBadge({ asOf, dataAge, stale, live = false }: DataAgeBadgeProps) {
-  if (asOf === null || dataAge === null) {
+/**
+ * D00 DataAgeBadge (bundle.css .ep-age): "Prices as of 21 nov, 18:35" with a clock on the muted
+ * fill; "Stale: prices from 20 nov" with a triangle in the warning tone; the full timestamp in a
+ * tooltip. Presentation only: the API decides whether the data is stale.
+ */
+export function DataAgeBadge({ asOf, stale, live = false }: DataAgeBadgeProps) {
+  const role = live ? "status" : undefined;
+  if (asOf === null) {
     return (
-      <span
-        role={live ? "status" : undefined}
-        data-stale="false"
-        className={cn(base, "text-muted-foreground")}
-      >
-        No price yet
+      <span role={role} className="inline-flex">
+        <span data-stale="false" className={cn(base, FRESH)}>
+          No price yet
+        </span>
       </span>
     );
   }
   return (
-    <span
-      role={live ? "status" : undefined}
-      data-stale={stale}
-      className={cn(
-        base,
-        stale ? "border-amber-400 bg-amber-50 text-amber-900" : "text-muted-foreground",
-      )}
-    >
-      {stale && <span>Stale</span>}
-      <span>Prices as of {formatDateTime(asOf)}</span>
-      <span aria-hidden>·</span>
-      <span>{ageLabel(dataAge)}</span>
+    <span role={role} className="inline-flex">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span tabIndex={0} data-stale={stale} className={cn(base, stale ? STALE : FRESH)}>
+            {stale ? (
+              <AlertTriangle aria-hidden="true" data-icon="alert-triangle" />
+            ) : (
+              <Clock aria-hidden="true" data-icon="clock" />
+            )}
+            <span>
+              {stale
+                ? `Stale: prices from ${formatInstantShortDate(asOf)}`
+                : `Prices as of ${formatDateTime(asOf)}`}
+            </span>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>Last quote stored {formatDateTimeWithYear(asOf)}</TooltipContent>
+      </Tooltip>
     </span>
   );
 }

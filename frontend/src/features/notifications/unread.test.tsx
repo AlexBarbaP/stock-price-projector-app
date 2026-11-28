@@ -163,7 +163,7 @@ describe("Unread notifications dashboard tile", () => {
     renderAt("/");
 
     const heading = await screen.findByRole("heading", { level: 2, name: "Unread notifications" });
-    const tile = within(heading.closest("div[data-slot='card']") as HTMLElement);
+    const tile = within(heading.closest("[data-slot='card']") as HTMLElement);
     expect(await tile.findByText("4 unread")).toBeVisible();
     expect(tile.getByText("Title a")).toBeVisible();
     expect(tile.getByText("Title c")).toBeVisible();
@@ -191,7 +191,7 @@ describe("Unread notifications dashboard tile", () => {
     renderAt("/");
 
     const heading = await screen.findByRole("heading", { level: 2, name: "Unread notifications" });
-    const tile = within(heading.closest("div[data-slot='card']") as HTMLElement);
+    const tile = within(heading.closest("[data-slot='card']") as HTMLElement);
     expect(await tile.findByRole("link", { name: /Title a/ })).toHaveAttribute("href", "/settings");
   });
 

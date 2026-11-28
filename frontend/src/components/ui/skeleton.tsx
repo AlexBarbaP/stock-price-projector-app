@@ -1,8 +1,19 @@
 import { cn } from "@/lib/utils";
 
-/** D00: a placeholder block while data loads; the page keeps its shape. */
+/**
+ * D00 Skeleton (bundle.css .ep-skel): the skeleton fill pulsing to muted, radius-sm, still under
+ * prefers-reduced-motion. Hidden from screen readers; set aria-busy on the loading region.
+ */
 export function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div aria-hidden className={cn("animate-pulse rounded-md bg-muted", className)} {...props} />
+    <div
+      aria-hidden="true"
+      data-slot="skeleton"
+      className={cn(
+        "animate-skeleton rounded-sm bg-skeleton motion-reduce:animate-none",
+        className,
+      )}
+      {...props}
+    />
   );
 }

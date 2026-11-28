@@ -15,20 +15,20 @@ export function BackendStatus() {
   if (isError) {
     return (
       <p role="alert">
-        <Badge variant="destructive">Backend unreachable</Badge>
+        <Badge variant="error">Backend unreachable</Badge>
       </p>
     );
   }
   if (data.database === "unavailable") {
     return (
       <p role="status">
-        <Badge variant="destructive">Database unavailable</Badge>
+        <Badge variant="error">Database unavailable</Badge>
       </p>
     );
   }
   return (
     <p role="status">
-      <Badge>Backend ready</Badge>
+      <Badge variant="success">Backend ready</Badge>
     </p>
   );
 }

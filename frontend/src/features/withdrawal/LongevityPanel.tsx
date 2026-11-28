@@ -1,3 +1,4 @@
+import { AdviceNotice } from "@/components/AdviceNotice";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
@@ -11,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { parseDecimalInput } from "@/lib/decimal";
 import { formatDate, formatFraction, formatInteger, formatMoney } from "@/lib/format";
-import { AdviceNotice, SETTINGS_LINK } from "./PlanBits";
+import { SETTINGS_LINK } from "./PlanBits";
 import { horizonYears, lifetimeText } from "./text";
 
 const LongevityChart = lazy(() => import("./LongevityChart"));

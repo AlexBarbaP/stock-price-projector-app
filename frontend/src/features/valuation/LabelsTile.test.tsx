@@ -81,7 +81,10 @@ describe("LabelsTile", () => {
     ).toBeVisible();
     expect(calls.filter((c) => c === "GET /api/v1/valuation/labels")).toHaveLength(1);
     expect(requests[0]?.searchParams.get("limit")).toBe("100");
-    expect(screen.getByText("Underpriced")).toHaveAttribute("data-label", "underpriced");
+    expect(screen.getByText("Underpriced").closest("[data-label]")).toHaveAttribute(
+      "data-label",
+      "underpriced",
+    );
   });
 
   it("shows an empty state when there are no labels", async () => {

@@ -1,6 +1,6 @@
 import type { ProjectionResponse } from "@/api/generated";
 import { formatDate, formatPrice } from "@/lib/format";
-import { ValuationLabelBadge } from "./ValuationLabelBadge";
+import { ValuationLabelBadge } from "@/components/ValuationLabelBadge";
 import { formatScore, LABEL_TEXT, sourceName } from "./labels";
 
 /** Gauge from -100 to +100 with ticks at the stored Label thresholds (presentation only). */

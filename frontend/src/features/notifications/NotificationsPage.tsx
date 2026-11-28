@@ -15,7 +15,7 @@ import {
 } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PageHeader } from "@/features/shell/PageHeader";
+import { PageHeader } from "@/components/PageHeader";
 import { formatRelative } from "@/lib/format";
 import { useUnreadCount } from "./unread";
 import { kindStyle } from "./kinds";
@@ -132,7 +132,7 @@ export function NotificationsPage() {
     <>
       <PageHeader
         title="Notifications"
-        description="Messages from the app. Nothing is sent outside it."
+        meta="Messages from the app. Nothing is sent outside it."
         actions={
           <Button
             variant="outline"

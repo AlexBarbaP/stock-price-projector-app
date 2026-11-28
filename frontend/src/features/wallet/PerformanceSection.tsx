@@ -86,7 +86,6 @@ export function PerformanceSection({
             <>
               <DataAgeBadge
                 asOf={data.prices_as_of}
-                dataAge={data.data_age_seconds}
                 stale={holdings !== undefined && anyHeldStale(refreshed, holdings)}
               />
               <Button variant="secondary" aria-pressed={table} onClick={() => setTable((v) => !v)}>

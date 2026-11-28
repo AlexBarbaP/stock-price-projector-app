@@ -1,4 +1,6 @@
 import {
+  formatInstantShortDate,
+  formatScore,
   formatDate,
   formatDateTime,
   formatDateTimeWithYear,
@@ -229,5 +231,22 @@ describe("formatRelative", () => {
     expect(formatRelative("2026-11-27T22:50:00Z", new Date("2026-11-27T23:10:00Z"))).toBe(
       "20 min ago",
     );
+  });
+});
+
+describe("formatInstantShortDate", () => {
+  it('shows the Amsterdam day and month of an instant, without the year ("Stale: prices from 20 nov")', () => {
+    expect(formatInstantShortDate("2026-11-20T17:35:00Z")).toBe("20 nov");
+    expect(formatInstantShortDate("2026-11-24T23:30:00Z")).toBe("25 nov");
+  });
+});
+
+describe("formatScore", () => {
+  it.each([
+    [47, "+47"],
+    [-12, "−12"],
+    [0, "0"],
+  ])("writes a valuation score %s with its sign as %s", (score, text) => {
+    expect(formatScore(score)).toBe(text);
   });
 });

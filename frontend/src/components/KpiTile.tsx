@@ -1,0 +1,57 @@
+import { useId, type ReactNode } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+type KpiTileProps = {
+  label: string;
+  /** The figure, already formatted (lib/format) from the API value. */
+  value: ReactNode;
+  /** A right slot beside the label: a DataAgeBadge or the year. */
+  labelSlot?: ReactNode;
+  /** One or two supporting lines: a signed change (with its sign in text) or context. */
+  sub?: ReactNode;
+  /** The value's place shows a skeleton of the same shape. */
+  loading?: boolean;
+  /** Under the figures: a Progress bar or one action. */
+  children?: ReactNode;
+  className?: string;
+};
+
+/**
+ * D00 KpiTile (bundle.css .ep-kpi): a card with one headline figure in the kpi style (28/36,
+ * semibold, tabular), its 13px label with an optional right slot, and a sub line.
+ */
+export function KpiTile({
+  label,
+  value,
+  labelSlot,
+  sub,
+  loading = false,
+  children,
+  className,
+}: KpiTileProps) {
+  const labelId = useId();
+  return (
+    <section
+      aria-labelledby={labelId}
+      aria-busy={loading ? "true" : undefined}
+      data-slot="kpi-tile"
+      className={cn(
+        "flex flex-col gap-2 rounded-lg border border-border bg-card p-5 text-card-foreground shadow-sm",
+        className,
+      )}
+    >
+      <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted-foreground">
+        <h3 id={labelId} className="font-medium">
+          {label}
+        </h3>
+        {labelSlot}
+      </div>
+      {loading ? <Skeleton className="h-[30px] w-40" /> : <p className="tnum text-kpi">{value}</p>}
+      {sub && !loading && (
+        <div className="tnum flex flex-wrap gap-3 text-small text-muted-foreground">{sub}</div>
+      )}
+      {children}
+    </section>
+  );
+}

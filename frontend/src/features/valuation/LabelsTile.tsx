@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { listLabelsOptions } from "@/api/generated/@tanstack/react-query.gen";
 import type { TileProps } from "@/features/dashboard/tiles";
 import { ADVICE_NOTICE, formatScore } from "./labels";
-import { ValuationLabelBadge } from "./ValuationLabelBadge";
+import { ValuationLabelBadge } from "@/components/ValuationLabelBadge";
 
 /** The most the API returns per page; the board holds one entry per Symbol, so one page is all of them. */
 const LABELS_LIMIT = 100;

@@ -1,10 +1,4 @@
-import type {
-  ModelId,
-  ProjectionResponse,
-  PeriodPreset,
-  ValuationLabel,
-  WindowUnitParam,
-} from "@/api/generated";
+import type { ModelId, ProjectionResponse, PeriodPreset, WindowUnitParam } from "@/api/generated";
 
 /** D08: window presets the owner can pick; the API takes the amount and unit. */
 export const WINDOW_PRESETS: { label: string; amount: number; unit: WindowUnitParam }[] = [
@@ -31,11 +25,7 @@ export const PERIOD_PRESETS: { value: PeriodPreset; label: string }[] = [
   { value: "MAX", label: "Max" },
 ];
 
-export const LABEL_TEXT: Record<ValuationLabel, string> = {
-  overpriced: "Overpriced",
-  on_price: "On price",
-  underpriced: "Underpriced",
-};
+export { LABEL_TEXT } from "@/components/ValuationLabelBadge";
 
 /** The design token of each model's colour (D08); read it with cssToken for a chart, var() for markup. */
 export const MODEL_TOKEN: Record<ModelId, string> = {
@@ -45,9 +35,7 @@ export const MODEL_TOKEN: Record<ModelId, string> = {
   technical: "model-technical",
 };
 
-/** D00: a negative number shows the true minus sign (U+2212). */
-export const formatScore = (score: number) =>
-  score > 0 ? `+${score}` : String(score).replace("-", "−");
+export { formatScore } from "@/lib/format";
 
 /** Name of what the targets come from, as the API reports it. */
 export function sourceName(p: ProjectionResponse): string {
@@ -58,4 +46,4 @@ export function sourceName(p: ProjectionResponse): string {
   return model ? `${consensus} (fallback from ${model.model_name})` : consensus;
 }
 
-export const ADVICE_NOTICE = "Estimates based on historical prices, not investment advice.";
+export { ADVICE_NOTICE } from "@/components/AdviceNotice";

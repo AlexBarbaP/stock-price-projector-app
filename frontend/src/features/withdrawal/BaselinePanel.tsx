@@ -1,3 +1,4 @@
+import { AdviceNotice } from "@/components/AdviceNotice";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import type {
@@ -9,7 +10,6 @@ import { listWithdrawalBaselineInfiniteOptions } from "@/api/generated/@tanstack
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoney, formatPrice, formatSignedMoney, formatSignedPercent } from "@/lib/format";
-import { AdviceNotice } from "./PlanBits";
 import { monthName } from "./text";
 
 const BaselineChart = lazy(() => import("./BaselineChart"));

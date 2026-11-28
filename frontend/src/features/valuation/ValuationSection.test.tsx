@@ -157,7 +157,10 @@ describe("ValuationSection", () => {
     expect(ticks.map((t) => t.style.left)).toEqual(["30%", "62.5%"]);
     expect(text(summary)).toContain("−40");
     expect(text(summary)).toContain("+25");
-    expect(within(summary).getByText("Overpriced")).toHaveAttribute("data-label", "overpriced");
+    expect(within(summary).getByText("Overpriced").closest("[data-label]")).toHaveAttribute(
+      "data-label",
+      "overpriced",
+    );
   });
 
   it("clears the old data age and warnings while recalculating", async () => {

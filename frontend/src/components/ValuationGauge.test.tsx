@@ -1,0 +1,79 @@
+import { render, screen } from "@testing-library/react";
+import { ValuationGauge } from "./ValuationGauge";
+
+const thresholds = { lower: -33, upper: 33 };
+
+describe("ValuationGauge", () => {
+  it("is a meter from −100 to +100 at the score, with the score and label in words", () => {
+    render(
+      <ValuationGauge score={47} label="overpriced" thresholds={thresholds} period="3Y period" />,
+    );
+
+    const meter = screen.getByRole("meter");
+    expect(meter).toHaveAttribute("aria-valuemin", "-100");
+    expect(meter).toHaveAttribute("aria-valuemax", "100");
+    expect(meter).toHaveAttribute("aria-valuenow", "47");
+    expect(meter).toHaveAttribute("aria-valuetext", "+47, overpriced");
+  });
+
+  it("shows the period caption, the badge and the score in the kpi style", () => {
+    render(
+      <ValuationGauge score={47} label="overpriced" thresholds={thresholds} period="3Y period" />,
+    );
+
+    expect(screen.getByText("3Y period")).toBeVisible();
+    expect(screen.getByText("Overpriced")).toBeVisible();
+    expect(screen.getByText("+47", { selector: "[data-kpi]" })).toHaveClass("text-kpi", "tnum");
+  });
+
+  it("has three zones sized by the thresholds, the one holding the score filled solid", () => {
+    render(
+      <ValuationGauge
+        score={-60}
+        label="underpriced"
+        thresholds={{ lower: -20, upper: 50 }}
+        period="1Y period"
+      />,
+    );
+
+    const zones = screen.getByRole("meter").querySelectorAll("[data-zone]");
+    expect([...zones].map((z) => z.getAttribute("data-zone"))).toEqual([
+      "underpriced",
+      "on_price",
+      "overpriced",
+    ]);
+    expect([...zones].map((z) => z.getAttribute("data-active"))).toEqual(["true", null, null]);
+    const track = zones[0].parentElement as HTMLElement;
+    expect(track.style.gridTemplateColumns).toBe("80fr 70fr 50fr");
+  });
+
+  it("puts the marker at the score's place on the scale", () => {
+    render(
+      <ValuationGauge score={50} label="overpriced" thresholds={thresholds} period="3Y period" />,
+    );
+
+    const marker = screen.getByRole("meter").querySelector("[data-marker]") as HTMLElement;
+    expect(marker.style.left).toBe("75%");
+  });
+
+  it("labels the scale with −100, the thresholds, 0, +100 and the end words", () => {
+    render(
+      <ValuationGauge score={0} label="on_price" thresholds={thresholds} period="3Y period" />,
+    );
+
+    for (const tick of ["−100", "−33", "0", "+33", "+100"]) {
+      expect(screen.getByText(tick, { selector: "[data-tick]" })).toBeInTheDocument();
+    }
+    expect(screen.getByText("Very cheap")).toBeVisible();
+    expect(screen.getByText("Very expensive")).toBeVisible();
+  });
+
+  it("shows no marker and says so when there is no score", () => {
+    render(<ValuationGauge score={null} label={null} thresholds={thresholds} period="3Y period" />);
+
+    const meter = screen.getByRole("meter");
+    expect(meter).toHaveAttribute("aria-valuetext", "No score");
+    expect(meter.querySelector("[data-marker]")).toBeNull();
+    expect(meter.querySelectorAll("[data-active]")).toHaveLength(0);
+  });
+});

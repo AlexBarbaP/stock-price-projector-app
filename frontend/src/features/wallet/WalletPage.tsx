@@ -9,7 +9,7 @@ import {
 import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PageHeader } from "@/features/shell/PageHeader";
+import { PageHeader } from "@/components/PageHeader";
 import { HoldingsTable } from "./HoldingsTable";
 import { PerformanceSection } from "./PerformanceSection";
 import { TransactionFormSheet, type TransactionFormValues } from "./TransactionFormSheet";
@@ -30,12 +30,7 @@ function HoldingsSection({
         <h2 id="holdings-heading" className="text-lg font-semibold">
           Holdings
         </h2>
-        <DataAgeBadge
-          live
-          asOf={holdings.prices_as_of}
-          dataAge={holdings.data_age_seconds}
-          stale={anyHeldStale(refreshed, holdings)}
-        />
+        <DataAgeBadge live asOf={holdings.prices_as_of} stale={anyHeldStale(refreshed, holdings)} />
       </div>
       {holdings.rows.length === 0 ? (
         <Card>
@@ -97,7 +92,7 @@ export function WalletPage({
     <>
       <PageHeader
         title="Wallet"
-        description="What you hold, what it cost and what it is worth."
+        meta="What you hold, what it cost and what it is worth."
         actions={
           <div className="flex items-center gap-4">
             <Link to="/box3" className="text-sm text-primary underline-offset-4 hover:underline">

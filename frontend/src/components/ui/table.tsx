@@ -1,0 +1,133 @@
+import * as React from "react";
+import { cn } from "@/lib/utils";
+
+type Align = "left" | "right" | "center";
+const ALIGN: Record<Align, string> = {
+  left: "text-left",
+  right: "text-right",
+  center: "text-center",
+};
+
+type TableProps = React.ComponentProps<"table"> & {
+  /** The title bar above the table; it names the table. */
+  title?: React.ReactNode;
+  /** Toolbar content on the right of the title bar (filters, DataAgeBadge, a small button). */
+  actions?: React.ReactNode;
+};
+
+/**
+ * D00 Table (shadcn Table, bundle.css .ep-table): an optional title bar, a muted header row,
+ * compact 40px rows in 13px text with tabular numerals, and a totals row in TableFooter. Totals
+ * come from the API, never summed here.
+ */
+function Table({ className, title, actions, children, ...props }: TableProps) {
+  const titleId = React.useId();
+  const hasTitle = title !== undefined;
+  return (
+    <div
+      data-slot="table-container"
+      className="w-full overflow-x-auto rounded-lg border border-border bg-card"
+    >
+      {(hasTitle || actions) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
+          {hasTitle && (
+            <h2 id={titleId} className="text-card-title">
+              {title}
+            </h2>
+          )}
+          {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+        </div>
+      )}
+      <table
+        data-slot="table"
+        aria-labelledby={hasTitle ? titleId : undefined}
+        className={cn("tnum w-full border-collapse text-small", className)}
+        {...props}
+      >
+        {children}
+      </table>
+    </div>
+  );
+}
+
+function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
+  return <thead data-slot="table-header" className={className} {...props} />;
+}
+
+function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+  return (
+    <tbody data-slot="table-body" className={cn("[&>tr:hover]:bg-accent", className)} {...props} />
+  );
+}
+
+/** The totals row: muted fill, semibold, a 2px input rule above. */
+function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
+  return (
+    <tfoot
+      data-slot="table-footer"
+      className={cn(
+        "bg-muted font-semibold [&_td]:border-t-2 [&_td]:border-b-0 [&_td]:border-t-input",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** "current" marks the current plan month (left bar); "target" the target-source row (top rule). */
+type Emphasis = "current" | "target";
+const EMPHASIS: Record<Emphasis, string> = {
+  current: "bg-target-source-subtle [&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]",
+  target: "bg-target-source-subtle font-semibold [&>td]:border-t-2 [&>td]:border-t-target-source",
+};
+
+function TableRow({
+  className,
+  emphasis,
+  ...props
+}: React.ComponentProps<"tr"> & { emphasis?: Emphasis }) {
+  return (
+    <tr
+      data-slot="table-row"
+      data-emphasis={emphasis}
+      className={cn(emphasis && EMPHASIS[emphasis], className)}
+      {...props}
+    />
+  );
+}
+
+function TableHead({
+  className,
+  align = "left",
+  scope = "col",
+  ...props
+}: Omit<React.ComponentProps<"th">, "align"> & { align?: Align }) {
+  return (
+    <th
+      data-slot="table-head"
+      scope={scope}
+      className={cn(
+        "h-9 border-b border-border bg-muted px-3 text-caption font-medium tracking-normal whitespace-nowrap text-muted-foreground aria-[sort]:text-foreground",
+        ALIGN[align],
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function TableCell({
+  className,
+  align = "left",
+  ...props
+}: Omit<React.ComponentProps<"td">, "align"> & { align?: Align }) {
+  return (
+    <td
+      data-slot="table-cell"
+      className={cn("h-10 border-b border-border px-3 whitespace-nowrap", ALIGN[align], className)}
+      {...props}
+    />
+  );
+}
+
+export { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell };

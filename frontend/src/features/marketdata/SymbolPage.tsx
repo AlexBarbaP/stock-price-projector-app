@@ -98,12 +98,7 @@ export function SymbolPage() {
           ) : (
             <span className="text-sm text-muted-foreground">No price yet</span>
           )}
-          <DataAgeBadge
-            asOf={quote?.as_of ?? null}
-            dataAge={quote?.data_age_seconds ?? null}
-            stale={stale}
-            live
-          />
+          <DataAgeBadge asOf={quote?.as_of ?? null} stale={stale} live />
         </p>
       </header>
 

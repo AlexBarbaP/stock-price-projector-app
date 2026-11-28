@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { Box3EstimateResponse } from "@/api/generated";
 import { getBox3EstimateOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { Card, CardContent } from "@/components/ui/card";
-import { PageHeader } from "@/features/shell/PageHeader";
+import { PageHeader } from "@/components/PageHeader";
 import { formatDate, formatMoney, formatPrice, formatRate, formatShares } from "@/lib/format";
 import { parseIntegerInput } from "@/lib/integer";
 
@@ -166,7 +166,7 @@ export function Box3Page({
     <>
       <PageHeader
         title="Box 3 estimate"
-        description="What your Box 3 tax would be, from your holdings on 1 January."
+        meta="What your Box 3 tax would be, from your holdings on 1 January."
         actions={
           <div className="flex items-center gap-3">
             <EstimateBadge />

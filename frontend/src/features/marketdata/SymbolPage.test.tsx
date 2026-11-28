@@ -84,7 +84,7 @@ describe("Symbol screen", () => {
     expect(await screen.findByRole("heading", { level: 1, name: base.name })).toBeVisible();
     expect(screen.getByText("IE00FAKE0001 · XETRA · EXS5")).toBeVisible();
     expect(await screen.findByText(/€ 98,31/)).toBeVisible();
-    expect(screen.getByText("2 h old")).toBeVisible();
+    expect(screen.getByText(/Prices as of/)).toBeVisible();
     expect(await screen.findByTestId("chart")).toHaveTextContent("2 points");
     expect(calls.filter((c) => c === "POST /api/v1/symbols/a/quote/refresh")).toHaveLength(1);
     expect(calls.filter((c) => c === "GET /api/v1/symbols/a/prices")).toHaveLength(1);

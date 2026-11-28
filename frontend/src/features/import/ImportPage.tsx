@@ -7,7 +7,7 @@ import {
   getImportQueryKey,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/features/shell/PageHeader";
+import { PageHeader } from "@/components/PageHeader";
 import { ConfirmStep } from "./ConfirmStep";
 import { DuplicatesStep } from "./DuplicatesStep";
 import { MatchStep } from "./MatchStep";
@@ -135,7 +135,7 @@ export function ImportPage() {
     <>
       <PageHeader
         title="Import"
-        description="Bring in a broker CSV export. Nothing is saved until you confirm."
+        meta="Bring in a broker CSV export. Nothing is saved until you confirm."
       />
       {!done && <Stepper current={step} />}
       <div ref={bodyRef}>{body}</div>

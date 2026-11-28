@@ -113,6 +113,9 @@ export const formatMonth = (isoDate: string) => monthFormat.format(calendarDate(
 /** The Amsterdam calendar date of an ISO 8601 instant ("2026-11-24T23:30:00Z" is "25 nov 2026"). */
 export const formatInstantDate = (iso: string) => dateFormat.format(new Date(iso));
 
+/** The Amsterdam day and month of an ISO 8601 instant, "20 nov" (stale data age). */
+export const formatInstantShortDate = (iso: string) => shortDateFormat.format(new Date(iso));
+
 const dateTimeParts = new Intl.DateTimeFormat(LOCALE, {
   day: "numeric",
   month: "short",
@@ -234,3 +237,9 @@ const yearsFormat = new Intl.NumberFormat(LOCALE, {
 
 /** Display only: years the API already worked out to 1 decimal ("12.3" becomes "12,3"). */
 export const formatYears = (years: string) => yearsFormat.format(Number(years));
+
+/** Display only: a valuation score (-100..+100) with its sign, "+47", "\u221212", "0". */
+export const formatScore = (score: number) => {
+  if (score > 0) return `+${score}`;
+  return minus(String(score));
+};

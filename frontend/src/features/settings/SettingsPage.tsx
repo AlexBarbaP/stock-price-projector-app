@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader } from "@/features/shell/PageHeader";
+import { PageHeader } from "@/components/PageHeader";
 import { settingsSections } from "./sections";
 
 /** Section navigation plus the selected section; `section` is its id (default: the first). */

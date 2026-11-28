@@ -234,7 +234,7 @@ describe("Withdrawal plan screen", () => {
     const current = within(table).getByRole("row", { name: /nov/i });
     expect(current).toHaveAttribute("aria-current", "date");
     expect(within(current).getByText("Overpriced")).toBeVisible();
-    expect(within(current).getByText("×1,50")).toBeVisible();
+    expect(within(current).getByText("× 1,50")).toBeVisible();
     expect(within(current).getByText("€ 2.000,00")).toBeVisible();
     expect(within(current).getByText("Withdrawn € 0,00, still to sell € 2.000,00")).toBeVisible();
     expect(await within(current).findByText("Example S&P 500")).toBeVisible();
@@ -305,7 +305,7 @@ describe("Withdrawal plan screen", () => {
     expect(items[0]).toHaveTextContent("Sale recorded");
     expect(items[0]).toHaveTextContent("target € 24.000,00");
     expect(items[0]).toHaveTextContent("€ 22.900,00");
-    expect(items[0]).toHaveTextContent("×0,75");
+    expect(items[0]).toHaveTextContent("× 0,75");
     expect(items[1]).toHaveTextContent("Target changed");
   });
 

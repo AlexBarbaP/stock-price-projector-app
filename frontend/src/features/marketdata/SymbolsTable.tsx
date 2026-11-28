@@ -99,11 +99,7 @@ function Row({ symbol, refreshed }: { symbol: SymbolView; refreshed?: QuoteRefre
         {price ? formatPrice(price.price) : "–"}
       </td>
       <td className="py-3 pr-4">
-        <DataAgeBadge
-          asOf={price?.as_of ?? null}
-          dataAge={price?.data_age_seconds ?? null}
-          stale={refreshed?.stale ?? false}
-        />
+        <DataAgeBadge asOf={price?.as_of ?? null} stale={refreshed?.stale ?? false} />
       </td>
       <td className="py-3 pr-4">
         {BACKFILL_LABELS[symbol.backfill_state]}

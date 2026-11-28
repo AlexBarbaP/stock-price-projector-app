@@ -42,11 +42,7 @@ export function PortfolioValueTile({ onHasData }: TileProps) {
           This total does not include Symbols without a price.
         </p>
       )}
-      <DataAgeBadge
-        asOf={holdings.prices_as_of}
-        dataAge={holdings.data_age_seconds}
-        stale={anyHeldStale(refreshed, holdings)}
-      />
+      <DataAgeBadge asOf={holdings.prices_as_of} stale={anyHeldStale(refreshed, holdings)} />
       <Link to="/wallet" className={linkClass}>
         Open Wallet
       </Link>

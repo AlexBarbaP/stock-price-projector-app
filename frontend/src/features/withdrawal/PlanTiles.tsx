@@ -1,3 +1,4 @@
+import { AdviceNotice } from "@/components/AdviceNotice";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -6,13 +7,7 @@ import type { TileProps } from "@/features/dashboard/tiles";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
 import { formatMoney } from "@/lib/format";
-import {
-  AdviceNotice,
-  NothingToSell,
-  SaleLine,
-  SETTINGS_LINK,
-  WithdrawnOfTarget,
-} from "./PlanBits";
+import { NothingToSell, SaleLine, SETTINGS_LINK, WithdrawnOfTarget } from "./PlanBits";
 import { sheetValues, useRecordSale } from "./useRecordSale";
 import { toPlainNumber } from "@/lib/plainNumber";
 

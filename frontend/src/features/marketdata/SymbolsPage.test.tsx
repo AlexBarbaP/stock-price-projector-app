@@ -180,7 +180,7 @@ describe("Symbols page: tracked symbols", () => {
     expect(first.getByText("XETRA")).toBeVisible();
     expect(first.getByText("EXS5")).toBeVisible();
     expect(first.getByText("€ 98,31")).toBeVisible();
-    expect(first.getByText("2 h old")).toBeVisible();
+    expect(first.getByText(/Prices as of/)).toBeVisible();
     expect(first.getByText("Complete")).toBeVisible();
     expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
     expect(first.getByRole("link", { name: "Example S&P 500 UCITS ETF" })).toHaveAttribute(
@@ -200,7 +200,7 @@ describe("Symbols page: tracked symbols", () => {
     await waitFor(() =>
       expect(
         within(row("Example S&P 500 UCITS ETF"))
-          .getByText(/Prices as of/)
+          .getByText(/^Stale: prices from/)
           .closest("[data-stale]"),
       ).toHaveAttribute("data-stale", "true"),
     );
@@ -248,26 +248,26 @@ describe("Symbols page: tracked symbols", () => {
     expect(tracked.queryByText(/€ 10,00/)).toBeNull();
   });
 
-  it("shows the list's data age after a refetch when the as_of values are equal", async () => {
-    const priced = (age: number): Symbol["latest_price"] => ({
-      price: "98.3100",
+  it("shows the list's price after a refetch when the as_of values are equal", async () => {
+    const priced = (price: string, age: number): Symbol["latest_price"] => ({
+      price,
       as_of: "2026-11-24T10:00:00Z",
       data_age_seconds: age,
       source: "quote",
     });
     const api: Api = {
-      symbols: [symbol({ id: "a", latest_price: priced(7200) })],
-      refreshPrice: priced(7200),
+      symbols: [symbol({ id: "a", latest_price: priced("98.3100", 7200) })],
+      refreshPrice: priced("98.3100", 7200),
       onList: (n) => {
-        if (n >= 2) api.symbols = [symbol({ id: "a", latest_price: priced(10800) })];
+        if (n >= 2) api.symbols = [symbol({ id: "a", latest_price: priced("99.0000", 10800) })];
       },
     };
     stubApi(api);
     renderAt("/symbols");
     const tracked = within(await waitFor(() => row("Example S&P 500 UCITS ETF")));
 
-    await waitFor(() => expect(tracked.getByText("3 h old")).toBeVisible());
-    expect(tracked.queryByText("2 h old")).toBeNull();
+    await waitFor(() => expect(tracked.getByText("€ 99,00")).toBeVisible());
+    expect(tracked.queryByText("€ 98,31")).toBeNull();
   });
 
   it("polls the list while a backfill is pending, then stops", async () => {

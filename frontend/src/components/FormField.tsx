@@ -1,13 +1,14 @@
+import { AlertCircle } from "lucide-react";
 import { useId, type ComponentProps } from "react";
 import { Input } from "@/components/ui/input";
 
-type FormFieldProps = Omit<ComponentProps<"input">, "id"> & {
+type FormFieldProps = Omit<ComponentProps<typeof Input>, "id"> & {
   label: string;
   hint?: string;
   error?: string;
 };
 
-/** Label, input, optional hint and inline error, wired for screen readers. */
+/** D00 FormField (bundle.css .ep-field): label above, help or error below, wired for screen readers. */
 export function FormField({ label, hint, error, ...inputProps }: FormFieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -15,7 +16,7 @@ export function FormField({ label, hint, error, ...inputProps }: FormFieldProps)
   const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(" ") || undefined;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-[13px] leading-[18px] font-medium">
         {label}
       </label>
       <Input
@@ -30,7 +31,8 @@ export function FormField({ label, hint, error, ...inputProps }: FormFieldProps)
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-xs text-destructive">
+        <p id={errorId} className="flex items-start gap-1.5 text-xs text-status-error-text">
+          <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
           {error}
         </p>
       )}

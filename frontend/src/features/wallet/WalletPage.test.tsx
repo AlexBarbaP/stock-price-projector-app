@@ -142,7 +142,7 @@ describe("Wallet page: holdings", () => {
     stubApi(filled, [{ symbol_id: "sym-2", latest_price: null, stale: true }]);
     renderWallet();
 
-    expect(await screen.findByText("Stale")).toBeVisible();
+    expect(await screen.findByText(/^Stale: prices from/)).toBeVisible();
   });
 
   it("shows no stale warning when no held Symbol is stale", async () => {
@@ -150,7 +150,7 @@ describe("Wallet page: holdings", () => {
     renderWallet();
 
     expect(await screen.findByText(/Prices as of/)).toBeVisible();
-    await waitFor(() => expect(screen.queryByText("Stale")).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/^Stale: prices from/)).toBeNull());
   });
 
   it("shows the data-age badge in the section header", async () => {
@@ -158,17 +158,14 @@ describe("Wallet page: holdings", () => {
     renderWallet();
 
     expect(await screen.findByText(/Prices as of 24 nov/)).toBeVisible();
-    // The age is the API's `data_age_seconds` of the response, not derived from a row.
-    expect(screen.getByText("3 h old")).toBeVisible();
   });
 
-  it("falls back to not stale, and keeps the age, when the quote refresh fails", async () => {
+  it("falls back to not stale, and keeps the prices' date, when the quote refresh fails", async () => {
     stubApi(filled, json({ type: "about:blank", title: "x", status: 502 }, 502));
     renderWallet();
 
     expect(await screen.findByText(/Prices as of/)).toBeVisible();
-    expect(screen.getByText("3 h old")).toBeVisible();
-    expect(screen.queryByText("Stale")).toBeNull();
+    expect(screen.queryByText(/^Stale: prices from/)).toBeNull();
   });
 
   it("signs the realized gain like the unrealized gain", async () => {

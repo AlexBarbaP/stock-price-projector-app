@@ -211,6 +211,14 @@
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
+  /* Skeleton pulse (bundle.css ep-pulse): the skeleton fill turns muted half-way. */
+  --animate-skeleton: skeleton-pulse 1.6s ease-in-out infinite;
+  @keyframes skeleton-pulse {
+    50% {
+      background-color: var(--muted);
+    }
+  }
+
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;

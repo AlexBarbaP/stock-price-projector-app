@@ -1,0 +1,109 @@
+import { render, screen, within } from "@testing-library/react";
+import { Button } from "./button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./table";
+
+function Holdings() {
+  return (
+    <Table title="Holdings" actions={<Button size="sm">Export</Button>}>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Symbol</TableHead>
+          <TableHead align="right">Value</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        <TableRow>
+          <TableCell>VWRL</TableCell>
+          <TableCell align="right">€ 12.410,37</TableCell>
+        </TableRow>
+        <TableRow emphasis="current">
+          <TableCell>IWDA</TableCell>
+          <TableCell align="right">€ 8.000,00</TableCell>
+        </TableRow>
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell>Total</TableCell>
+          <TableCell align="right">€ 20.410,37</TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
+  );
+}
+
+describe("Table", () => {
+  it("is a table named by its title bar, with the actions beside the title", () => {
+    render(<Holdings />);
+
+    const table = screen.getByRole("table", { name: "Holdings" });
+    expect(screen.getByRole("heading", { name: "Holdings" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Export" })).toBeVisible();
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Symbol", "Value"]);
+  });
+
+  it("shows every figure in tabular numerals", () => {
+    render(<Holdings />);
+
+    expect(screen.getByRole("table", { name: "Holdings" })).toHaveClass("tnum");
+  });
+
+  it("has a muted header row of column headers", () => {
+    render(<Holdings />);
+
+    const header = screen.getByRole("columnheader", { name: "Symbol" });
+    expect(header).toHaveAttribute("scope", "col");
+    expect(header).toHaveClass("bg-muted", "text-muted-foreground");
+  });
+
+  it("has compact 40px rows and right-aligns numbers", () => {
+    render(<Holdings />);
+
+    const cell = screen.getByRole("cell", { name: "€ 12.410,37" });
+    expect(cell).toHaveClass("h-10", "text-right");
+    expect(screen.getByRole("columnheader", { name: "Value" })).toHaveClass("text-right");
+  });
+
+  it("has a totals row in the table foot, semibold on the muted fill", () => {
+    render(<Holdings />);
+
+    const [, , , totals] = screen.getAllByRole("row");
+    expect(totals.parentElement?.tagName).toBe("TFOOT");
+    expect(within(totals).getByRole("cell", { name: "€ 20.410,37" })).toBeVisible();
+    expect(totals.parentElement).toHaveClass("bg-muted", "font-semibold");
+  });
+
+  it("emphasises the current row on the target-source fill", () => {
+    render(<Holdings />);
+
+    const current = screen.getByRole("row", { name: /IWDA/ });
+    expect(current).toHaveAttribute("data-emphasis", "current");
+    expect(current).toHaveClass("bg-target-source-subtle");
+  });
+
+  it("takes an aria-label when there is no title bar", () => {
+    render(
+      <Table aria-label="Months">
+        <TableBody>
+          <TableRow>
+            <TableCell>jan</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+
+    expect(screen.getByRole("table", { name: "Months" })).toBeVisible();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+});

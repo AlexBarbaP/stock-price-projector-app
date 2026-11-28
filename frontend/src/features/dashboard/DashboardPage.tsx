@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackendStatus } from "@/features/system/BackendStatus";
-import { PageHeader } from "@/features/shell/PageHeader";
+import { PageHeader } from "@/components/PageHeader";
 import { dashboardTiles, type DashboardTile } from "./tiles";
 
 function TileSkeleton({ title }: { title: string }) {

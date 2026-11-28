@@ -108,7 +108,6 @@ describe("PortfolioValueTile", () => {
     expect(screen.getByText("+€ 900,00")).toBeVisible();
     expect(screen.getByText("+17,3%")).toBeVisible();
     expect(screen.getByText(/Prices as of/)).toBeVisible();
-    expect(screen.getByText("2 h old")).toBeVisible();
     expect(screen.getByRole("link", { name: "Open Wallet" })).toHaveAttribute("href", "/wallet");
     expect(screen.queryByText("Nothing to show yet")).toBeNull();
   });
@@ -120,7 +119,7 @@ describe("PortfolioValueTile", () => {
     ]);
     renderDashboard();
 
-    expect(await screen.findByText("Stale")).toBeVisible();
+    expect(await screen.findByText(/^Stale: prices from/)).toBeVisible();
   });
 
   it("shows no stale warning when only a Symbol that is not held is stale, or none is", async () => {
@@ -131,7 +130,7 @@ describe("PortfolioValueTile", () => {
     renderDashboard();
 
     expect(await screen.findByText(/Prices as of/)).toBeVisible();
-    await waitFor(() => expect(screen.queryByText("Stale")).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/^Stale: prices from/)).toBeNull());
   });
 
   it("shows a skeleton while the holdings load", async () => {
@@ -168,7 +167,7 @@ describe("PortfolioValueTile", () => {
     expect(screen.getByText(/does not include Symbols without a price/)).toBeVisible();
   });
 
-  it("shows an old price age and no percentage when the API has none", async () => {
+  it("shows the prices' date and no percentage when the API has none", async () => {
     stubApi({
       ...filled,
       data_age_seconds: 172_800,
@@ -176,7 +175,7 @@ describe("PortfolioValueTile", () => {
     });
     renderDashboard();
 
-    expect(await screen.findByText("2 d old")).toBeVisible();
+    expect(await screen.findByText(/Prices as of/)).toBeVisible();
     expect(screen.queryByText("+17,3%")).toBeNull();
   });
 
