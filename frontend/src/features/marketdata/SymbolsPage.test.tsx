@@ -421,9 +421,7 @@ describe("Symbols page: search and add", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Added Example S&P 500 UCITS ETF (XETRA, EXS5).",
     );
-    expect(bodies).toEqual([
-      { isin: "IE00FAKE0001", exchange: "XETRA", exchange_name: "XETRA", ticker: "EXS5" },
-    ]);
+    expect(bodies).toEqual([{ isin: "IE00FAKE0001", exchange: "XETRA", ticker: "EXS5" }]);
     expect(await screen.findByRole("table")).toBeVisible();
     expect(within(results).getByRole("button", { name: "Added" })).toBeDisabled();
   });

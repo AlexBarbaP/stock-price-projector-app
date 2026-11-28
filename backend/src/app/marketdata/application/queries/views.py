@@ -30,6 +30,8 @@ class SymbolView(BaseModel, frozen=True):
     name: str
     currency: str
     first_trading_date: date | None
+    """A provider hint while the Backfill is pending or running; history is ready only once
+    `backfill_state` is `complete`."""
     backfill_state: BackfillState
     backfill_finished_at: datetime | None
     latest_price: LatestPriceView | None = None

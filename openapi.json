@@ -2423,7 +2423,8 @@
           "link",
           "created_at",
           "read_at",
-          "occurrences"
+          "occurrences",
+          "reference"
         ],
         "title": "NotificationView",
         "type": "object"

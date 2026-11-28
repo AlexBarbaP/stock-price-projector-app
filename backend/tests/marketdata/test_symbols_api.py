@@ -1,7 +1,9 @@
 """The Symbols endpoints on real Postgres with a fake provider (HTTP seam)."""
 
+import base64
 from datetime import date
 
+import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import text
@@ -146,7 +148,9 @@ async def test_removing_a_symbol_records_symbol_removed_in_the_outbox(
     assert types == ["marketdata.SymbolAdded", "marketdata.SymbolRemoved"]
 
 
-async def test_the_list_is_cursor_paginated_in_insertion_order(symbols_client: AsyncClient):
+async def test_the_list_is_cursor_paginated_by_name_then_id(
+    symbols_client: AsyncClient,
+):
     for body in (FAKE_DE, FAKE_PA, OTHER):
         await symbols_client.post("/api/v1/symbols", json=body)
 
@@ -214,6 +218,31 @@ async def test_the_page_size_is_capped_and_a_bad_cursor_is_a_422(symbols_client:
     assert too_big.status_code == 422
     assert bad_cursor.status_code == 422
     assert bad_cursor.json()["errors"][0]["loc"] == ["query", "cursor"]
+
+
+def _cursor(raw: str) -> str:
+    return base64.urlsafe_b64encode(raw.encode()).decode()
+
+
+@pytest.mark.parametrize(
+    "cursor",
+    [
+        _cursor('{"n": "a", "i": 123}'),
+        _cursor('{"n": "a", "i": ["x"]}'),
+        _cursor('{"n": "a\\u0000b", "i": "018f0000-0000-7000-8000-000000000000"}'),
+        _cursor("[1, 2]"),
+        _cursor("{not json"),
+        _cursor('{"n": 5, "i": "018f0000-0000-7000-8000-000000000000"}'),
+    ],
+)
+async def test_a_malformed_cursor_is_a_422_problem_never_a_500(
+    symbols_client: AsyncClient, cursor: str
+):
+    r = await symbols_client.get("/api/v1/symbols", params={"cursor": cursor})
+
+    assert r.status_code == 422
+    assert r.headers["content-type"].startswith(PROBLEM)
+    assert r.json()["errors"][0]["loc"] == ["query", "cursor"]
 
 
 async def test_listing_runs_a_constant_number_of_queries(symbols_client: AsyncClient):

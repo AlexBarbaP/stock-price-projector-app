@@ -4,6 +4,7 @@ import base64
 import binascii
 import json
 from dataclasses import dataclass
+from typing import cast
 from uuid import UUID
 
 from app.marketdata.application.errors import InvalidCursorError
@@ -20,8 +21,14 @@ def encode_cursor(view: SymbolView) -> str:
 
 def decode_cursor(cursor: str) -> SymbolCursor:
     try:
-        payload = json.loads(base64.urlsafe_b64decode(cursor.encode()).decode())
-        return SymbolCursor(str(payload["n"]), SymbolId(UUID(payload["i"])))
+        payload: object = json.loads(base64.urlsafe_b64decode(cursor.encode()).decode())
+        if not isinstance(payload, dict):
+            raise InvalidCursorError
+        fields = cast("dict[str, object]", payload)
+        name, symbol_id = fields.get("n"), fields.get("i")
+        if not isinstance(name, str) or not isinstance(symbol_id, str) or "\x00" in name:
+            raise InvalidCursorError
+        return SymbolCursor(name, SymbolId(UUID(symbol_id)))
     except (binascii.Error, ValueError, KeyError, TypeError) as e:
         raise InvalidCursorError from e
 

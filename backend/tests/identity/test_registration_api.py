@@ -44,7 +44,7 @@ async def test_a_short_password_is_a_422_problem(api: AsyncClient):
             "type": "password_policy",
         }
     ]
-    assert (await api.get(STATUS)).json() == {"open": True}
+    assert (await api.get(STATUS)).json() == {"open": True, "password_min_length": 12}
 
 
 async def test_an_invalid_identifier_is_a_422_problem(api: AsyncClient):

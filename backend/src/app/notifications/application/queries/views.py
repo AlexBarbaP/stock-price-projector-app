@@ -23,4 +23,4 @@ class NotificationView(BaseModel, frozen=True):
     created_at: datetime
     read_at: datetime | None
     occurrences: int
-    reference: str | None = None
+    reference: str | None

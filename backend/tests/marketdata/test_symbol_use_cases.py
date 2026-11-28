@@ -251,12 +251,13 @@ async def test_a_name_ticker_or_isin_query_returns_the_listing_fields(query: str
     results = await _Search(_search_provider())(query)
 
     hit = next(r for r in results if r.isin == OTHER_FAKE_ISIN or "World" in r.name)
-    assert hit.model_dump(exclude={"name", "isin", "exchange", "ticker"}) == {
+    assert hit.model_dump(exclude={"name", "isin", "exchange", "exchange_name", "ticker"}) == {
         "currency": "EUR",
         "can_add": True,
         "reason": None,
         "symbol_id": None,
     }
+    assert hit.exchange_name in {"XETRA", "Euronext Paris"}
     assert (hit.exchange, hit.ticker) in {
         ("XETR", "FAKE.DE"),
         ("XPAR", "FAKE.PA"),

@@ -409,9 +409,7 @@ describe("Match suggestions", () => {
     await goTo("Match");
     fireEvent.click(await screen.findByRole("button", { name: /add and match/i }));
     await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled());
-    expect(added).toEqual([
-      { isin: "IE00FAKE0001", exchange: "XETR", exchange_name: "XETR", ticker: "EXF1.DE" },
-    ]);
+    expect(added).toEqual([{ isin: "IE00FAKE0001", exchange: "XETR", ticker: "EXF1.DE" }]);
     expect(screen.getByText(/matched.*xetr/i)).toBeVisible();
   });
 

@@ -1361,7 +1361,7 @@ export type NotificationView = {
     /**
      * Reference
      */
-    reference?: string | null;
+    reference: string | null;
     severity: Severity;
     /**
      * Title
