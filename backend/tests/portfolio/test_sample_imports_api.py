@@ -1,0 +1,183 @@
+"""Each anonymised broker sample through the real parsers and the backend (spec 05, ticket 09).
+
+Upload, match, confirm, then `GET /holdings`. Every expected number is typed by hand from the
+sample file (summed from its rows), never taken from parser output. N+1 detector on: the DEGIRO
+Transactions sample is the largest (54 rows, five Symbols).
+"""
+
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.shared_kernel import SymbolId
+from tests.portfolio.conftest import add_tracked_symbol
+
+URL = "/api/v1/imports"
+SAMPLES = Path(__file__).parent / "fixtures" / "broker_exports"
+DEGIRO_TRANSACTIONS = SAMPLES / "degiro" / "transactions" / "degiro-transactions.csv"
+IBKR_FLEX_1 = SAMPLES / "ibkr" / "flex" / "ibkr-flex_1.csv"
+IBKR_FLEX_2 = SAMPLES / "ibkr" / "flex" / "ibkr-flex_2.csv"
+
+IT_SECTOR = "IE00B3WJKG14"
+ALL_WORLD = "IE00BK5BQT80"
+CORE_SP500 = "IE00B5BMR087"
+CORE_WORLD = "IE00B4L5Y983"
+HIGH_DIV = "IE00BWTN6Y99"
+LISTINGS = [
+    (IT_SECTOR, "XETR"),
+    (ALL_WORLD, "XETR"),
+    (CORE_SP500, "XETR"),
+    (CORE_WORLD, "XAMS"),
+    (HIGH_DIV, "XETR"),
+]
+
+
+@pytest.fixture
+async def client(portfolio_engine: AsyncEngine, logged_in_client: AsyncClient) -> AsyncClient:
+    async with portfolio_engine.begin() as conn:
+        await conn.execute(text("TRUNCATE portfolio.import"))
+    for n, (isin, exchange) in enumerate(LISTINGS, start=1):
+        await add_tracked_symbol(
+            portfolio_engine,
+            _sid(n),
+            isin,
+            exchange,
+        )
+    return logged_in_client
+
+
+def _sid(n: int) -> SymbolId:
+    return SymbolId(UUID(f"00000000-0000-7000-8000-{n:012d}"))
+
+
+async def import_text(client: AsyncClient, content: str, filename: str) -> dict[str, Any]:
+    preview = await client.post(URL, json={"filename": filename, "content": content})
+    assert preview.status_code == 201, preview.text
+    return preview.json()
+
+
+async def confirm(client: AsyncClient, preview: dict[str, Any]) -> dict[str, Any]:
+    assert preview["can_confirm"] is True, preview["reasons"]
+    r = await client.post(f"{URL}/{preview['id']}/confirm")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def holdings(client: AsyncClient) -> dict[str, Any]:
+    r = await client.get("/api/v1/holdings")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def per_isin(body: dict[str, Any]) -> dict[str, tuple[str, str, str]]:
+    return {
+        row["isin"]: (row["shares"], row["fees_paid"], row["dividends"]) for row in body["rows"]
+    }
+
+
+async def sources(engine: AsyncEngine) -> set[str]:
+    async with engine.connect() as conn:
+        return {r[0] for r in await conn.execute(text("SELECT source FROM portfolio.transaction"))}
+
+
+def sample_lines(path: Path) -> list[str]:
+    return [line for line in path.read_text("utf-8").splitlines(keepends=True) if line.strip()]
+
+
+async def test_degiro_transactions_sample_gives_the_hand_typed_holdings(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    preview = await import_text(client, DEGIRO_TRANSACTIONS.read_text("utf-8"), "transactions.csv")
+
+    assert preview["format"] == "degiro-transactions"
+    assert preview["counts"]["rows"] == 54
+    assert preview["counts"]["errors"] == 0
+    assert await confirm(client, preview) == {"written": 54, "skipped": 0}
+
+    body = await holdings(client)
+    assert per_isin(body) == {
+        IT_SECTOR: ("761.520000", "2.64", "0.00"),
+        ALL_WORLD: ("0.000000", "1.32", "0.00"),
+        CORE_SP500: ("0.000000", "1.20", "0.00"),
+        CORE_WORLD: ("0.000000", "0.72", "0.00"),
+        HIGH_DIV: ("0.000000", "0.60", "0.00"),
+    }
+    assert body["totals"]["fees_paid"] == "6.48"
+    assert await sources(portfolio_engine) == {"degiro_import"}
+
+
+async def test_the_same_degiro_sample_twice_adds_nothing(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    content = DEGIRO_TRANSACTIONS.read_text("utf-8")
+    await confirm(client, await import_text(client, content, "transactions.csv"))
+    before = await holdings(client)
+
+    again = await import_text(client, content, "transactions.csv")
+
+    assert again["counts"]["duplicate"] == 54
+    assert again["counts"]["new"] == 0
+    assert await confirm(client, again) == {"written": 0, "skipped": 54}
+    assert await holdings(client) == before
+
+
+async def test_an_overlapping_cut_of_the_degiro_sample_adds_only_the_new_rows(
+    client: AsyncClient,
+):
+    lines = sample_lines(DEGIRO_TRANSACTIONS)
+    header, rows = lines[0], lines[1:]
+    oldest_20 = header + "".join(rows[-20:])
+    oldest_40 = header + "".join(rows[-40:])  # the 20 already imported plus 20 newer
+
+    await confirm(client, await import_text(client, oldest_20, "a.csv"))
+    overlap = await import_text(client, oldest_40, "b.csv")
+
+    assert overlap["counts"]["duplicate"] == 20
+    assert overlap["counts"]["new"] == 20
+    assert await confirm(client, overlap) == {"written": 20, "skipped": 20}
+
+
+async def test_ibkr_flex_1_sample_gives_the_hand_typed_holdings(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    preview = await import_text(client, IBKR_FLEX_1.read_text("utf-8"), "flex_1.csv")
+
+    assert preview["format"] == "ibkr-flex"
+    assert await confirm(client, preview) == {"written": 2, "skipped": 0}
+
+    body = await holdings(client)
+    # 84.00 + 105.60 shares; fees 1.5138900 and 2.39316, each rounded to 2 dp when stored.
+    assert per_isin(body) == {IT_SECTOR: ("189.600000", "3.90", "0.00")}
+    assert await sources(portfolio_engine) == {"ibkr_import"}
+
+
+async def test_ibkr_flex_2_sample_gives_the_hand_typed_holdings_and_account_fees(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    preview = await import_text(client, IBKR_FLEX_2.read_text("utf-8"), "flex_2.csv")
+
+    assert await confirm(client, preview) == {"written": 31, "skipped": 0}
+
+    body = await holdings(client)
+    # The 14 buys; their fees, each rounded to 2 dp when stored, add to 7.92. The 17 "Other Fees"
+    # rows, rounded the same way, add to 4.40 and have no Symbol.
+    assert per_isin(body) == {IT_SECTOR: ("481.080000", "7.92", "0.00")}
+    assert body["totals"]["fees_paid"] == "12.32"
+    assert await sources(portfolio_engine) == {"ibkr_import"}
+
+
+async def test_the_same_ibkr_sample_twice_adds_nothing(client: AsyncClient):
+    content = IBKR_FLEX_2.read_text("utf-8")
+    await confirm(client, await import_text(client, content, "flex_2.csv"))
+    before = await holdings(client)
+
+    again = await import_text(client, content, "flex_2.csv")
+
+    assert again["counts"]["new"] == 0
+    assert await confirm(client, again) == {"written": 0, "skipped": 31}
+    assert await holdings(client) == before
