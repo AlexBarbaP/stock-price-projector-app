@@ -1,6 +1,6 @@
 """The projection and suggested-period endpoints on real Postgres (HTTP seam)."""
 
-from collections.abc import Generator
+from collections.abc import AsyncIterator, Generator
 from contextlib import contextmanager
 from typing import Any
 from uuid import uuid4
@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from tests.marketdata.fakes import FAKE_ISIN
 
@@ -18,6 +18,21 @@ PROJECTION = "/api/v1/valuation/symbols/{}/projection"
 SUGGESTED = "/api/v1/valuation/suggested-period"
 PROBLEM = "application/problem+json"
 FAKE_DE = {"isin": FAKE_ISIN, "exchange": "XETR", "ticker": "FAKE.DE"}
+
+
+@pytest.fixture(autouse=True)
+async def _default_valuation_settings(migrated_url: str) -> AsyncIterator[None]:
+    """The seeded defaults before and after each test. A test here that changes the settings
+    (e.g. the default model) must not leave them to the next one, in any order: after
+    `test_the_summary_says_why_a_default_model_fell_back`, the consensus summary said "your default
+    model, Technical indicators". Without a settings row the defaults apply."""
+    eng = create_async_engine(migrated_url)
+    async with eng.begin() as conn:
+        await conn.execute(text("TRUNCATE valuation.valuation_settings"))
+    yield
+    async with eng.begin() as conn:
+        await conn.execute(text("TRUNCATE valuation.valuation_settings"))
+    await eng.dispose()
 
 
 @contextmanager

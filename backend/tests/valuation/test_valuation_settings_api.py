@@ -26,6 +26,8 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient):
             )
         )
     yield eng
+    async with eng.begin() as conn:  # the defaults again: no settings test leaks to another file
+        await conn.execute(text("TRUNCATE valuation.valuation_settings"))
     await eng.dispose()
 
 

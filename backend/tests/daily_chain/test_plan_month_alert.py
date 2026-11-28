@@ -13,6 +13,7 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.notifications.adapters.inbound.events import subscriptions as notifications_subscriptions
 from app.notifications.application.commands.raise_notification import RaiseNotification
@@ -23,7 +24,7 @@ from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.application.api import RecalculationSource, ValuationsRecalculated
 from app.withdrawal.adapters.inbound.events import subscriptions as withdrawal_subscriptions
 from tests.daily_chain.test_label_change_alert import ChainUnderTest
-from tests.support.daily_chain import WED, DailyChain
+from tests.support.daily_chain import WED, DailyChain, open_daily_chain
 from tests.support.n_plus_one import query_budget
 from tests.withdrawal.fakes import (
     FakeMarketdata,
@@ -164,6 +165,27 @@ async def test_the_first_daily_run_of_a_month_stores_a_plan_and_announces_it_onc
 
     assert december.startswith("December 2026 plan is ready: sell ≈ €")
     assert [d for d, _ in await plan.snapshots()] == [NOV_26, DEC_1]
+
+
+async def test_a_scaling_an_earlier_test_left_behind_does_not_reach_the_plan(
+    migrated_url: str,
+) -> None:
+    """Spec 13 decision 8: the withdrawal settings tests leave overpriced = 3 in the one settings
+    row, which no truncate clears. When they ran first, November's alert said EUR 12,000.00.
+    Failing order: `uv run pytest -p no:randomly tests/withdrawal/test_withdrawal_inputs_api.py
+    tests/daily_chain/test_plan_month_alert.py` (with both settings resets removed)."""
+    earlier_test = create_async_engine(migrated_url)
+    async with earlier_test.begin() as conn:
+        await conn.execute(text("UPDATE withdrawal.withdrawal_settings SET overpriced = 3"))
+    await earlier_test.dispose()
+
+    async with open_daily_chain(migrated_url) as chain:
+        plan = PlanChain(chain)
+        await plan.set_target()
+        await plan.publish(plan.recalculated(NOV_26))
+        [(_, message, *_)] = await plan.notifications()
+
+    assert message == "November 2026 plan is ready: sell ≈ €9,000.00."
 
 
 async def test_a_catch_up_plans_each_month_and_announces_the_latest_once(plan: PlanChain) -> None:

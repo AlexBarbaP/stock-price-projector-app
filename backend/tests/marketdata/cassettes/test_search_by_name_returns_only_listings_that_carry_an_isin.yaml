@@ -590,6 +590,59 @@ interactions:
       Connection:
       - keep-alive
     method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=1d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL","exchangeName":"NMS","fullExchangeName":"NasdaqGS","instrumentType":"EQUITY","firstTradeDate":345479400,"regularMarketTime":1795802401,"hasPrePostMarketData":true,"gmtoffset":-18000,"timezone":"EST","exchangeTimezoneName":"America/New_York","regularMarketPrice":358.54,"regularMarketChangePercent":0.832,"fulldayPrice":358.54,"fulldayChange":3.709,"fulldayChangePercent":1.043,"fiftyTwoWeekHigh":360.83,"fiftyTwoWeekLow":243.42,"regularMarketDayHigh":359.5,"regularMarketDayLow":355.64,"regularMarketVolume":22683910,"longName":"Apple
+        Inc.","shortName":"Apple Inc.","chartPreviousClose":355.58,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"EST","end":1795789800,"start":1795770000,"gmtoffset":-18000},"regular":{"timezone":"EST","end":1795802400,"start":1795789800,"gmtoffset":-18000},"post":{"timezone":"EST","end":1795827600,"start":1795802400,"gmtoffset":-18000}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795789800],"indicators":{"quote":[{"low":[355.6400146484375],"open":[358.2099914550781],"close":[358.5400085449219],"high":[359.5],"volume":[22683900]}],"adjclose":[{"adjclose":[358.5400085449219]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '0'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1284'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Sat, 28 Nov 2026 15:30:01 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '42'
+      y-rid:
+      - 5d464i9lglsrp
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
     uri: https://query2.finance.yahoo.com/v8/finance/chart/AAPL?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
   response:
     body:

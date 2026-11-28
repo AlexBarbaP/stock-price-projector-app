@@ -156,6 +156,60 @@ interactions:
       Connection:
       - keep-alive
     method: GET
+    uri: https://query2.finance.yahoo.com/v8/finance/chart/EUNL.DE?interval=1d&range=1d
+  response:
+    body:
+      string: '{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"EUNL.DE","exchangeName":"GER","fullExchangeName":"XETRA","instrumentType":"ETF","firstTradeDate":1253862000,"regularMarketTime":1795538155,"hasPrePostMarketData":false,"gmtoffset":3600,"timezone":"CET","exchangeTimezoneName":"Europe/Berlin","regularMarketPrice":124.565,"regularMarketChangePercent":-1.642,"fulldayPrice":124.565,"fulldayChange":-2.08,"fulldayChangePercent":-1.642,"fiftyTwoWeekHigh":132.41,"fiftyTwoWeekLow":107.205,"regularMarketDayHigh":126.655,"regularMarketDayLow":124.24,"regularMarketVolume":288858,"longName":"iShares
+        Core MSCI World UCITS ETF USD (Acc)","shortName":"iShsIII-Core MSCI World
+        U.ETF R","chartPreviousClose":126.645,"priceHint":2,"currentTradingPeriod":{"pre":{"timezone":"CET","end":1795507200,"start":1795500000,"gmtoffset":3600},"regular":{"timezone":"CET","end":1795537800,"start":1795507200,"gmtoffset":3600},"post":{"timezone":"CET","end":1795548600,"start":1795537800,"gmtoffset":3600}},"dataGranularity":"1d","range":"1d","validRanges":["1d","5d","1mo","3mo","6mo","1y","2y","5y","10y","ytd","max"]},"timestamp":[1795538155],"indicators":{"quote":[{"close":[124.56500244140625],"high":[126.65499877929688],"low":[124.23999786376953],"volume":[288858],"open":[126.63500213623047]}],"adjclose":[{"adjclose":[124.56500244140625]}]}}],"error":null}}'
+    headers:
+      Age:
+      - '1'
+      Connection:
+      - keep-alive
+      Referrer-Policy:
+      - no-referrer-when-downgrade
+      Strict-Transport-Security:
+      - max-age=31536000
+      X-Content-Type-Options:
+      - nosniff
+      X-Frame-Options:
+      - SAMEORIGIN
+      X-XSS-Protection:
+      - 1; mode=block
+      cache-control:
+      - public, max-age=10, stale-while-revalidate=20
+      content-length:
+      - '1347'
+      content-type:
+      - application/json;charset=utf-8
+      date:
+      - Tue, 24 Nov 2026 17:29:30 GMT
+      server:
+      - ATS
+      vary:
+      - Origin,Accept-Encoding
+      x-envoy-decorator-operation:
+      - finance-chart-api--mtls-production-ir2.finance-k8s:4080/*
+      x-envoy-upstream-service-time:
+      - '3'
+      y-rid:
+      - 44vfh0hlgbibr
+    status:
+      code: 200
+      message: OK
+- request:
+    body: null
+    headers:
+      Accept:
+      - text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+      Accept-Encoding:
+      - gzip, deflate, zstd
+      Accept-Language:
+      - en-US,en;q=0.5
+      Connection:
+      - keep-alive
+    method: GET
     uri: https://query2.finance.yahoo.com/v8/finance/chart/EUNL.DE?events=div%2Csplits%2CcapitalGains&includePrePost=False&interval=1d&range=5d
   response:
     body:

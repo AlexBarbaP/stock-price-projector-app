@@ -7,7 +7,8 @@ subscriptions so later tickets of spec 12 can add their own handlers. Use the `d
 fixture.
 """
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -190,7 +191,12 @@ _TRUNCATE = (
 async def _reset(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         await conn.execute(text(_TRUNCATE))
-        # The one settings row survives a truncate; a test that changed it must not leak.
+        # The one settings row survives a truncate; a test that changed it must not leak (the
+        # withdrawal settings tests leave overpriced = 3, and the plan-month alert then said
+        # EUR 12,000.00, not 9,000.00). Reproduce by removing this UPDATE and the reset in the
+        # teardown of `engine` in tests/withdrawal/conftest.py, then run, in this order:
+        # uv run pytest -p no:randomly tests/withdrawal/test_withdrawal_inputs_api.py
+        #   tests/daily_chain/test_plan_month_alert.py
         await conn.execute(
             text(
                 "UPDATE withdrawal.withdrawal_settings"
@@ -199,13 +205,23 @@ async def _reset(engine: AsyncEngine) -> None:
         )
 
 
-@pytest.fixture
-async def daily_chain(migrated_url: str) -> AsyncIterator[DailyChain]:
+@asynccontextmanager
+async def open_daily_chain(migrated_url: str) -> AsyncGenerator[DailyChain]:
+    """The `daily_chain` fixture as a context manager, for a test that must change the database
+    before the chain starts (e.g. to leave behind what an earlier test may leave)."""
     clock = FixedClock(WEDNESDAY_EVENING)
     engine = create_async_engine(migrated_url)
     await _reset(engine)
     app = create_app(Settings(db_password="test", database_url=migrated_url), clock)
-    yield DailyChain(app, engine, clock)
-    await _reset(engine)
-    await engine.dispose()
-    await app.state.engine.dispose()
+    try:
+        yield DailyChain(app, engine, clock)
+    finally:
+        await _reset(engine)
+        await engine.dispose()
+        await app.state.engine.dispose()
+
+
+@pytest.fixture
+async def daily_chain(migrated_url: str) -> AsyncIterator[DailyChain]:
+    async with open_daily_chain(migrated_url) as chain:
+        yield chain

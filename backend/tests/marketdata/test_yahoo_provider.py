@@ -117,6 +117,14 @@ def _yfinance_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator
     """yfinance keeps a timezone and cookie cache on disk; keep it in the test's temp dir."""
     # Not `import yfinance` here: only the adapter module may, and it must import it first.
     yahoo_module.yf.set_tz_cache_location(str(tmp_path))
+    # The new location alone is not enough: yfinance's process-wide timezone cache keeps the
+    # database of the first test that looked a timezone up, so a later test found that test's
+    # timezones and skipped the `range=1d` request its cassette lacked. Such a test failed when
+    # run alone or first, e.g. `uv run pytest -p randomly --randomly-seed=523127494
+    # tests/marketdata/test_yahoo_provider.py` or the quote test on its own. Dropping the cache
+    # makes each test look its timezones up again, from its own cassette.
+    tz_caches: Any = yahoo_module.yf.cache._TzCacheManager  # pyright: ignore[reportPrivateUsage]
+    tz_caches._tz_cache = None
     monkeypatch.setattr(yahoo_module.yf.cache, "get_cookie_cache", lambda: _NoCookieCache())
     # yfinance shares one session (cookie and crumb) process-wide; a cassette must not depend on
     # which test ran first, so every test starts with a cold session.

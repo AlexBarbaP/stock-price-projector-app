@@ -1,12 +1,10 @@
 """The Withdrawal year and Withdrawal settings endpoints on real Postgres (HTTP seam)."""
 
-from collections.abc import AsyncIterator
 from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.shared_kernel.money import Money
 from app.withdrawal.adapters.outbound.stores import (
@@ -20,21 +18,6 @@ from app.withdrawal.domain.withdrawal_year import YEAR_CURRENCY, WithdrawalYear
 YEAR = "/api/v1/withdrawal/years/{}"
 SETTINGS = "/api/v1/withdrawal/settings"
 PROBLEM = "application/problem+json"
-
-
-@pytest.fixture
-async def engine(migrated_url: str, logged_in_client: AsyncClient) -> AsyncIterator[AsyncEngine]:
-    eng = create_async_engine(migrated_url)
-    async with eng.begin() as conn:
-        await conn.execute(text("TRUNCATE withdrawal.withdrawal_year"))
-        await conn.execute(
-            text(
-                "UPDATE withdrawal.withdrawal_settings "
-                "SET overpriced = 1.5, on_price = 0.75, underpriced = 0"
-            )
-        )
-    yield eng
-    await eng.dispose()
 
 
 async def test_an_unset_year_answers_200_with_a_null_target(

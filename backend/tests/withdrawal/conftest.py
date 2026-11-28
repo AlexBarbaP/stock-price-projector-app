@@ -30,9 +30,17 @@ from tests.withdrawal.fakes import (
 )
 from tests.withdrawal.fakes import valuation as window_valuation
 
+_DEFAULT_SCALING = (
+    "UPDATE withdrawal.withdrawal_settings SET overpriced = 1.5, on_price = 0.75, underpriced = 0"
+)
+
 
 @pytest.fixture
 async def engine(migrated_url: str, logged_in_client: AsyncClient) -> AsyncIterator[AsyncEngine]:
+    """Clean withdrawal tables and the default scaling. The one settings row survives every
+    truncate, so the scaling is put back on teardown too: a settings test must not leave its
+    multipliers to a later test of another directory (the daily-chain plan-month alert said
+    EUR 12,000.00 instead of 9,000.00 after overpriced = 3)."""
     eng = create_async_engine(migrated_url)
     async with eng.begin() as conn:
         await conn.execute(
@@ -44,13 +52,10 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient) -> AsyncItera
         await conn.execute(text("TRUNCATE withdrawal.outbox, withdrawal.inbox CASCADE"))
         await conn.execute(text("TRUNCATE portfolio.outbox, portfolio.outbox_delivery CASCADE"))
         await conn.execute(text("TRUNCATE valuation.outbox, valuation.outbox_delivery CASCADE"))
-        await conn.execute(
-            text(
-                "UPDATE withdrawal.withdrawal_settings "
-                "SET overpriced = 1.5, on_price = 0.75, underpriced = 0"
-            )
-        )
+        await conn.execute(text(_DEFAULT_SCALING))
     yield eng
+    async with eng.begin() as conn:
+        await conn.execute(text(_DEFAULT_SCALING))
     await eng.dispose()
 
 
