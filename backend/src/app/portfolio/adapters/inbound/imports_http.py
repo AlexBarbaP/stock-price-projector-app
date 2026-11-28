@@ -3,12 +3,14 @@ cancel)."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Coroutine
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict
 
 from app.platform.database import DbSession
@@ -54,10 +56,34 @@ from app.portfolio.domain.product_matching import (
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.symbol_id import SymbolId
 
-# Needs a session: mounted on `api_v1`, which carries `require_session`.
-router = APIRouter(prefix="/imports", tags=["imports"])
-
 MAX_CONTENT_BYTES = 5 * 1024 * 1024
+MAX_BODY_BYTES = 6 * MAX_CONTENT_BYTES + 1024 * 1024
+"""The largest JSON body that can hold a file within the limit: JSON escapes a byte to at most
+six (`\\u0000`), plus room for the filename. A larger declared body is refused unread."""
+
+
+class _BoundedBodyRoute(APIRoute):
+    """Answers 413 from the declared Content-Length before the body is read and parsed; the
+    exact 5 MB check on the file still runs once it is."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def bounded(request: Request) -> Response:
+            declared = request.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+                raise _too_large()
+            return await handler(request)
+
+        return bounded
+
+
+def _too_large() -> ProblemError:
+    return ProblemError(413, "The file is over the 5 MB limit.")
+
+
+# Needs a session: mounted on `api_v1`, which carries `require_session`.
+router = APIRouter(prefix="/imports", tags=["imports"], route_class=_BoundedBodyRoute)
 
 
 class CreateImportRequest(BaseModel):
@@ -421,7 +447,7 @@ async def create_import(
     """Detect the format of an uploaded file, parse it and answer the preview. Stores the parsed
     rows only."""
     if len(body.content.encode()) > MAX_CONTENT_BYTES:
-        raise ProblemError(413, "The file is over the 5 MB limit.")
+        raise _too_large()
     try:
         return ImportPreviewResponse.of(await command(body.filename, body.content))
     except _REFUSALS as e:

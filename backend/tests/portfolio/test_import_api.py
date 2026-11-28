@@ -134,6 +134,38 @@ async def test_a_body_over_5_mb_answers_413(client: AsyncClient, portfolio_engin
     assert await _count(portfolio_engine) == 0
 
 
+FIVE_MB = 5 * 1024 * 1024
+
+
+async def test_a_file_of_exactly_5_mb_is_accepted(client: AsyncClient):
+    exact = "FAKE-A" + "x" * (FIVE_MB - len("FAKE-A"))
+
+    r = await client.post(URL, json={"filename": "exact.csv", "content": exact})
+
+    assert r.status_code == 201, r.text
+
+
+async def test_a_file_one_byte_over_5_mb_answers_413(client: AsyncClient):
+    over = "FAKE-A" + "x" * (FIVE_MB - len("FAKE-A") + 1)
+
+    r = await client.post(URL, json={"filename": "over.csv", "content": over})
+
+    assert r.status_code == 413
+
+
+async def test_a_body_too_large_to_hold_a_5_mb_file_answers_413_before_it_is_parsed(
+    client: AsyncClient,
+):
+    """Not even JSON: answered from the declared length, so the body is never parsed. A 5 MB
+    file JSON-escapes to at most 6 bytes a byte (\\u0000), so 32 MB cannot be one."""
+    r = await client.post(
+        URL, content=b"{" * (32 * 1024 * 1024), headers={"content-type": "application/json"}
+    )
+
+    assert r.status_code == 413
+    assert r.headers["content-type"].startswith(PROBLEM)
+
+
 async def test_a_body_without_content_is_a_validation_problem(client: AsyncClient):
     r = await client.post(URL, json={"filename": "a.csv"})
 
