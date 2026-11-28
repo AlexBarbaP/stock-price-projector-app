@@ -198,3 +198,67 @@ def test_a_reason_quoting_a_nul_from_the_file_shows_it_as_a_replacement_characte
     """Postgres stores no NUL in text: a reason that quotes a cell must not carry one."""
     assert RowError(4, "Unknown value: B\x00Y.").reason == "Unknown value: B\ufffdY."
     assert IgnoredRow(4, "Cash\x00 sweep.").reason == "Cash\ufffd sweep."
+
+
+def _read_buy(**change: object) -> ParsedRow | RowError:
+    fields: dict[str, object] = {
+        "line": 8,
+        "kind": RowKind.BUY,
+        "trade_date": date(2026, 11, 20),
+        "product": PRODUCT,
+        "quantity": Decimal("2"),
+        "price": eur("10"),
+        "amount": eur("20"),
+        "fees": eur("1"),
+        "fingerprint": "fp",
+        "source": TransactionSource.DEGIRO_IMPORT,
+    } | change
+    return read_row(**fields)  # pyright: ignore[reportArgumentType]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param({"quantity": Decimal("NaN")}, id="nan-quantity"),
+        pytest.param({"quantity": Decimal("sNaN")}, id="signalling-nan-quantity"),
+        pytest.param({"quantity": Decimal("Infinity")}, id="infinite-quantity"),
+        pytest.param({"quantity": Decimal("1e22")}, id="quantity-beyond-the-rounding-context"),
+        pytest.param({"quantity": Decimal("1e12")}, id="quantity-at-the-limit"),
+        pytest.param({"price": eur("1e24")}, id="price-beyond-the-rounding-context"),
+        pytest.param({"price": eur("1e12")}, id="price-at-the-limit"),
+        pytest.param({"amount": eur("1e26")}, id="amount-beyond-the-rounding-context"),
+        pytest.param({"fees": eur("1e12")}, id="fees-at-the-limit"),
+    ],
+)
+def test_a_non_finite_or_huge_number_is_a_row_error_not_an_exception(change: dict[str, object]):
+    row = _read_buy(**change)
+
+    assert isinstance(row, RowError)
+    assert row.line == 8
+
+
+def test_a_number_just_below_the_limit_is_read():
+    limit = Decimal(10) ** 12
+    row = _read_buy(quantity=limit - 1, price=eur(str(limit - 1)), fees=eur("0"))
+
+    assert isinstance(row, ParsedRow)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param({"price": Decimal("10")}, id="price-not-money"),
+        pytest.param({"amount": "20"}, id="amount-not-money"),
+        pytest.param({"fees": 1}, id="fees-not-money"),
+        pytest.param({"product": "Fake Fund"}, id="product-not-a-parsed-product"),
+        pytest.param({"trade_date": "2026-11-20"}, id="date-not-a-date"),
+        pytest.param({"fingerprint": 7}, id="fingerprint-not-text"),
+        pytest.param({"kind": "buy"}, id="kind-not-a-row-kind"),
+        pytest.param({"source": "degiro_import"}, id="source-not-a-transaction-source"),
+    ],
+)
+def test_every_mistyped_field_is_a_row_error_not_an_exception(change: dict[str, object]):
+    row = _read_buy(**change)
+
+    assert isinstance(row, RowError)
+    assert row.line == 8

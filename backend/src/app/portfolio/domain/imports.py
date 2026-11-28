@@ -28,6 +28,10 @@ if TYPE_CHECKING:
 NUL = "\x00"
 """Postgres stores no NUL in text, so no NUL from a file may reach a stored Import."""
 
+MAX_MAGNITUDE = Decimal(10) ** 12
+"""A quantity, price or amount at or above this is refused: no real one comes near it, and a
+larger one could overflow the decimal context when rounded or multiplied (ADR 0004)."""
+
 IMPORT_EXPIRY = timedelta(hours=24)
 """How long an unconfirmed Import lives (Import expiry)."""
 
@@ -102,16 +106,42 @@ class ParsedRow:
     line: int
 
     def __post_init__(self) -> None:
+        self._check_types()
         if self.line < 1:
             raise InvalidValueError("A line counts from 1.")
         if any(NUL in text for text in self._texts()):
             raise self._refuse("The row holds a NUL character.")
-        if self.quantity is not None and not isinstance(self.quantity, Decimal):  # pyright: ignore[reportUnnecessaryIsInstance]
-            raise self._refuse("The quantity must be a Decimal.")
+        self._check_numbers()
         if self.kind in (RowKind.BUY, RowKind.SELL):
             self._check_trade()
         else:
             self._check_cash()
+
+    def _check_types(self) -> None:
+        """A runtime guard for parsers that bypass the type hints."""
+        expected: tuple[tuple[str, object, type | tuple[type, ...]], ...] = (
+            ("kind", self.kind, RowKind),
+            ("trade date", self.trade_date, date),
+            ("product", self.product, (ParsedProduct, type(None))),
+            ("quantity", self.quantity, (Decimal, type(None))),
+            ("price", self.price, (Money, type(None))),
+            ("amount", self.amount, Money),
+            ("fees", self.fees, Money),
+            ("fingerprint", self.fingerprint, str),
+            ("source", self.source, TransactionSource),
+            ("line", self.line, int),
+        )
+        for name, value, kind in expected:
+            if not isinstance(value, kind) or isinstance(value, bool):  # pyright: ignore[reportUnnecessaryIsInstance] -- callers may bypass the hints
+                raise self._refuse(f"The {name} has the wrong type.")
+
+    def _check_numbers(self) -> None:
+        money = [m.amount for m in (self.price, self.amount, self.fees) if m is not None]
+        numbers = money if self.quantity is None else [self.quantity, *money]
+        if not all(n.is_finite() for n in numbers):
+            raise self._refuse("A number is not finite.")
+        if any(abs(n) >= MAX_MAGNITUDE for n in numbers):
+            raise self._refuse("A number is too large.")
 
     def _texts(self) -> tuple[str, ...]:
         p = self.product
@@ -200,7 +230,8 @@ def read_row(
 ) -> ParsedRow | RowError:
     """What a parser calls to build a row: a Parsed row, or the Row error naming `line` when the
     row breaks `ParsedRow`'s convention (so the preview cannot confirm). Values are checked after
-    the rounding the confirm applies (ADR 0004)."""
+    the rounding the confirm applies (ADR 0004). It never raises: a mistyped field, a NUL, or a
+    non-finite or too large number (which could make rounding raise) is a Row error too."""
     try:
         return ParsedRow(
             kind=kind,

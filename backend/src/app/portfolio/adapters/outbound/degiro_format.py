@@ -12,10 +12,9 @@ from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 
+from app.portfolio.domain.imports import MAX_MAGNITUDE
+
 BOM = "﻿"
-MAX_MAGNITUDE = Decimal(10) ** 12
-"""A number at or above this is refused: no real quantity or amount comes near it, and larger ones
-would overflow the decimal context when rounded."""
 
 _NUMBER = re.compile(r"-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?")
 _DATE = re.compile(r"\d{2}-\d{2}-\d{4}")

@@ -203,6 +203,13 @@ def test_non_finite_and_overflowing_numbers_are_row_errors(bad: str) -> None:
     assert only_error(CASH, cash(amount=bad)).line == 2
 
 
+def test_a_trade_whose_amount_overflows_the_rounding_context_is_a_row_error() -> None:
+    """Each number fits the 15-digit pattern, but quantity x price does not round to cents."""
+    big = "9" * 15
+
+    assert only_error(TRADES, trade(qty=big, price=big)).line == 2
+
+
 def test_unknown_cash_type_is_a_row_error() -> None:
     error = only_error(CASH, cash(kind="Bond Coupon"))
     assert error.line == 2
