@@ -35,7 +35,10 @@ Replaced with fake values, the same real value always giving the same fake one a
 - e-mails (`user1@example.com`) and IBANs (`NL00FAKE...`), wherever they appear in a value;
 - in descriptions, the words after `from`, `to`, `by` (and Dutch `van`, `naar`, `door`, `aan`), which are treated as a counterparty name. Product names after from/to are replaced too, so "Dividend from ACME" becomes "Dividend from Fake Person 1". That is fine for sample data.
 
-Multiplied by `--scale`, in exact decimal arithmetic: quantities and money amounts (quantity, value, fees, the DEGIRO AutoFX fee, change, balance, proceeds, commission, net cash and similar). Number formatting is kept: decimal and thousands separators, quoting, line endings and any byte order mark.
+Multiplied by `--scale`: quantities and money amounts (quantity, value, fees, the DEGIRO AutoFX fee, change, balance, proceeds, commission, net cash and similar). The maths is decimal, never float. Number formatting is kept: decimal and thousands separators, quoting, line endings and any byte order mark.
+
+- A money amount keeps the source's number of decimals, rounded half-even. If a nonzero amount would round to zero, it keeps its exact product instead, so a real amount never turns into 0.
+- A quantity stays exact (rounded half-even to 6 decimals only if the product is longer), so amount = quantity x price still holds.
 
 Left alone: the header, every column, dates and times, prices, exchange rates, ISINs, symbols, currencies. Because prices stay and amounts scale with quantities, amount = quantity x price still holds.
 
@@ -45,14 +48,17 @@ The tool fails closed: if it is unsure about anything, it writes nothing and exi
 
 - an existing output file, or an output path inside a `private` folder;
 - a column it does not know for the format;
-- a value in a quantity or amount column that is not a number in the format;
+- a value in a quantity or amount column that is not a number in the format. A grouped whole number such as `1.500` or `1,500` is refused as ambiguous (it could be 1500 or 1.5); write it without the grouping or with decimals;
+- a currency cell that is not an ISO 4217 code;
+- more than 9 distinct IBKR account numbers in one run (a tenth refuses; only 9 fake accounts are on the fake-identifier list). Split the export;
+- a later header row that holds anything other than known column names (the first header needs only two known names; a repeated one must be made of known names only);
 - a row whose cell count differs from the header, malformed quoting, or a row before any recognised header.
 
 The error names the line and the column (for example `line 12: column 'foo' is not understood ...`) but never the value. After writing, the tool also runs the fake-identifier scan on the output. If it still finds an e-mail, IBAN or account number, it deletes the output, names the line and the kind, and exits 1.
 
 ## When a real column is not listed
 
-The column maps are guesses at the real headers, so an unlisted real column refuses. To extend them, edit the `FORMATS` table in `backend/tools/anonymise_export.py` and add the header name to the right set of that format. Names are compared in lower case with spaces and punctuation removed (`Value EUR` becomes `valueeur`).
+The column maps were confirmed against the owner's real samples, but a column that appears in a future export still refuses. To extend them, edit the `FORMATS` table in `backend/tools/anonymise_export.py` and add the header name to the right set of that format. Names are compared in lower case with spaces and punctuation removed (`Value EUR` becomes `valueeur`).
 
 - `scale_columns`: quantities and money amounts (multiplied).
 - `id_columns`, `account_columns`, `name_columns`: values replaced with fakes.
@@ -65,6 +71,7 @@ Never put a column that holds money in `safe_columns`. Run the command again wit
 
 Open the output and read it before sharing.
 
+- Read the free-text columns by eye even though the maps were confirmed: the tool cannot know every name or reference.
 - A description without a from/to/by keyword is kept as it is (after the e-mail and IBAN pass), so it can still carry a name or a reference. Read every description.
 - Product names after from/to are replaced, but a name written elsewhere in a description is not.
 - Check that no amount still looks like a real holding, and that no account number, name or address is left.
