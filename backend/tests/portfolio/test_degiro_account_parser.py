@@ -23,11 +23,10 @@ BROKER_EXPORTS = Path(__file__).parent / "fixtures/broker_exports/synthetic/degi
 FIXTURES = BROKER_EXPORTS / "account"
 HEADER = "Date,Time,Value date,Product,ISIN,Description,FX,Change,,Balance,,Order Id"
 EUR = Currency("EUR")
-USD = Currency("USD")
 SRC = TransactionSource.DEGIRO_IMPORT
 parser = DegiroAccountParser()
 WORLD = ParsedProduct("SAMPLE WORLD ETF", "ZZTEST000004", "", EUR)
-US = ParsedProduct("SAMPLE US ETF", "ZZTEST000012", "", USD)
+US = ParsedProduct("SAMPLE US ETF", "ZZTEST000012", "", EUR)
 
 
 def read(name: str) -> str:
@@ -80,8 +79,8 @@ def test_english_sample_rows_equal_hand_typed_values() -> None:
             US,
             None,
             None,
-            Money(Decimal("1234.56"), USD),
-            Money.zero(USD),
+            Money(Decimal("1234.56"), EUR),
+            Money.zero(EUR),
             SRC,
         ),
     ]
@@ -109,7 +108,7 @@ def test_dutch_sample() -> None:
     assert result.errors == ()
     assert [(r.line, r.kind, r.amount) for r in result.rows] == [
         (2, RowKind.FEE, Money(Decimal("2.50"), EUR)),
-        (3, RowKind.DIVIDEND, Money(Decimal("1234.56"), USD)),
+        (3, RowKind.DIVIDEND, Money(Decimal("1234.56"), EUR)),
     ]
     assert [i.line for i in result.ignored] == [4, 5, 6]
 
@@ -184,7 +183,7 @@ def test_an_unknown_column_is_a_row_error() -> None:
         '15-01-2023,07:00,15-01-2023,,,Mystery Adjustment,,EUR,"-2,50",EUR,"1,00",',
         '15-01-2023,07:00,15-01-2023,,,DEGIRO Exchange Connection Fee,,EUR,"2,50",EUR,"1,00",',
         '15-01-2023,07:00,15-01-2023,,,Dividend,,EUR,"2,50",EUR,"1,00",',
-        '15-01-2023,07:00,15-01-2023,SAMPLE US ETF,ZZTEST000012,Dividend,,USD,"-2,50",USD,"1,00",',
+        '15-01-2023,07:00,15-01-2023,SAMPLE US ETF,ZZTEST000012,Dividend,,EUR,"-2,50",EUR,"1,00",',
         '15-01-2023,07:00,15-01-2023,,,DEGIRO Exchange Connection Fee,,EUR,"0,00",EUR,"1,00",',
         '15-01-2023,07:00,15-01-2023,,,DEGIRO Exchange Connection Fee,,EUR,"0,001",EUR,"1,00",',
         '15-01-2023,07:00,15-01-2023,,,DEGIRO Exchange Connection Fee,,EUR,"-NaN",EUR,"1,00",',
@@ -304,7 +303,7 @@ def test_error_reasons_do_not_start_with_the_line() -> None:
 
 def test_a_continued_description_is_classified_on_its_joined_text() -> None:
     first = (
-        '15-01-2023,07:00,15-01-2023,SAMPLE US ETF,ZZTEST000012,Dividend,,USD,"2,50",USD,"1,00",'
+        '15-01-2023,07:00,15-01-2023,SAMPLE US ETF,ZZTEST000012,Dividend,,EUR,"2,50",EUR,"1,00",'
     )
     wrapped = ",,,,,Tax,,,,,,"
     result = parser.parse(f"{HEADER}\n{first}\n{wrapped}\n")
@@ -315,7 +314,7 @@ def test_a_continued_description_is_classified_on_its_joined_text() -> None:
 
 
 def test_a_continued_product_is_joined() -> None:
-    fee = '15-01-2023,07:00,15-01-2023,SAMPLE US,ZZTEST000012,Dividend,,USD,"2,50",USD,"1,00",'
+    fee = '15-01-2023,07:00,15-01-2023,SAMPLE US,ZZTEST000012,Dividend,,EUR,"2,50",EUR,"1,00",'
     result = parser.parse(f"{HEADER}\n{fee}\n,,,ETF,,,,,,,,\n")
 
     assert result.errors == ()
@@ -326,3 +325,105 @@ def test_a_continued_product_is_joined() -> None:
 def test_a_continuation_straight_after_the_header_is_a_row_error() -> None:
     first = parser.parse(f"{HEADER}\n,,,ETF,,,,,,,,\n")
     assert [e.line for e in first.errors] == [2]
+
+
+SPANISH_SAMPLE = BROKER_EXPORTS.parent.parent / "degiro" / "account" / "degiro-account.csv"
+
+
+@pytest.mark.parametrize(
+    ("fields", "reason"),
+    [
+        ('01-02-2023,08:00,01-02-2023,,,Ingreso,,EUR,"5,00",EUR,"1,00",', "A deposit"),
+        (
+            '01-02-2023,08:00,01-02-2023,,,Ingreso Cambio de Divisa,,EUR,"5,00",EUR,"1,00",',
+            "A currency",
+        ),
+        (
+            '01-02-2023,08:00,01-02-2023,,,Retirada Cambio de Divisa,,USD,"-5,00",USD,"1,00",',
+            "A currency",
+        ),
+        (
+            '01-02-2023,08:00,01-02-2023,,,"Transferir desde su Cuenta de Efectivo en flatexDEGIRO Bank: 2,5 EUR",,,,EUR,"1,00",',
+            "A cash sweep",
+        ),
+        (
+            '01-02-2023,08:00,01-02-2023,,,"Transferir a su Cuenta de Efectivo en flatexDEGIRO Bank: 2,5 EUR",,,,EUR,"1,00",',
+            "A cash sweep",
+        ),
+        (
+            '01-02-2023,08:00,01-02-2023,SAMPLE US ETF,ZZTEST000012,Retención del dividendo,,USD,"-1,60",USD,"1,00",',
+            "Withholding tax isn't modelled.",
+        ),
+    ],
+)
+def test_spanish_descriptions_are_ignored_like_their_english_equivalents(
+    fields: str, reason: str
+) -> None:
+    result = parser.parse(row(fields))
+
+    assert result.errors == ()
+    assert result.rows == ()
+    assert [i.reason.startswith(reason) for i in result.ignored] == [True]
+
+
+def test_a_spanish_connectivity_fee_is_an_account_level_fee() -> None:
+    result = parser.parse(
+        row(
+            '23-02-2026,10:43,31-01-2026,,,Comisión de conectividad con el mercado 2026 (Xetra - XET),,EUR,"-0,3000",EUR,"0,0852",'
+        )
+    )
+
+    assert result.errors == ()
+    assert [(r.kind, r.product, r.amount) for r in result.rows] == [
+        (RowKind.FEE, None, Money(Decimal("0.30"), EUR))
+    ]
+
+
+def test_a_spanish_dividend_in_euro_is_a_dividend() -> None:
+    result = parser.parse(
+        row(
+            '01-02-2023,08:00,01-02-2023,SAMPLE WORLD ETF,ZZTEST000004,Dividendo,,EUR,"2,50",EUR,"1,00",'
+        )
+    )
+
+    assert result.errors == ()
+    assert [(r.kind, r.amount) for r in result.rows] == [
+        (RowKind.DIVIDEND, Money(Decimal("2.50"), EUR))
+    ]
+
+
+@pytest.mark.parametrize("description", ["Dividend", "Dividendo"])
+def test_a_dividend_in_another_currency_is_an_ignored_row_naming_the_currency(
+    description: str,
+) -> None:
+    result = parser.parse(
+        row(
+            f'01-02-2023,08:00,01-02-2023,SAMPLE US ETF,ZZTEST000012,{description},,USD,"2,50",USD,"1,00",'
+        )
+    )
+
+    assert result.errors == ()
+    assert result.rows == ()
+    assert [(i.line, i.reason) for i in result.ignored] == [
+        (2, "Dividend in USD; the app handles EUR only")
+    ]
+
+
+def test_an_unknown_spanish_description_stays_a_row_error() -> None:
+    result = parser.parse(
+        row('01-02-2023,08:00,01-02-2023,,,Ajuste misterioso,,EUR,"5,00",EUR,"1,00",')
+    )
+
+    assert result.rows == ()
+    assert [e.line for e in result.errors] == [2]
+
+
+def test_the_spanish_sample_reads_eight_fees_and_ignores_the_rest() -> None:
+    result = parser.parse(SPANISH_SAMPLE.read_text(encoding="utf-8"))
+
+    # 278 data rows: the 8 "Comisión de conectividad" rows (all EUR 0.30) are fees; the rest is
+    # ignored (trades and their costs by order ID, dividends in USD, cash movements, interest).
+    assert result.errors == ()
+    assert len(result.rows) == 8
+    assert len(result.ignored) == 270
+    assert {(r.kind, r.amount) for r in result.rows} == {(RowKind.FEE, Money(Decimal("0.30"), EUR))}

@@ -2,7 +2,8 @@
 
 Upload, match, confirm, then `GET /holdings`. Every expected number is typed by hand from the
 sample file (summed from its rows), never taken from parser output. N+1 detector on: the DEGIRO
-Transactions sample is the largest (54 rows, five Symbols).
+Transactions sample is the largest (54 rows, five Symbols). The Account sample is in Spanish: its
+eight market connectivity fees are the only rows imported (USD dividends are ignored rows).
 """
 
 from pathlib import Path
@@ -20,6 +21,7 @@ from tests.portfolio.conftest import add_tracked_symbol
 URL = "/api/v1/imports"
 SAMPLES = Path(__file__).parent / "fixtures" / "broker_exports"
 DEGIRO_TRANSACTIONS = SAMPLES / "degiro" / "transactions" / "degiro-transactions.csv"
+DEGIRO_ACCOUNT = SAMPLES / "degiro" / "account" / "degiro-account.csv"
 IBKR_FLEX_1 = SAMPLES / "ibkr" / "flex" / "ibkr-flex_1.csv"
 IBKR_FLEX_2 = SAMPLES / "ibkr" / "flex" / "ibkr-flex_2.csv"
 
@@ -108,6 +110,50 @@ async def test_degiro_transactions_sample_gives_the_hand_typed_holdings(
         HIGH_DIV: ("0.000000", "0.60", "0.00"),
     }
     assert body["totals"]["fees_paid"] == "6.48"
+    assert await sources(portfolio_engine) == {"degiro_import"}
+
+
+async def test_degiro_account_sample_imports_its_connectivity_fees_and_ignores_the_rest(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    preview = await import_text(client, DEGIRO_ACCOUNT.read_text("utf-8"), "account.csv")
+
+    assert preview["format"] == "degiro-account"
+    # 278 data rows: 8 fees; 270 ignored (trades and their costs, USD dividends, cash movements).
+    assert preview["counts"]["rows"] == 8
+    assert preview["counts"]["errors"] == 0
+    assert await confirm(client, preview) == {"written": 8, "skipped": 0}
+
+    body = await holdings(client)
+    # Eight "Comisión de conectividad" rows of EUR 0.30 each, none with a Symbol.
+    assert per_isin(body) == {}
+    assert body["totals"]["fees_paid"] == "2.40"
+    assert body["totals"]["dividends"] == "0.00"
+    assert await sources(portfolio_engine) == {"degiro_import"}
+
+
+async def test_degiro_transactions_then_account_give_the_combined_totals_without_double_fees(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    await confirm(
+        client,
+        await import_text(client, DEGIRO_TRANSACTIONS.read_text("utf-8"), "transactions.csv"),
+    )
+    await confirm(
+        client, await import_text(client, DEGIRO_ACCOUNT.read_text("utf-8"), "account.csv")
+    )
+
+    body = await holdings(client)
+    # Per-product fees stay those of the Transactions file (6.48: the Account file's 48 "Costes de
+    # transacción" rows carry an order ID and are ignored); the Account file adds 2.40.
+    assert per_isin(body) == {
+        IT_SECTOR: ("761.520000", "2.64", "0.00"),
+        ALL_WORLD: ("0.000000", "1.32", "0.00"),
+        CORE_SP500: ("0.000000", "1.20", "0.00"),
+        CORE_WORLD: ("0.000000", "0.72", "0.00"),
+        HIGH_DIV: ("0.000000", "0.60", "0.00"),
+    }
+    assert body["totals"]["fees_paid"] == "8.88"
     assert await sources(portfolio_engine) == {"degiro_import"}
 
 

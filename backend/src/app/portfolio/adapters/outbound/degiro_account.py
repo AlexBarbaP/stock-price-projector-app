@@ -8,9 +8,11 @@ A description the parser does not know is a Row error (S7).
 
 The statement has no exchange column, so a product comes with an empty exchange code and
 `market_exchange` knows no code: the owner matches each product once and the mapping is remembered
-under the empty code. Headers are English or Dutch. DEGIRO leaves the header of the currency column
-empty; it follows `Change`. Some exports put the currency under `Change` and the amount in the
-unnamed column, so either order is read. The fingerprint is
+under the empty code. Headers are English or Dutch; descriptions are English, Dutch or the
+Spanish ones of the owner's sample (each mapped to the kind of its English equivalent). A dividend
+in a currency other than EUR is an ignored row: the app handles EUR only. DEGIRO leaves the header
+of the currency column empty; it follows `Change`. Some exports put the currency under `Change`
+and the amount in the unnamed column, so either order is read. The fingerprint is
 `source|date|ISIN|kind|quantity|amount|n` (Grill Decision 6), with an empty ISIN for an
 account-level fee and an empty quantity.
 """
@@ -58,20 +60,22 @@ _NAMES = {
 }
 _REQUIRED = ("date", "description", "change", "isin", "product", "order_id")
 _CLAIMING = ("description", "change", "balance", "product", "isin")
+EUR = Currency("EUR")
 _CODE = re.compile(r"[A-Za-z]{3}")
 
-_WITHHOLDING = ("dividend tax", "dividendbelasting")
+_WITHHOLDING = ("dividend tax", "dividendbelasting", "retención del dividendo")
 _IGNORED = (
     (("deposit", "storting"), "A deposit is not a transaction."),
+    (("cambio de divisa",), "A currency conversion is not a transaction."),
     (("withdrawal", "opname"), "A withdrawal is not a transaction."),
-    (("cash sweep", "overboeking"), "A cash sweep is not a transaction."),
+    (("cash sweep", "overboeking", "cuenta de efectivo"), "A cash sweep is not a transaction."),
     (
         ("currency debit", "currency credit", "valuta"),
         "A currency conversion is not a transaction.",
     ),
     (("interest", "rente"), "Interest is not a transaction."),
 )
-_FEES = ("fee", "kosten", "costs", "stamp duty", "zegelrecht")
+_FEES = ("fee", "kosten", "costs", "stamp duty", "zegelrecht", "comisión de conectividad")
 _TRADE_LINKED = (
     "The row is tied to a trade by its order ID; its fees come from the Transactions file."
 )
@@ -160,12 +164,14 @@ class DegiroAccountParser:
         ignored = self._ignore_reason(lowered)
         if ignored:
             return IgnoredRow(line, ignored)
-        is_dividend = lowered in ("dividend", "dividenden")
+        is_dividend = lowered in ("dividend", "dividenden", "dividendo")
         if not is_dividend and not any(word in lowered for word in _FEES):
             raise BadValueError(f"The row kind {description!r} is not known.")
 
         trade_date = parse_date(cell("date"))
         amount, currency = self._change(fields, header)
+        if is_dividend and currency != EUR:
+            return IgnoredRow(line, f"Dividend in {currency.code}; the app handles EUR only")
         isin = ISIN(cell("isin")).value if cell("isin") else ""
         product = ParsedProduct(cell("product") or isin, isin, "", currency) if isin else None
         kind = RowKind.DIVIDEND if is_dividend else RowKind.FEE
@@ -189,6 +195,8 @@ class DegiroAccountParser:
 
     @staticmethod
     def _ignore_reason(lowered: str) -> str | None:
+        if lowered == "ingreso":
+            return "A deposit is not a transaction."
         if any(word in lowered for word in _WITHHOLDING):
             return "Withholding tax isn't modelled."
         if any(word in lowered for word in _FEES):
