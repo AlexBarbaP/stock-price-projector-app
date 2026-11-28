@@ -1,6 +1,6 @@
 # Import session
 
-An **Import** is the first step of bringing a broker CSV export (DEGIRO or Interactive Brokers) into your [wallet](wallet.md). You upload the file, look at the preview, and either carry on or cancel. The Import screen arrives in ticket 05-05, so for now this is the API. Upload and preview write nothing to your wallet; confirming (below) does. Every call needs a logged-in session (401 without one).
+An **Import** is the first step of bringing a broker CSV export (DEGIRO or Interactive Brokers) into your [wallet](wallet.md). You upload the file, look at the preview, and either carry on or cancel. The Import screen (see [Import](import.md)) drives this API. Upload and preview write nothing to your wallet; confirming (below) does. Every call needs a logged-in session (401 without one).
 
 ## Upload
 

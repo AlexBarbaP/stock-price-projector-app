@@ -28,13 +28,17 @@ The Preview lists every row the app read from the file, with its line number, ty
 
 Each product in the file is matched to a [Symbol](symbols.md) you track. Each product shows its name, ISIN, the broker's exchange and its currency, plus one of these states:
 
-- **Matched.** One Symbol fits. The exchange is shown. Nothing to do.
+- **Matched.** One Symbol fits. The exchange and ticker are shown, for example "Matched: XETRA (EXS5)". Nothing to do. When the product has several listings, you can change the choice of a matched product with the radio buttons, as for an ambiguous one.
 - **Ambiguous.** Several of your Symbols fit. Choose the right listing with the radio buttons. The match is saved when you pick it.
 - **Missing.** No tracked Symbol has this ISIN. When the app can tell which listing it is, the product shows "Found: <name>, <exchange>, <ticker>, EUR" and an **Add and match** button. One click adds that listing as a Symbol and reads the preview again, so the product becomes Matched. When two or more products are missing, **Add all** does the same for every product with a suggestion; if one fails, the error shows under that product and the others still go through.
   - The app suggests a listing only when the provider has exactly one EUR listing of the ISIN on the exchange your broker used. Nothing is added until you press the button.
   - With no suggestion, the product says why: "No EUR listing found on <exchange>", "Several EUR listings found on <exchange>", "The broker exchange <code> is not known", or "Market data is unavailable right now". It then falls back to **Search and add symbol**: the [Symbols page](symbols.md) opens in a new tab, so your import stays where it is. Add the listing there, return to the Import tab and press **Check again**. The product is matched again.
   - If the suggestions cannot be read at all, the product just shows **Search and add symbol**, without a reason.
 - **Non-EUR.** The product trades in another currency. The app only handles EUR, so this product blocks the import. The reason is shown under it. Remove its rows from the file and upload it again.
+
+If the suggestions request answers 404 or 410 (the import session has expired or is gone), the screen shows the expired-import screen.
+
+Each new step moves keyboard focus to its heading, and the success message after adding a symbol is announced to screen readers.
 
 **Continue** turns on when every product is matched. Until then, the reasons are listed under the products.
 
