@@ -14,7 +14,10 @@ type InputProps = Omit<React.ComponentProps<"input">, "prefix"> & {
 const field =
   "h-9 w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-xs placeholder:text-muted-foreground aria-invalid:border-destructive disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed";
 
-/** D00 Input (bundle.css .ep-input, .ep-adorn), with an optional prefix and suffix. */
+/**
+ * D00 Input (bundle.css .ep-input, .ep-adorn), with an optional prefix and suffix. They are read as
+ * the description, so leave the unit out of the label ("Price", not "Price (€)").
+ */
 function Input({ className, type, prefix, suffix, numeric = false, ...props }: InputProps) {
   const adornId = React.useId();
   const prefixId = `${adornId}-prefix`;

@@ -10,6 +10,8 @@ export type DataAgeBadgeProps = {
   stale: boolean;
   /** Announce changes to screen readers (one screen header); off in lists and tables. */
   live?: boolean;
+  /** Keyboard tab stop that opens the tooltip (default). Off in dense tables; the timestamp stays in the text for assistive tech. */
+  focusable?: boolean;
 };
 
 const base =
@@ -20,9 +22,10 @@ const STALE = "border-status-warning-border bg-status-warning-subtle text-status
 /**
  * D00 DataAgeBadge (bundle.css .ep-age): "Prices as of 21 nov, 18:35" with a clock on the muted
  * fill; "Stale: prices from 20 nov" with a triangle in the warning tone; the full timestamp in a
- * hover tooltip and the title (no tab stop, so a table row gets none). Presentation only: the API decides whether the data is stale.
+ * tooltip on hover and focus.
+ * Presentation only: the API decides whether the data is stale.
  */
-export function DataAgeBadge({ asOf, stale, live = false }: DataAgeBadgeProps) {
+export function DataAgeBadge({ asOf, stale, live = false, focusable = true }: DataAgeBadgeProps) {
   const role = live ? "status" : undefined;
   if (asOf === null) {
     return (
@@ -39,7 +42,7 @@ export function DataAgeBadge({ asOf, stale, live = false }: DataAgeBadgeProps) {
         <TooltipTrigger asChild>
           <span
             data-stale={stale}
-            title={`Last quote stored ${formatDateTimeWithYear(asOf)}`}
+            tabIndex={focusable ? 0 : undefined}
             className={cn(base, stale ? STALE : FRESH)}
           >
             {stale ? (
@@ -52,6 +55,9 @@ export function DataAgeBadge({ asOf, stale, live = false }: DataAgeBadgeProps) {
                 ? `Stale: prices from ${formatInstantShortDate(asOf)}`
                 : `Prices as of ${formatDateTime(asOf)}`}
             </span>
+            {!focusable && (
+              <span className="sr-only">. Last quote stored {formatDateTimeWithYear(asOf)}</span>
+            )}
           </span>
         </TooltipTrigger>
         <TooltipContent>Last quote stored {formatDateTimeWithYear(asOf)}</TooltipContent>

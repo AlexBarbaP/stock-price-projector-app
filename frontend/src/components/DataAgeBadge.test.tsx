@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { DataAgeBadge } from "./DataAgeBadge";
 
 describe("DataAgeBadge", () => {
@@ -46,22 +46,27 @@ describe("DataAgeBadge", () => {
     expect(screen.getByRole("status")).toHaveTextContent("25 nov, 00:30");
   });
 
-  it("shows the full timestamp in a tooltip on focus", async () => {
+  it("shows the full timestamp in a tooltip when the badge is focused from the keyboard", async () => {
     render(<DataAgeBadge asOf="2026-11-21T17:35:00Z" stale={false} />);
 
-    fireEvent.focus(screen.getByText("Prices as of 21 nov, 18:35").closest("[data-stale]")!);
+    const badge = screen
+      .getByText("Prices as of 21 nov, 18:35")
+      .closest<HTMLElement>("[data-stale]")!;
+    badge.focus();
 
+    expect(badge).toHaveFocus();
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "Last quote stored 21 nov 2026, 18:35",
     );
+    expect(badge).not.toHaveAttribute("title");
   });
 
-  it("adds no tab stop and keeps the full timestamp in its title", () => {
-    render(<DataAgeBadge asOf="2026-11-21T17:35:00Z" stale={false} />);
+  it("can drop the tab stop for dense tables and still offers the full timestamp to assistive tech", () => {
+    render(<DataAgeBadge asOf="2026-11-21T17:35:00Z" stale={false} focusable={false} />);
 
     const badge = screen.getByText("Prices as of 21 nov, 18:35").closest("[data-stale]")!;
     expect(badge).not.toHaveAttribute("tabindex");
-    expect(badge).toHaveAttribute("title", "Last quote stored 21 nov 2026, 18:35");
+    expect(badge).toHaveTextContent("Last quote stored 21 nov 2026, 18:35");
   });
 
   it("says there is no price yet when the price is missing", () => {
