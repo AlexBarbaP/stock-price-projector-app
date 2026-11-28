@@ -38,9 +38,15 @@ trap teardown EXIT
 record() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >>"$LOGS/steps.tsv"; }
 status=0
 
+# Backend tests run in random order at the gate only: pytest addopts keep pytest-randomly off
+# (-p no:randomly) for everyday runs, and a later -p randomly on the command line unblocks it
+# (pytest reads -p options in order, addopts first). GATE_TEST_SEED=<n> replays an order.
+TEST_SEED="${GATE_TEST_SEED:-$((RANDOM * 32768 + RANDOM))}"
+echo "==> [gate] backend test order: random, seed $TEST_SEED"
+
 # 1. make check, tests running with coverage (report only, no threshold)
 STEP_LOG_DIR="$LOGS" \
-BACKEND_TEST="uv run pytest --cov=app --cov-branch --cov-report=term" \
+BACKEND_TEST="uv run pytest -p randomly --randomly-seed=$TEST_SEED --cov=app --cov-branch --cov-report=term" \
 FRONTEND_TEST="pnpm exec vitest run --coverage --coverage.reporter=text --coverage.reporter=json-summary" \
   bash scripts/check.sh || status=$?
 
@@ -71,6 +77,11 @@ sha=$(git rev-parse --short HEAD)
 dirty=$(git status --porcelain -- . ':!docs' | grep -q . && echo " (+uncommitted changes)" || true)
 be_cov=$(grep -E '^TOTAL' "$LOGS/backend-tests.log" 2>/dev/null | awk '{print $NF}')
 fe_cov=$(python3 -c "import json;print(json.load(open('frontend/coverage/coverage-summary.json'))['total']['lines']['pct'])" 2>/dev/null)
+if grep -q "Using --randomly-seed=$TEST_SEED" "$LOGS/backend-tests.log" 2>/dev/null; then
+  order="random, seed $TEST_SEED"
+else
+  order="random requested, seed $TEST_SEED (not confirmed in the backend test log)"
+fi
 e2e_summary=$(grep -E '^\s+[0-9]+ (passed|failed|skipped|flaky)' "$LOGS/e2e.log" 2>/dev/null | sed 's/^ *//' | paste -sd, - )
 {
   echo "# Gate report"
@@ -82,6 +93,11 @@ e2e_summary=$(grep -E '^\s+[0-9]+ (passed|failed|skipped|flaky)' "$LOGS/e2e.log"
   echo "| Step | Result | Seconds |"
   echo "| --- | --- | --- |"
   while IFS=$'\t' read -r n r s; do echo "| $n | $r | $s |"; done <"$LOGS/steps.tsv"
+  echo
+  echo "## Backend test order"
+  echo
+  echo "- Order: $order"
+  echo "- Replay: \`cd backend && uv run pytest -p randomly --randomly-seed=$TEST_SEED\` (or \`GATE_TEST_SEED=$TEST_SEED make gate\`)"
   echo
   echo "## Coverage (report only, no threshold)"
   echo
