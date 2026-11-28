@@ -17,33 +17,32 @@ and the amount in the unnamed column, so either order is read. The fingerprint i
 account-level fee and an empty quantity.
 """
 
-import csv
 import re
 from collections.abc import Sequence
-from datetime import date
 from decimal import Decimal
 
 from app.portfolio.adapters.outbound.degiro_format import (
     BadValueError,
-    header_columns,
-    join_continuations,
+    Header,
+    Layout,
+    RowOutcome,
+    RowReader,
+    detect_file,
+    fingerprint_base,
     parse_date,
+    parse_file,
     parse_number,
-    read_records,
 )
 from app.portfolio.domain.imports import (
     IgnoredRow,
     ImportFormat,
     ParsedProduct,
-    ParsedRow,
     ParseResult,
-    RowError,
     RowKind,
     read_row,
 )
 from app.portfolio.domain.transaction import EUR
 from app.shared_kernel.currency import Currency
-from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
 
@@ -59,8 +58,12 @@ _NAMES = {
     **dict.fromkeys(("balance", "saldo"), "balance"),
     **dict.fromkeys(("order id", "order-id"), "order_id"),
 }
-_REQUIRED = ("date", "description", "change", "isin", "product", "order_id")
-_CLAIMING = ("description", "change", "balance", "product", "isin")
+_LAYOUT = Layout(
+    names=_NAMES,
+    required=("date", "description", "change", "isin", "product", "order_id"),
+    claiming=("description", "change", "balance", "product", "isin"),
+    wrapped=("product", "description"),
+)
 _CODE = re.compile(r"[A-Za-z]{3}")
 
 _WITHHOLDING = ("dividend tax", "dividendbelasting", "retención del dividendo")
@@ -81,11 +84,6 @@ _TRADE_LINKED = (
 )
 
 
-class _Header:
-    def __init__(self, fields: list[str]) -> None:
-        self.index, self.currency, self.unknown = header_columns(fields, _NAMES)
-
-
 class DegiroAccountParser:
     @property
     def format(self) -> ImportFormat:
@@ -97,65 +95,31 @@ class DegiroAccountParser:
         return None
 
     def detect(self, content: str) -> bool:
-        try:
-            records = read_records(content)
-        except csv.Error, ValueError:
-            return False
-        if not records:
-            return False
-        return all(key in _Header(records[0][1]).index for key in _CLAIMING)
+        return detect_file(content, _LAYOUT)
 
     def parse(self, content: str) -> ParseResult:
-        try:
-            records = read_records(content)
-        except (csv.Error, ValueError) as e:
-            return ParseResult((), (), (RowError(1, f"The file is not readable CSV: {e}"),))
-        if not records:
-            return ParseResult((), (), (RowError(1, "The file is empty."),))
-        header = _Header(records[0][1])
-        problems = self._header_problems(header)
-        if problems:
-            return ParseResult((), (), tuple(RowError(1, p) for p in problems))
-        rows: list[ParsedRow] = []
-        ignored: list[IgnoredRow] = []
-        errors: list[RowError] = []
-        seen: dict[str, int] = {}
-        text = tuple(header.index[k] for k in ("product", "description") if k in header.index)
-        for line, fields in join_continuations(records, text)[1:]:
-            try:
-                outcome = self._read(header, line, fields, seen)
-            except (BadValueError, InvalidValueError) as e:
-                outcome = RowError(line, str(e))
-            if isinstance(outcome, RowError):
-                errors.append(RowError(outcome.line, outcome.reason))
-            elif isinstance(outcome, IgnoredRow):
-                ignored.append(outcome)
-            else:
-                rows.append(outcome)
-        return ParseResult(tuple(rows), tuple(ignored), tuple(errors))
+        return parse_file(content, _LAYOUT, self._reader, self._header_problems)
+
+    def _reader(self, header: Header) -> RowReader:
+        def read(line: int, fields: Sequence[str]) -> RowOutcome:
+            return self._read(header, line, fields)
+
+        return read
 
     @staticmethod
-    def _header_problems(header: _Header) -> list[str]:
-        problems = [f"Unknown column {name!r}." for name in header.unknown]
-        problems.extend(
-            f"The {key.replace('_', ' ')} column is missing."
-            for key in _REQUIRED
-            if key not in header.index
-        )
+    def _header_problems(header: Header) -> list[str]:
+        problems = header.problems()
         if "change" in header.index and "change" not in header.currency:
             problems.append("The change column has no currency column after it.")
         return problems
 
-    def _read(
-        self, header: _Header, line: int, fields: Sequence[str], seen: dict[str, int]
-    ) -> ParsedRow | IgnoredRow | RowError:
-        if len(fields) != len(header.unknown) + len(header.index) + len(header.currency):
-            raise BadValueError(f"The row has {len(fields)} fields, the header has more or fewer.")
+    def _read(self, header: Header, line: int, fields: Sequence[str]) -> RowOutcome:
+        header.check_width(fields)
         if any("\x00" in f for f in fields):
             raise BadValueError("The row holds a NUL character.")
 
         def cell(key: str) -> str:
-            return fields[header.index[key]].strip() if key in header.index else ""
+            return header.cell(fields, key)
 
         description = cell("description")
         lowered = description.lower()
@@ -183,8 +147,8 @@ class DegiroAccountParser:
             if amount > 0:
                 raise BadValueError("The fee is positive (a refund); refunds are not supported.")
             amount = -amount
-        fingerprint = self._fingerprint(
-            seen, trade_date, "" if isin is None else isin.value, kind, amount
+        fingerprint = fingerprint_base(
+            self.format.source, trade_date, "" if isin is None else isin.value, kind, None, amount
         )
         return read_row(
             line=line,
@@ -213,7 +177,7 @@ class DegiroAccountParser:
         return None
 
     @staticmethod
-    def _change(fields: Sequence[str], header: _Header) -> tuple[Decimal, Currency]:
+    def _change(fields: Sequence[str], header: Header) -> tuple[Decimal, Currency]:
         named = fields[header.index["change"]].strip()
         other = fields[header.currency["change"]].strip()
         if _CODE.fullmatch(named):
@@ -223,13 +187,3 @@ class DegiroAccountParser:
         if not code:
             raise BadValueError("The change currency is missing.")
         return parse_number(text, "The change"), Currency(code.upper())
-
-    def _fingerprint(
-        self, seen: dict[str, int], trade_date: date, isin: str, kind: RowKind, amount: Decimal
-    ) -> str:
-        base = (
-            f"{self.format.source.value}|{trade_date.isoformat()}|{isin}|{kind.value}"
-            f"||{format(amount.normalize(), 'f')}"
-        )
-        seen[base] = seen.get(base, 0) + 1
-        return f"{base}|{seen[base]}"

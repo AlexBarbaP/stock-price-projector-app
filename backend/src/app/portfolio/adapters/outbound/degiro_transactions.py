@@ -10,31 +10,29 @@ Header columns are matched by name in English or Dutch; DEGIRO leaves the header
 column empty, and it belongs to the named column before it.
 """
 
-import csv
 from collections.abc import Sequence
-from datetime import date
-from decimal import Decimal
 
 from app.portfolio.adapters.outbound.degiro_format import (
     BadValueError,
-    header_columns,
-    join_continuations,
+    Header,
+    Layout,
+    RowOutcome,
+    RowReader,
+    detect_file,
+    fingerprint_base,
     parse_date,
+    parse_file,
     parse_number,
-    read_records,
 )
 from app.portfolio.domain.imports import (
     ImportFormat,
     ParsedProduct,
-    ParsedRow,
     ParseResult,
-    RowError,
     RowKind,
     read_row,
 )
 from app.portfolio.domain.transaction import EUR
 from app.shared_kernel.currency import Currency
-from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
 
@@ -63,8 +61,12 @@ _NAMES = {
     **dict.fromkeys(("total eur", "totaal eur", "total", "totaal"), "total"),
     **dict.fromkeys(("order id", "order-id"), "order_id"),
 }
-_REQUIRED = ("date", "product", "isin", "exchange", "quantity", "price", "local_value", "fees")
-_CLAIMING = ("product", "isin", "quantity", "price", "local_value", "order_id")
+_LAYOUT = Layout(
+    names=_NAMES,
+    required=("date", "product", "isin", "exchange", "quantity", "price", "local_value", "fees"),
+    claiming=("product", "isin", "quantity", "price", "local_value", "order_id"),
+    wrapped=("product",),
+)
 
 _EXCHANGES = {
     "XAM": "XAMS",
@@ -89,11 +91,6 @@ _EXCHANGES = {
 """DEGIRO reference exchange codes to Market Data's exchange identifiers (ISO 10383 MICs)."""
 
 
-class _Header:
-    def __init__(self, fields: list[str]) -> None:
-        self.index, self.currency, self.unknown = header_columns(fields, _NAMES)
-
-
 class DegiroTransactionsParser:
     @property
     def format(self) -> ImportFormat:
@@ -103,63 +100,25 @@ class DegiroTransactionsParser:
         return _EXCHANGES.get(broker_code.strip().upper())
 
     def detect(self, content: str) -> bool:
-        try:
-            records = read_records(content)
-        except csv.Error, ValueError:
-            return False
-        if not records:
-            return False
-        return all(key in _Header(records[0][1]).index for key in _CLAIMING)
+        return detect_file(content, _LAYOUT)
 
     def parse(self, content: str) -> ParseResult:
-        try:
-            records = read_records(content)
-        except (csv.Error, ValueError) as e:
-            return ParseResult((), (), (RowError(1, f"The file is not readable CSV: {e}"),))
-        if not records:
-            return ParseResult((), (), (RowError(1, "The file is empty."),))
-        header = _Header(records[0][1])
-        problems = self._header_problems(header)
-        if problems:
-            return ParseResult((), (), tuple(RowError(1, p) for p in problems))
-        rows: list[ParsedRow] = []
-        errors: list[RowError] = []
-        seen: dict[str, int] = {}
-        text = tuple(header.index[k] for k in ("product",) if k in header.index)
-        for line, fields in join_continuations(records, text)[1:]:
-            try:
-                outcome = self._read(header, line, fields, seen)
-            except (BadValueError, InvalidValueError) as e:
-                outcome = RowError(line, str(e))
-            if isinstance(outcome, RowError):
-                errors.append(RowError(outcome.line, outcome.reason))
-            else:
-                rows.append(outcome)
-        return ParseResult(tuple(rows), (), tuple(errors))
+        return parse_file(content, _LAYOUT, self._reader)
 
-    @staticmethod
-    def _header_problems(header: _Header) -> list[str]:
-        problems = [f"Unknown column {name!r}." for name in header.unknown]
-        problems.extend(
-            f"The {key.replace('_', ' ')} column is missing."
-            for key in _REQUIRED
-            if key not in header.index
-        )
-        return problems
+    def _reader(self, header: Header) -> RowReader:
+        def read(line: int, fields: Sequence[str]) -> RowOutcome:
+            return self._read(header, line, fields)
 
-    def _read(
-        self, header: _Header, line: int, fields: Sequence[str], seen: dict[str, int]
-    ) -> ParsedRow | RowError:
-        if len(fields) != len(header.unknown) + len(header.index) + len(header.currency):
-            raise BadValueError(f"The row has {len(fields)} fields, the header has more or fewer.")
+        return read
 
-        def cell(key: str) -> str:
-            return fields[header.index[key]].strip() if key in header.index else ""
+    def _read(self, header: Header, line: int, fields: Sequence[str]) -> RowOutcome:
+        header.check_width(fields)
 
         def required(key: str, what: str) -> str:
-            if not cell(key):
+            text = header.cell(fields, key)
+            if not text:
                 raise BadValueError(f"{what} is missing.")
-            return cell(key)
+            return text
 
         def currency_of(key: str, default: Currency | None) -> Currency:
             code = fields[header.currency[key]].strip() if key in header.currency else ""
@@ -177,8 +136,8 @@ class DegiroTransactionsParser:
         price = parse_number(required("price", "The price"), "The price")
         local = parse_number(required("local_value", "The local value"), "The local value")
         trade_currency = currency_of("price", None)
-        fee = self._fee(cell("fees"), currency_of("fees", EUR))
-        autofx = self._fee(cell("autofx"), EUR, "The AutoFX fee")
+        fee = self._fee(header.cell(fields, "fees"), currency_of("fees", EUR))
+        autofx = self._fee(header.cell(fields, "autofx"), EUR, "The AutoFX fee")
         if autofx.amount:
             if autofx.currency != fee.currency:
                 raise BadValueError("The AutoFX fee (EUR) and the fee are in different currencies.")
@@ -187,7 +146,6 @@ class DegiroTransactionsParser:
         product = ParsedProduct(name, isin, exchange, trade_currency)
         kind = RowKind.SELL if quantity < 0 else RowKind.BUY
         amount = abs(local)
-        fingerprint = self._fingerprint(seen, trade_date, isin.value, kind, abs(quantity), amount)
         return read_row(
             line=line,
             kind=kind,
@@ -197,7 +155,9 @@ class DegiroTransactionsParser:
             price=Money(price, trade_currency),
             amount=Money(amount, trade_currency),
             fees=fee,
-            fingerprint=fingerprint,
+            fingerprint=fingerprint_base(
+                self.format.source, trade_date, isin.value, kind, abs(quantity), amount
+            ),
             source=self.format.source,
         )
 
@@ -209,24 +169,3 @@ class DegiroTransactionsParser:
         if value > 0:
             raise BadValueError(f"{what} is positive (a refund); refunds are not supported.")
         return Money(-value, currency)
-
-    def _fingerprint(
-        self,
-        seen: dict[str, int],
-        trade_date: date,
-        isin: str,
-        kind: RowKind,
-        quantity: Decimal,
-        amount: Decimal,
-    ) -> str:
-        base = (
-            f"{self.format.source.value}|{trade_date.isoformat()}|{isin}|{kind.value}"
-            f"|{_plain(quantity)}|{_plain(amount)}"
-        )
-        seen[base] = seen.get(base, 0) + 1
-        return f"{base}|{seen[base]}"
-
-
-def _plain(value: Decimal) -> str:
-    """The number without trailing zeros or an exponent: 1035.40 and 1035.4 read the same."""
-    return format(value.normalize(), "f")

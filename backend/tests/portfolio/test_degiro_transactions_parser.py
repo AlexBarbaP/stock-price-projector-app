@@ -43,7 +43,7 @@ def row(fields: str) -> str:
     return f"{HEADER}\n{fields}\n"
 
 
-GOOD = '02-01-2023,09:05,SAMPLE WORLD ETF,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1'
+GOOD = '02-01-2023,09:05,SAMPLE WORLD ETF,ZZTEST000004,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1'
 
 
 def test_the_format_is_degiro_transactions() -> None:
@@ -53,10 +53,10 @@ def test_the_format_is_degiro_transactions() -> None:
 def test_english_sample_rows_equal_hand_typed_values() -> None:
     result = parser.parse(read("english.csv"))
 
-    world = ParsedProduct("SAMPLE WORLD ETF", ISIN("IE00BK5BQT80"), "XAM", EUR)
-    developed = ParsedProduct("SAMPLE DEVELOPED ETF", ISIN("IE00B4L5Y983"), "EAM", EUR)
-    emerging = ParsedProduct("SAMPLE EMERGING ETF", ISIN("IE00BKM4GZ66"), "XET", EUR)
-    us = ParsedProduct("SAMPLE US ETF", ISIN("US0378331005"), "NSY", USD)
+    world = ParsedProduct("SAMPLE WORLD ETF", ISIN("ZZTEST000004"), "XAM", EUR)
+    developed = ParsedProduct("SAMPLE DEVELOPED ETF", ISIN("ZZTEST000020"), "EAM", EUR)
+    emerging = ParsedProduct("SAMPLE EMERGING ETF", ISIN("ZZTEST000038"), "XET", EUR)
+    us = ParsedProduct("SAMPLE US ETF", ISIN("ZZTEST000012"), "NSY", USD)
     assert result.errors == ()
     assert result.ignored == ()
     got = [
@@ -137,12 +137,12 @@ def test_fingerprints_are_source_date_isin_kind_quantity_amount_and_ordinal() ->
     result = parser.parse(read("english.csv"))
 
     assert [r.fingerprint for r in result.rows] == [
-        "degiro_import|2023-01-02|IE00BK5BQT80|buy|10|1035.4|1",
-        "degiro_import|2023-01-03|IE00B4L5Y983|buy|3|240|1",
-        "degiro_import|2023-01-03|IE00B4L5Y983|buy|7|560|1",
-        "degiro_import|2023-02-10|IE00BK5BQT80|sell|4|441|1",
-        "degiro_import|2023-02-11|IE00BKM4GZ66|buy|1250|15625|1",
-        "degiro_import|2023-02-12|US0378331005|buy|2|300|1",
+        "degiro_import|2023-01-02|ZZTEST000004|buy|10|1035.4|1",
+        "degiro_import|2023-01-03|ZZTEST000020|buy|3|240|1",
+        "degiro_import|2023-01-03|ZZTEST000020|buy|7|560|1",
+        "degiro_import|2023-02-10|ZZTEST000004|sell|4|441|1",
+        "degiro_import|2023-02-11|ZZTEST000038|buy|1250|15625|1",
+        "degiro_import|2023-02-12|ZZTEST000012|buy|2|300|1",
     ]
 
 
@@ -150,8 +150,8 @@ def test_identical_rows_on_one_day_get_the_next_ordinal() -> None:
     result = parser.parse(read("identical_rows.csv"))
 
     assert [r.fingerprint for r in result.rows] == [
-        "degiro_import|2023-03-07|IE00BK5BQT80|buy|1|100|1",
-        "degiro_import|2023-03-07|IE00BK5BQT80|buy|1|100|2",
+        "degiro_import|2023-03-07|ZZTEST000004|buy|1|100|1",
+        "degiro_import|2023-03-07|ZZTEST000004|buy|1|100|2",
     ]
 
 
@@ -163,7 +163,7 @@ def test_two_parses_of_one_file_agree() -> None:
 def test_dutch_sample_rows_equal_hand_typed_values() -> None:
     result = parser.parse(read("dutch.csv"))
 
-    world = ParsedProduct("SAMPLE WERELD ETF", ISIN("IE00BK5BQT80"), "XAM", EUR)
+    world = ParsedProduct("SAMPLE WERELD ETF", ISIN("ZZTEST000004"), "XAM", EUR)
     assert result.errors == ()
     got = [
         (r.line, r.kind, r.trade_date, r.product, r.quantity, r.price, r.fees) for r in result.rows
@@ -245,25 +245,25 @@ def test_a_missing_required_column_is_a_row_error_and_no_rows() -> None:
 @pytest.mark.parametrize(
     "fields",
     [
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"abc",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103.54",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,NaN,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"Infinity",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"1E+5",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        "02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,"
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"abc",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"103.54",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,NaN,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"Infinity",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"1E+5",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        "02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,"
         + "9" * 40
         + ',"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40"',
-        '2023-01-02,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '31-02-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40"',
+        '2023-01-02,09:05,W,ZZTEST000004,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '31-02-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,,ZZTEST000004,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
         '02-01-2023,09:05,W,IE00BK5BQT81,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,0,"103,5400",EUR,"0,00",EUR,"0,00",,"-1,00","-1,00",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"0,0000",EUR,"0,00",EUR,"0,00",,"-1,00","-1,00",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",XXQ,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
-        '02-01-2023,09:05,W,IE00BK5BQT80,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"1,00","-1.034,40",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,0,"103,5400",EUR,"0,00",EUR,"0,00",,"-1,00","-1,00",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"0,0000",EUR,"0,00",EUR,"0,00",,"-1,00","-1,00",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"103,5400",,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"103,5400",XXQ,"-1.035,40",EUR,"-1.035,40",,"-1,00","-1.036,40",ID1',
+        '02-01-2023,09:05,W,ZZTEST000004,XAM,XAMS,10,"103,5400",EUR,"-1.035,40",EUR,"-1.035,40",,"1,00","-1.034,40",ID1',
     ],
     ids=[
         "bad-decimal",
@@ -382,7 +382,7 @@ def test_a_non_euro_fee_without_an_autofx_column_parses_as_before() -> None:
         "Exchange rate,Transaction and/or third party fees,,Total,Order ID"
     )
     row_text = (
-        '13-02-2023,09:30,SAMPLE US ETF,US0378331005,NSY,XNYS,2,"150,0000",USD,"-300,00",USD,'
+        '13-02-2023,09:30,SAMPLE US ETF,ZZTEST000012,NSY,XNYS,2,"150,0000",USD,"-300,00",USD,'
         '"-276,00","1,0870","-0,50",USD,"-300,50",ID1'
     )
     result = parser.parse(f"{header}\n{row_text}\n")
@@ -396,7 +396,7 @@ def test_a_zero_autofx_with_a_non_euro_fee_parses_as_before() -> None:
         "Exchange rate,AutoFX Fee,Transaction and/or third party fees,,Total,Order ID"
     )
     row_text = (
-        '13-02-2023,09:30,SAMPLE US ETF,US0378331005,NSY,XNYS,2,"150,0000",USD,"-300,00",USD,'
+        '13-02-2023,09:30,SAMPLE US ETF,ZZTEST000012,NSY,XNYS,2,"150,0000",USD,"-300,00",USD,'
         '"-276,00","1,0870","0,00","-0,50",USD,"-300,50",ID1'
     )
     result = parser.parse(f"{header}\n{row_text}\n")
@@ -430,8 +430,19 @@ def test_a_continuation_straight_after_the_header_is_a_row_error() -> None:
 
 
 def test_a_record_with_another_cell_filled_is_not_a_continuation() -> None:
-    other = ",," + "TEXT" + ",IE00BK5BQT80" + "," * 12
+    other = ",," + "TEXT" + ",ZZTEST000004" + "," * 12
     result = parser.parse(f"{HEADER}\n{GOOD}\n{other}\n")
 
     assert len(result.rows) == 1
     assert [e.line for e in result.errors] == [3]
+
+
+def test_a_row_refused_by_the_parsed_row_rules_does_not_take_an_ordinal() -> None:
+    zero_price = GOOD.replace('"103,5400"', '"0,0000"')
+    result = parser.parse(f"{HEADER}\n{GOOD}\n{zero_price}\n{GOOD}\n")
+
+    assert [e.line for e in result.errors] == [3]
+    assert [r.fingerprint for r in result.rows] == [
+        "degiro_import|2023-01-02|ZZTEST000004|buy|10|1035.4|1",
+        "degiro_import|2023-01-02|ZZTEST000004|buy|10|1035.4|2",
+    ]

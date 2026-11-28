@@ -6,13 +6,24 @@ a dot (`1.035,40`), in Dutch or English headers.
 """
 
 import csv
+import dataclasses
 import io
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
-from app.portfolio.domain.imports import MAX_MAGNITUDE
+from app.portfolio.domain.imports import (
+    MAX_MAGNITUDE,
+    IgnoredRow,
+    ParsedRow,
+    ParseResult,
+    RowError,
+    RowKind,
+)
+from app.portfolio.domain.transaction import TransactionSource
+from app.shared_kernel.errors import InvalidValueError
 
 BOM = "﻿"
 
@@ -121,3 +132,125 @@ def header_columns(
             unknown.append(raw.strip() or f"(column {i + 1})")
             last = None
     return index, currency, unknown
+
+
+@dataclass(frozen=True, slots=True)
+class Layout:
+    """One DEGIRO export's columns: header text to column key, the keys a file must have, the
+    keys that claim a file for this format, and the keys whose text DEGIRO wraps onto a
+    continuation record."""
+
+    names: Mapping[str, str]
+    required: tuple[str, ...]
+    claiming: tuple[str, ...]
+    wrapped: tuple[str, ...]
+
+
+class Header:
+    """A header row read against a `Layout`."""
+
+    def __init__(self, fields: list[str], layout: Layout) -> None:
+        self.index, self.currency, self.unknown = header_columns(fields, layout.names)
+        self._required = layout.required
+
+    @property
+    def width(self) -> int:
+        return len(self.unknown) + len(self.index) + len(self.currency)
+
+    def problems(self) -> list[str]:
+        problems = [f"Unknown column {name!r}." for name in self.unknown]
+        problems.extend(
+            f"The {key.replace('_', ' ')} column is missing."
+            for key in self._required
+            if key not in self.index
+        )
+        return problems
+
+    def cell(self, fields: Sequence[str], key: str) -> str:
+        return fields[self.index[key]].strip() if key in self.index else ""
+
+    def check_width(self, fields: Sequence[str]) -> None:
+        if len(fields) != self.width:
+            raise BadValueError(f"The row has {len(fields)} fields, the header has more or fewer.")
+
+
+type RowOutcome = ParsedRow | IgnoredRow | RowError
+type RowReader = Callable[[int, Sequence[str]], RowOutcome]
+"""Reads one data record (its file line and fields) into its outcome. A Parsed row carries its
+fingerprint base (`fingerprint_base`); `parse_file` adds the ordinal. May raise `BadValueError`
+or `InvalidValueError`, which become a Row error on the line."""
+
+
+def detect_file(content: str, layout: Layout) -> bool:
+    """Whether the file's first record names every claiming column of `layout`."""
+    try:
+        records = read_records(content)
+    except csv.Error, ValueError:
+        return False
+    if not records:
+        return False
+    return all(key in Header(records[0][1], layout).index for key in layout.claiming)
+
+
+def parse_file(
+    content: str,
+    layout: Layout,
+    reader_for: Callable[[Header], RowReader],
+    header_problems: Callable[[Header], list[str]] = Header.problems,
+) -> ParseResult:
+    """The loop both DEGIRO parsers share: read the CSV, check the header, fold continuation
+    records, read each data record with the reader `reader_for` makes for this file, and number
+    identical Parsed rows. Never raises."""
+    try:
+        records = read_records(content)
+    except (csv.Error, ValueError) as e:
+        return ParseResult((), (), (RowError(1, f"The file is not readable CSV: {e}"),))
+    if not records:
+        return ParseResult((), (), (RowError(1, "The file is empty."),))
+    header = Header(records[0][1], layout)
+    problems = header_problems(header)
+    if problems:
+        return ParseResult((), (), tuple(RowError(1, p) for p in problems))
+    read = reader_for(header)
+    wrapped = tuple(header.index[k] for k in layout.wrapped if k in header.index)
+    rows: list[ParsedRow] = []
+    ignored: list[IgnoredRow] = []
+    errors: list[RowError] = []
+    seen: dict[str, int] = {}
+    for line, fields in join_continuations(records, wrapped)[1:]:
+        try:
+            outcome = read(line, fields)
+        except (BadValueError, InvalidValueError) as e:
+            outcome = RowError(line, str(e))
+        if isinstance(outcome, RowError):
+            errors.append(outcome)
+        elif isinstance(outcome, IgnoredRow):
+            ignored.append(outcome)
+        else:
+            rows.append(_numbered(outcome, seen))
+    return ParseResult(tuple(rows), tuple(ignored), tuple(errors))
+
+
+def _numbered(row: ParsedRow, seen: dict[str, int]) -> ParsedRow:
+    """The row with the ordinal of its fingerprint base among the file's Parsed rows so far
+    (Grill Decision 6). Only rows that passed the Parsed row rules take an ordinal."""
+    seen[row.fingerprint] = seen.get(row.fingerprint, 0) + 1
+    return dataclasses.replace(row, fingerprint=f"{row.fingerprint}|{seen[row.fingerprint]}")
+
+
+def fingerprint_base(
+    source: TransactionSource,
+    trade_date: date,
+    isin: str,
+    kind: RowKind,
+    quantity: Decimal | None,
+    amount: Decimal,
+) -> str:
+    """`source|date|ISIN|kind|quantity|amount`, the Row fingerprint without its ordinal."""
+    shown = "" if quantity is None else _plain(quantity)
+    return f"{source.value}|{trade_date.isoformat()}|{isin}|{kind.value}|{shown}|{_plain(amount)}"
+
+
+def _plain(value: Decimal) -> str:
+    """The number without trailing zeros or an exponent: 1035.40 and 1035.4 read the same."""
+    return format(value.normalize(), "f")
