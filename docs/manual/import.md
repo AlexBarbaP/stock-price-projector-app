@@ -6,7 +6,7 @@ A row of five steps at the top shows where you are: **1. Upload**, **2. Preview*
 
 ## 1. Upload
 
-Drop a CSV file on the dashed area, or press **Choose a file**. The supported exports are DEGIRO Transactions, DEGIRO Account statement and Interactive Brokers Flex Query CSV files. The limit is 5 MB.
+Drop a CSV file on the dashed area, or press **Choose a file**. The supported exports are DEGIRO Transactions, DEGIRO Account statement and Interactive Brokers Flex Query CSV files. The limit is 5 MB. A body far larger than that is refused at once, without being read.
 
 After the upload the screen says which format it detected (for example "Detected: DEGIRO Transactions"). Press **Continue**.
 
@@ -19,10 +19,10 @@ You can pick or drop another file right away.
 
 ## 2. Preview
 
-The Preview lists every row the app read from the file, with its line number, type, date, product, ISIN, quantity, price, amount, fees and status. Compare it with your broker's statement. Above the table, four counts show how many rows are **new**, **duplicates**, **ignored** and **unreadable**.
+The Preview lists every row the app read from the file, with its line number, type, date, product, ISIN, quantity, price, amount, fees and status. The amount is shown in its currency and the fees in theirs, which can differ. Compare it with your broker's statement. Above the table, four counts show how many rows are **new**, **duplicates**, **ignored** and **unreadable**.
 
 - **Ignored rows** are rows the app skips on purpose (for example lines that are not transactions). Each one is listed as "Line N: reason".
-- **Unreadable rows** are rows the app could not understand. Each is listed as "Line N: reason". While any row is unreadable, nothing can be imported and **Continue** stays off: fix the file, or fetch a fresh export, and upload it again (**Cancel import** first).
+- **Unreadable rows** are rows the app could not understand. Each is listed as "Line N: reason". A NUL character in a cell, a number of 10^12 or more, or a number that is not finite is also unreadable (a NUL shows in the reason as U+FFFD). While any row is unreadable, nothing can be imported and **Continue** stays off: fix the file, or fetch a fresh export, and upload it again (**Cancel import** first).
 
 ## 3. Match
 
@@ -38,6 +38,8 @@ Each product in the file is matched to a [Symbol](symbols.md) you track. Each pr
 
 **Continue** turns on when every product is matched. Until then, the reasons are listed under the products.
 
+Confirm is also blocked, with its line, for a row whose price, amount or fees are not in EUR (a row of a non-EUR product only gets the product's reason). Choosing a listing works for exchange codes that contain a "/".
+
 ## 4. Duplicates
 
 A row you imported before is a duplicate and is skipped, so uploading the same export twice, or an export that overlaps an earlier one, does not double anything. This step lists the rows that will be skipped. If none were imported before, it says "No row was imported before." If every row is a duplicate it says "Nothing new to import".
@@ -48,7 +50,7 @@ The summary says how many new transactions will be added and how many duplicates
 
 - **Success.** "Import complete" with "N transactions added, M skipped." Press **Go to Wallet**. The Wallet and Dashboard show the new transactions.
 - **Every row is a duplicate.** The button reads **Finish** instead. It adds nothing and shows "Nothing new to import".
-- **Refused.** Occasionally the server still refuses at this point, for example when a sell in the file would take a holding below zero because the export starts mid-history. The message says "Nothing was written. The import is kept.", lists each reason and shows a table of the refused rows with their file lines. Your Wallet is unchanged. Fix the cause (for instance, import the earlier history first) and try again.
+- **Refused.** Occasionally the server still refuses at this point, for example when a sell in the file would take a holding below zero because the export starts mid-history. The message says "Nothing was written. The import is kept.", lists each reason (each starts with the rows it covers, such as "Line 4 (...) and 2 more row(s)"; all refusals come together in one answer) and shows a table of the refused rows with their file lines. Your Wallet is unchanged. Fix the cause (for instance, import the earlier history first) and try again.
 - **A race.** If something else changed your Wallet at the same moment, the app shows the error with a **Try again** button. Press it to confirm again.
 
 ## Cancel and expiry
