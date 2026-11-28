@@ -1,0 +1,24 @@
+<!-- @dsCard group="Navigation" height=130 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Stepper</title></head>
+<body>
+<div class="ep-pad ep-col" style="gap:28px">
+<ol class="ep-steps" aria-label="Import steps">
+<li data-state="done"><span class="n"><i data-icon="check"></i></span>Upload</li>
+<li data-state="done"><span class="n"><i data-icon="check"></i></span>Preview</li>
+<li data-state="current" aria-current="step"><span class="n">3</span>Match</li>
+<li><span class="n">4</span>Duplicates</li>
+<li><span class="n">5</span>Confirm</li></ol>
+<ol class="ep-steps" aria-label="Import steps, blocked">
+<li data-state="done"><span class="n"><i data-icon="check"></i></span>Upload</li>
+<li data-state="blocked" aria-current="step"><span class="n"><i data-icon="x"></i></span>Preview <span class="ep-badge ep-badge-error" style="margin-left:4px">2 unreadable</span></li>
+<li><span class="n">3</span>Match</li><li><span class="n">4</span>Duplicates</li><li><span class="n">5</span>Confirm</li></ol>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

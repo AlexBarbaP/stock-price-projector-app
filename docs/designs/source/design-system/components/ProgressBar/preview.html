@@ -1,0 +1,17 @@
+<!-- @dsCard group="Data display" height=130 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ProgressBar</title></head>
+<body>
+<div class="ep-pad ep-col" style="max-width:560px">
+<div><div class="ep-row" style="justify-content:space-between;margin-bottom:6px"><span>Withdrawn <b class="num" id="a"></b> of <span class="num" id="b"></span></span><span class="ep-muted num">59%</span></div>
+<div class="ep-progress" role="progressbar" aria-label="Yearly progress" aria-valuenow="59" aria-valuemin="0" aria-valuemax="100"><i style="width:59.2%"></i><em style="left:59.2%;width:36.2%"></em></div>
+<div class="ep-row ep-small ep-muted" style="margin-top:6px;gap:16px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--primary);vertical-align:-1px"></span> Withdrawn</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:repeating-linear-gradient(135deg,var(--chart-zoom) 0 3px,transparent 3px 6px);border:1px solid var(--border);vertical-align:-1px"></span> Projected by year-end (<span class="num" id="c"></span>)</span></div></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+document.getElementById('a').textContent=F.eur(14200);document.getElementById('b').textContent=F.eur(24000);document.getElementById('c').textContent=F.eur(22900);
+EP.mountIcons();
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Login, wrong credentials</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/etf-sell-planner/tokens.css">
+<link rel="stylesheet" href="ds/etf-sell-planner/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<main style="min-height: 800px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 48px; background: var(--background); color: var(--foreground); font-family: var(--font-sans)">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 20px">
+<div class="ep-wordmark" style="padding: 0"><i></i>ETF Sell Planner</div>
+<form class="ep-auth-card" onsubmit="return false">
+<h1 class="ep-h2">Log in</h1>
+<div class="ep-alert ep-alert-error" role="alert"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><div><p class="ep-alert-title">Wrong username or password</p>Check both and try again.</div></div>
+<div class="ep-field"><label for="u">E-mail or username</label><input id="u" class="ep-input" type="text" autocomplete="username" value="owner@example.com"></div>
+<div class="ep-field"><label for="p">Password</label><input id="p" class="ep-input" type="password" autocomplete="current-password" value="wrongpassword1"></div>
+<button class="ep-btn ep-btn-default" type="submit" style="width: 100%">Log in</button>
+</form>
+<p class="ep-small ep-muted" style="margin: 0">Single-user app running on this computer.</p>
+</div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

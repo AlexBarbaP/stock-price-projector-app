@@ -1,0 +1,23 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-22T12:00:00Z"},
+  "title": "ETF Sell Planner – Login & Register",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1280, "h": 800, "title": "1 Register, empty", "expand": "fill"},
+    "RegisterErrors.dc.html": {"x": 1360, "y": 0, "w": 1280, "h": 800, "title": "2 Register, validation errors", "expand": "fill"},
+    "LoginEmpty.dc.html": {"x": 0, "y": 1160, "w": 1280, "h": 800, "title": "3 Login, empty", "expand": "fill"},
+    "LoginError.dc.html": {"x": 1360, "y": 1160, "w": 1280, "h": 800, "title": "4 Login, wrong credentials", "expand": "fill"},
+    "LoginSubmitting.dc.html": {"x": 0, "y": 2080, "w": 1280, "h": 800, "title": "5 Login, submitting", "expand": "fill"},
+    "LoginExpired.dc.html": {"x": 1360, "y": 2080, "w": 1280, "h": 800, "title": "6 Login, session expired", "expand": "fill"}
+  },
+  "order": ["Main.dc.html", "RegisterErrors.dc.html", "LoginEmpty.dc.html", "LoginError.dc.html", "LoginSubmitting.dc.html", "LoginExpired.dc.html"],
+  "notes": {
+    "t1": {"x": 0, "y": -240, "text": "Register (first visit only)", "kind": "title1", "maxW": 2640},
+    "t2": {"x": 0, "y": 920, "text": "Login", "kind": "title1", "maxW": 2640}
+  },
+  "designSystems": [
+    {"title": "ETF Sell Planner Design System", "namespace": "etf-sell-planner", "artifact": "https://claude.ai/artifact/15oX62VhPAfB5EgHG1x4Df", "version": "1795365072-e9c2", "copiedAt": "2026-11-22T12:00:00Z"}
+  ]
+}

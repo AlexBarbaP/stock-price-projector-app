@@ -1,0 +1,34 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-22T14:00:00Z"},
+  "title": "ETF Sell Planner – Withdrawal Plan",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 2560, "title": "Withdrawal plan: filled (with plan outcomes)", "expand": "fill", "is_interactive": true},
+    "Sale-recorded.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1500, "title": "Withdrawal plan: sale recorded, plan updated", "expand": "fill", "is_interactive": true},
+    "Plan-nothing-to-sell.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 1400, "title": "Withdrawal plan: every ETF underpriced (nothing to sell, shortfall spread)", "expand": "fill"},
+    "Plan-empty.dc.html": {"x": 4560, "y": 0, "w": 1440, "h": 900, "title": "Withdrawal plan: no yearly target set", "expand": "fill"},
+    "Record-sale.dc.html": {"x": 0, "y": 2980, "w": 1440, "h": 900, "title": "Record sale sheet (prefilled)", "expand": "fill", "is_interactive": true},
+    "Record-sale-error.dc.html": {"x": 1520, "y": 2980, "w": 1440, "h": 900, "title": "Record sale sheet: oversell error", "expand": "fill", "is_interactive": true},
+    "Outcomes-no-sales.dc.html": {"x": 3040, "y": 2980, "w": 1440, "h": 1100, "title": "Plan outcomes: no sales yet", "expand": "fill"}
+  },
+  "order": [
+    "Main.dc.html",
+    "Sale-recorded.dc.html",
+    "Plan-nothing-to-sell.dc.html",
+    "Plan-empty.dc.html",
+    "Record-sale.dc.html",
+    "Record-sale-error.dc.html",
+    "Outcomes-no-sales.dc.html"
+  ],
+  "notes": {
+    "t-plan": {"x": 0, "y": -300, "text": "Withdrawal plan", "kind": "title1", "maxW": 6000},
+    "t-sheet": {"x": 0, "y": 2680, "text": "Record sale and plan outcomes", "kind": "title1", "maxW": 4480},
+    "n-numbers": {"x": 6080, "y": 0, "w": 560, "fill": "gray", "size": "s", "text": "How the example numbers fit together (fake data, today 22 nov 2026)\n\nYearly target € 24.000,00. Withdrawn so far € 14.200,00 = Jan–Oct sales € 11.232,24 + dividends € 250,00 + 3 nov sale € 2.717,76 (24 × € 113,49 − € 6,00 fees; net proceeds count).\n\nNovember amount is set on 1 nov: still to withdraw € 12.517,76 ÷ 2 months = base € 6.258,88. Portfolio score +18 = On price, so × 0,75 = € 4.694,16.\n\nNovember open = € 4.694,16 − € 2.717,76 recorded = € 1.976,40 = 12 × € 98,40 (Example S&P 500) + 13 × € 61,20 (Example Tech Sector). Same as the D02 Dashboard tile.\n\nDecember (last month): € 24.000,00 − € 14.200,00 − € 1.976,40 = € 7.823,60 × 0,75 = € 5.867,70 → 59 × € 98,40 + 1 × € 61,20 = € 5.866,80 (whole shares, € 0,90 not covered).\n\nProjected year-end € 22.043,20. The D02 Yearly progress tile shows € 22.900,00; with the default multipliers the rules give € 22.043,20. One of the two needs to change during review.\n\nUnderpriced ETFs (Example World Small Cap, score −41) are listed as skipped, never sold."},
+    "n-flow": {"x": 4560, "y": 2980, "w": 520, "fill": "blue", "size": "s", "text": "Clickable flow (Play)\n\nWithdrawal plan → Record sale (any planned sale line) → sheet prefilled → Record sale → plan updated with toast. Cancel or close returns to the plan.\n\nThe Dashboard tile's Record sale (D02) opens the same sheet over the Dashboard."}
+  },
+  "designSystems": [
+    {"title": "ETF Sell Planner Design System", "namespace": "etfplanner", "artifact": "https://claude.ai/artifact/15oX62VhPAfB5EgHG1x4Df", "version": "1795365072-e9c2", "copiedAt": "2026-11-22T14:00:00Z"}
+  ]
+}

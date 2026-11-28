@@ -1,0 +1,31 @@
+<!-- @dsCard group="Forms" height=420 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>DateRangePicker</title></head>
+<body>
+<div class="ep-pad">
+<div class="ep-field" style="width:280px"><label>Date range</label>
+<button class="ep-select" style="display:flex;align-items:center;gap:8px;text-align:left"><i data-icon="calendar"></i><span class="num" id="rng"></span></button></div>
+<div class="ep-card" style="box-shadow:var(--shadow-md);margin-top:4px;padding:12px;display:inline-flex;gap:20px" id="cal"></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+document.getElementById('rng').textContent = F.date('2026-10-05') + ' – ' + F.date('2026-11-21');
+function month(y,m,from,to){
+  var names=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var first=new Date(y,m,1), off=(first.getDay()+6)%7, days=new Date(y,m+1,0).getDate();
+  var h='<div><div style="text-align:center;font-weight:600;margin-bottom:8px">'+names[m]+' '+y+'</div><div style="display:grid;grid-template-columns:repeat(7,32px);gap:2px;font-size:13px;text-align:center" class="num">';
+  ['Mo','Tu','We','Th','Fr','Sa','Su'].forEach(function(d){h+='<span class="ep-caption" style="line-height:24px">'+d+'</span>';});
+  for(var i=0;i<off;i++) h+='<span></span>';
+  for(var d=1;d<=days;d++){var t=new Date(y,m,d), st='height:32px;line-height:32px;border-radius:4px;';
+    if(t.getTime()===from.getTime()||t.getTime()===to.getTime()) st+='background:var(--primary);color:var(--primary-foreground);font-weight:600;';
+    else if(t>from&&t<to) st+='background:var(--accent);';
+    else if(t>to) st+='color:var(--muted-foreground);opacity:.5;';
+    h+='<span style="'+st+'">'+d+'</span>';}
+  return h+'</div></div>';}
+var a=new Date(2026,9,5), b=new Date(2026,10,21);
+document.getElementById('cal').innerHTML = month(2026,9,a,b)+month(2026,10,a,b);
+EP.mountIcons();
+</script>
+</body>
+</html>

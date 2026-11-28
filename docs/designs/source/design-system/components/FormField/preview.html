@@ -1,0 +1,24 @@
+<!-- @dsCard group="Forms" height=470 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>FormField</title></head>
+<body>
+<div class="ep-pad" style="display:grid;grid-template-columns:1fr 1fr;gap:20px 24px;max-width:720px">
+<div class="ep-field"><label for="f1">E-mail or username</label><input id="f1" class="ep-input" placeholder="owner@example.com"></div>
+<div class="ep-field"><label for="f2">Password</label><input id="f2" class="ep-input" type="password" value="short" aria-invalid="true" aria-describedby="e2"><p class="ep-error" id="e2"><i data-icon="alert-circle"></i>Use at least 12 characters.</p></div>
+<div class="ep-field"><label for="f3">Shares</label><input id="f3" class="ep-input num" value="55" aria-invalid="true" aria-describedby="e3"><p class="ep-error" id="e3"><i data-icon="alert-circle"></i>You hold 40 shares; you can't sell 55.</p></div>
+<div class="ep-field"><label for="f4">Price</label><div class="ep-adorn"><span>€</span><input id="f4" class="ep-input num" value="98,40"></div><p class="ep-help">Limit price from the plan. Change it to the actual fill.</p></div>
+<div class="ep-field"><label for="f5">Amount</label><div class="ep-adorn"><span>€</span><input id="f5" class="ep-input num" value="1.180,80" disabled></div><p class="ep-help">Calculated by the server.</p></div>
+<div class="ep-field"><label>Dividends count toward the target</label><div class="ep-row"><button class="ep-switch" role="switch" aria-checked="true" aria-label="Dividends count toward the target" onclick="this.setAttribute('aria-checked', this.getAttribute('aria-checked')!=='true')"></button><span class="ep-small ep-muted">On</span></div></div>
+<div class="ep-field" style="grid-column:span 2"><label>Target source</label>
+<div class="ep-row" style="flex-wrap:nowrap;align-items:stretch">
+<div class="ep-radio" data-checked="true" style="flex:1"><span class="dot"></span><div><b style="font-weight:500">Consensus</b><p class="ep-help">Weighted average of the models.</p></div></div>
+<div class="ep-radio" style="flex:1"><span class="dot"></span><div><b style="font-weight:500">Default model</b><p class="ep-help">One model drives targets and score.</p></div></div></div></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

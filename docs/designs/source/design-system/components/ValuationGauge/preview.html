@@ -1,0 +1,26 @@
+<!-- @dsCard group="Valuation" height=250 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ValuationGauge</title></head>
+<body>
+<div class="ep-pad" style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
+<div class="ep-card" style="padding:20px"><div class="ep-gauge" role="meter" aria-label="Valuation score" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="47" aria-valuetext="+47, overpriced">
+<div class="ep-row" style="justify-content:space-between"><span class="ep-kpi-label">Valuation score · 3Y</span><span class="ep-val ep-val-over">Overpriced</span></div>
+<div class="ep-kpi-value num">+47</div>
+<div class="ep-gauge-track"><span></span><span></span><span class="on"></span><i class="ep-gauge-marker" style="left:73.5%"></i></div>
+<div class="ep-gauge-scale"><span style="left:0">−100</span><span style="left:33.5%">−33</span><span style="left:50%">0</span><span style="left:66.5%">+33</span><span style="left:100%">+100</span></div>
+<div class="ep-row ep-caption" style="justify-content:space-between"><span>Very cheap</span><span>Very expensive</span></div></div></div>
+<div class="ep-card" style="padding:20px"><div class="ep-gauge" role="meter" aria-label="Valuation score" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="-41" aria-valuetext="−41, underpriced">
+<div class="ep-row" style="justify-content:space-between"><span class="ep-kpi-label">Valuation score · 3Y</span><span class="ep-val ep-val-under">Underpriced</span></div>
+<div class="ep-kpi-value num">−41</div>
+<div class="ep-gauge-track"><span class="on"></span><span></span><span></span><i class="ep-gauge-marker" style="left:29.5%"></i></div>
+<div class="ep-gauge-scale"><span style="left:0">−100</span><span style="left:33.5%">−33</span><span style="left:50%">0</span><span style="left:66.5%">+33</span><span style="left:100%">+100</span></div>
+<div class="ep-row ep-caption" style="justify-content:space-between"><span>Very cheap</span><span>Very expensive</span></div></div></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

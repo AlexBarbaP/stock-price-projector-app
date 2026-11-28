@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings: Valuation</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ds/etfplanner/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#f6f7f9}
+a{color:#1f3d63}a:hover{color:#17212b}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; min-height: 1960px; background: var(--background); font-family: var(--font-sans); color: var(--foreground)">
+
+<nav class="ep-sidebar" aria-label="Main" style="flex: 0 0 240px; width: 240px; box-sizing: border-box">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="Main.dc.html"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>Dashboard</a></li>
+<li><a href="#wallet"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"></path><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"></path></svg>Wallet</a></li>
+<li><a href="#plan"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M17 14h-6M13 18H7M7 14h.01M17 18h.01"></path></svg>Withdrawal plan</a></li>
+<li><a href="#import"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5M12 3v12"></path></svg>Import</a></li>
+<li><a href="#notifications"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="Settings-valuation.dc.html" aria-current="page"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav">
+<li><a href="#search"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.3-4.3"></path></svg>Search symbols</a></li>
+<li><a href="#logout"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>Log out</a></li>
+</ul></div>
+</nav>
+
+<main class="ep-main" style="flex: 999 1 560px; min-width: 0">
+<div class="ep-content">
+<header class="ep-pagehead">
+<div><h1 class="ep-h1">Settings</h1><div class="meta">One section per area. Each section saves on its own.</div></div>
+</header>
+
+<div class="ep-grid" style="align-items: start">
+<ul class="ep-secnav span-3" aria-label="Settings sections">
+<li><a href="#account">Account</a></li>
+<li><a href="Settings-saved.dc.html">Market data</a></li>
+<li><a href="Settings-valuation.dc.html" aria-current="true">Valuation</a></li>
+<li><a href="Settings-withdrawal.dc.html">Withdrawal</a></li>
+<li><a href="Settings-taxation.dc.html">Taxation (Box 3)</a></li>
+</ul>
+
+<section class="ep-card span-9" style="padding: 24px; display: flex; flex-direction: column; gap: 24px" aria-labelledby="t-sec">
+<div><h2 id="t-sec" class="ep-h2">Valuation</h2><p class="ep-help" style="font-size: 13px; line-height: 18px">How target prices, valuation scores and labels are computed. Changes apply everywhere, including the withdrawal plan.</p></div>
+
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<legend class="ep-h3" style="padding: 0; margin-bottom: 4px">Target source</legend>
+<p class="ep-help" style="margin-top: -8px">Which result drives target prices, the score and the plan's limit price.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start">
+<label class="ep-radio" data-checked="true" style="flex-direction: column; gap: 12px">
+<span style="display: flex; gap: 12px; align-items: flex-start"><input type="radio" name="src" checked style="position: absolute; opacity: 0; width: 1px; height: 1px"><span class="dot"></span><span><b style="font-weight: 500; display: block">Consensus</b><span class="ep-help" style="display: block">Weighted average of the models that give a value. A model with no value is left out and the rest re-weighted.</span></span></span>
+</label>
+<label class="ep-radio" style="flex-direction: column; gap: 12px">
+<span style="display: flex; gap: 12px; align-items: flex-start"><input type="radio" name="src" style="position: absolute; opacity: 0; width: 1px; height: 1px"><span class="dot"></span><span><b style="font-weight: 500; display: block">Default model</b><span class="ep-help" style="display: block">One model drives targets and score. Falls back to the consensus, with a notice, when it gives no value.</span></span></span>
+</label>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start">
+<div class="ep-table-wrap" style="grid-column: span 7">
+<table class="ep-table">
+<caption style="text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 500; border-bottom: 1px solid var(--border)">Consensus weights</caption>
+<thead><tr><th scope="col">Model</th><th scope="col" class="r" style="width: 120px">Weight</th><th scope="col" class="r" style="width: 110px">In the score</th></tr></thead>
+<tbody>
+<tr><td><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: var(--model-trend-channel)"></span>Log-linear trend channel</span></td><td class="r"><input class="ep-input num" aria-label="Weight for Log-linear trend channel" value="25" style="height: 30px; width: 80px"> %</td><td class="r num">33,3%</td></tr>
+<tr><td><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: var(--model-monte-carlo)"></span>Monte Carlo GBM</span></td><td class="r"><input class="ep-input num" aria-label="Weight for Monte Carlo GBM" value="25" style="height: 30px; width: 80px"> %</td><td class="r num ep-muted">0% <span class="ep-small">(no score)</span></td></tr>
+<tr><td><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: var(--model-record-high)"></span>Record high / drawdown</span></td><td class="r"><input class="ep-input num" aria-label="Weight for Record high / drawdown" value="25" style="height: 30px; width: 80px"> %</td><td class="r num">33,3%</td></tr>
+<tr><td style="border-bottom: none"><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: var(--model-technical)"></span>Technical indicators</span></td><td class="r" style="border-bottom: none"><input class="ep-input num" aria-label="Weight for Technical indicators" value="25" style="height: 30px; width: 80px"> %</td><td class="r num" style="border-bottom: none">33,3%</td></tr>
+</tbody>
+<tfoot><tr><td>Total</td><td class="r num">100%</td><td class="r num">100%</td></tr></tfoot>
+</table>
+</div>
+<div style="grid-column: span 5; display: flex; flex-direction: column; gap: 12px">
+<div class="ep-field"><label for="dm">Default model</label><div class="ep-select-wrap"><select id="dm" class="ep-select" disabled style="background: var(--muted); color: var(--muted-foreground)"><option>Log-linear trend channel</option><option>Monte Carlo GBM</option><option>Record high / drawdown</option><option>Technical indicators</option></select><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div><p class="ep-help">Used only when Default model is selected.</p></div>
+<div class="ep-alert ep-alert-info"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg><div>Weights set the share of each model in the consensus target prices. Monte Carlo gives targets but no score, so its share of the score is always 0 and the others are re-weighted.</div></div>
+</div>
+</div>
+</fieldset>
+
+<hr style="border: 0; border-top: 1px solid var(--border); margin: 0">
+
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<legend class="ep-h3" style="padding: 0; margin-bottom: 4px">Label thresholds</legend>
+<p class="ep-help" style="margin-top: -8px">The valuation score runs from −100 to +100. Scores between the two thresholds are On price.</p>
+<div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: end">
+<div class="ep-field" style="grid-column: span 3"><label for="th-o">Overpriced above</label><input id="th-o" class="ep-input num" value="+33"></div>
+<div class="ep-field" style="grid-column: span 3"><label for="th-u">Underpriced below</label><input id="th-u" class="ep-input num" value="−33"></div>
+<div class="ep-gauge" style="grid-column: span 6" aria-hidden="true">
+<div class="ep-gauge-track"><span></span><span></span><span></span></div>
+<div class="ep-gauge-scale"><span style="left: 0">−100</span><span style="left: 33.5%">−33</span><span style="left: 66.5%">+33</span><span style="left: 100%">+100</span></div>
+<div style="display: grid; grid-template-columns: 67fr 66fr 67fr; gap: 2px; justify-items: center"><span class="ep-val ep-val-under">Underpriced</span><span class="ep-val ep-val-on">On price</span><span class="ep-val ep-val-over">Overpriced</span></div>
+</div>
+</div>
+</fieldset>
+
+<hr style="border: 0; border-top: 1px solid var(--border); margin: 0">
+
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<legend class="ep-h3" style="padding: 0; margin-bottom: 4px">Suggested analysis period</legend>
+<p class="ep-help" style="margin-top: -8px">When you choose a sell window, this period is suggested. You can still override it on the Symbol screen.</p>
+<div class="ep-table-wrap" style="max-width: 560px">
+<table class="ep-table">
+<thead><tr><th scope="col">Sell window</th><th scope="col" style="width: 200px">Suggested period</th></tr></thead>
+<tbody>
+<tr><td>Up to 1 month</td><td><div class="ep-select-wrap"><select class="ep-select" aria-label="Period for windows up to 1 month" style="height: 30px"><option>1Y</option><option>6M</option><option>3Y</option><option>5Y</option><option>10Y</option><option>Max</option></select><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="top: 7px"><path d="M6 9l6 6 6-6"></path></svg></div></td></tr>
+<tr><td>Up to 6 months</td><td><div class="ep-select-wrap"><select class="ep-select" aria-label="Period for windows up to 6 months" style="height: 30px"><option>3Y</option><option>6M</option><option>1Y</option><option>5Y</option><option>10Y</option><option>Max</option></select><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="top: 7px"><path d="M6 9l6 6 6-6"></path></svg></div></td></tr>
+<tr><td>Up to 2 years</td><td><div class="ep-select-wrap"><select class="ep-select" aria-label="Period for windows up to 2 years" style="height: 30px"><option>5Y</option><option>6M</option><option>1Y</option><option>3Y</option><option>10Y</option><option>Max</option></select><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="top: 7px"><path d="M6 9l6 6 6-6"></path></svg></div></td></tr>
+<tr><td style="border-bottom: none">Longer than 2 years</td><td style="border-bottom: none"><div class="ep-select-wrap"><select class="ep-select" aria-label="Period for windows longer than 2 years" style="height: 30px"><option>Max</option><option>6M</option><option>1Y</option><option>3Y</option><option>5Y</option><option>10Y</option></select><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="top: 7px"><path d="M6 9l6 6 6-6"></path></svg></div></td></tr>
+</tbody>
+</table>
+</div>
+</fieldset>
+
+<hr style="border: 0; border-top: 1px solid var(--border); margin: 0">
+
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<legend class="ep-h3" style="padding: 0; margin-bottom: 4px">Model parameters</legend>
+<p class="ep-help" style="margin-top: -8px">Defaults suit most ETFs. Change them only if you know what they do.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<div style="border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<b style="font-weight: 500; display: inline-flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: var(--model-trend-channel)"></span>Log-linear trend channel</b>
+<div class="ep-field" style="max-width: 200px"><label for="p-k">Band width k</label><input id="p-k" class="ep-input num" value="1,0"><p class="ep-help">Low / high = fair × e^(∓kσ).</p></div>
+</div>
+<div style="border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<b style="font-weight: 500; display: inline-flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: var(--model-monte-carlo)"></span>Monte Carlo GBM</b>
+<div class="ep-field" style="max-width: 200px"><label for="p-mc">Paths</label><input id="p-mc" class="ep-input num" value="10.000"><p class="ep-help">More paths: steadier results, slower.</p></div>
+</div>
+<div style="border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; grid-column: span 2">
+<b style="font-weight: 500; display: inline-flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 2px; background: var(--model-technical)"></span>Technical indicators</b>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div class="ep-field"><label for="p-bl">Bollinger length (days)</label><input id="p-bl" class="ep-input num" value="20"></div>
+<div class="ep-field"><label for="p-bs">Bollinger width (σ)</label><input id="p-bs" class="ep-input num" value="2,0"></div>
+<div class="ep-field"><label for="p-rsi">RSI length (days)</label><input id="p-rsi" class="ep-input num" value="14"></div>
+<div class="ep-field"><label for="p-ma">Moving average (days)</label><input id="p-ma" class="ep-input num" value="200"></div>
+</div>
+</div>
+</div>
+<p class="ep-help">Record high / drawdown has no parameters.</p>
+</fieldset>
+
+<hr style="border: 0; border-top: 1px solid var(--border); margin: 0">
+
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<legend class="ep-h3" style="padding: 0; margin-bottom: 4px">Minimum data points</legend>
+<p class="ep-help" style="margin-top: -8px">Daily closes a model needs in the analysis period. With fewer, the Symbol screen shows a too-few-data warning.</p>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div class="ep-field"><label for="m-tc">Log-linear trend channel</label><input id="m-tc" class="ep-input num" value="250"></div>
+<div class="ep-field"><label for="m-mc">Monte Carlo GBM</label><input id="m-mc" class="ep-input num" value="60"></div>
+<div class="ep-field"><label for="m-rh">Record high / drawdown</label><input id="m-rh" class="ep-input num" value="250"></div>
+<div class="ep-field"><label for="m-ti">Technical indicators</label><input id="m-ti" class="ep-input num" value="200"></div>
+</div>
+</fieldset>
+
+<div class="ep-row" style="border-top: 1px solid var(--border); padding-top: 16px">
+<button class="ep-btn ep-btn-default" type="button">Save valuation settings</button>
+<button class="ep-btn ep-btn-ghost" type="button">Reset to defaults</button>
+</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

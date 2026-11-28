@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Symbols</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/etf-planner/tokens.css">
+<link rel="stylesheet" href="ds/etf-planner/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.sy-root{position:relative;font-family:var(--font-sans);color:var(--foreground);background:var(--background)}
+.sy-tall td{height:56px}
+.sy-tall td.wrap{white-space:normal}
+.sy-reason{display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-size:12px;line-height:16px;color:var(--muted-foreground);white-space:nowrap}
+.sy-act{display:flex;align-items:center;justify-content:flex-end}
+.sy-ex{font-weight:500;color:var(--foreground)}
+.sy-ticker{font-family:var(--font-mono);font-size:12px}
+</style>
+</helmet>
+<div class="ep-shell sy-root" style="min-height: 1100px">
+<nav class="ep-sidebar" aria-label="Main">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"/></svg>Wallet</a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M17 14h-6M13 18H7M7 14h.01M17 18h.01"/></svg>Withdrawal plan</a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>Import</a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav">
+<li><a href="#" aria-current="page"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>Search symbols</a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Log out</a></li>
+</ul></div>
+</nav>
+<main class="ep-main"><div class="ep-content">
+
+<header class="ep-pagehead"><div><h1 class="ep-h1">Symbols</h1><div class="meta"><span>{{countLabel}}</span><span>·</span><span class="ep-age"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Prices as of 21 nov, 18:35</span></div></div></header>
+
+<section class="ep-card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div class="ep-field">
+<label for="q">Find a listing to add</label>
+<div class="ep-adorn"><span><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></span><input class="ep-input" id="q" type="search" placeholder="Search by name, ticker or ISIN" value="{{query}}" readonly></div>
+<p class="ep-help">Add the exact listing you hold: the same fund can trade on several exchanges and in several currencies. Only EUR listings can be added.</p>
+</div>
+
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ true }}">
+<div class="ep-empty" style="padding: 32px 24px; border: 1px dashed var(--border); border-radius: var(--radius-lg)">
+<div class="ic"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></div>
+<h2 class="ep-h3">Search to add a symbol</h2>
+<p>Type a fund name, a ticker or an ISIN, for example “S&amp;P 500” or “XS0000FAKE01”. Matching listings appear here.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{isSearching}}" hint-placeholder-val="{{ false }}">
+<div class="ep-table-wrap" aria-busy="true">
+<div class="ep-toolbar"><span class="ep-small ep-muted">Searching listings…</span></div>
+<table class="ep-table" style="table-layout: fixed">
+<thead><tr><th style="width: 34%">Fund</th><th>Exchange</th><th>Ticker</th><th>Currency</th><th class="r" style="width: 300px"><span style="visibility: hidden">Action</span></th></tr></thead>
+<tbody class="sy-tall">
+<tr><td><div class="ep-skel" style="width: 78%; height: 14px; margin-bottom: 6px"></div><div class="ep-skel" style="width: 34%; height: 11px"></div></td><td><div class="ep-skel" style="width: 60%; height: 14px"></div></td><td><div class="ep-skel" style="width: 50%; height: 14px"></div></td><td><div class="ep-skel" style="width: 40px; height: 20px"></div></td><td><div class="ep-skel" style="width: 72px; height: 32px; margin-left: auto"></div></td></tr>
+<tr><td><div class="ep-skel" style="width: 70%; height: 14px; margin-bottom: 6px"></div><div class="ep-skel" style="width: 34%; height: 11px"></div></td><td><div class="ep-skel" style="width: 75%; height: 14px"></div></td><td><div class="ep-skel" style="width: 45%; height: 14px"></div></td><td><div class="ep-skel" style="width: 40px; height: 20px"></div></td><td><div class="ep-skel" style="width: 72px; height: 32px; margin-left: auto"></div></td></tr>
+<tr><td><div class="ep-skel" style="width: 82%; height: 14px; margin-bottom: 6px"></div><div class="ep-skel" style="width: 34%; height: 11px"></div></td><td><div class="ep-skel" style="width: 65%; height: 14px"></div></td><td><div class="ep-skel" style="width: 50%; height: 14px"></div></td><td><div class="ep-skel" style="width: 40px; height: 20px"></div></td><td><div class="ep-skel" style="width: 72px; height: 32px; margin-left: auto"></div></td></tr>
+<tr><td><div class="ep-skel" style="width: 66%; height: 14px; margin-bottom: 6px"></div><div class="ep-skel" style="width: 34%; height: 11px"></div></td><td><div class="ep-skel" style="width: 70%; height: 14px"></div></td><td><div class="ep-skel" style="width: 40%; height: 14px"></div></td><td><div class="ep-skel" style="width: 40px; height: 20px"></div></td><td><div class="ep-skel" style="width: 72px; height: 32px; margin-left: auto"></div></td></tr>
+</tbody></table>
+</div>
+</sc-if>
+
+<sc-if value="{{isNone}}" hint-placeholder-val="{{ false }}">
+<div class="ep-empty" style="padding: 32px 24px; border: 1px dashed var(--border); border-radius: var(--radius-lg)">
+<div class="ic"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg></div>
+<h2 class="ep-h3">No listings found for “XS0000NOPE99”</h2>
+<p>Check the spelling, or try the ticker or part of the fund name instead. Only listings the market data provider knows can be added.</p>
+<button class="ep-btn ep-btn-outline ep-btn-sm"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>Clear search</button>
+</div>
+</sc-if>
+
+<sc-if value="{{showResults}}" hint-placeholder-val="{{ true }}">
+<div class="ep-table-wrap">
+<div class="ep-toolbar"><span class="ep-small"><b style="font-weight: 600">5 listings</b> <span class="ep-muted">for “Example S&amp;P 500”. The same fund appears once per exchange.</span></span></div>
+<table class="ep-table sy-tall" style="table-layout: fixed">
+<thead><tr><th style="width: 34%">Fund</th><th>Exchange</th><th>Ticker</th><th>Currency</th><th class="r" style="width: 300px"><span style="visibility: hidden">Action</span></th></tr></thead>
+<tbody>
+<tr>
+<td class="wrap"><div class="ep-sym"><b>Example S&amp;P 500 UCITS ETF (Acc)</b><span>XS0000FAKE01</span></div></td>
+<td class="sy-ex">XETRA</td><td class="sy-ticker">EXSP</td>
+<td><span class="ep-badge ep-badge-outline">EUR</span></td>
+<td><div class="sy-act">
+<sc-if value="{{isAdded}}" hint-placeholder-val="{{ false }}"><span class="ep-badge ep-badge-success"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>Added</span></sc-if>
+<sc-if value="{{notAdded}}" hint-placeholder-val="{{ true }}"><button class="ep-btn ep-btn-outline ep-btn-sm" aria-label="Add Example S&amp;P 500 UCITS ETF (Acc), XETRA, EUR"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button></sc-if>
+</div></td>
+</tr>
+<tr>
+<td class="wrap"><div class="ep-sym"><b>Example S&amp;P 500 UCITS ETF (Acc)</b><span>XS0000FAKE01</span></div></td>
+<td class="sy-ex">Euronext Amsterdam</td><td class="sy-ticker">EXSA</td>
+<td><span class="ep-badge ep-badge-outline">EUR</span></td>
+<td><div class="sy-act"><button class="ep-btn ep-btn-outline ep-btn-sm" aria-label="Add Example S&amp;P 500 UCITS ETF (Acc), Euronext Amsterdam, EUR"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button></div></td>
+</tr>
+<tr>
+<td class="wrap"><div class="ep-sym"><b>Example S&amp;P 500 UCITS ETF (Acc)</b><span>XS0000FAKE01</span></div></td>
+<td class="sy-ex">London Stock Exchange</td><td class="sy-ticker">EXSL</td>
+<td><span class="ep-badge ep-badge-error">USD</span></td>
+<td><div class="sy-act"><span class="sy-reason" id="r1"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Only EUR listings can be added</span><button class="ep-btn ep-btn-outline ep-btn-sm" disabled aria-describedby="r1" aria-label="Add Example S&amp;P 500 UCITS ETF (Acc), London Stock Exchange, USD"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button></div></td>
+</tr>
+<tr>
+<td class="wrap"><div class="ep-sym"><b>Example S&amp;P 500 Equal Weight UCITS ETF (Dist)</b><span>XS0000FAKE05</span></div></td>
+<td class="sy-ex">XETRA</td><td class="sy-ticker">EXEW</td>
+<td><span class="ep-badge ep-badge-outline">EUR</span></td>
+<td><div class="sy-act"><button class="ep-btn ep-btn-outline ep-btn-sm" aria-label="Add Example S&amp;P 500 Equal Weight UCITS ETF (Dist), XETRA, EUR"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button></div></td>
+</tr>
+<tr>
+<td class="wrap" style="border-bottom: none"><div class="ep-sym"><b>Example S&amp;P 500 Equal Weight UCITS ETF (Dist)</b><span>XS0000FAKE05</span></div></td>
+<td class="sy-ex" style="border-bottom: none">SIX Swiss Exchange</td><td class="sy-ticker" style="border-bottom: none">EXEWC</td>
+<td style="border-bottom: none"><span class="ep-badge ep-badge-error">CHF</span></td>
+<td style="border-bottom: none"><div class="sy-act"><span class="sy-reason" id="r2"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Only EUR listings can be added</span><button class="ep-btn ep-btn-outline ep-btn-sm" disabled aria-describedby="r2" aria-label="Add Example S&amp;P 500 Equal Weight UCITS ETF (Dist), SIX Swiss Exchange, CHF"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button></div></td>
+</tr>
+</tbody></table>
+</div>
+</sc-if>
+</section>
+
+<section>
+<div class="ep-table-wrap">
+<div class="ep-toolbar"><h2 class="ep-h3" style="margin-right: auto">Added symbols</h2><span class="ep-small ep-muted">Sorted by name</span></div>
+<table class="ep-table sy-tall" style="table-layout: fixed">
+<thead><tr>
+<th aria-sort="ascending" style="width: 34%"><button>Symbol <svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></button></th>
+<th>Exchange</th><th>Ticker</th><th class="r">Last price</th><th class="r" style="width: 230px">As of</th></tr></thead>
+<tbody>
+<tr>
+<td class="wrap"><div class="ep-sym"><a href="#"><b>Example Health Care Sector UCITS ETF</b></a><span>XS0000FAKE03</span></div></td>
+<td class="sy-ex">XETRA</td><td class="sy-ticker">EXHC</td><td class="r">€&nbsp;38,92</td><td class="r">21 nov, 18:35</td>
+</tr>
+<sc-if value="{{isAdded}}" hint-placeholder-val="{{ false }}">
+<tr class="ep-current">
+<td class="wrap"><div class="ep-sym"><a href="#"><b>Example S&amp;P 500 UCITS ETF (Acc)</b></a><span>XS0000FAKE01</span></div></td>
+<td class="sy-ex">XETRA</td><td class="sy-ticker">EXSP</td><td class="r">€&nbsp;98,31</td>
+<td class="r"><span style="display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end">21 nov, 18:35<span class="ep-badge ep-badge-info"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Backfilling history</span></span></td>
+</tr>
+</sc-if>
+<tr>
+<td class="wrap"><div class="ep-sym"><a href="#"><b>Example Tech Sector UCITS ETF</b></a><span>XS0000FAKE02</span></div></td>
+<td class="sy-ex">XETRA</td><td class="sy-ticker">EXT1</td><td class="r">€&nbsp;61,18</td><td class="r">21 nov, 18:35</td>
+</tr>
+<tr>
+<td class="wrap"><div class="ep-sym"><a href="#"><b>Example World Small Cap UCITS ETF</b></a><span>XS0000FAKE04</span></div></td>
+<td class="sy-ex">Euronext Amsterdam</td><td class="sy-ticker">EXWS</td><td class="r">€&nbsp;31,06</td><td class="r">21 nov, 18:35</td>
+</tr>
+</tbody></table>
+<div class="ep-pager" style="border-top: 1px solid var(--border)"><span class="num">{{pagerLabel}}</span><div class="ep-row" style="gap: 6px"><button class="ep-btn ep-btn-outline ep-btn-sm" disabled><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Previous</button><button class="ep-btn ep-btn-outline ep-btn-sm" disabled>Next<svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div></div>
+</div>
+</section>
+
+</div></main>
+
+<sc-if value="{{isAdded}}" hint-placeholder-val="{{ false }}">
+<div class="ep-toast" role="status" style="position: absolute; right: 24px; bottom: 24px"><span style="color: var(--status-success)"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg></span><div><b>Symbol added</b><span class="ep-muted">Example S&amp;P 500 UCITS ETF (Acc) · XETRA · EUR. Loading full price history in the background.</span></div><button class="ep-btn ep-btn-ghost ep-btn-icon" aria-label="Close" style="margin-left: auto; margin-top: -6px"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","default":"results","options":["empty","searching","results","none","added"],"tsType":"string"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.variant || 'results';
+    const query = v === 'empty' ? '' : (v === 'none' ? 'XS0000NOPE99' : 'Example S&P 500');
+    const added = v === 'added';
+    return {
+      query,
+      isEmpty: v === 'empty',
+      isSearching: v === 'searching',
+      isNone: v === 'none',
+      isAdded: added,
+      notAdded: !added,
+      showResults: v === 'results' || added,
+      countLabel: added ? '4 symbols' : '3 symbols',
+      pagerLabel: added ? '1–4 of 4' : '1–3 of 3'
+    };
+  }
+}
+</script>
+</body>
+</html>

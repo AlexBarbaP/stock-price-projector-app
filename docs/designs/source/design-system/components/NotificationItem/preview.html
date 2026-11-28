@@ -1,0 +1,18 @@
+<!-- @dsCard group="Data display" height=430 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>NotificationItem</title></head>
+<body>
+<div class="ep-pad"><div class="ep-card"><ul class="ep-notes">
+<li class="ep-note" data-unread="true"><span class="ep-dot" style="margin-top:12px" aria-label="Unread"></span><span class="kind act"><i data-icon="target"></i></span><div><b>Limit price reached</b><p>Example S&amp;P 500 UCITS ETF closed at €&nbsp;98,62, above this month's limit €&nbsp;98,40.</p><a href="#" class="ep-small">Open withdrawal plan</a></div><div style="text-align:right"><div class="when">2 h ago</div><button class="ep-btn ep-btn-ghost ep-btn-sm" style="margin-top:4px">Mark as read</button></div></li>
+<li class="ep-note" data-unread="true"><span class="ep-dot" style="margin-top:12px" aria-label="Unread"></span><span class="kind warn"><i data-icon="alert-triangle"></i></span><div><b>Price update failed</b><p>Market data unavailable. Showing prices from 20 nov.</p></div><div style="text-align:right"><div class="when">Yesterday</div><button class="ep-btn ep-btn-ghost ep-btn-sm" style="margin-top:4px">Mark as read</button></div></li>
+<li class="ep-note"><span></span><span class="kind err"><i data-icon="alert-circle"></i></span><div><b>Background task failed after retries</b><p>Quote refresh stopped after 5 attempts. <span class="ep-mono">ref 01J9Z8K2QF</span></p></div><div class="when">3 days ago</div></li>
+<li class="ep-note" style="border-bottom:none"><span></span><span class="kind"><i data-icon="tag"></i></span><div><b>Valuation label changed</b><p>Example Tech Sector UCITS ETF is now overpriced (score +41).</p><a href="#" class="ep-small">Open symbol</a></div><div class="when">5 days ago</div></li>
+</ul></div></div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-22T18:00:00Z"},
+  "title": "ETF Sell Planner – Performance & Box 3",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1120, "title": "Wallet · performance chart", "expand": "fill"},
+    "Wallet-table.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1260, "title": "Wallet · performance as table", "expand": "fill"},
+    "Wallet-loading.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 1000, "title": "Wallet · loading", "expand": "fill"},
+    "Wallet-empty.dc.html": {"x": 4560, "y": 0, "w": 1440, "h": 720, "title": "Wallet · empty (no transactions)", "expand": "fill"},
+    "Box3.dc.html": {"x": 0, "y": 1600, "w": 1440, "h": 920, "title": "Box 3 estimate · 2026 filled", "expand": "fill"},
+    "Box3-missing.dc.html": {"x": 1520, "y": 1600, "w": 1440, "h": 920, "title": "Box 3 estimate · 2027 missing rates", "expand": "fill"},
+    "Box3-loading.dc.html": {"x": 3040, "y": 1600, "w": 1440, "h": 920, "title": "Box 3 estimate · loading", "expand": "fill"}
+  },
+  "order": [
+    "Main.dc.html",
+    "Wallet-table.dc.html",
+    "Wallet-loading.dc.html",
+    "Wallet-empty.dc.html",
+    "Box3.dc.html",
+    "Box3-missing.dc.html",
+    "Box3-loading.dc.html"
+  ],
+  "notes": {
+    "t-wallet": {"x": 0, "y": -300, "text": "Wallet: performance", "kind": "title1", "maxW": 6000},
+    "t-box3": {"x": 0, "y": 1300, "text": "Box 3 estimate", "kind": "title1", "maxW": 4480},
+    "n-decisions": {"x": 4560, "y": 1600, "w": 460, "fill": "gray", "size": "s", "text": "D07 decisions\n\nPerformance fills the slot D05 reserved. Below it, Holdings is unchanged; Transactions is unchanged and left out of these frames.\n\nEmpty wallet: the page-level empty state (\"No transactions yet\") already covers it, so the Performance section is not drawn. Loading: the section shows as a skeleton in its final shape.\n\nBox 3 is a page below Wallet (breadcrumb Wallet / Box 3 estimate), opened from the Box 3 estimate button. Rates are D02's Taxation values; the 2026 figures give the worked example."}
+  },
+  "designSystems": [
+    {"title": "ETF Sell Planner Design System", "namespace": "etfplanner", "artifact": "https://claude.ai/artifact/15oX62VhPAfB5EgHG1x4Df", "version": "1795365072-e9c2", "copiedAt": "2026-11-22T18:00:00Z"}
+  ]
+}

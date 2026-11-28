@@ -1,0 +1,41 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-11-22T18:00:00Z" },
+  "title": "ETF Sell Planner – Symbols",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "SymbolsEmpty.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 1100, "title": "Symbols: search empty", "expand": "fill" },
+    "SymbolsSearching.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 1100, "title": "Symbols: searching", "expand": "fill" },
+    "Main.dc.html": { "x": 0, "y": 1220, "w": 1440, "h": 1100, "title": "Symbols: results with non-EUR disabled", "expand": "fill" },
+    "SymbolsNoResults.dc.html": { "x": 1520, "y": 1220, "w": 1440, "h": 1100, "title": "Symbols: no results", "expand": "fill" },
+    "SymbolsAdded.dc.html": { "x": 0, "y": 2440, "w": 1440, "h": 1100, "title": "Symbols: symbol just added", "expand": "fill" },
+    "Symbol.dc.html": { "x": 0, "y": 3930, "w": 1440, "h": 1300, "title": "Symbol: normal", "expand": "fill" },
+    "SymbolBackfilling.dc.html": { "x": 1520, "y": 3930, "w": 1440, "h": 1300, "title": "Symbol: backfilling history", "expand": "fill" },
+    "SymbolStale.dc.html": { "x": 0, "y": 5350, "w": 1440, "h": 1300, "title": "Symbol: stale data", "expand": "fill" }
+  },
+  "order": [
+    "SymbolsEmpty.dc.html",
+    "SymbolsSearching.dc.html",
+    "Main.dc.html",
+    "SymbolsNoResults.dc.html",
+    "SymbolsAdded.dc.html",
+    "Symbol.dc.html",
+    "SymbolBackfilling.dc.html",
+    "SymbolStale.dc.html"
+  ],
+  "notes": {
+    "t1": { "x": 0, "y": -250, "text": "Symbols list and search", "kind": "title1", "maxW": 2960 },
+    "t2": { "x": 0, "y": 3660, "text": "Symbol screen (first stage)", "kind": "title1", "maxW": 2960 },
+    "s1": { "x": 1520, "y": 5350, "w": 420, "text": "The dashed area under the chart is reserved for D08: sell window and analysis period controls, comparison table and valuation gauge. The chart card keeps its width and header so D08 can add its controls beside the range presets.", "fill": "blue" }
+  },
+  "designSystems": [
+    {
+      "title": "ETF Sell Planner Design System",
+      "namespace": "etf-planner",
+      "artifact": "https://claude.ai/artifact/15oX62VhPAfB5EgHG1x4Df",
+      "version": "1795365072-e9c2",
+      "copiedAt": "2026-11-22T18:00:00Z"
+    }
+  ]
+}

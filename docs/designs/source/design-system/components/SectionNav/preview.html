@@ -1,0 +1,19 @@
+<!-- @dsCard group="Navigation" height=300 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SectionNav</title></head>
+<body>
+<div class="ep-pad" style="display:grid;grid-template-columns:200px 1fr;gap:32px">
+<ul class="ep-secnav" aria-label="Settings sections">
+<li><a href="#">Account</a></li><li><a href="#">Market data</a></li><li><a href="#" aria-current="true">Valuation</a></li><li><a href="#">Withdrawal</a></li><li><a href="#">Taxation (Box 3)</a></li></ul>
+<div class="ep-card" style="padding:20px;display:flex;flex-direction:column;gap:16px"><div><h2 class="ep-h2">Valuation</h2><p class="ep-help">How targets, scores and labels are computed.</p></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:420px"><div class="ep-field"><label>Overpriced above</label><input class="ep-input num" value="+33"></div><div class="ep-field"><label>Underpriced below</label><input class="ep-input num" value="−33"></div></div>
+<div><button class="ep-btn ep-btn-default">Save valuation settings</button></div></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!-- @dsCard group="Overlays" height=620 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sheet</title></head>
+<body>
+<div class="ep-scrim" style="height:620px">
+<div style="position:absolute;inset:24px auto 24px 24px;width:calc(100% - 528px);opacity:.5" class="ep-card"></div>
+<aside class="ep-sheet" role="dialog" aria-labelledby="st">
+<div class="ep-sheet-head"><h2 class="ep-h2" id="st">Record sale</h2><p class="ep-muted ep-small" style="margin:4px 0 0">Prefilled from the December plan. Correct anything that differs from your broker's fill.</p><button class="ep-btn ep-btn-ghost ep-btn-icon ep-close" aria-label="Close"><i data-icon="x"></i></button></div>
+<div class="ep-sheet-body">
+<div class="ep-field"><label>Symbol</label><div class="ep-select-wrap"><button class="ep-select" style="text-align:left">Example S&amp;P 500 UCITS ETF (Acc) · XETRA</button><i data-icon="chevrons-up-down"></i></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+<div class="ep-field"><label>Shares</label><input class="ep-input num" value="55" aria-invalid="true"><p class="ep-error"><i data-icon="alert-circle"></i>You hold 40 shares; you can't sell 55.</p></div>
+<div class="ep-field"><label>Price</label><div class="ep-adorn"><span>€</span><input class="ep-input num" value="98,40"></div><p class="ep-help">Limit €&nbsp;98,40. Enter the actual fill.</p></div>
+<div class="ep-field"><label>Date</label><div class="ep-adorn"><span><i data-icon="calendar"></i></span><input class="ep-input" style="padding-left:34px" value="21-11-2026"></div></div>
+<div class="ep-field"><label>Fees</label><div class="ep-adorn"><span>€</span><input class="ep-input num" value="2,00"></div></div></div>
+<div class="ep-field"><label>Amount</label><div class="ep-adorn"><span>€</span><input class="ep-input num" disabled value="—"></div><p class="ep-help">Calculated by the server once the shares are valid.</p></div>
+<div class="ep-advice"><i data-icon="info"></i>Estimates based on historical prices, not investment advice.</div>
+</div>
+<div class="ep-sheet-foot"><button class="ep-btn ep-btn-secondary">Cancel</button><button class="ep-btn ep-btn-default" disabled>Record sale</button></div>
+</aside></div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

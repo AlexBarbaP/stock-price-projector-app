@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wallet with performance</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ds/etfplanner/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#f6f7f9}
+a{color:#1f3d63}a:hover{color:#17212b}
+.ep-dense td,.ep-dense th{padding:0 10px}
+.ep-fig{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em}
+.ep-cap{font-size:12px;line-height:16px;color:var(--muted-foreground)}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; min-height: {{rootH}}px; background: var(--background); font-family: var(--font-sans); color: var(--foreground)">
+
+<nav class="ep-sidebar" aria-label="Main" style="flex: 0 0 240px; width: 240px; box-sizing: border-box">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#dashboard"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>Dashboard</a></li>
+<li><a href="Main.dc.html" aria-current="page"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"></path><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"></path></svg>Wallet</a></li>
+<li><a href="#plan"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M17 14h-6M13 18H7M7 14h.01M17 18h.01"></path></svg>Withdrawal plan</a></li>
+<li><a href="#import"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5M12 3v12"></path></svg>Import</a></li>
+<li><a href="#notifications"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#settings"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav">
+<li><a href="#search"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.3-4.3"></path></svg>Search symbols</a></li>
+<li><a href="#logout"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>Log out</a></li>
+</ul></div>
+</nav>
+
+<main class="ep-main" style="flex: 999 1 560px; min-width: 0">
+<div class="ep-content">
+
+<header class="ep-pagehead">
+<div>
+<h1 class="ep-h1">Wallet</h1>
+<div class="meta">
+<sc-if value="{{ hasData }}" hint-placeholder-val="{{ true }}"><span>4 symbols</span><span>·</span><span>63 transactions</span></sc-if>
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}"><span>Nothing recorded yet</span></sc-if>
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}"><div class="ep-skel" style="width:200px;height:14px"></div></sc-if>
+</div>
+</div>
+<sc-if value="{{ hasData }}" hint-placeholder-val="{{ true }}">
+<div class="ep-row">
+<a class="ep-btn ep-btn-ghost" href="Box3.dc.html" style="text-decoration:none"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"></path></svg>Box 3 estimate</a>
+<button class="ep-btn ep-btn-outline" type="button"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5M12 3v12"></path></svg>Import CSV</button>
+<button class="ep-btn ep-btn-default" type="button"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add transaction</button>
+</div>
+</sc-if>
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+<div class="ep-row"><div class="ep-skel" style="width:130px;height:36px"></div><div class="ep-skel" style="width:110px;height:36px"></div><div class="ep-skel" style="width:140px;height:36px"></div></div>
+</sc-if>
+</header>
+
+<!-- EMPTY WALLET: the page-level empty state already says "No transactions yet", so the Performance section is not rendered -->
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+<section class="ep-card" aria-labelledby="empty-t"><div class="ep-empty">
+<div class="ic"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"></path><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"></path></svg></div>
+<h2 class="ep-h2" id="empty-t">No transactions yet</h2>
+<p>Import your history from DEGIRO or Interactive Brokers, or add a transaction by hand. The performance chart starts at your first transaction.</p>
+<div class="ep-row" style="justify-content:center">
+<button class="ep-btn ep-btn-default" type="button"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5M12 3v12"></path></svg>Import CSV</button>
+<button class="ep-btn ep-btn-outline" type="button"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add transaction</button>
+</div>
+</div></section>
+</sc-if>
+
+<!-- LOADING -->
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+<section class="ep-card" aria-busy="true" aria-label="Performance loading">
+<div style="padding:16px 20px 0;display:flex;justify-content:space-between;align-items:flex-start">
+<div><h2 class="ep-h2">Performance</h2><div class="ep-skel" style="width:280px;height:14px;margin-top:6px"></div></div>
+<div class="ep-row"><div class="ep-skel" style="width:170px;height:24px"></div><div class="ep-skel" style="width:176px;height:34px"></div><div class="ep-skel" style="width:120px;height:32px"></div></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 20px 0;border-top:1px solid var(--border)">
+<div style="padding:12px 16px 12px 0"><div class="ep-skel" style="width:110px;height:14px"></div><div class="ep-skel" style="width:150px;height:30px;margin-top:8px"></div></div>
+<div style="padding:12px 16px;border-left:1px solid var(--border)"><div class="ep-skel" style="width:90px;height:14px"></div><div class="ep-skel" style="width:140px;height:30px;margin-top:8px"></div></div>
+<div style="padding:12px 16px;border-left:1px solid var(--border)"><div class="ep-skel" style="width:80px;height:14px"></div><div class="ep-skel" style="width:160px;height:30px;margin-top:8px"></div></div>
+</div>
+<div style="padding:8px 20px 20px;display:flex;flex-direction:column;gap:12px"><div class="ep-skel" style="width:100%;height:280px"></div><div class="ep-skel" style="width:100%;height:32px"></div></div>
+</section>
+<section class="ep-table-wrap" aria-busy="true" aria-label="Holdings loading">
+<div class="ep-toolbar" style="height:52px"><div class="ep-skel" style="width:90px;height:18px"></div></div>
+<div style="padding:16px 12px;display:flex;flex-direction:column;gap:18px">
+<sc-for list="{{ skelHold }}" as="s" hint-placeholder-count="5"><div class="ep-skel" style="height:16px;width:{{s.w}}%"></div></sc-for>
+</div>
+</section>
+</sc-if>
+
+<!-- WALLET WITH DATA -->
+<sc-if value="{{ hasData }}" hint-placeholder-val="{{ true }}">
+
+<!-- PERFORMANCE (fills the D05 reserved slot) -->
+<section class="ep-card" aria-labelledby="perf-t">
+<div style="padding:16px 20px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
+<div>
+<h2 class="ep-h2" id="perf-t">Performance</h2>
+<div class="ep-small ep-muted" style="margin-top:2px">Daily, 3 jan 2022 to 21 nov 2026. Net invested is buys minus sales.</div>
+</div>
+<div class="ep-row" style="gap:12px">
+<span class="ep-age" title="Latest quote stored"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>Prices as of 21 nov, 18:35</span>
+<div class="ep-seg" role="group" aria-label="Period">
+<button type="button" aria-pressed="false">6M</button>
+<button type="button" aria-pressed="false">1Y</button>
+<button type="button" aria-pressed="false">3Y</button>
+<button type="button" aria-pressed="true">Max</button>
+</div>
+<sc-if value="{{ isChart }}" hint-placeholder-val="{{ true }}">
+<button class="ep-btn ep-btn-ghost ep-btn-sm" type="button" aria-pressed="false"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M3 15h18M9 3v18"></path></svg>Show as table</button>
+</sc-if>
+<sc-if value="{{ isTable }}" hint-placeholder-val="{{ false }}">
+<button class="ep-btn ep-btn-ghost ep-btn-sm" type="button" aria-pressed="true"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-6"></path></svg>Show as chart</button>
+</sc-if>
+</div>
+</div>
+
+<!-- Figures: also act as the legend, and stay visible in table view -->
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 20px 0;border-top:1px solid var(--border)">
+<div style="padding:12px 16px 12px 0">
+<div class="ep-kpi-label" style="justify-content:flex-start"><svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><line x1="0" y1="5" x2="22" y2="5" style="stroke:var(--chart-1);stroke-width:2.25"></line></svg>Portfolio value</div>
+<div class="ep-fig num">€&nbsp;109.483,00</div>
+<div class="ep-small ep-muted">on 21 nov 2026</div>
+</div>
+<div style="padding:12px 16px;border-left:1px solid var(--border)">
+<div class="ep-kpi-label" style="justify-content:flex-start"><svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><path d="M0,8 H8 V2 H22" style="fill:none;stroke:var(--foreground);stroke-width:1.75"></path></svg>Net invested</div>
+<div class="ep-fig num">€&nbsp;84.664,65</div>
+<div class="ep-small ep-muted">Buys minus sales, fees included</div>
+</div>
+<div style="padding:12px 16px;border-left:1px solid var(--border)">
+<div class="ep-kpi-label" style="justify-content:flex-start"><svg width="22" height="10" viewBox="0 0 22 10" aria-hidden="true"><rect x="1" y="0" width="20" height="10" rx="2" style="fill:var(--gain);fill-opacity:.18;stroke:var(--gain);stroke-width:1"></rect></svg>Difference</div>
+<div class="ep-fig num gain" style="color:var(--gain)">+€&nbsp;24.818,35</div>
+<div class="ep-small ep-muted">+29,31% on net invested</div>
+</div>
+</div>
+
+<!-- CHART VIEW -->
+<sc-if value="{{ isChart }}" hint-placeholder-val="{{ true }}">
+<div style="position:relative;padding:12px 20px 16px">
+<div class="ep-cap" style="display:flex;gap:16px;justify-content:flex-end;align-items:center;margin-bottom:4px">
+<span style="display:inline-flex;align-items:center;gap:6px"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><rect x="0.5" y="0.5" width="13" height="9" rx="2" style="fill:var(--gain);fill-opacity:.18;stroke:var(--gain);stroke-width:1"></rect></svg>Value above net invested (gain)</span>
+<span style="display:inline-flex;align-items:center;gap:6px"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><rect x="0.5" y="0.5" width="13" height="9" rx="2" style="fill:var(--loss);fill-opacity:.18;stroke:var(--loss);stroke-width:1"></rect></svg>Value below net invested (loss)</span>
+</div>
+<svg width="100%" height="372" viewBox="0 0 1096 372" role="img" aria-label="Line chart of portfolio value and net invested, one point per day from 3 jan 2022 to 21 nov 2026. On 21 nov 2026 portfolio value is 109.483,00 euro and net invested is 84.664,65 euro, a difference of plus 24.818,35 euro. Use Show as table for every value." style="display:block;font-family:var(--font-sans)">
+<!-- grid and axes -->
+<g aria-hidden="true">
+<line x1="72" y1="16" x2="960" y2="16" style="stroke:var(--border);stroke-width:1"></line>
+<line x1="72" y1="79" x2="960" y2="79" style="stroke:var(--border);stroke-width:1"></line>
+<line x1="72" y1="142" x2="960" y2="142" style="stroke:var(--border);stroke-width:1"></line>
+<line x1="72" y1="205" x2="960" y2="205" style="stroke:var(--border);stroke-width:1"></line>
+<line x1="72" y1="268" x2="960" y2="268" style="stroke:var(--input);stroke-width:1"></line>
+<g style="font-size:12px;fill:#57636f;text-anchor:end;font-variant-numeric:tabular-nums">
+<text x="64" y="20">€ 120.000</text><text x="64" y="83">€ 90.000</text><text x="64" y="146">€ 60.000</text><text x="64" y="209">€ 30.000</text><text x="64" y="272">€ 0</text>
+</g>
+<g style="stroke:var(--input);stroke-width:1">
+<line x1="72" y1="268" x2="72" y2="273"></line><line x1="252.8" y1="268" x2="252.8" y2="273"></line><line x1="434.6" y1="268" x2="434.6" y2="273"></line><line x1="616.9" y1="268" x2="616.9" y2="273"></line><line x1="798.6" y1="268" x2="798.6" y2="273"></line>
+</g>
+<g style="font-size:12px;fill:#57636f;text-anchor:middle">
+<text x="72" y="289">2022</text><text x="252.8" y="289">2023</text><text x="434.6" y="289">2024</text><text x="616.9" y="289">2025</text><text x="798.6" y="289">2026</text>
+</g>
+</g>
+<!-- gap fills: gain / loss between the two lines -->
+<g aria-hidden="true">
+<path d="M79.0,254.4 L89.4,254.8 L89.9,252.4 L104.4,253.2 L105.4,250.2 L117.3,250.5 L117.8,247.9 L134.3,248.4 L134.8,245.4 L151.7,246.8 L152.2,243.8 L162.6,243.8 L163.1,241.0 L164.6,240.7 L171.1,242.2 L179.6,241.8 L180.6,239.1 L186.5,239.2 L187.5,240.3 L193.5,239.4 L195.5,240.6 L197.0,240.3 L197.5,237.2 L208.0,237.7 L209.0,234.3 L212.4,235.2 L219.9,233.1 L224.9,233.3 L226.4,230.1 L240.8,229.8 L242.3,229.4 L242.8,226.3 L254.3,225.2 L254.8,210.3 L270.2,210.6 L271.7,206.0 L273.7,205.9 L273.7,205.3 L271.7,205.3 L271.2,207.9 L254.8,207.9 L254.3,223.0 L242.8,223.0 L242.3,226.4 L225.9,226.4 L225.4,228.6 L209.0,228.6 L208.5,231.9 L197.5,231.9 L197.0,235.3 L180.1,235.3 L179.6,237.8 L163.1,237.8 L162.6,240.3 L152.2,240.3 L151.7,243.4 L134.8,243.4 L134.3,246.5 L117.8,246.5 L117.3,248.9 L105.4,248.9 L104.9,252.0 L89.9,252.0 L89.4,254.4 L79.0,254.4 Z" style="fill:var(--loss);fill-opacity:.16;stroke:none"></path>
+<path d="M401.7,182.0 L403.2,180.0 L406.7,181.2 L407.7,179.1 L409.7,178.9 L411.7,176.1 L413.7,176.4 L414.6,174.9 L420.1,177.4 L421.1,175.3 L423.6,174.9 L424.6,170.9 L427.1,170.6 L428.1,167.7 L432.1,168.5 L433.1,166.1 L435.6,165.0 L436.1,166.3 L436.6,150.7 L438.1,152.3 L439.1,149.2 L441.5,151.1 L445.5,148.0 L446.5,149.1 L449.0,147.0 L449.5,148.3 L452.0,146.1 L452.5,147.5 L453.5,144.2 L455.5,143.1 L457.0,145.2 L458.5,145.1 L460.0,141.3 L462.0,141.1 L462.5,139.2 L464.0,140.4 L465.4,140.4 L465.9,138.7 L467.4,140.2 L468.9,139.7 L469.4,136.2 L469.9,137.7 L470.4,136.7 L472.4,138.2 L474.9,134.5 L476.9,134.2 L477.4,135.8 L478.4,132.2 L479.9,135.2 L482.9,134.3 L484.9,137.3 L489.9,137.3 L490.8,133.4 L492.3,137.7 L494.3,135.8 L494.8,137.2 L497.3,136.3 L497.8,138.1 L498.3,134.2 L501.3,132.2 L502.8,133.6 L504.3,132.4 L505.8,135.2 L508.8,132.8 L512.3,135.5 L514.8,135.4 L515.3,132.9 L516.7,137.5 L518.7,136.4 L519.2,137.4 L519.7,135.4 L521.7,136.0 L522.2,134.4 L522.7,137.4 L525.2,136.4 L526.2,138.6 L529.2,135.2 L530.7,138.4 L533.7,135.5 L534.2,137.9 L536.2,135.7 L536.7,138.3 L541.2,136.2 L543.6,138.0 L546.6,133.5 L549.1,133.5 L549.6,135.0 L551.1,132.6 L556.1,134.3 L558.1,130.2 L560.1,129.9 L560.6,131.4 L561.1,128.4 L563.1,127.7 L564.6,123.6 L567.5,126.2 L570.0,126.0 L571.0,121.7 L571.5,124.5 L573.5,125.7 L575.0,119.0 L579.0,117.4 L581.0,119.7 L582.5,116.8 L584.0,117.5 L585.5,112.1 L587.5,115.8 L588.0,112.0 L589.5,113.4 L590.0,109.8 L591.0,109.8 L591.5,113.3 L592.4,107.7 L593.4,109.7 L598.9,107.9 L601.4,112.1 L603.4,108.0 L605.4,109.6 L606.4,104.2 L608.4,104.3 L610.4,101.4 L612.4,105.8 L615.9,101.4 L617.4,104.9 L618.8,103.6 L619.3,92.8 L620.3,94.8 L620.8,92.9 L622.3,93.9 L622.8,90.6 L623.8,92.6 L624.8,91.2 L627.8,93.1 L629.3,92.2 L630.8,96.8 L631.8,93.9 L635.3,97.9 L638.3,96.3 L641.8,100.7 L643.7,100.8 L644.7,98.0 L647.2,98.4 L649.2,102.5 L650.7,101.6 L651.2,96.0 L652.7,104.6 L655.7,109.0 L658.7,102.0 L660.7,101.9 L661.2,100.0 L665.2,105.9 L666.2,102.9 L666.7,104.1 L668.2,103.2 L669.6,97.6 L670.1,99.7 L672.6,97.8 L675.1,102.4 L676.6,99.9 L678.1,100.3 L680.1,93.2 L681.6,94.2 L682.6,91.8 L683.1,93.5 L685.1,92.1 L685.6,93.9 L686.1,92.0 L689.1,92.4 L690.6,90.7 L691.1,94.0 L692.1,94.0 L694.0,89.4 L695.5,90.6 L697.0,82.7 L699.0,85.2 L700.0,80.3 L701.0,84.2 L702.5,84.8 L706.0,83.0 L706.5,80.0 L707.5,83.0 L710.5,78.5 L711.5,80.1 L713.5,75.8 L714.0,77.7 L717.5,73.3 L718.0,74.1 L719.9,72.6 L720.4,75.0 L721.9,72.2 L723.4,73.1 L727.4,62.1 L728.9,66.5 L730.9,63.9 L732.4,67.1 L733.9,65.6 L734.9,69.4 L735.9,65.9 L736.4,67.9 L737.9,66.0 L738.9,68.8 L740.9,68.0 L741.9,70.7 L742.9,66.3 L744.3,66.5 L746.3,61.1 L746.8,63.5 L750.3,65.8 L752.3,62.4 L753.3,67.1 L754.8,65.7 L756.3,54.8 L756.8,56.2 L758.3,55.1 L759.3,60.4 L760.3,58.8 L761.8,60.2 L764.3,54.1 L766.3,54.7 L767.3,53.0 L768.8,53.7 L769.3,56.5 L772.7,49.8 L773.7,51.5 L774.7,49.3 L775.7,49.3 L776.2,54.7 L777.7,49.9 L780.2,54.8 L783.2,54.1 L784.2,55.5 L784.7,54.3 L786.2,55.0 L788.7,47.5 L790.7,51.0 L791.2,48.0 L791.7,49.6 L794.7,44.2 L796.6,44.2 L797.6,47.2 L800.1,47.1 L801.1,45.0 L801.6,47.6 L803.6,44.5 L805.6,55.4 L807.6,53.7 L808.1,56.2 L808.6,54.1 L810.6,54.6 L811.6,53.0 L814.6,57.0 L815.6,53.2 L816.1,55.1 L817.6,54.4 L818.1,58.1 L819.1,55.1 L821.0,56.3 L821.5,54.4 L823.0,60.1 L823.5,55.4 L826.0,56.5 L827.0,59.4 L828.0,59.4 L828.5,55.8 L829.0,58.4 L831.5,55.8 L835.0,59.0 L836.5,63.6 L837.5,60.9 L839.0,60.2 L839.5,61.8 L841.0,57.0 L843.5,57.3 L844.0,56.0 L847.4,63.1 L850.4,64.0 L852.4,62.8 L852.9,59.8 L853.4,62.7 L854.9,60.7 L856.4,62.0 L858.4,57.7 L859.9,59.0 L863.9,55.2 L866.4,59.6 L867.4,56.5 L869.9,56.7 L872.3,47.2 L873.3,47.2 L875.3,53.7 L876.8,51.2 L877.3,55.0 L880.3,57.2 L881.3,51.7 L882.3,52.1 L883.8,49.8 L884.8,52.0 L886.3,46.3 L888.8,51.3 L891.3,47.5 L892.8,52.2 L893.3,50.0 L895.3,50.3 L896.3,45.2 L898.2,48.4 L898.7,45.6 L901.7,50.7 L902.2,48.5 L903.2,52.2 L905.2,48.7 L905.7,50.2 L906.7,46.9 L908.2,49.8 L908.7,44.5 L909.7,48.5 L911.7,46.3 L912.2,51.6 L913.2,49.1 L913.7,51.0 L915.2,50.7 L915.7,44.3 L917.2,47.6 L918.7,48.0 L919.2,43.4 L920.2,44.8 L922.1,40.9 L923.1,46.9 L923.6,42.7 L925.6,45.1 L927.1,37.9 L927.6,39.7 L928.1,37.0 L930.1,37.4 L931.6,35.0 L935.1,40.7 L936.1,40.6 L936.6,34.9 L938.1,39.2 L940.1,38.6 L940.6,36.8 L941.1,40.8 L944.1,37.0 L945.6,42.7 L946.6,42.7 L947.1,38.6 L948.0,39.5 L949.0,32.8 L952.0,38.9 L953.5,38.0 L955.0,32.3 L955.5,42.8 L960.0,38.1 L960.0,90.2 L958.5,90.2 L958.0,88.5 L952.5,88.5 L952.0,89.6 L945.1,89.6 L944.6,90.8 L935.1,90.8 L934.6,88.4 L928.1,88.4 L927.6,89.6 L923.6,89.6 L923.1,91.7 L788.2,91.7 L787.7,95.2 L772.7,95.2 L772.2,97.6 L755.3,97.6 L754.8,100.4 L742.9,100.4 L742.4,103.9 L725.9,103.9 L725.4,106.5 L710.0,106.5 L709.5,109.2 L697.0,109.2 L696.5,112.4 L680.1,112.4 L679.6,114.9 L664.7,114.9 L664.2,117.5 L652.7,117.5 L652.2,113.5 L651.2,113.5 L650.7,116.7 L636.8,116.7 L636.3,119.2 L619.3,119.2 L618.8,133.6 L606.4,133.6 L605.9,136.7 L590.0,136.7 L589.5,139.5 L574.0,139.5 L573.5,142.7 L561.1,142.7 L560.6,145.8 L544.1,145.8 L543.6,148.2 L527.2,148.2 L526.7,150.7 L515.8,150.7 L515.3,145.6 L514.8,149.3 L498.3,149.3 L497.8,152.3 L481.9,152.3 L481.4,154.6 L469.4,154.6 L468.9,157.5 L453.5,157.5 L453.0,159.8 L436.6,159.8 L436.1,176.3 L424.1,176.3 L423.6,180.0 L407.7,180.0 L407.2,182.5 L401.7,182.5 Z" style="fill:var(--gain);fill-opacity:.16;stroke:none"></path>
+</g>
+<!-- net invested: steps up with each buy, down with each sale -->
+<path d="M72.0,254.4 L89.9,254.4 L89.9,252.0 L105.4,252.0 L105.4,248.9 L117.8,248.9 L117.8,246.5 L134.8,246.5 L134.8,243.4 L152.2,243.4 L152.2,240.3 L163.1,240.3 L163.1,237.8 L180.1,237.8 L180.1,235.3 L197.5,235.3 L197.5,231.9 L209.0,231.9 L209.0,228.6 L225.9,228.6 L225.9,226.4 L242.8,226.4 L242.8,223.0 L254.8,223.0 L254.8,207.9 L271.7,207.9 L271.7,205.3 L288.1,205.3 L288.1,202.0 L299.6,202.0 L299.6,199.9 L316.0,199.9 L316.0,197.1 L333.5,197.1 L333.5,193.8 L344.9,193.8 L344.9,191.0 L361.9,191.0 L361.9,188.2 L378.8,188.2 L378.8,185.4 L390.7,185.4 L390.7,182.5 L407.7,182.5 L407.7,180.0 L424.1,180.0 L424.1,176.3 L436.6,176.3 L436.6,159.8 L453.5,159.8 L453.5,157.5 L469.4,157.5 L469.4,154.6 L481.9,154.6 L481.9,152.3 L498.3,152.3 L498.3,149.3 L515.3,149.3 L515.3,145.6 L515.8,145.6 L515.8,150.7 L527.2,150.7 L527.2,148.2 L544.1,148.2 L544.1,145.8 L561.1,145.8 L561.1,142.7 L574.0,142.7 L574.0,139.5 L590.0,139.5 L590.0,136.7 L606.4,136.7 L606.4,133.6 L619.3,133.6 L619.3,119.2 L636.8,119.2 L636.8,116.7 L651.2,116.7 L651.2,113.5 L652.7,113.5 L652.7,117.5 L664.7,117.5 L664.7,114.9 L680.1,114.9 L680.1,112.4 L697.0,112.4 L697.0,109.2 L710.0,109.2 L710.0,106.5 L725.9,106.5 L725.9,103.9 L742.9,103.9 L742.9,100.4 L755.3,100.4 L755.3,97.6 L772.7,97.6 L772.7,95.2 L788.2,95.2 L788.2,91.7 L923.6,91.7 L923.6,89.6 L928.1,89.6 L928.1,88.4 L935.1,88.4 L935.1,90.8 L945.1,90.8 L945.1,89.6 L952.5,89.6 L952.5,88.5 L958.5,88.5 L958.5,90.2 L960.0,90.2" style="fill:none;stroke:var(--foreground);stroke-width:1.75;stroke-linejoin:miter"></path>
+<!-- portfolio value -->
+<path d="M72.0,254.4 L89.4,254.8 L89.9,252.4 L104.4,253.2 L105.4,250.2 L117.3,250.5 L117.8,247.9 L134.3,248.4 L134.8,245.4 L151.7,246.8 L152.2,243.8 L162.6,243.8 L163.1,241.0 L164.6,240.7 L171.1,242.2 L179.6,241.8 L180.6,239.1 L197.0,240.3 L197.5,237.2 L201.0,236.6 L208.0,237.7 L209.0,234.3 L212.4,235.2 L217.9,234.6 L219.9,233.1 L224.9,233.3 L226.4,230.1 L233.9,230.7 L237.3,229.5 L240.8,229.8 L242.3,229.4 L242.8,226.3 L246.8,226.3 L248.3,224.9 L250.8,226.1 L254.3,225.2 L254.8,210.3 L260.8,210.6 L263.2,209.6 L264.2,210.6 L266.7,210.1 L267.2,211.3 L267.7,210.3 L270.2,210.6 L271.7,206.0 L273.7,205.9 L274.2,204.8 L277.2,205.8 L279.2,204.0 L282.2,204.0 L283.2,205.1 L287.7,204.3 L288.6,201.2 L291.1,202.0 L291.6,203.3 L296.1,200.6 L299.1,201.8 L300.1,199.1 L302.6,200.8 L305.1,199.2 L305.6,197.4 L307.6,199.3 L309.1,198.4 L310.1,199.5 L315.5,198.1 L316.5,196.3 L320.5,194.7 L329.5,194.2 L331.0,192.2 L331.5,193.6 L333.0,193.9 L333.5,188.7 L335.5,187.8 L338.4,189.2 L340.9,187.9 L343.9,188.6 L344.9,184.2 L348.9,185.8 L354.4,183.4 L356.4,185.0 L357.9,184.6 L359.4,187.5 L359.9,186.6 L361.4,186.9 L361.9,184.2 L364.3,185.3 L364.8,184.3 L367.8,184.9 L368.3,183.8 L371.3,185.3 L372.3,183.2 L373.3,184.2 L373.8,182.7 L374.8,182.7 L375.3,184.7 L376.8,184.8 L378.3,184.7 L378.8,183.0 L381.8,184.3 L383.8,182.5 L388.8,183.8 L390.2,183.2 L390.7,179.7 L392.2,179.8 L393.7,181.9 L394.7,180.5 L397.2,181.1 L400.7,183.7 L403.2,180.0 L406.7,181.2 L407.7,179.1 L409.7,178.9 L411.7,176.1 L413.7,176.4 L414.6,174.9 L420.1,177.4 L421.1,175.3 L423.6,174.9 L424.6,170.9 L427.1,170.6 L428.1,167.7 L432.1,168.5 L433.1,166.1 L435.6,165.0 L436.1,166.3 L436.6,150.7 L437.6,150.8 L438.1,152.3 L439.1,149.2 L441.0,149.8 L441.5,151.1 L444.5,149.8 L445.5,148.0 L446.5,149.1 L447.0,147.7 L449.0,147.0 L449.5,148.3 L450.0,146.8 L452.0,146.1 L452.5,147.5 L453.5,144.2 L455.0,144.4 L455.5,143.1 L457.0,145.2 L458.5,145.1 L460.0,141.3 L462.0,141.1 L462.5,139.2 L464.0,140.4 L465.4,140.4 L465.9,138.7 L467.4,140.2 L468.9,139.7 L469.4,136.2 L469.9,137.7 L470.4,136.7 L470.9,138.0 L472.4,138.2 L474.9,134.5 L476.9,134.2 L477.4,135.8 L478.4,132.2 L479.4,132.2 L479.9,135.2 L482.9,134.3 L484.9,137.3 L489.9,137.3 L490.8,133.4 L492.3,137.7 L494.3,135.8 L494.8,137.2 L497.3,136.3 L497.8,138.1 L498.3,134.2 L501.3,132.2 L502.8,133.6 L504.3,132.4 L505.8,135.2 L507.3,134.9 L508.8,132.8 L512.3,135.5 L513.3,134.7 L514.8,135.4 L515.3,132.9 L515.8,136.9 L516.7,137.5 L518.7,136.4 L519.2,137.4 L519.7,135.4 L520.2,136.3 L521.7,136.0 L522.2,134.4 L522.7,137.4 L524.7,137.5 L525.2,136.4 L526.2,138.6 L529.2,135.2 L530.7,138.4 L533.7,135.5 L534.2,137.9 L535.2,137.9 L536.2,135.7 L536.7,138.3 L541.2,136.2 L543.6,138.0 L546.6,133.5 L547.1,134.4 L549.1,133.5 L549.6,135.0 L551.1,132.6 L556.1,134.3 L558.1,130.2 L560.1,129.9 L560.6,131.4 L561.1,128.4 L563.1,127.7 L564.6,123.6 L566.6,124.1 L567.5,126.2 L570.0,126.0 L571.0,121.7 L571.5,124.5 L573.5,125.7 L575.0,119.0 L578.5,118.4 L579.0,117.4 L580.5,117.8 L581.0,119.7 L582.5,116.8 L584.0,117.5 L585.5,112.1 L586.5,115.8 L587.5,115.8 L588.0,112.0 L588.5,111.4 L589.5,113.4 L590.0,109.8 L591.0,109.8 L591.5,113.3 L592.4,107.7 L593.4,109.7 L594.9,108.4 L595.9,109.7 L596.4,108.0 L597.9,108.7 L598.9,107.9 L600.4,112.1 L601.4,112.1 L603.4,108.0 L605.4,109.6 L606.4,104.2 L608.4,104.3 L610.4,101.4 L611.9,102.7 L612.4,105.8 L612.9,103.9 L615.4,102.8 L615.9,101.4 L617.4,104.9 L618.8,103.6 L619.3,92.8 L620.3,94.8 L620.8,92.9 L622.3,93.9 L622.8,90.6 L623.8,92.6 L624.8,91.2 L627.8,93.1 L629.3,92.2 L630.8,96.8 L631.8,93.9 L632.8,93.9 L633.3,96.9 L633.8,94.8 L635.3,97.9 L638.3,96.3 L641.8,100.7 L643.7,100.8 L644.7,98.0 L647.2,98.4 L649.2,102.5 L650.7,101.6 L651.2,96.0 L652.7,104.6 L653.7,104.6 L655.7,109.0 L657.7,106.1 L658.7,102.0 L660.7,101.9 L661.2,100.0 L664.2,102.8 L665.2,105.9 L666.2,102.9 L666.7,104.1 L668.2,103.2 L669.6,97.6 L670.1,99.7 L672.6,97.8 L673.6,101.3 L675.1,102.4 L676.6,99.9 L678.1,100.3 L678.6,97.5 L679.6,97.7 L680.1,93.2 L681.6,94.2 L682.6,91.8 L683.1,93.5 L683.6,92.2 L685.1,92.1 L685.6,93.9 L686.1,92.0 L686.6,92.8 L689.1,92.4 L690.6,90.7 L691.1,94.0 L692.1,94.0 L694.0,89.4 L695.5,90.6 L697.0,82.7 L698.0,85.2 L699.0,85.2 L700.0,80.3 L701.0,84.2 L702.5,84.8 L706.0,83.0 L706.5,80.0 L707.5,83.0 L708.0,80.7 L709.5,80.5 L710.5,78.5 L711.5,80.1 L713.5,75.8 L714.0,77.7 L715.0,75.0 L717.5,73.3 L718.0,74.1 L719.9,72.6 L720.4,75.0 L721.9,72.2 L723.4,73.1 L724.4,69.8 L724.9,70.5 L725.9,63.8 L726.9,63.9 L727.4,62.1 L728.9,66.5 L730.4,66.0 L730.9,63.9 L732.4,67.1 L732.9,65.6 L733.9,65.6 L734.9,69.4 L735.9,65.9 L736.4,67.9 L737.4,67.9 L737.9,66.0 L738.9,68.8 L740.9,68.0 L741.9,70.7 L742.9,66.3 L744.3,66.5 L746.3,61.1 L748.3,65.2 L748.8,63.8 L751.3,65.8 L752.3,62.4 L753.3,67.1 L754.8,65.7 L756.3,54.8 L756.8,56.2 L758.3,55.1 L759.3,60.4 L760.3,58.8 L761.8,60.2 L762.8,56.6 L763.3,58.7 L764.3,54.1 L765.8,53.7 L766.3,54.7 L767.3,53.0 L768.8,53.7 L769.3,56.5 L771.2,52.5 L772.2,52.5 L772.7,49.8 L773.7,51.5 L774.7,49.3 L775.7,49.3 L776.2,54.7 L777.7,49.9 L780.2,54.8 L782.7,55.0 L783.2,54.1 L784.2,55.5 L784.7,54.3 L786.2,55.0 L788.7,47.5 L789.7,47.5 L790.7,51.0 L791.2,48.0 L791.7,49.6 L792.2,46.9 L793.7,47.1 L794.7,44.2 L796.6,44.2 L797.6,47.2 L800.1,47.1 L801.1,45.0 L801.6,47.6 L802.6,44.5 L803.6,44.5 L804.1,51.7 L805.6,55.4 L806.1,53.8 L807.6,53.7 L808.1,56.2 L808.6,54.1 L810.6,54.6 L811.6,53.0 L814.1,55.0 L814.6,57.0 L815.6,53.2 L816.1,55.1 L817.6,54.4 L818.1,58.1 L819.1,55.1 L821.0,56.3 L821.5,54.4 L823.0,60.1 L823.5,55.4 L826.0,56.5 L827.0,59.4 L828.0,59.4 L828.5,55.8 L829.0,58.4 L830.5,55.8 L831.5,55.8 L835.0,59.0 L836.5,63.6 L837.5,60.9 L839.0,60.2 L839.5,61.8 L841.0,57.0 L843.5,57.3 L844.0,56.0 L847.4,63.1 L850.4,64.0 L852.4,62.8 L852.9,59.8 L853.4,62.7 L854.4,62.8 L854.9,60.7 L856.4,62.0 L858.4,57.7 L859.9,59.0 L861.9,55.9 L863.4,56.9 L863.9,55.2 L865.4,59.7 L866.4,59.6 L867.4,56.5 L868.4,57.3 L869.9,56.7 L872.3,47.2 L873.3,47.2 L875.3,53.7 L875.8,51.2 L876.8,51.2 L877.3,55.0 L880.3,57.2 L881.3,51.7 L882.3,52.1 L882.8,49.9 L883.8,49.8 L884.8,52.0 L886.3,46.3 L887.3,46.3 L888.8,51.3 L891.3,47.5 L892.8,52.2 L893.3,50.0 L895.3,50.3 L896.3,45.2 L898.2,48.4 L898.7,45.6 L901.7,50.7 L902.2,48.5 L903.2,52.2 L905.2,48.7 L905.7,50.2 L906.7,46.9 L907.2,49.8 L908.2,49.8 L908.7,44.5 L909.7,48.5 L910.7,46.3 L911.7,46.3 L912.2,51.6 L913.2,49.1 L913.7,51.0 L915.2,50.7 L915.7,44.3 L917.2,47.6 L918.7,48.0 L919.2,43.4 L920.2,44.8 L921.2,41.0 L922.1,40.9 L923.1,46.9 L923.6,42.7 L924.6,45.1 L925.6,45.1 L927.1,37.9 L927.6,39.7 L928.1,37.0 L930.1,37.4 L931.6,35.0 L932.6,35.0 L935.1,40.7 L936.1,40.6 L936.6,34.9 L938.1,39.2 L940.1,38.6 L940.6,36.8 L941.1,40.8 L944.1,37.0 L945.6,42.7 L946.6,42.7 L947.1,38.6 L948.0,39.5 L949.0,32.8 L950.0,32.8 L952.0,38.9 L953.5,38.0 L954.0,32.6 L955.0,32.3 L955.5,42.8 L960.0,38.1" style="fill:none;stroke:var(--chart-1);stroke-width:2.25;stroke-linejoin:round"></path>
+<!-- latest points and the gap, labelled at the right edge -->
+<g aria-hidden="true">
+<circle cx="960" cy="38.1" r="3.5" style="fill:var(--chart-1)"></circle>
+<circle cx="960" cy="90.2" r="3.5" style="fill:var(--foreground)"></circle>
+<path d="M968,38.1 H974 V90.2 H968" style="fill:none;stroke:var(--muted-foreground);stroke-width:1.25"></path>
+<text x="982" y="62" style="font-size:13px;font-weight:600;fill:var(--gain);font-variant-numeric:tabular-nums">+€ 24.818,35</text>
+<text x="982" y="78" style="font-size:12px;fill:#57636f;font-variant-numeric:tabular-nums">+29,31%</text>
+</g>
+<!-- hover state: 29 sep 2022 -->
+<g aria-hidden="true">
+<line x1="206" y1="16" x2="206" y2="268" style="stroke:var(--muted-foreground);stroke-width:1;stroke-dasharray:3 3"></line>
+<circle cx="206" cy="236.9" r="4.5" style="fill:#fff;stroke:var(--chart-1);stroke-width:2.25"></circle>
+<circle cx="206" cy="231.9" r="4.5" style="fill:#fff;stroke:var(--foreground);stroke-width:1.75"></circle>
+</g>
+<!-- zoom slider (period presets above set it too) -->
+<g aria-hidden="true">
+<rect x="72" y="316" width="888" height="32" rx="4" style="fill:var(--muted);stroke:var(--border);stroke-width:1"></rect>
+<path d="M72.0,344.4 L197.0,342.9 L254.3,341.2 L254.8,339.5 L333.0,337.7 L333.5,337.1 L344.9,336.6 L359.4,337.0 L390.7,336.1 L400.7,336.6 L436.1,334.7 L436.6,332.9 L478.4,330.9 L484.9,331.4 L490.8,331.0 L497.8,331.5 L501.3,330.9 L543.6,331.5 L560.6,330.8 L564.6,329.9 L573.5,330.1 L575.0,329.4 L591.5,328.8 L592.4,328.2 L601.4,328.6 L610.4,327.5 L617.4,327.8 L618.8,327.7 L619.3,326.5 L622.8,326.3 L649.2,327.6 L651.2,326.9 L655.7,328.3 L661.2,327.3 L665.2,328.0 L669.6,327.0 L678.1,327.3 L682.6,326.4 L692.1,326.6 L700.0,325.1 L702.5,325.6 L723.4,324.3 L727.4,323.1 L741.9,324.1 L746.3,323.0 L754.8,323.5 L756.3,322.3 L761.8,322.9 L774.7,321.7 L776.2,322.3 L777.7,321.7 L786.2,322.3 L788.7,321.5 L790.7,321.9 L794.7,321.1 L803.6,321.1 L805.6,322.4 L821.5,322.2 L823.0,322.9 L823.5,322.3 L831.5,322.4 L836.5,323.3 L844.0,322.4 L850.4,323.3 L863.9,322.3 L866.4,322.8 L869.9,322.5 L872.3,321.4 L880.3,322.5 L886.3,321.3 L892.8,322.0 L898.7,321.3 L903.2,322.0 L908.2,321.7 L908.7,321.1 L915.2,321.8 L915.7,321.1 L918.7,321.5 L922.1,320.7 L923.1,321.4 L931.6,320.1 L935.1,320.7 L936.6,320.1 L941.1,320.7 L944.1,320.3 L945.6,320.9 L949.0,319.8 L952.0,320.5 L955.0,319.8 L955.5,320.9 L960.0,320.4" style="fill:none;stroke:var(--chart-zoom);stroke-width:1.5"></path>
+<rect x="72" y="316" width="888" height="32" rx="4" style="fill:var(--primary);fill-opacity:.06;stroke:var(--primary);stroke-width:1"></rect>
+<rect x="68" y="321" width="8" height="22" rx="3" style="fill:#fff;stroke:var(--input);stroke-width:1"></rect>
+<rect x="956" y="321" width="8" height="22" rx="3" style="fill:#fff;stroke:var(--input);stroke-width:1"></rect>
+<text x="72" y="366" style="font-size:12px;fill:#57636f;text-anchor:start">3 jan 2022</text>
+<text x="960" y="366" style="font-size:12px;fill:#57636f;text-anchor:end">21 nov 2026</text>
+<text x="516" y="366" style="font-size:12px;fill:#57636f;text-anchor:middle">Drag the handles or use the period buttons to zoom</text>
+</g>
+</svg>
+
+<!-- Tooltip for the hovered day (static state) -->
+<div role="tooltip" style="position:absolute;left:244px;top:48px;width:252px;box-sizing:border-box;background:var(--popover);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-md);padding:10px 12px;font-size:13px;line-height:18px">
+<div style="font-weight:600">29 sep 2022</div>
+<div style="display:flex;justify-content:space-between;gap:12px;margin-top:6px"><span style="display:inline-flex;align-items:center;gap:6px"><svg width="14" height="8" viewBox="0 0 14 8" aria-hidden="true"><line x1="0" y1="4" x2="14" y2="4" style="stroke:var(--chart-1);stroke-width:2.25"></line></svg>Portfolio value</span><span class="num">€&nbsp;14.794,55</span></div>
+<div style="display:flex;justify-content:space-between;gap:12px;margin-top:2px"><span style="display:inline-flex;align-items:center;gap:6px"><svg width="14" height="8" viewBox="0 0 14 8" aria-hidden="true"><line x1="0" y1="4" x2="14" y2="4" style="stroke:var(--foreground);stroke-width:1.75"></line></svg>Net invested</span><span class="num">€&nbsp;17.175,50</span></div>
+<div style="display:flex;justify-content:space-between;gap:12px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-weight:600"><span>Difference</span><span class="num" style="color:var(--loss)">−€&nbsp;2.380,95 (−13,86%)</span></div>
+</div>
+</div>
+</sc-if>
+
+<!-- TABLE VIEW -->
+<sc-if value="{{ isTable }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:16px;border-top:1px solid var(--border)">
+<table class="ep-table ep-dense">
+<caption style="position:absolute;left:-9999px">Portfolio value and net invested per day in euro, newest first. Weekends and holidays carry the last close forward.</caption>
+<thead><tr>
+<th scope="col" aria-sort="descending" style="padding-left:20px"><button type="button">Date <svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></th>
+<th scope="col" class="r">Portfolio value</th>
+<th scope="col" class="r" style="padding-right:20px">Net invested</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="10">
+<tr>
+<td class="num" style="padding-left:20px">{{r.date}}<sc-if value="{{ r.carried }}" hint-placeholder-val="{{ false }}"><span class="ep-cap" style="margin-left:8px">carried forward</span></sc-if></td>
+<td class="r">{{r.value}}</td>
+<td class="r" style="padding-right:20px">{{r.net}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<div class="ep-pager" style="padding:8px 20px">
+<span class="num">1–10 of 1.784 days</span>
+<div class="ep-row" style="gap:6px"><span class="ep-small num" style="margin-right:6px">Page 1 of 179</span>
+<button class="ep-btn ep-btn-outline ep-btn-sm" type="button" disabled><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>Previous</button>
+<button class="ep-btn ep-btn-outline ep-btn-sm" type="button">Next<svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button></div>
+</div>
+</div>
+</sc-if>
+</section>
+
+<!-- HOLDINGS (unchanged from the Wallet design) -->
+<section class="ep-table-wrap" aria-labelledby="hold-t">
+<div class="ep-toolbar" style="height:52px">
+<h2 class="ep-h2" id="hold-t" style="margin-right:auto">Holdings</h2>
+<span class="ep-age" title="Latest quote stored"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>Prices as of 21 nov, 18:35</span>
+</div>
+<table class="ep-table ep-dense">
+<caption style="position:absolute;left:-9999px">Holdings per symbol, in euro</caption>
+<thead><tr>
+<th scope="col" aria-sort="none"><button type="button">Symbol <svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"></path></svg></button></th>
+<th scope="col" class="r">Shares</th>
+<th scope="col" class="r">Avg cost</th>
+<th scope="col" class="r">Cost basis</th>
+<th scope="col" class="r" aria-sort="descending"><button type="button">Value <svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></th>
+<th scope="col" class="r" aria-sort="none"><button type="button">Unrealized € <svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"></path></svg></button></th>
+<th scope="col" class="r">Unrealized %</th>
+<th scope="col" class="r">Realized</th>
+<th scope="col" class="r">Dividends</th>
+<th scope="col" class="r">Fees</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ holdings }}" as="h" hint-placeholder-count="4">
+<tr>
+<td><div class="ep-sym"><a href="#symbol"><b>{{h.name}}</b></a><span>{{h.isin}}</span></div></td>
+<td class="r">{{h.shares}}</td>
+<td class="r">{{h.avg}}</td>
+<td class="r">{{h.cost}}</td>
+<td class="r">{{h.value}}</td>
+<td class="r {{h.uc}}">{{h.unreal}}</td>
+<td class="r {{h.uc}}">{{h.unrealPct}}</td>
+<td class="r {{h.rc}}">{{h.realized}}</td>
+<td class="r">{{h.div}}</td>
+<td class="r">{{h.fees}}</td>
+</tr>
+</sc-for>
+</tbody>
+<tfoot><tr>
+<td>Total</td><td></td><td></td>
+<td class="r">€&nbsp;89.255,80</td>
+<td class="r">€&nbsp;109.483,00</td>
+<td class="r gain">+€&nbsp;20.227,20</td>
+<td class="r gain">+22,66%</td>
+<td class="r gain">+€&nbsp;4.678,65</td>
+<td class="r">€&nbsp;606,75</td>
+<td class="r">€&nbsp;87,50</td>
+</tr></tfoot>
+</table>
+</section>
+
+</sc-if>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","default":"chart","options":["chart","table","loading","empty"],"section":"Frame"},"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mode = this.props.mode || 'chart';
+    const heights = { chart: 1120, table: 1260, loading: 1000, empty: 720 };
+    const gain = 'gain', loss = 'loss';
+    const E = '€ ';
+    const holdings = [
+      { name: 'Example S&P 500 UCITS ETF (Acc)', isin: 'XS0000FAKE01', shares: '640', avg: E + '74,12', cost: E + '47.436,80', value: E + '62.918,40', unreal: '+' + E + '15.481,60', unrealPct: '+32,64%', uc: gain, realized: '+' + E + '3.212,45', rc: gain, div: '—', fees: E + '38,00' },
+      { name: 'Example Tech Sector UCITS ETF', isin: 'XS0000FAKE02', shares: '410', avg: E + '48,90', cost: E + '20.049,00', value: E + '25.083,80', unreal: '+' + E + '5.034,80', unrealPct: '+25,11%', uc: gain, realized: '+' + E + '1.045,20', rc: gain, div: E + '214,60', fees: E + '22,50' },
+      { name: 'Example Health Care Sector UCITS ETF', isin: 'XS0000FAKE03', shares: '520', avg: E + '39,75', cost: E + '20.670,00', value: E + '20.238,40', unreal: '−' + E + '431,60', unrealPct: '−2,09%', uc: loss, realized: '−' + E + '85,30', rc: loss, div: E + '392,15', fees: E + '18,00' },
+      { name: 'Example World Small Cap UCITS ETF', isin: 'XS0000FAKE04', shares: '40', avg: E + '27,50', cost: E + '1.100,00', value: E + '1.242,40', unreal: '+' + E + '142,40', unrealPct: '+12,95%', uc: gain, realized: '+' + E + '506,30', rc: gain, div: '—', fees: E + '9,00' }
+    ];
+    const r = (date, carried, value, net) => ({ date, carried, value: E + value, net: E + net });
+    const rows = [
+      r('21 nov 2026', true, '109.483,00', '84.664,65'),
+      r('20 nov 2026', false, '109.483,00', '84.664,65'),
+      r('19 nov 2026', false, '108.902,40', '84.664,65'),
+      r('18 nov 2026', false, '108.371,15', '84.664,65'),
+      r('17 nov 2026', false, '108.640,90', '85.458,25'),
+      r('16 nov 2026', false, '107.950,30', '85.458,25'),
+      r('15 nov 2026', true, '107.612,05', '85.458,25'),
+      r('14 nov 2026', true, '107.612,05', '85.458,25'),
+      r('13 nov 2026', false, '107.612,05', '85.458,25'),
+      r('12 nov 2026', false, '107.255,10', '85.458,25')
+    ];
+    const w = (arr) => arr.map((x) => ({ w: x }));
+    return {
+      rootH: heights[mode] || 1120,
+      isChart: mode === 'chart',
+      isTable: mode === 'table',
+      isEmpty: mode === 'empty',
+      isLoading: mode === 'loading',
+      hasData: mode === 'chart' || mode === 'table',
+      holdings,
+      rows,
+      skelHold: w([34, 92, 96, 90, 88])
+    };
+  }
+}
+</script>
+</body>
+</html>

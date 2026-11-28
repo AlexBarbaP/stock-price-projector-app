@@ -1,0 +1,45 @@
+<!-- @dsCard group="Layout" height=800 width=1280 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AppShell</title></head>
+<body>
+<div class="ep-shell" style="height:800px">
+<nav class="ep-sidebar" aria-label="Main">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#" aria-current="page"><i data-icon="layout-dashboard"></i>Dashboard</a></li>
+<li><a href="#"><i data-icon="wallet"></i>Wallet</a></li>
+<li><a href="#"><i data-icon="calendar-range"></i>Withdrawal plan</a></li>
+<li><a href="#"><i data-icon="upload"></i>Import</a></li>
+<li><a href="#"><i data-icon="bell"></i>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#"><i data-icon="settings"></i>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav"><li><a href="#"><i data-icon="search"></i>Search symbols</a></li><li><a href="#"><i data-icon="log-out"></i>Log out</a></li></ul></div>
+</nav>
+<main class="ep-main"><div class="ep-content">
+<header class="ep-pagehead"><div><h1 class="ep-h1">Dashboard</h1><div class="meta">What to do this month, at a glance.</div></div><button class="ep-btn ep-btn-outline"><i data-icon="search"></i>Search symbols</button></header>
+<div class="ep-grid">
+<section class="ep-card ep-kpi span-4"><div class="ep-kpi-label">Portfolio value<span class="ep-age"><i data-icon="clock"></i>21 nov, 18:35</span></div><div class="ep-kpi-value">€&nbsp;182.410,37</div><div class="ep-kpi-sub"><span class="gain">+€&nbsp;23.874,12</span><span class="gain">+15,1%</span><span>unrealized</span></div></section>
+<section class="ep-card ep-kpi span-4"><div class="ep-kpi-label">Yearly progress<span class="ep-small">2026</span></div><div class="ep-kpi-value">€&nbsp;14.200,00 <span class="ep-small ep-muted" style="font-weight:400">of €&nbsp;24.000,00</span></div><div class="ep-progress"><i style="width:59%"></i><em style="left:59%;width:36%"></em></div><div class="ep-kpi-sub">Projected year-end €&nbsp;22.900,00</div></section>
+<section class="ep-card span-4" style="padding:20px;display:flex;flex-direction:column;gap:10px"><div class="ep-kpi-label">Unread notifications<span class="ep-count">3</span></div>
+<div class="ep-small"><b style="font-weight:500">Limit price reached</b><div class="ep-muted">Example Tech Sector UCITS ETF reached €&nbsp;61,20</div></div>
+<div class="ep-small"><b style="font-weight:500">Label changed to overpriced</b><div class="ep-muted">Example S&amp;P 500 UCITS ETF</div></div>
+<a href="#" class="ep-small">All notifications</a></section>
+<section class="ep-card span-7" style="padding:20px;display:flex;flex-direction:column;gap:12px"><div class="ep-row" style="justify-content:space-between"><h2 class="ep-h3">This month's plan · dec 2026</h2><span class="ep-val ep-val-over">Overpriced ×1,5</span></div>
+<div class="ep-row" style="justify-content:space-between;border-top:1px solid var(--border);padding-top:12px"><div><b style="font-weight:500">Sell 12 shares of Example S&amp;P 500 UCITS ETF</b><div class="ep-small ep-muted">at limit <b class="num" style="color:var(--foreground)">€&nbsp;98,40</b> · ≈ €&nbsp;1.180,80</div></div><button class="ep-btn ep-btn-default"><i data-icon="check"></i>Record sale</button></div>
+<div class="ep-row" style="justify-content:space-between;border-top:1px solid var(--border);padding-top:12px"><div><b style="font-weight:500">Sell 13 shares of Example Tech Sector UCITS ETF</b><div class="ep-small ep-muted">at limit <b class="num" style="color:var(--foreground)">€&nbsp;61,20</b> · ≈ €&nbsp;795,60</div></div><button class="ep-btn ep-btn-outline">Record sale</button></div>
+<div class="ep-advice"><i data-icon="info"></i>Estimates based on historical prices, not investment advice.</div></section>
+<section class="ep-card span-5" style="padding:20px"><h2 class="ep-h3" style="margin-bottom:8px">Valuation labels</h2>
+<table class="ep-table" style="table-layout:auto"><tbody>
+<tr><td class="wrap"><a href="#">Example S&amp;P 500 UCITS ETF</a></td><td class="r"><span class="ep-val ep-val-over">Overpriced <span class="score">+47</span></span></td></tr>
+<tr><td class="wrap"><a href="#">Example Tech Sector UCITS ETF</a></td><td class="r"><span class="ep-val ep-val-over">Overpriced <span class="score">+41</span></span></td></tr>
+<tr><td class="wrap"><a href="#">Example Health Care Sector UCITS ETF</a></td><td class="r"><span class="ep-val ep-val-on">On price <span class="score">+8</span></span></td></tr>
+<tr><td class="wrap" style="border-bottom:none"><a href="#">Example World Small Cap UCITS ETF</a></td><td class="r" style="border-bottom:none"><span class="ep-val ep-val-under">Underpriced <span class="score">−41</span></span></td></tr></tbody></table></section>
+</div></div></main></div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

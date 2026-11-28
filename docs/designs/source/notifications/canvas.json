@@ -1,0 +1,27 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-22T13:00:00Z"},
+  "title": "ETF Sell Planner – Notifications",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1560, "title": "Notifications: all, mixed read and unread", "expand": "fill"},
+    "Notifications-unread.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 900, "title": "Notifications: Unread filter", "expand": "fill"},
+    "Notifications-all-read.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 900, "title": "Notifications: Unread filter, all read", "expand": "fill"},
+    "Notifications-empty.dc.html": {"x": 4560, "y": 0, "w": 1440, "h": 900, "title": "Notifications: empty (none yet)", "expand": "fill"},
+    "Notifications-loading.dc.html": {"x": 6080, "y": 0, "w": 1440, "h": 900, "title": "Notifications: loading", "expand": "fill"}
+  },
+  "order": [
+    "Main.dc.html",
+    "Notifications-unread.dc.html",
+    "Notifications-all-read.dc.html",
+    "Notifications-empty.dc.html",
+    "Notifications-loading.dc.html"
+  ],
+  "notes": {
+    "t-notifications": {"x": 0, "y": -300, "text": "Notifications", "kind": "title1", "maxW": 7520}
+  },
+  "designSystems": [
+    {"title": "ETF Sell Planner Design System", "namespace": "etfplanner", "artifact": "https://claude.ai/artifact/15oX62VhPAfB5EgHG1x4Df", "version": "1795365072-e9c2", "copiedAt": "2026-11-22T13:00:00Z"}
+  ]
+}

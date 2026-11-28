@@ -1,0 +1,17 @@
+<!-- @dsCard group="Overlays" height=300 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Dialog</title></head>
+<body>
+<div class="ep-scrim" style="height:300px;display:grid;place-items:center">
+<div class="ep-dialog" role="alertdialog" aria-labelledby="dt" aria-describedby="dd">
+<div><h2 class="ep-h2" id="dt">Delete this transaction?</h2><p class="ep-muted" id="dd" style="margin:6px 0 0">Buy · 21 nov 2026 · 12 × Example S&amp;P 500 UCITS ETF (Acc) · €&nbsp;1.180,80. Holdings and the plan are recalculated. This can't be undone.</p></div>
+<div class="ep-row" style="justify-content:flex-end"><button class="ep-btn ep-btn-secondary">Cancel</button><button class="ep-btn ep-btn-destructive">Delete transaction</button></div>
+</div></div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

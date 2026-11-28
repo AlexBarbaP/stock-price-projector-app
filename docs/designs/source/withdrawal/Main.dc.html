@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Withdrawal plan</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ds/etfplanner/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#f6f7f9}
+a{color:#1f3d63}a:hover{color:#17212b}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; min-height: 2560px; background: var(--background); font-family: var(--font-sans); color: var(--foreground)">
+
+<nav class="ep-sidebar" aria-label="Main" style="flex: 0 0 240px; width: 240px; box-sizing: border-box">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#dashboard"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>Dashboard</a></li>
+<li><a href="#wallet"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"></path><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"></path></svg>Wallet</a></li>
+<li><a href="Main.dc.html" aria-current="page"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M17 14h-6M13 18H7M7 14h.01M17 18h.01"></path></svg>Withdrawal plan</a></li>
+<li><a href="#import"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5M12 3v12"></path></svg>Import</a></li>
+<li><a href="#notifications"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#settings"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.830l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav">
+<li><a href="#search"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.3-4.3"></path></svg>Search symbols</a></li>
+<li><a href="#logout"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>Log out</a></li>
+</ul></div>
+</nav>
+
+<main class="ep-main" style="flex: 999 1 560px; min-width: 0">
+<div class="ep-content">
+
+<header class="ep-pagehead">
+<div>
+<h1 class="ep-h1">Withdrawal plan</h1>
+<div class="meta"><span>2026 · rolling plan to December</span><span>·</span><span class="ep-age"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>Prices as of 21 nov, 18:35</span></div>
+</div>
+<div class="ep-row">
+<a class="ep-btn ep-btn-ghost" href="#history">Plan history</a>
+<a class="ep-btn ep-btn-outline" href="#settings"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 1v4M12 19v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M1 12h4M19 12h4M4.2 19.8L7 17M17 7l2.8-2.8"></path></svg>Withdrawal settings</a>
+</div>
+</header>
+
+<div class="ep-grid">
+
+<!-- Progress summary -->
+<section class="ep-card span-8" style="padding: 20px; display: flex; flex-direction: column; gap: 12px" aria-labelledby="t-prog">
+<div class="ep-kpi-label"><h2 id="t-prog" style="margin: 0; font: inherit">Yearly progress</h2><span class="ep-small">2026</span></div>
+<div class="ep-kpi-value">Withdrawn €&nbsp;14.200,00 <span class="ep-muted" style="font-size: 16px; font-weight: 400">of €&nbsp;24.000,00 (2026)</span></div>
+<div class="ep-progress" role="progressbar" aria-label="Withdrawn this year" aria-valuenow="59" aria-valuemin="0" aria-valuemax="100" style="height: 12px"><i style="width: 59.2%"></i><em style="left: 59.2%; width: 32.6%"></em></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div><div class="ep-caption ep-muted" style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: var(--primary)"></span>Withdrawn</div><div class="num" style="font-weight: 600">€&nbsp;14.200,00</div><div class="ep-small ep-muted">incl. dividends €&nbsp;250,00</div></div>
+<div><div class="ep-caption ep-muted" style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--input); background: repeating-linear-gradient(135deg, var(--chart-zoom) 0 3px, transparent 3px 6px)"></span>Still planned</div><div class="num" style="font-weight: 600">€&nbsp;7.843,20</div><div class="ep-small ep-muted">nov + dec</div></div>
+<div><div class="ep-caption ep-muted">Projected year-end</div><div class="num" style="font-weight: 600">€&nbsp;22.043,20</div><div class="ep-small ep-muted">92% of target</div></div>
+<div><div class="ep-caption ep-muted">Short of target</div><div class="num" style="font-weight: 600">€&nbsp;1.956,80</div><div class="ep-small ep-muted">not carried into 2027</div></div>
+</div>
+<p class="ep-small ep-muted" style="margin: 0; padding-top: 12px; border-top: 1px solid var(--border)">Soft target — a shortfall is spread over the remaining months, never forced. Dividends count toward the target (setting).</p>
+</section>
+
+<!-- Why this month's amount -->
+<section class="ep-card span-4" style="padding: 20px; display: flex; flex-direction: column; gap: 10px" aria-labelledby="t-why">
+<div class="ep-row" style="justify-content: space-between; align-items: baseline"><h2 id="t-why" class="ep-h3">Why November's amount</h2><span class="ep-val ep-val-on">On price <span class="score">+18</span></span></div>
+<dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; row-gap: 6px; column-gap: 12px; font-size: 13px; line-height: 18px">
+<dt class="ep-muted">Still to withdraw on 1 nov</dt><dd class="num" style="margin: 0; text-align: right">€&nbsp;12.517,76</dd>
+<dt class="ep-muted">÷ months left (nov, dec)</dt><dd class="num" style="margin: 0; text-align: right">÷ 2</dd>
+<dt class="ep-muted">Base amount</dt><dd class="num" style="margin: 0; text-align: right">€&nbsp;6.258,88</dd>
+<dt class="ep-muted">× scaling for On price</dt><dd class="num" style="margin: 0; text-align: right">× 0,75</dd>
+<dt style="font-weight: 600; border-top: 1px solid var(--border); padding-top: 6px">November amount</dt><dd class="num" style="margin: 0; text-align: right; font-weight: 600; border-top: 1px solid var(--border); padding-top: 6px">€&nbsp;4.694,16</dd>
+<dt class="ep-muted">− recorded on 3 nov</dt><dd class="num" style="margin: 0; text-align: right">−€&nbsp;2.717,76</dd>
+<dt style="font-weight: 600">Still to sell this month</dt><dd class="num" style="margin: 0; text-align: right; font-weight: 600">≈ €&nbsp;1.976,40</dd>
+</dl>
+<p class="ep-help" style="margin-top: auto">Portfolio score is the holdings-weighted score of your ETFs. Multipliers: Overpriced × 1,5 · On price × 0,75 · Underpriced × 0. <a href="#settings">Change</a></p>
+</section>
+
+<!-- Month table -->
+<section class="ep-card span-12" style="padding: 0; overflow: hidden" aria-labelledby="t-months">
+<div class="ep-card-head" style="padding-bottom: 12px">
+<div><h2 id="t-months" class="ep-h3">Month by month</h2><p class="ep-help" style="margin: 2px 0 0">Most overpriced ETF first. Whole shares. The limit price is the high target for a 1-month sell window. Place the limit order at your broker, then record the sale.</p></div>
+</div>
+<div style="overflow-x: auto">
+<table class="ep-table" style="width: 100%; border-top: 1px solid var(--border)">
+<caption style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Withdrawal plan per month for the rest of 2026</caption>
+<thead><tr>
+<th scope="col" style="width: 120px">Month</th>
+<th scope="col" style="width: 150px">Portfolio label · scaling</th>
+<th scope="col" class="r" style="width: 130px">Suggested amount</th>
+<th scope="col">Sale</th>
+<th scope="col" class="r">Shares</th>
+<th scope="col" class="r">Limit price</th>
+<th scope="col" class="r">≈ Value</th>
+<th scope="col">Status</th>
+<th scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Action</span></th>
+</tr></thead>
+<tbody>
+<tr>
+<td colspan="9" style="background: var(--muted)"><div class="ep-row" style="justify-content: space-between"><span class="ep-small"><b style="font-weight: 600">Jan – Oct 2026</b> <span class="ep-muted">· 10 months · actual withdrawn</span> <b class="num" style="font-weight: 600">€&nbsp;11.232,24</b> <span class="ep-muted">in sales + €&nbsp;250,00 dividends</span></span><button class="ep-btn ep-btn-ghost ep-btn-sm" type="button" aria-expanded="false"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>Show past months</button></div></td>
+</tr>
+
+<!-- November: current month -->
+<tr class="ep-current">
+<td rowspan="4" style="vertical-align: top; padding-top: 12px"><b style="font-weight: 600; display: block">Nov 2026</b><span class="ep-badge ep-badge-info" style="margin-top: 4px">This month</span></td>
+<td rowspan="4" style="vertical-align: top; padding-top: 12px"><span class="ep-val ep-val-on">On price</span><div class="num" style="margin-top: 4px; font-weight: 600">× 0,75</div><div class="ep-small ep-muted">base €&nbsp;6.258,88</div></td>
+<td rowspan="4" class="r" style="vertical-align: top; padding-top: 12px"><b class="num" style="font-weight: 600; display: block">€&nbsp;4.694,16</b><span class="ep-small ep-muted num" style="display: block">€&nbsp;2.717,76 recorded</span><span class="ep-small num" style="display: block; font-weight: 500">≈ €&nbsp;1.976,40 to sell</span></td>
+<td class="wrap"><div class="ep-sym"><b>Example Health Care Sector UCITS ETF</b><span>XS0000FAKE03 · sold 3 nov</span></div></td>
+<td class="r num">24</td>
+<td class="r num ep-muted">€&nbsp;113,49 <span class="ep-small">fill</span></td>
+<td class="r num">€&nbsp;2.717,76 <span class="ep-small ep-muted">net</span></td>
+<td><span class="ep-badge ep-badge-success"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>Recorded</span></td>
+<td><a class="ep-small" href="#wallet">View in wallet</a></td>
+</tr>
+<tr class="ep-current">
+<td class="wrap"><div class="ep-row" style="gap: 8px; flex-wrap: nowrap"><div class="ep-sym"><b>Example S&amp;P 500 UCITS ETF (Acc)</b><span>XS0000FAKE01</span></div><span class="ep-val ep-val-over">Overpriced <span class="score">+47</span></span></div></td>
+<td class="r num" style="font-weight: 600">12</td>
+<td class="r num" style="font-weight: 600">€&nbsp;98,40</td>
+<td class="r num">€&nbsp;1.180,80</td>
+<td><span class="ep-badge ep-badge-outline">Planned</span></td>
+<td><a class="ep-btn ep-btn-default ep-btn-sm" href="Record-sale.dc.html"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>Record sale</a></td>
+</tr>
+<tr class="ep-current">
+<td class="wrap"><div class="ep-row" style="gap: 8px; flex-wrap: nowrap"><div class="ep-sym"><b>Example Tech Sector UCITS ETF</b><span>XS0000FAKE02</span></div><span class="ep-val ep-val-over">Overpriced <span class="score">+41</span></span></div></td>
+<td class="r num" style="font-weight: 600">13</td>
+<td class="r num" style="font-weight: 600">€&nbsp;61,20</td>
+<td class="r num">€&nbsp;795,60</td>
+<td><span class="ep-badge ep-badge-outline">Planned</span></td>
+<td><a class="ep-btn ep-btn-outline ep-btn-sm" href="Record-sale-error.dc.html">Record sale</a></td>
+</tr>
+<tr class="ep-current">
+<td class="wrap"><div class="ep-row" style="gap: 8px; flex-wrap: nowrap"><div class="ep-sym"><b class="ep-muted" style="color: var(--muted-foreground)">Example World Small Cap UCITS ETF</b><span>XS0000FAKE04</span></div><span class="ep-val ep-val-under">Underpriced <span class="score">−41</span></span></div></td>
+<td class="r ep-muted">—</td>
+<td class="r ep-muted">—</td>
+<td class="r ep-muted">—</td>
+<td colspan="2"><span class="ep-small ep-muted">Skipped — underpriced</span></td>
+</tr>
+
+<!-- December -->
+<tr>
+<td rowspan="3" style="vertical-align: top; padding-top: 12px"><b style="font-weight: 600; display: block">Dec 2026</b><span class="ep-small ep-muted">last month</span></td>
+<td rowspan="3" style="vertical-align: top; padding-top: 12px"><span class="ep-val ep-val-on">On price</span><div class="num" style="margin-top: 4px; font-weight: 600">× 0,75</div><div class="ep-small ep-muted">base €&nbsp;7.823,60</div></td>
+<td rowspan="3" class="r" style="vertical-align: top; padding-top: 12px"><b class="num" style="font-weight: 600; display: block">€&nbsp;5.867,70</b><span class="ep-small ep-muted num" style="display: block">€&nbsp;0,90 not covered</span><span class="ep-small ep-muted" style="display: block">(whole shares)</span></td>
+<td class="wrap"><div class="ep-row" style="gap: 8px; flex-wrap: nowrap"><div class="ep-sym"><b>Example S&amp;P 500 UCITS ETF (Acc)</b><span>XS0000FAKE01</span></div><span class="ep-val ep-val-over">Overpriced <span class="score">+47</span></span></div></td>
+<td class="r num">59</td>
+<td class="r num">€&nbsp;98,40</td>
+<td class="r num">€&nbsp;5.805,60</td>
+<td><span class="ep-badge ep-badge-outline">Planned</span></td>
+<td><a class="ep-btn ep-btn-ghost ep-btn-sm" href="Record-sale.dc.html">Record sale</a></td>
+</tr>
+<tr>
+<td class="wrap"><div class="ep-row" style="gap: 8px; flex-wrap: nowrap"><div class="ep-sym"><b>Example Tech Sector UCITS ETF</b><span>XS0000FAKE02</span></div><span class="ep-val ep-val-over">Overpriced <span class="score">+41</span></span></div></td>
+<td class="r num">1</td>
+<td class="r num">€&nbsp;61,20</td>
+<td class="r num">€&nbsp;61,20</td>
+<td><span class="ep-badge ep-badge-outline">Planned</span></td>
+<td><a class="ep-btn ep-btn-ghost ep-btn-sm" href="Record-sale.dc.html">Record sale</a></td>
+</tr>
+<tr>
+<td class="wrap" style="border-bottom: none"><div class="ep-row" style="gap: 8px; flex-wrap: nowrap"><div class="ep-sym"><b style="color: var(--muted-foreground)">Example World Small Cap UCITS ETF</b><span>XS0000FAKE04</span></div><span class="ep-val ep-val-under">Underpriced <span class="score">−41</span></span></div></td>
+<td class="r ep-muted" style="border-bottom: none">—</td>
+<td class="r ep-muted" style="border-bottom: none">—</td>
+<td class="r ep-muted" style="border-bottom: none">—</td>
+<td colspan="2" style="border-bottom: none"><span class="ep-small ep-muted">Skipped — underpriced</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div style="padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border)">
+<p class="ep-help" style="margin: 0">December uses today's labels and limit prices; it changes as prices, sales and settings change. Example Health Care Sector UCITS ETF (On price, +8) isn't needed this month: the higher-scored ETFs cover the amount.</p>
+<div class="ep-advice"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Estimates based on historical prices, not investment advice.</div>
+</div>
+</section>
+
+<!-- Plan history -->
+<section id="history" class="ep-card span-12" style="padding: 20px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px" aria-labelledby="t-hist">
+<div style="grid-column: span 3"><h2 id="t-hist" class="ep-h3">Plan history</h2><p class="ep-help" style="margin: 4px 0 0">Each recalculation keeps a snapshot. Latest first.</p></div>
+<ol class="ep-timeline" style="grid-column: span 9">
+<li><time datetime="2026-11-21">21 nov</time><span class="pip"></span><div><b style="font-weight: 600">Prices updated</b> <span class="ep-muted">· plan recalculated. November limit prices €&nbsp;98,40 (Example S&amp;P 500) and €&nbsp;61,20 (Example Tech Sector).</span> <a href="#snapshot">View snapshot</a></div></li>
+<li><time datetime="2026-11-20">20 nov</time><span class="pip"></span><div><b style="font-weight: 600">Prices updated</b> <span class="ep-muted">· no change to the suggestion.</span></div></li>
+<li><time datetime="2026-11-03">3 nov</time><span class="pip key"></span><div><b style="font-weight: 600">Sale recorded: 24 × Example Health Care Sector @ €&nbsp;113,49</b> <span class="ep-muted">· plan recalculated, €&nbsp;1.976,40 left for November.</span> <a href="#snapshot">View snapshot</a></div></li>
+<li><time datetime="2026-11-01">1 nov</time><span class="pip key"></span><div><b style="font-weight: 600">Yearly target changed to €&nbsp;24.000,00</b> <span class="ep-muted">(was €&nbsp;22.000,00) · plan recalculated.</span> <a href="#snapshot">View snapshot</a></div></li>
+<li><time datetime="2026-10-24">24 okt</time><span class="pip"></span><div><b style="font-weight: 600">Valuation scaling changed</b> <span class="ep-muted">· On price × 0,5 → × 0,75 · plan recalculated.</span></div></li>
+</ol>
+<div style="grid-column: 4 / span 9"><button class="ep-btn ep-btn-ghost ep-btn-sm" type="button">Show older changes</button></div>
+</section>
+
+<!-- Plan outcomes -->
+<div class="span-12" style="display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px">
+<div><h2 class="ep-h2">Plan outcomes</h2><p class="ep-help" style="margin: 2px 0 0; font-size: 13px; line-height: 18px">Is the approach working, and how long will the money last?</p></div>
+</div>
+
+<section class="ep-card span-7" style="padding: 20px; display: flex; flex-direction: column; gap: 12px" aria-labelledby="t-base">
+<div class="ep-row" style="justify-content: space-between; align-items: center">
+<h3 id="t-base" class="ep-h3">Baseline comparison</h3>
+<div class="ep-seg" role="group" aria-label="View"><button type="button" aria-pressed="true">Chart</button><button type="button" aria-pressed="false">Show as table</button></div>
+</div>
+<p class="ep-help" style="margin: 0">Your actual sales against selling the same total in equal monthly amounts, at each month's first trading-day close, from the same ETFs in the same proportions.</p>
+<div class="ep-row" style="gap: 24px; align-items: flex-end">
+<div><div class="ep-caption ep-muted">2025 · full year</div><div class="num" style="font-size: 22px; line-height: 28px; font-weight: 600"><span class="gain">+€&nbsp;412,00</span> <span class="gain" style="font-size: 16px">+1,8%</span></div><div class="ep-small ep-muted">more than the baseline</div></div>
+<div><div class="ep-caption ep-muted">2026 · Jan–Nov so far</div><div class="num" style="font-size: 22px; line-height: 28px; font-weight: 600"><span class="gain">+€&nbsp;118,70</span> <span class="gain" style="font-size: 16px">+0,9%</span></div><div class="ep-small ep-muted">partial year</div></div>
+</div>
+<figure style="margin: 0">
+<svg viewBox="0 0 600 170" width="100%" role="img" aria-label="Bar chart: difference against the baseline per year. 2025: plus 412 euro. 2026 so far: plus 118,70 euro.">
+<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" style="fill: var(--card)"></rect><rect width="3" height="6" style="fill: var(--chart-5)"></rect></pattern></defs>
+<line x1="60" y1="20" x2="590" y2="20" style="stroke: var(--border)"></line>
+<line x1="60" y1="80" x2="590" y2="80" style="stroke: var(--border)"></line>
+<line x1="60" y1="140" x2="590" y2="140" style="stroke: var(--input)"></line>
+<text x="52" y="24" text-anchor="end" style="font-size: 11px; fill: var(--muted-foreground)">€ 500</text>
+<text x="52" y="84" text-anchor="end" style="font-size: 11px; fill: var(--muted-foreground)">€ 250</text>
+<text x="52" y="144" text-anchor="end" style="font-size: 11px; fill: var(--muted-foreground)">€ 0</text>
+<rect x="160" y="41.1" width="96" height="98.9" rx="2" style="fill: var(--chart-5)"></rect>
+<text x="208" y="34" text-anchor="middle" style="font-size: 12px; font-weight: 600; fill: var(--foreground)">+€ 412,00</text>
+<text x="208" y="160" text-anchor="middle" style="font-size: 12px; fill: var(--muted-foreground)">2025</text>
+<rect x="380" y="111.5" width="96" height="28.5" rx="2" style="fill: url(#hatch); stroke: var(--chart-5)"></rect>
+<text x="428" y="104" text-anchor="middle" style="font-size: 12px; font-weight: 600; fill: var(--foreground)">+€ 118,70</text>
+<text x="428" y="160" text-anchor="middle" style="font-size: 12px; fill: var(--muted-foreground)">2026 (Jan–Nov)</text>
+</svg>
+<figcaption class="ep-help">Difference in proceeds against the baseline. Hatched: year in progress.</figcaption>
+</figure>
+<div class="ep-table-wrap">
+<table class="ep-table" style="width: 100%">
+<caption style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actual against equal-monthly baseline per year</caption>
+<thead><tr><th scope="col">Year</th><th scope="col" class="r">Avg sale price<br>actual · baseline</th><th scope="col" class="r">Proceeds<br>actual · baseline</th><th scope="col" class="r">Difference</th></tr></thead>
+<tbody>
+<tr><td>2026 <span class="ep-badge ep-badge-secondary">Jan–Nov</span></td><td class="r num">€&nbsp;90,48 · <span class="ep-muted">€&nbsp;89,71</span></td><td class="r num">€&nbsp;13.950,00 · <span class="ep-muted">€&nbsp;13.831,30</span></td><td class="r num"><span class="gain">+€&nbsp;118,70</span> <span class="gain">+0,9%</span></td></tr>
+<tr><td style="border-bottom: none">2025</td><td class="r num" style="border-bottom: none">€&nbsp;83,12 · <span class="ep-muted">€&nbsp;81,64</span></td><td class="r num" style="border-bottom: none">€&nbsp;22.861,00 · <span class="ep-muted">€&nbsp;22.449,00</span></td><td class="r num" style="border-bottom: none"><span class="gain">+€&nbsp;412,00</span> <span class="gain">+1,8%</span></td></tr>
+</tbody>
+</table>
+</div>
+<p class="ep-help" style="margin: 0">Sales come from the wallet: recorded here, added by hand or imported. Dividends are left out of both sides.</p>
+<div class="ep-advice" style="margin-top: auto"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Estimates based on historical prices, not investment advice.</div>
+</section>
+
+<section class="ep-card span-5" style="padding: 20px; display: flex; flex-direction: column; gap: 12px" aria-labelledby="t-long">
+<div class="ep-row" style="justify-content: space-between; align-items: center">
+<h3 id="t-long" class="ep-h3">Longevity</h3>
+<div class="ep-seg" role="group" aria-label="View"><button type="button" aria-pressed="true">Chart</button><button type="button" aria-pressed="false">Show as table</button></div>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px">At €&nbsp;24.000,00 a year, the portfolio is projected to last about <b style="font-weight: 600">19 years</b> (median), <b style="font-weight: 600">13 years</b> (pessimistic, 10th percentile).</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="padding: 12px; border: 1px solid var(--border); border-radius: 6px"><div class="ep-caption ep-muted">Median</div><div class="num" style="font-size: 22px; line-height: 28px; font-weight: 600">19 years</div><div class="ep-small ep-muted">until about 2045</div></div>
+<div style="padding: 12px; border: 1px solid var(--border); border-radius: 6px"><div class="ep-caption ep-muted">Pessimistic (10th percentile)</div><div class="num" style="font-size: 22px; line-height: 28px; font-weight: 600">13 years</div><div class="ep-small ep-muted">until about 2039</div></div>
+</div>
+<div class="ep-chart-legend" aria-label="Series">
+<button type="button" aria-pressed="true"><span class="sw" style="color: var(--foreground); height: 0; border-width: 1px 0 1px 0; border-style: solid"></span>Median</button>
+<button type="button" aria-pressed="true"><span class="sw" style="color: var(--model-monte-carlo); background: color-mix(in srgb, var(--model-monte-carlo) 20%, transparent)"></span>10th–90th percentile</button>
+</div>
+<figure style="margin: 0">
+<svg viewBox="0 0 420 200" width="100%" role="img" aria-label="Fan chart of projected portfolio value at 24.000 euro a year. The median reaches zero after 19 years, the 10th percentile after 13 years.">
+<line x1="44" y1="10" x2="410" y2="10" style="stroke: var(--border)"></line>
+<line x1="44" y1="90" x2="410" y2="90" style="stroke: var(--border)"></line>
+<line x1="44" y1="170" x2="410" y2="170" style="stroke: var(--input)"></line>
+<text x="38" y="14" text-anchor="end" style="font-size: 10px; fill: var(--muted-foreground)">€ 400k</text>
+<text x="38" y="94" text-anchor="end" style="font-size: 10px; fill: var(--muted-foreground)">€ 200k</text>
+<text x="38" y="174" text-anchor="end" style="font-size: 10px; fill: var(--muted-foreground)">€ 0</text>
+<polygon points="44,97.2 105,78 166,56 227,38 288,22 349,12 410,10 410,170 202.6,170 178.2,154 153.8,141.2 117.2,124 80.6,110 44,97.2" style="fill: var(--model-monte-carlo); fill-opacity: 0.18"></polygon>
+<polyline points="44,97.2 80.6,110 117.2,124 153.8,141.2 178.2,154 202.6,170" style="fill: none; stroke: var(--model-monte-carlo); stroke-width: 1.5; stroke-dasharray: 4 3"></polyline>
+<polyline points="44,97.2 80.6,102 117.2,110 153.8,122 190.4,136 227,150 251.4,160 275.8,170" style="fill: none; stroke: var(--foreground); stroke-width: 2"></polyline>
+<line x1="44" y1="10" x2="44" y2="170" style="stroke: var(--muted-foreground); stroke-dasharray: 3 3"></line>
+<text x="48" y="22" style="font-size: 10px; fill: var(--muted-foreground)">Today</text>
+<circle cx="202.6" cy="170" r="4" style="fill: var(--card); stroke: var(--model-monte-carlo); stroke-width: 2"></circle>
+<text x="202.6" y="160" text-anchor="middle" style="font-size: 11px; font-weight: 600; fill: var(--foreground)">13 y</text>
+<circle cx="275.8" cy="170" r="4" style="fill: var(--foreground)"></circle>
+<text x="275.8" y="160" text-anchor="middle" style="font-size: 11px; font-weight: 600; fill: var(--foreground)">19 y</text>
+<text x="44" y="190" text-anchor="middle" style="font-size: 10px; fill: var(--muted-foreground)">2026</text>
+<text x="166" y="190" text-anchor="middle" style="font-size: 10px; fill: var(--muted-foreground)">2036</text>
+<text x="288" y="190" text-anchor="middle" style="font-size: 10px; fill: var(--muted-foreground)">2046</text>
+<text x="404" y="190" text-anchor="middle" style="font-size: 10px; fill: var(--muted-foreground)">2056</text>
+</svg>
+</figure>
+<div class="ep-row" style="align-items: flex-end; gap: 8px; flex-wrap: nowrap">
+<div class="ep-field" style="flex: 1"><label for="whatif">Try another yearly target</label><div class="ep-adorn"><span>€</span><input id="whatif" class="ep-input num" value="24.000,00"></div></div>
+<button class="ep-btn ep-btn-outline" type="button">Project</button>
+</div>
+<p class="ep-help" style="margin: -4px 0 0">Doesn't change your plan or settings.</p>
+<p class="ep-small ep-muted" style="margin: 0; padding-top: 10px; border-top: 1px solid var(--border)"><b style="font-weight: 600; color: var(--foreground)">Assumptions:</b> 10.000 simulated paths over the Max period (combined portfolio value, 2006–2026), seeded · €&nbsp;2.000,00 withdrawn monthly · current holdings €&nbsp;182.410,37 · 50-year horizon · no inflation adjustment.</p>
+<div class="ep-advice"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Estimates based on historical prices, not investment advice.</div>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2560}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

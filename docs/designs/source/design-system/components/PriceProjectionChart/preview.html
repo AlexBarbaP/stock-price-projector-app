@@ -1,0 +1,89 @@
+<!-- @dsCard group="Valuation" height=660 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>PriceProjectionChart</title><script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script></head>
+<body>
+<div class="ep-pad"><section class="ep-card" style="padding:16px 20px 12px">
+<div class="ep-row" style="justify-content:space-between;margin-bottom:8px">
+<div><h2 class="ep-h3">Price and targets</h2><p class="ep-help">Daily close, 3Y analysis period · bands from today to the end of a 3-month sell window</p></div>
+<div class="ep-seg" role="group" aria-label="View" id="view"><button aria-pressed="true" data-v="chart"><i data-icon="line-chart"></i> Chart</button><button aria-pressed="false" data-v="table"><i data-icon="table"></i> Table</button></div></div>
+<div id="chart" style="height:500px" role="img" aria-label="Price history with projected low, fair and high bands per model. Use the Table view for exact values."></div>
+<div id="tbl" hidden></div>
+</section></div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+var cs = getComputedStyle(document.documentElement);
+function tk(n){ return cs.getPropertyValue('--'+n).trim(); }
+function alpha(hex,a){ hex=hex.replace('#',''); if(hex.length===3) hex=hex.split('').map(function(c){return c+c;}).join(''); return 'rgba('+parseInt(hex.slice(0,2),16)+','+parseInt(hex.slice(2,4),16)+','+parseInt(hex.slice(4,6),16)+','+a+')'; }
+var font = tk('font-sans') || 'IBM Plex Sans, sans-serif';
+/* The theme: same object as in the Implementation section, resolved from tokens. */
+var theme = {
+  color: [tk('chart-1'), tk('chart-2'), tk('chart-3'), tk('chart-4'), tk('chart-5')],
+  backgroundColor: 'transparent',
+  textStyle: { fontFamily: font, color: tk('muted-foreground'), fontSize: 12 },
+  grid: { left: 64, right: 96, top: 48, bottom: 72, containLabel: false },
+  categoryAxis: { axisLine: { lineStyle: { color: tk('chart-axis') } }, axisTick: { lineStyle: { color: tk('chart-axis') } }, axisLabel: { color: tk('muted-foreground') }, splitLine: { show: false } },
+  valueAxis: { axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: tk('muted-foreground') }, splitLine: { lineStyle: { color: tk('chart-grid') } } },
+  timeAxis: { axisLine: { lineStyle: { color: tk('chart-axis') } }, axisTick: { lineStyle: { color: tk('chart-axis') } }, axisLabel: { color: tk('muted-foreground'), hideOverlap: true }, splitLine: { show: false } },
+  legend: { top: 0, left: 0, icon: 'roundRect', itemWidth: 14, itemHeight: 10, itemGap: 16, textStyle: { color: tk('foreground'), fontSize: 13 }, inactiveColor: tk('chart-zoom') },
+  tooltip: { trigger: 'axis', backgroundColor: tk('popover'), borderColor: tk('border'), borderWidth: 1, padding: [8, 12], textStyle: { color: tk('popover-foreground'), fontSize: 12 }, extraCssText: 'box-shadow:' + tk('shadow-md') + ';border-radius:8px;font-variant-numeric:tabular-nums;',
+    axisPointer: { type: 'line', lineStyle: { color: tk('chart-axis'), width: 1 } } },
+  dataZoom: [{ type: 'slider', height: 28, bottom: 16, borderColor: tk('chart-zoom'), backgroundColor: tk('muted'), fillerColor: alpha(tk('chart-zoom-fill'), .6), handleStyle: { color: tk('card'), borderColor: tk('chart-axis') }, moveHandleStyle: { color: tk('chart-zoom') }, dataBackground: { lineStyle: { color: tk('chart-axis') }, areaStyle: { color: tk('chart-grid') } }, selectedDataBackground: { lineStyle: { color: tk('primary') }, areaStyle: { color: alpha(tk('primary'), .12) } }, textStyle: { color: tk('muted-foreground') }, labelFormatter: function(v){ return F.date(v); } }],
+  line: { symbol: 'none', lineStyle: { width: 1.5 } }
+};
+echarts.registerTheme('etfPlanner', theme);
+
+/* fake data */
+var R = EP.rng(7), price = [], d = new Date(2023,10,22), p = 66;
+while (d <= new Date(2026,10,20)) { var wd = d.getDay(); if (wd>0 && wd<6) { p *= 1 + 0.00045 + (R()-0.5)*0.022; price.push([d.getTime(), +p.toFixed(2)]); } d = new Date(d.getTime()+864e5); }
+var k = 98.31 / price[price.length-1][1]; price = price.map(function(x){ return [x[0], +(x[1]*k).toFixed(2)]; });
+var today = new Date(2026,10,22).getTime(), end = new Date(2027,1,22).getTime(), last = 98.31;
+var models = [
+  { id:'trend', name:'Log-linear trend channel', color: tk('model-trend-channel'), lo:93.2, fair:100.6, hi:107.9, dash:[6,4] },
+  { id:'mc', name:'Monte Carlo GBM', color: tk('model-monte-carlo'), lo:88.4, fair:99.4, hi:111.6, dash:[2,3] },
+  { id:'rec', name:'Record high / drawdown', color: tk('model-record-high'), lo:90.1, fair:97.8, hi:103.9, dash:[10,3,2,3] },
+  { id:'tech', name:'Technical indicators', color: tk('model-technical'), lo:95.0, fair:99.0, hi:102.6, dash:[4,2] },
+  { id:'cons', name:'Consensus (target)', color: tk('model-consensus'), lo:93.6, fair:99.4, hi:104.8, dash:[8,4], target:true }
+];
+function path(v){ var out=[], n=13; for (var i=0;i<=n;i++){ var t=i/n, x=today+(end-today)*t; out.push([x, +(last + (v-last)*Math.sqrt(t)).toFixed(2)]); } return out; }
+var series = [{ name:'Price', type:'line', data:price, showSymbol:false, lineStyle:{ color: tk('chart-price'), width:1.5 }, itemStyle:{ color: tk('chart-price') }, z:5,
+  markLine:{ silent:true, symbol:'none', lineStyle:{ color: tk('chart-today'), type:'dashed', width:1 }, label:{ formatter:'Today', color: tk('chart-today'), position:'insideEndTop', fontSize:12 }, data:[{ xAxis: today }] } }];
+models.forEach(function(m){
+  var lo=path(m.lo), hi=path(m.hi), fair=path(m.fair), diff=hi.map(function(h,i){ return [h[0], +(h[1]-lo[i][1]).toFixed(2)]; });
+  var edge = m.target ? 2 : 1, z = m.target ? 4 : 2;
+  series.push({ name:m.name, type:'line', stack:m.id, data:lo, showSymbol:false, lineStyle:{ color: alpha(m.color, m.target?1:.6), width:edge }, itemStyle:{ color:m.color }, z:z, tooltip:{ show:false } });
+  series.push({ name:m.name, type:'line', stack:m.id, data:diff, showSymbol:false, lineStyle:{ width:0 }, areaStyle:{ color: alpha(m.color, m.target ? .20 : .08) }, itemStyle:{ color:m.color }, z:z });
+  series.push({ name:m.name, type:'line', data:hi, showSymbol:false, lineStyle:{ color: alpha(m.color, m.target?1:.6), width:edge }, itemStyle:{ color:m.color }, z:z,
+    endLabel: m.target ? { show:true, formatter: 'High ' + F.price(m.hi), color: tk('foreground'), fontWeight:600, fontSize:12 } : { show:false } });
+  series.push({ name:m.name, type:'line', data:fair, showSymbol:false, lineStyle:{ color:m.color, width: m.target?2.5:2, type:m.dash }, itemStyle:{ color:m.color }, z:z+1 });
+});
+var chart = echarts.init(document.getElementById('chart'), 'etfPlanner', { renderer:'svg' });
+chart.setOption({
+  legend: { data: ['Price'].concat(models.map(function(m){ return m.name; })), selectedMode: true },
+  xAxis: { type:'time', min: price[0][0], max: end, axisLabel:{ formatter: function(v){ return F.month(v); } } },
+  yAxis: { type:'value', scale:true, axisLabel:{ formatter: function(v){ return '€ ' + v; } } },
+  dataZoom: [Object.assign({}, theme.dataZoom[0], { startValue: new Date(2025,10,1).getTime(), endValue: end }), { type:'inside' }],
+  tooltip: { formatter: function(ps){
+    var t = ps[0].axisValue, h = '<b>' + F.date(t) + '</b>', seen = {};
+    ps.forEach(function(s){ if (s.seriesName==='Price') h += '<div style="display:flex;justify-content:space-between;gap:16px"><span>Price</span><b>' + F.price(s.value[1]) + '</b></div>'; });
+    if (t > today) models.forEach(function(m){ if (!chart.getOption().legend[0].selected || chart.getOption().legend[0].selected[m.name] !== false) {
+      var f = (t - today)/(end - today), q = function(v){ return last + (v-last)*Math.sqrt(Math.max(0,Math.min(1,f))); };
+      h += '<div style="display:flex;justify-content:space-between;gap:16px;align-items:center"><span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:'+m.color+';margin-right:6px"></span>'+m.name+'</span><span>'+F.price(q(m.lo),2)+' · <b>'+F.price(q(m.fair),2)+'</b> · '+F.price(q(m.hi),2)+'</span></div>'; } });
+    if (t > today) h += '<div style="color:'+tk('muted-foreground')+';margin-top:4px">low · <b>fair</b> · high</div>';
+    return h; } },
+  series: series
+});
+
+function table(){
+  var rows = models.map(function(m){ return '<tr class="'+(m.target?'ep-target':'')+'"><td><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+m.color+';margin-right:8px"></span>'+m.name+'</td><td class="r">'+F.price(m.lo)+'</td><td class="r">'+F.price(m.fair)+'</td><td class="r">'+F.price(m.hi)+'</td></tr>'; }).join('');
+  var recent = price.slice(-8).reverse().map(function(x){ return '<tr><td>'+F.date(x[0])+'</td><td class="r">'+F.price(x[1])+'</td></tr>'; }).join('');
+  return '<div class="ep-col"><div><p class="ep-caption" style="margin:0 0 6px">Targets on ' + F.date(end) + '</p><div class="ep-table-wrap"><table class="ep-table"><thead><tr><th>Model</th><th class="r">Low</th><th class="r">Fair</th><th class="r">High</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'
+   + '<div><p class="ep-caption" style="margin:0 0 6px">Price history</p><div class="ep-table-wrap"><table class="ep-table"><thead><tr><th>Date</th><th class="r">Close</th></tr></thead><tbody>'+recent+'</tbody></table><div class="ep-pager" style="border-top:1px solid var(--border)"><span class="num">1–8 of '+F.shares(price.length)+'</span><div class="ep-row" style="gap:6px"><button class="ep-btn ep-btn-outline ep-btn-sm" disabled>Previous</button><button class="ep-btn ep-btn-outline ep-btn-sm">Next</button></div></div></div></div></div>';
+}
+document.getElementById('view').addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b) return;
+  this.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed', x===b); });
+  var isT = b.dataset.v==='table'; document.getElementById('chart').hidden = isT; var t=document.getElementById('tbl'); t.hidden=!isT; if (isT && !t.innerHTML) t.innerHTML = table(); if(!isT) chart.resize(); });
+EP.mountIcons();
+</script>
+</body>
+</html>

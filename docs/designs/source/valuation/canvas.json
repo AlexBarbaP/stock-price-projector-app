@@ -1,0 +1,38 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-11-22T19:00:00Z" },
+  "title": "ETF Sell Planner – Symbol Valuation",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 2000, "title": "(a) 3-month window, 3Y, all four models", "expand": "fill", "is_interactive": true },
+    "Symbol-long-window.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 2000, "title": "(b) 1-year window, 5Y: Technical indicators gives no targets", "expand": "fill", "is_interactive": true },
+    "Symbol-fallback.dc.html": { "x": 3040, "y": 0, "w": 1440, "h": 2000, "title": "(c) Default model has no value: consensus fallback", "expand": "fill", "is_interactive": true },
+    "Symbol-too-few-data.dc.html": { "x": 0, "y": 2120, "w": 1440, "h": 2000, "title": "(d) 6M period: too few data points", "expand": "fill", "is_interactive": true },
+    "Symbol-not-enough-history.dc.html": { "x": 1520, "y": 2120, "w": 1440, "h": 2000, "title": "(e) Accuracy: not enough history for a model", "expand": "fill", "is_interactive": true },
+    "Symbol-recalculating.dc.html": { "x": 3040, "y": 2120, "w": 1440, "h": 2000, "title": "(f) Recalculating after a period change", "expand": "fill" },
+    "Symbol-stale.dc.html": { "x": 4560, "y": 2120, "w": 1440, "h": 2000, "title": "(g) Stale data", "expand": "fill", "is_interactive": true }
+  },
+  "order": [
+    "Main.dc.html",
+    "Symbol-long-window.dc.html",
+    "Symbol-fallback.dc.html",
+    "Symbol-too-few-data.dc.html",
+    "Symbol-not-enough-history.dc.html",
+    "Symbol-recalculating.dc.html",
+    "Symbol-stale.dc.html"
+  ],
+  "notes": {
+    "t1": { "x": 0, "y": -300, "text": "Symbol screen with valuation and accuracy (D08)", "kind": "title1", "maxW": 6000 },
+    "s1": { "x": 4560, "y": 0, "w": 520, "fill": "blue", "size": "s", "text": "How to read these frames\n\nAll frames are one component (Main) with a variant. Legend toggles and the Chart / Table switch work in Play.\n\nExtends D04's Symbol screen: same header, fund and price data (last close € 98,31 on 21 nov 2026). D04's chart range presets are replaced by the Analysis period control, because the chart now shows exactly the analysis period plus the sell window; the minimap still zooms.\n\nNumbers are fake but consistent: the consensus is the equal-weight average of the models with targets (25% each per Settings), and the score averages the three scored models (Monte Carlo 0).\n\nLayout top to bottom: header, controls, summary strip (gauge + limit price), chart, comparison table with accuracy, advice notice." }
+  },
+  "designSystems": [
+    {
+      "title": "ETF Sell Planner Design System",
+      "namespace": "etf-planner",
+      "artifact": "https://claude.ai/artifact/15oX62VhPAfB5EgHG1x4Df",
+      "version": "1795365072-e9c2",
+      "copiedAt": "2026-11-22T19:00:00Z"
+    }
+  ]
+}

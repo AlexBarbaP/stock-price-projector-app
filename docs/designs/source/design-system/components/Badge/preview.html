@@ -1,0 +1,20 @@
+<!-- @dsCard group="Status" height=140 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Badge</title></head>
+<body>
+<div class="ep-pad ep-col">
+<div class="ep-row"><span class="ep-caption" style="width:110px">Transaction type</span>
+<span class="ep-badge ep-badge-outline">Buy</span><span class="ep-badge ep-badge-outline">Sell</span><span class="ep-badge ep-badge-secondary">Dividend</span><span class="ep-badge ep-badge-secondary">Fee</span></div>
+<div class="ep-row"><span class="ep-caption" style="width:110px">Source</span>
+<span class="ep-badge ep-badge-secondary"><i data-icon="file-text"></i>DEGIRO import</span><span class="ep-badge ep-badge-secondary"><i data-icon="file-text"></i>IBKR import</span><span class="ep-badge ep-badge-outline"><i data-icon="pencil"></i>Manual</span></div>
+<div class="ep-row"><span class="ep-caption" style="width:110px">Status</span>
+<span class="ep-badge ep-badge-outline">Planned</span><span class="ep-badge ep-badge-success"><i data-icon="check"></i>Recorded</span><span class="ep-badge ep-badge-info">New</span><span class="ep-badge ep-badge-secondary">Duplicate</span><span class="ep-badge ep-badge-error"><i data-icon="alert-circle"></i>Unreadable</span><span class="ep-badge ep-badge-warning"><i data-icon="alert-triangle"></i>Too few data points</span><span class="ep-badge ep-badge-info">Estimate</span><span class="ep-count">3</span></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

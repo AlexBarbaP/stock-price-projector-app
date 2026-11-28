@@ -1,0 +1,15 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-11-22T16:58:00Z"},"title":"ETF Sell Planner – Wallet","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1440,"h":1300,"title":"Wallet · filled"},
+"Loading.dc.html":{"x":1520,"y":0,"w":1440,"h":1200,"title":"Wallet · loading"},
+"NoMatch.dc.html":{"x":3040,"y":0,"w":1440,"h":1000,"title":"Wallet · filtered, no matches"},
+"AddBuy.dc.html":{"x":0,"y":1420,"w":1440,"h":900,"title":"Add transaction · Buy"},
+"AddDividend.dc.html":{"x":1520,"y":1420,"w":1440,"h":900,"title":"Add transaction · Dividend"},
+"Oversell.dc.html":{"x":3040,"y":1420,"w":1440,"h":900,"title":"Add transaction · Oversell error"},
+"FormErrors.dc.html":{"x":0,"y":2440,"w":1440,"h":900,"title":"Add transaction · Validation errors"},
+"DeleteConfirm.dc.html":{"x":1520,"y":2440,"w":1440,"h":900,"title":"Delete confirmation"},
+"Empty.dc.html":{"x":3040,"y":2440,"w":1440,"h":720,"title":"Wallet · empty"}
+},
+"order":["Main.dc.html","Loading.dc.html","NoMatch.dc.html","AddBuy.dc.html","AddDividend.dc.html","Oversell.dc.html","FormErrors.dc.html","DeleteConfirm.dc.html","Empty.dc.html"],
+"notes":{"t1":{"x":0,"y":-260,"text":"Wallet (D05)","kind":"title1","maxW":4480}},
+"designSystems":[{"title":"ETF Sell Planner Design System","namespace":"etf-planner","artifact":"https://claude.ai/artifact/15oX62VhPAfB5EgHG1x4Df","version":"1795365072-e9c2","copiedAt":"2026-11-22T16:58:00Z"}]}

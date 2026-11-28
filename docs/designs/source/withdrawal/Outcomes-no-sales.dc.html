@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan outcomes: no sales yet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ds/etfplanner/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#f6f7f9}
+a{color:#1f3d63}a:hover{color:#17212b}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; min-height: 1100px; background: var(--background); font-family: var(--font-sans); color: var(--foreground)">
+
+<nav class="ep-sidebar" aria-label="Main" style="flex: 0 0 240px; width: 240px; box-sizing: border-box">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#dashboard"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>Dashboard</a></li>
+<li><a href="#wallet"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"></path><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"></path></svg>Wallet</a></li>
+<li><a href="Main.dc.html" aria-current="page"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M17 14h-6M13 18H7M7 14h.01M17 18h.01"></path></svg>Withdrawal plan</a></li>
+<li><a href="#import"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5M12 3v12"></path></svg>Import</a></li>
+<li><a href="#notifications"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#settings"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.830l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav">
+<li><a href="#search"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.3-4.3"></path></svg>Search symbols</a></li>
+<li><a href="#logout"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>Log out</a></li>
+</ul></div>
+</nav>
+
+<main class="ep-main" style="flex: 999 1 560px; min-width: 0">
+<div class="ep-content">
+
+<header class="ep-pagehead">
+<div>
+<h1 class="ep-h1">Withdrawal plan</h1>
+<div class="meta"><span>2026 · rolling plan to December</span><span>·</span><span class="ep-age"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>Prices as of 21 nov, 18:35</span></div>
+</div>
+<div class="ep-row">
+<a class="ep-btn ep-btn-ghost" href="#history">Plan history</a>
+<a class="ep-btn ep-btn-outline" href="#settings"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 1v4M12 19v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M1 12h4M19 12h4M4.2 19.8L7 17M17 7l2.8-2.8"></path></svg>Withdrawal settings</a>
+</div>
+</header>
+
+<div class="ep-grid">
+<div class="span-12" style="height: 96px; border: 1px dashed var(--input); border-radius: 8px; background: var(--card); display: grid; place-items: center; color: var(--muted-foreground); font-size: 13px">Progress summary, month table and plan history as in the filled plan (not repeated in this frame)</div>
+
+<!-- Plan outcomes -->
+<div class="span-12" style="display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px">
+<div><h2 class="ep-h2">Plan outcomes</h2><p class="ep-help" style="margin: 2px 0 0; font-size: 13px; line-height: 18px">Is the approach working, and how long will the money last?</p></div>
+</div>
+
+<section class="ep-card span-7" style="padding: 20px; display: flex; flex-direction: column; gap: 12px" aria-labelledby="t-base">
+<div class="ep-row" style="justify-content: space-between; align-items: center">
+<h3 id="t-base" class="ep-h3">Baseline comparison</h3>
+<div class="ep-seg" role="group" aria-label="View"><button type="button" aria-pressed="true" disabled>Chart</button><button type="button" aria-pressed="false" disabled>Show as table</button></div>
+</div>
+<div class="ep-empty" style="flex: 1; justify-content: center; padding: 40px 24px">
+<div class="ic"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px"><path d="M3 3v18h18"></path><path d="M7 16v-4M12 16V8M17 16v-6"></path></svg></div>
+<b style="font-weight: 600">No sales yet</b>
+<p>After your first recorded sale, this compares your average sale price and proceeds with selling the same total in equal monthly amounts at each month's first trading-day close. One row per year; the current year shows the months so far.</p>
+<a class="ep-btn ep-btn-outline" href="Main.dc.html">Go to this month's plan</a>
+</div>
+<div class="ep-advice" style="margin-top: auto"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Estimates based on historical prices, not investment advice.</div>
+</section>
+
+<section class="ep-card span-5" style="padding: 20px; display: flex; flex-direction: column; gap: 12px" aria-labelledby="t-long">
+<div class="ep-row" style="justify-content: space-between; align-items: center">
+<h3 id="t-long" class="ep-h3">Longevity</h3>
+<div class="ep-seg" role="group" aria-label="View"><button type="button" aria-pressed="true">Chart</button><button type="button" aria-pressed="false">Show as table</button></div>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px">At €&nbsp;24.000,00 a year, the portfolio is projected to last about <b style="font-weight: 600">19 years</b> (median), <b style="font-weight: 600">13 years</b> (pessimistic, 10th percentile).</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="padding: 12px; border: 1px solid var(--border); border-radius: 6px"><div class="ep-caption ep-muted">Median</div><div class="num" style="font-size: 22px; line-height: 28px; font-weight: 600">19 years</div><div class="ep-small ep-muted">until about 2045</div></div>
+<div style="padding: 12px; border: 1px solid var(--border); border-radius: 6px"><div class="ep-caption ep-muted">Pessimistic (10th percentile)</div><div class="num" style="font-size: 22px; line-height: 28px; font-weight: 600">13 years</div><div class="ep-small ep-muted">until about 2039</div></div>
+</div>
+<div class="ep-chart-legend" aria-label="Series">
+<button type="button" aria-pressed="true"><span class="sw" style="color: var(--foreground); height: 0; border-width: 1px 0 1px 0; border-style: solid"></span>Median</button>
+<button type="button" aria-pressed="true"><span class="sw" style="color: var(--model-monte-carlo); background: color-mix(in srgb, var(--model-monte-carlo) 20%, transparent)"></span>10th–90th percentile</button>
+</div>
+<figure style="margin: 0">
+<svg viewBox="0 0 420 200" width="100%" role="img" aria-label="Fan chart of projected portfolio value at 24.000 euro a year. The median reaches zero after 19 years, the 10th percentile after 13 years.">
+<line x1="44" y1="10" x2="410" y2="10" style="stroke: var(--border)"></line>
+<line x1="44" y1="90" x2="410" y2="90" style="stroke: var(--border)"></line>
+<line x1="44" y1="170" x2="410" y2="170" style="stroke: var(--input)"></line>
+<text x="38" y="14" text-anchor="end" style="font-size: 10px; fill: var(--muted-foreground)">€ 400k</text>
+<text x="38" y="94" text-anchor="end" style="font-size: 10px; fill: var(--muted-foreground)">€ 200k</text>
+<text x="38" y="174" text-anchor="end" style="font-size: 10px; fill: var(--muted-foreground)">€ 0</text>
+<polygon points="44,97.2 105,78 166,56 227,38 288,22 349,12 410,10 410,170 202.6,170 178.2,154 153.8,141.2 117.2,124 80.6,110 44,97.2" style="fill: var(--model-monte-carlo); fill-opacity: 0.18"></polygon>
+<polyline points="44,97.2 80.6,110 117.2,124 153.8,141.2 178.2,154 202.6,170" style="fill: none; stroke: var(--model-monte-carlo); stroke-width: 1.5; stroke-dasharray: 4 3"></polyline>
+<polyline points="44,97.2 80.6,102 117.2,110 153.8,122 190.4,136 227,150 251.4,160 275.8,170" style="fill: none; stroke: var(--foreground); stroke-width: 2"></polyline>
+<line x1="44" y1="10" x2="44" y2="170" style="stroke: var(--muted-foreground); stroke-dasharray: 3 3"></line>
+<text x="48" y="22" style="font-size: 10px; fill: var(--muted-foreground)">Today</text>
+<circle cx="202.6" cy="170" r="4" style="fill: var(--card); stroke: var(--model-monte-carlo); stroke-width: 2"></circle>
+<text x="202.6" y="160" text-anchor="middle" style="font-size: 11px; font-weight: 600; fill: var(--foreground)">13 y</text>
+<circle cx="275.8" cy="170" r="4" style="fill: var(--foreground)"></circle>
+<text x="275.8" y="160" text-anchor="middle" style="font-size: 11px; font-weight: 600; fill: var(--foreground)">19 y</text>
+<text x="44" y="190" text-anchor="middle" style="font-size: 10px; fill: var(--muted-foreground)">2026</text>
+<text x="166" y="190" text-anchor="middle" style="font-size: 10px; fill: var(--muted-foreground)">2036</text>
+<text x="288" y="190" text-anchor="middle" style="font-size: 10px; fill: var(--muted-foreground)">2046</text>
+<text x="404" y="190" text-anchor="middle" style="font-size: 10px; fill: var(--muted-foreground)">2056</text>
+</svg>
+</figure>
+<div class="ep-row" style="align-items: flex-end; gap: 8px; flex-wrap: nowrap">
+<div class="ep-field" style="flex: 1"><label for="whatif">Try another yearly target</label><div class="ep-adorn"><span>€</span><input id="whatif" class="ep-input num" value="24.000,00"></div></div>
+<button class="ep-btn ep-btn-outline" type="button">Project</button>
+</div>
+<p class="ep-help" style="margin: -4px 0 0">Doesn't change your plan or settings.</p>
+<p class="ep-small ep-muted" style="margin: 0; padding-top: 10px; border-top: 1px solid var(--border)"><b style="font-weight: 600; color: var(--foreground)">Assumptions:</b> 10.000 simulated paths over the Max period (combined portfolio value, 2006–2026), seeded · €&nbsp;2.000,00 withdrawn monthly · current holdings €&nbsp;182.410,37 · 50-year horizon · no inflation adjustment.</p>
+<div class="ep-advice"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Estimates based on historical prices, not investment advice.</div>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

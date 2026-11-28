@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Box 3 estimate</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ds/etfplanner/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#f6f7f9}
+a{color:#1f3d63}a:hover{color:#17212b}
+.ep-cap{font-size:12px;line-height:16px;color:var(--muted-foreground)}
+.ep-step{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--border)}
+.ep-step:first-child{border-top:none;padding-top:0}
+.ep-stepn{width:24px;height:24px;border-radius:9999px;border:1px solid var(--input);background:var(--card);display:grid;place-items:center;font-size:12px;font-weight:500}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; min-height: {{rootH}}px; background: var(--background); font-family: var(--font-sans); color: var(--foreground)">
+
+<nav class="ep-sidebar" aria-label="Main" style="flex: 0 0 240px; width: 240px; box-sizing: border-box">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#dashboard"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>Dashboard</a></li>
+<li><a href="Main.dc.html" aria-current="page"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"></path><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"></path></svg>Wallet</a></li>
+<li><a href="#plan"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M17 14h-6M13 18H7M7 14h.01M17 18h.01"></path></svg>Withdrawal plan</a></li>
+<li><a href="#import"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5M12 3v12"></path></svg>Import</a></li>
+<li><a href="#notifications"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#settings"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav">
+<li><a href="#search"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.3-4.3"></path></svg>Search symbols</a></li>
+<li><a href="#logout"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>Log out</a></li>
+</ul></div>
+</nav>
+
+<main class="ep-main" style="flex: 999 1 560px; min-width: 0">
+<div class="ep-content">
+
+<header class="ep-pagehead">
+<div>
+<div class="ep-crumbs"><a href="Main.dc.html">Wallet</a><span>/</span><span>Box 3 estimate</span></div>
+<div style="display:flex;align-items:center;gap:12px">
+<h1 class="ep-h1">Box 3 estimate</h1>
+<span class="ep-badge ep-badge-info"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Estimate</span>
+</div>
+<div class="meta">
+<sc-if value="{{ isFilled }}" hint-placeholder-val="{{ true }}"><span>Holdings on 1 jan 2026</span><span>·</span><span>Prices: last close on or before that date</span></sc-if>
+<sc-if value="{{ isMissing }}" hint-placeholder-val="{{ false }}"><span>Tax year 2027</span><span>·</span><span>No rates set</span></sc-if>
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}"><div class="ep-skel" style="width:300px;height:14px"></div></sc-if>
+</div>
+</div>
+<div class="ep-row" style="gap:8px">
+<span class="ep-small ep-muted" id="yr-l">Tax year</span>
+<div class="ep-select-wrap" style="width:120px"><button class="ep-select num" type="button" aria-labelledby="yr-l" aria-haspopup="listbox" style="text-align:left">{{year}}</button><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"></path></svg></div>
+</div>
+</header>
+
+<!-- Estimate marking, 1 of 3: header badge. 2 of 3: this notice. 3 of 3: the result box. -->
+<sc-if value="{{ showInfoNotice }}" hint-placeholder-val="{{ true }}">
+<div class="ep-alert ep-alert-info" role="note">
+<svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>
+<div><p class="ep-alert-title">This is an estimate, not a tax assessment</p>It uses the rates you entered in Settings and covers this portfolio only. Savings, debts and a fiscal partner are not included, so the amount you actually owe can differ.</div>
+</div>
+</sc-if>
+<sc-if value="{{ isMissing }}" hint-placeholder-val="{{ false }}">
+<div class="ep-alert ep-alert-warning" role="status">
+<svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+<div><p class="ep-alert-title">No Box 3 rates for 2027 yet — add them in Settings</p>The app never reuses another year's rates, so there is no estimate until you add the deemed return, tax-free allowance and rate for 2027.</div>
+<a class="ep-btn ep-btn-outline ep-btn-sm ep-alert-action" href="#settings" style="text-decoration:none">Add rates for 2027</a>
+</div>
+</sc-if>
+
+<div class="ep-grid" style="align-items:start">
+
+<!-- LEFT: value on 1 January, then the rates used -->
+<div class="span-7" style="display:flex;flex-direction:column;gap:16px">
+
+<sc-if value="{{ isFilled }}" hint-placeholder-val="{{ true }}">
+<section class="ep-table-wrap" aria-labelledby="val-t">
+<div class="ep-toolbar" style="height:52px">
+<h2 class="ep-h2" id="val-t" style="margin-right:auto">Value on 1 jan 2026</h2>
+<span class="ep-small ep-muted">Value = shares × price used</span>
+</div>
+<table class="ep-table">
+<caption style="position:absolute;left:-9999px">Holdings on 1 jan 2026 with the price used and the value, in euro</caption>
+<thead><tr>
+<th scope="col">Symbol</th>
+<th scope="col" class="r">Shares</th>
+<th scope="col" class="r">Price used</th>
+<th scope="col" class="r">Value</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ lines }}" as="l" hint-placeholder-count="4">
+<tr style="height:48px">
+<td><div class="ep-sym"><a href="#symbol"><b>{{l.name}}</b></a><span>{{l.isin}}</span></div></td>
+<td class="r">{{l.shares}}</td>
+<td class="r"><div class="ep-sym" style="align-items:flex-end"><span style="font-family:var(--font-sans);font-size:13px;line-height:18px;color:var(--foreground)">{{l.price}}</span><span style="font-family:var(--font-sans);font-size:12px;line-height:14px">close {{l.closeDate}}</span></div></td>
+<td class="r">{{l.value}}</td>
+</tr>
+</sc-for>
+</tbody>
+<tfoot><tr>
+<td>Value on 1 jan 2026</td><td></td><td></td>
+<td class="r">€&nbsp;105.314,85</td>
+</tr></tfoot>
+</table>
+</section>
+</sc-if>
+
+<sc-if value="{{ isMissing }}" hint-placeholder-val="{{ false }}">
+<section class="ep-table-wrap" aria-labelledby="val-m">
+<div class="ep-toolbar" style="height:52px"><h2 class="ep-h2" id="val-m" style="margin-right:auto">Value on 1 jan 2027</h2></div>
+<div class="ep-empty" style="padding:32px 24px">
+<div class="ic"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg></div>
+<h3 class="ep-h3" style="margin:0">No value for 1 jan 2027 yet</h3>
+<p>1 jan 2027 is still ahead. The holdings and their prices appear here once that date has passed.</p>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+<section class="ep-table-wrap" aria-busy="true" aria-label="Value on 1 January loading">
+<div class="ep-toolbar" style="height:52px"><div class="ep-skel" style="width:170px;height:18px"></div></div>
+<div style="padding:16px 12px;display:flex;flex-direction:column;gap:22px">
+<sc-for list="{{ skelRows }}" as="s" hint-placeholder-count="5"><div class="ep-skel" style="height:16px;width:{{s.w}}%"></div></sc-for>
+</div>
+</section>
+</sc-if>
+
+<!-- Rates used -->
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+<section class="ep-card" aria-busy="true" aria-label="Rates loading" style="padding:20px">
+<div class="ep-skel" style="width:140px;height:18px"></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px"><div class="ep-skel" style="height:44px"></div><div class="ep-skel" style="height:44px"></div><div class="ep-skel" style="height:44px"></div></div>
+</section>
+</sc-if>
+<sc-if value="{{ hasRatesCard }}" hint-placeholder-val="{{ true }}">
+<section class="ep-card" aria-labelledby="rates-t" style="padding:20px">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+<div><h2 class="ep-h2" id="rates-t">Rates for {{year}}</h2>
+<p class="ep-small ep-muted" style="margin:2px 0 0">Entered by you in Settings, one set per year.</p></div>
+<a class="ep-btn ep-btn-link" href="#settings" style="font-size:13px;white-space:nowrap">{{editLink}}</a>
+</div>
+<dl style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0 0">
+<sc-for list="{{ rates }}" as="q" hint-placeholder-count="3">
+<div><dt class="ep-cap">{{q.label}}</dt><dd style="margin:2px 0 0;font-size:20px;line-height:28px;font-weight:600" class="num {{q.cls}}">{{q.value}}</dd></div>
+</sc-for>
+</dl>
+</section>
+</sc-if>
+
+</div>
+
+<!-- RIGHT: calculation -->
+<sc-if value="{{ hasCalc }}" hint-placeholder-val="{{ true }}">
+<section class="ep-card span-5" aria-labelledby="calc-t" style="padding:20px;display:flex;flex-direction:column;gap:16px">
+<div>
+<h2 class="ep-h2" id="calc-t">Calculation</h2>
+<p class="ep-small ep-muted" style="margin:2px 0 0">(Value on 1 jan − tax-free allowance, at least € 0) × deemed return × rate</p>
+</div>
+<ol style="list-style:none;margin:0;padding:0">
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+<li class="ep-step">
+<span class="ep-stepn num">{{s.n}}</span>
+<div><div style="font-weight:500">{{s.title}}</div><div class="ep-small ep-muted num">{{s.sub}}</div></div>
+<div style="text-align:right"><div class="num {{s.cls}}" style="font-size:15px;line-height:22px;font-weight:600">{{s.amount}}</div><div class="ep-cap">{{s.cap}}</div></div>
+</li>
+</sc-for>
+</ol>
+<div style="background:var(--muted);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;display:flex;justify-content:space-between;align-items:center;gap:16px">
+<div>
+<div style="display:flex;align-items:center;gap:8px;font-weight:600">Estimated tax {{year}}<span class="ep-badge ep-badge-info">Estimate</span></div>
+<div class="ep-small ep-muted" style="margin-top:2px">{{resultNote}}</div>
+</div>
+<div class="num {{resultCls}}" style="font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.01em;white-space:nowrap">{{result}}</div>
+</div>
+<p class="ep-help">{{checkLine}}</p>
+</section>
+</sc-if>
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+<section class="ep-card span-5" aria-busy="true" aria-label="Calculation loading" style="padding:20px;display:flex;flex-direction:column;gap:16px">
+<div><h2 class="ep-h2">Calculation</h2><div class="ep-skel" style="width:360px;height:14px;margin-top:6px"></div></div>
+<div style="display:flex;flex-direction:column;gap:22px">
+<sc-for list="{{ skelSteps }}" as="s" hint-placeholder-count="4"><div style="display:flex;gap:12px;align-items:center"><div class="ep-skel" style="width:24px;height:24px;border-radius:9999px"></div><div style="flex:1"><div class="ep-skel" style="width:{{s.w}}%;height:16px"></div><div class="ep-skel" style="width:55%;height:13px;margin-top:6px"></div></div><div class="ep-skel" style="width:90px;height:20px"></div></div></sc-for>
+</div>
+<div class="ep-skel" style="height:80px"></div>
+</section>
+</sc-if>
+
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","default":"filled","options":["filled","missing","loading"],"section":"Frame"},"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mode = this.props.mode || 'filled';
+    const E = '€ ';
+    const filled = mode === 'filled', missing = mode === 'missing', loading = mode === 'loading';
+    const lines = [
+      { name: 'Example S&P 500 UCITS ETF (Acc)', isin: 'XS0000FAKE01', shares: '647', price: E + '94,20', closeDate: '31 dec 2025', value: E + '60.947,40' },
+      { name: 'Example Tech Sector UCITS ETF', isin: 'XS0000FAKE02', shares: '413', price: E + '56,90', closeDate: '31 dec 2025', value: E + '23.499,70' },
+      { name: 'Example Health Care Sector UCITS ETF', isin: 'XS0000FAKE03', shares: '495', price: E + '41,05', closeDate: '31 dec 2025', value: E + '20.319,75' },
+      { name: 'Example World Small Cap UCITS ETF', isin: 'XS0000FAKE04', shares: '20', price: E + '27,40', closeDate: '31 dec 2025', value: E + '548,00' }
+    ];
+    const year = missing ? '2027' : '2026';
+    const rates = missing
+      ? [
+        { label: 'Deemed return', value: 'Not set', cls: 'ep-muted' },
+        { label: 'Tax-free allowance', value: 'Not set', cls: 'ep-muted' },
+        { label: 'Tax rate', value: 'Not set', cls: 'ep-muted' }
+      ]
+      : [
+        { label: 'Deemed return', value: '6,00%', cls: '' },
+        { label: 'Tax-free allowance', value: E + '51.396,00', cls: '' },
+        { label: 'Tax rate', value: '36,00%', cls: '' }
+      ];
+    const steps = missing
+      ? [
+        { n: '1', title: 'Value on 1 jan 2027', sub: 'Not available yet', amount: '—', cap: 'Value', cls: 'ep-muted' },
+        { n: '2', title: 'Subtract the tax-free allowance', sub: 'Needs the 2027 rates', amount: '—', cap: 'Base', cls: 'ep-muted' },
+        { n: '3', title: 'Apply the deemed return', sub: 'Needs the 2027 rates', amount: '—', cap: 'Deemed return', cls: 'ep-muted' },
+        { n: '4', title: 'Apply the tax rate', sub: 'Needs the 2027 rates', amount: '—', cap: 'Tax', cls: 'ep-muted' }
+      ]
+      : [
+        { n: '1', title: 'Value on 1 jan 2026', sub: 'Total of the holdings table', amount: E + '105.314,85', cap: 'Value', cls: '' },
+        { n: '2', title: 'Subtract the tax-free allowance', sub: E + '105.314,85 − ' + E + '51.396,00, never below ' + E + '0', amount: E + '53.918,85', cap: 'Base', cls: '' },
+        { n: '3', title: 'Apply the deemed return', sub: E + '53.918,85 × 6,00%', amount: E + '3.235,13', cap: 'Deemed return', cls: '' },
+        { n: '4', title: 'Apply the tax rate', sub: E + '3.235,13 × 36,00%', amount: E + '1.164,65', cap: 'Tax', cls: '' }
+      ];
+    const w = (arr) => arr.map((x) => ({ w: x }));
+    return {
+      rootH: 920,
+      isFilled: filled,
+      isMissing: missing,
+      isLoading: loading,
+      showInfoNotice: filled || loading,
+      hasRatesCard: filled || missing,
+      hasCalc: filled || missing,
+      year: loading ? '2026' : year,
+      editLink: missing ? 'Add rates for 2027 in Settings' : 'Edit rates for 2026 in Settings',
+      lines,
+      rates,
+      steps,
+      result: missing ? 'No estimate' : E + '1.164,65',
+      resultCls: missing ? 'ep-muted' : '',
+      resultNote: missing ? 'Add the 2027 rates to get one' : 'Estimate only, not an assessment',
+      checkLine: missing
+        ? 'No tax is shown for a year without rates.'
+        : 'Check by hand: (105.314,85 − 51.396,00) × 6,00% × 36% = 1.164,65. Steps are shown rounded to cents; the tax is rounded once, at the end.',
+      skelRows: w([90, 94, 88, 92, 86]),
+      skelSteps: w([50, 62, 45, 56])
+    };
+  }
+}
+</script>
+</body>
+</html>

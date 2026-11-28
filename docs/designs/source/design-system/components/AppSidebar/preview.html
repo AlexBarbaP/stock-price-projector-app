@@ -1,0 +1,36 @@
+<!-- @dsCard group="Layout" height=520 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AppSidebar</title></head>
+<body>
+<div style="display:flex;height:520px;gap:24px;padding:0 24px 0 0">
+<div style="width:240px;display:flex"><nav class="ep-sidebar" aria-label="Main">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#" aria-current="page"><i data-icon="layout-dashboard"></i>Dashboard</a></li>
+<li><a href="#"><i data-icon="wallet"></i>Wallet</a></li>
+<li><a href="#"><i data-icon="calendar-range"></i>Withdrawal plan</a></li>
+<li><a href="#"><i data-icon="upload"></i>Import</a></li>
+<li><a href="#"><i data-icon="bell"></i>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#"><i data-icon="settings"></i>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav"><li><a href="#"><i data-icon="search"></i>Search symbols</a></li><li><a href="#"><i data-icon="log-out"></i>Log out</a></li></ul></div>
+</nav></div>
+<div style="width:240px;display:flex"><nav class="ep-sidebar" aria-label="Main (while building)" style="width:100%">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#"><i data-icon="layout-dashboard"></i>Dashboard</a></li>
+<li><a href="#" aria-current="page"><i data-icon="wallet"></i>Wallet</a></li>
+<li><a href="#" aria-disabled="true"><i data-icon="calendar-range"></i>Withdrawal plan<span class="soon">Soon</span></a></li>
+<li><a href="#"><i data-icon="upload"></i>Import</a></li>
+<li><a href="#"><i data-icon="bell"></i>Notifications</a></li>
+<li><a href="#"><i data-icon="settings"></i>Settings</a></li>
+</ul><div class="foot"><ul class="ep-nav"><li><a href="#"><i data-icon="log-out"></i>Log out</a></li></ul></div></nav></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

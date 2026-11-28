@@ -1,0 +1,24 @@
+<!-- @dsCard group="Data display" height=220 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>KpiTile</title></head>
+<body>
+<div class="ep-pad ep-grid" style="grid-template-columns:repeat(3,1fr)">
+<section class="ep-card ep-kpi"><div class="ep-kpi-label">Portfolio value<span class="ep-age"><i data-icon="clock"></i>21 nov, 18:35</span></div><div class="ep-kpi-value" id="v1"></div><div class="ep-kpi-sub"><span class="gain num" id="g1"></span><span class="gain num" id="p1"></span><span>unrealized</span></div></section>
+<section class="ep-card ep-kpi"><div class="ep-kpi-label">Yearly progress<span class="ep-small">2026</span></div><div class="ep-kpi-value"><span id="v2"></span> <span class="ep-small ep-muted" style="font-weight:400">of <span id="t2"></span></span></div><div class="ep-progress" role="progressbar" aria-valuenow="59" aria-valuemin="0" aria-valuemax="100"><i style="width:59%"></i><em style="left:59%;width:36%"></em></div><div class="ep-kpi-sub"><span>Projected year-end <b class="num" id="y2" style="color:var(--foreground);font-weight:500"></b></span></div></section>
+<section class="ep-card ep-kpi"><div class="ep-kpi-label">Unrealized gain</div><div class="ep-kpi-value loss" id="v3"></div><div class="ep-kpi-sub"><span class="loss num" id="p3"></span><span>Example Tech Sector UCITS ETF</span></div></section>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+document.getElementById('v1').textContent=F.eur(182410.37);
+document.getElementById('g1').textContent=F.eurSigned(23874.12);
+document.getElementById('p1').textContent=F.pctSigned(15.1);
+document.getElementById('v2').textContent=F.eur(14200);
+document.getElementById('t2').textContent=F.eur(24000);
+document.getElementById('y2').textContent=F.eur(22900);
+document.getElementById('v3').textContent=F.eurSigned(-412.6);
+document.getElementById('p3').textContent=F.pctSigned(-2.3);
+EP.mountIcons();
+</script>
+</body>
+</html>

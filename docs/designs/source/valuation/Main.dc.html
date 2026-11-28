@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Symbol valuation</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/etf-planner/tokens.css">
+<link rel="stylesheet" href="ds/etf-planner/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#f6f7f9}
+a{color:#1f3d63}a:hover{color:#17212b}
+.sv-axis{position:absolute;font-size:11px;line-height:16px;color:var(--muted-foreground);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;white-space:nowrap}
+.sv-stat{display:flex;flex-direction:column;gap:2px}
+.sv-stat b{font-size:18px;line-height:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.sv-table td{height:auto;padding-top:9px;padding-bottom:9px;vertical-align:top}
+.sv-table td.mid{vertical-align:middle}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; min-height: 2000px; background: var(--background); font-family: var(--font-sans); color: var(--foreground)">
+
+<nav class="ep-sidebar" aria-label="Main" style="flex: 0 0 240px; width: 240px; box-sizing: border-box">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#dashboard"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>Dashboard</a></li>
+<li><a href="#wallet"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"></path><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"></path></svg>Wallet</a></li>
+<li><a href="#plan"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M17 14h-6M13 18H7M7 14h.01M17 18h.01"></path></svg>Withdrawal plan</a></li>
+<li><a href="#import"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5M12 3v12"></path></svg>Import</a></li>
+<li><a href="#notifications"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#settings"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav">
+<li><a href="#search"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.3-4.3"></path></svg>Search symbols</a></li>
+<li><a href="#logout"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>Log out</a></li>
+</ul></div>
+</nav>
+
+<main class="ep-main" style="flex: 999 1 560px; min-width: 0">
+<div class="ep-content">
+
+<header class="ep-pagehead"><div>
+<div class="ep-crumbs"><a href="#symbols">Symbols</a><span>/</span><span>Symbol</span></div>
+<h1 class="ep-h1">Example S&amp;P 500 UCITS ETF (Acc)</h1>
+<div class="meta"><span class="ep-mono">XS0000FAKE01</span><span>·</span><span>XETRA · EXSP</span><span>·</span><span>EUR</span><span>·</span><b class="num" style="color: var(--foreground); font-weight: 600; font-size: 16px">{{quote}}</b><span>(delayed)</span>
+<sc-if value="{{isStale}}" hint-placeholder-val="{{ false }}"><span class="ep-age ep-age-stale"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>Stale: prices from 20 nov</span></sc-if>
+<sc-if value="{{notStale}}" hint-placeholder-val="{{ true }}"><span class="ep-age"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>Prices as of 21 nov, 18:35</span></sc-if>
+</div></div></header>
+
+<sc-if value="{{isStale}}" hint-placeholder-val="{{ false }}">
+<div class="ep-alert ep-alert-warning" role="status"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><path d="M12 9v4M12 17h.01"></path></svg><div><p class="ep-alert-title">Market data unavailable</p>Showing prices from 20 nov. Targets, score and accuracy use the close of 20 nov 2026 and update when the provider is back.</div></div>
+</sc-if>
+
+<section class="ep-card" style="padding: 16px 20px; display: flex; flex-direction: column; gap: 12px" aria-label="Valuation inputs">
+<div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+<div class="ep-field"><label id="sw-l">Sell within</label>
+<div class="ep-row" role="group" aria-labelledby="sw-l" style="gap: 8px">
+<input class="ep-input num" style="width: 72px" value="{{winNum}}" inputmode="numeric" aria-label="Number of weeks, months or years">
+<div class="ep-seg" role="group" aria-label="Unit"><button type="button" aria-pressed="{{unitW}}">weeks</button><button type="button" aria-pressed="{{unitM}}">months</button><button type="button" aria-pressed="{{unitY}}">years</button></div>
+<span class="ep-small ep-muted">ends <b class="num" style="color: var(--foreground); font-weight: 500">{{endDate}}</b></span>
+</div>
+<p class="ep-help">Counted from today. Targets apply to the end date.</p>
+</div>
+<div class="ep-field"><label id="ap-l">Analysis period</label>
+<div class="ep-seg" role="group" aria-labelledby="ap-l">
+<sc-for list="{{periods}}" as="p" hint-placeholder-count="7"><button type="button" aria-pressed="{{p.pressed}}" data-suggested="{{p.sugg}}" aria-label="{{p.aria}}">{{p.label}}</button></sc-for>
+</div>
+<p class="ep-help" style="display: flex; gap: 6px; align-items: center"><span style="width: 5px; height: 5px; border-radius: 9999px; background: var(--status-info); display: inline-block"></span>{{hint}}<sc-if value="{{overridden}}" hint-placeholder-val="{{ false }}"><button type="button" class="ep-btn ep-btn-link ep-small" style="font-size: 12px">{{useSuggested}}</button></sc-if></p>
+</div>
+<sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+<p class="ep-small ep-muted" role="status" style="margin: 26px 0 0 auto">Updating targets, score and accuracy for {{period}}…</p>
+</sc-if>
+</div>
+<sc-if value="{{fewData}}" hint-placeholder-val="{{ false }}">
+<div class="ep-alert ep-alert-warning" role="status"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><path d="M12 9v4M12 17h.01"></path></svg><div><p class="ep-alert-title">Only 127 daily closes in 6M: too few for three models</p>Log-linear trend channel and Record high / drawdown need 250, Technical indicators needs 200. Their targets are shown but may be unstable. Choose 1Y or longer for a reliable result.</div><button type="button" class="ep-btn ep-btn-link ep-alert-action ep-small">Use 1Y</button></div>
+</sc-if>
+</section>
+
+<sc-if value="{{fallback}}" hint-placeholder-val="{{ false }}">
+<div class="ep-alert ep-alert-info" role="status"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg><div><p class="ep-alert-title">Default model gives no value for this window; showing the consensus instead.</p>Your default model, Technical indicators, gives no targets for windows over 3 months. Targets and score below come from the consensus of the other models.</div><a class="ep-btn ep-btn-link ep-alert-action ep-small" href="#settings-valuation">Valuation settings</a></div>
+</sc-if>
+
+<div class="ep-grid" style="align-items: stretch">
+
+<section class="ep-card span-5" style="padding: 20px; display: flex; flex-direction: column; gap: 12px" aria-label="Valuation score">
+<sc-if value="{{loaded}}" hint-placeholder-val="{{ true }}">
+<div class="ep-gauge" role="meter" aria-label="Valuation score" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="{{score}}" aria-valuetext="{{gaugeText}}">
+<div class="ep-row" style="justify-content: space-between"><span class="ep-kpi-label">Valuation score · {{period}}</span><span class="ep-val ep-val-solid ep-val-over">Overpriced</span></div>
+<div class="ep-kpi-value num">{{scoreS}}</div>
+<div class="ep-gauge-track"><span class="{{zU}}"></span><span class="{{zO}}"></span><span class="{{zV}}"></span><i class="ep-gauge-marker" style="left: {{markerLeft}}%"></i></div>
+<div class="ep-gauge-scale"><span style="left: 0">−100</span><span style="left: 33.5%">−33</span><span style="left: 50%">0</span><span style="left: 66.5%">+33</span><span style="left: 100%">+100</span></div>
+<div class="ep-row ep-caption" style="justify-content: space-between"><span>Very cheap</span><span>Very expensive</span></div>
+</div>
+<p class="ep-help" style="margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border)">Score of the target source ({{consName}}). Above +33 is overpriced: the price is high compared with its own history, a good moment to sell.</p>
+</sc-if>
+<sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+<div aria-busy="true" style="display: flex; flex-direction: column; gap: 12px">
+<div class="ep-row" style="justify-content: space-between"><div class="ep-skel" style="width: 140px; height: 14px"></div><div class="ep-skel" style="width: 90px; height: 24px"></div></div>
+<div class="ep-skel" style="width: 72px; height: 32px"></div>
+<div class="ep-skel" style="height: 12px"></div>
+<div class="ep-skel" style="height: 10px; width: 100%"></div>
+<div class="ep-skel" style="height: 30px; width: 100%; margin-top: 20px"></div>
+</div>
+</sc-if>
+</section>
+
+<section class="ep-card span-7" style="padding: 20px; display: flex; flex-direction: column; gap: 14px" aria-label="Suggested limit sell price">
+<sc-if value="{{loaded}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 24px; align-items: stretch">
+<div style="flex: 1 1 auto; min-width: 0">
+<div class="ep-kpi-label" style="justify-content: flex-start; gap: 4px">Suggested limit sell price
+<button type="button" class="ep-btn ep-btn-ghost ep-btn-icon" style="width: 24px; height: 24px" aria-label="What is the suggested limit sell price?"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button></div>
+<div class="ep-row" style="gap: 12px; align-items: baseline"><span class="ep-kpi-value num">{{limit}}</span><span style="font-size: 14px">by <b class="num" style="font-weight: 600">{{endDate}}</b></span></div>
+<div class="ep-small ep-muted" style="margin-top: 2px">The high target. <span class="num" style="color: var(--foreground); font-weight: 500">{{aboveClose}}</span> above the last close of {{lastCloseS}} ({{lastCloseDate}}).</div>
+</div>
+<div style="display: flex; gap: 24px; padding-left: 24px; border-left: 1px solid var(--border)">
+<div class="sv-stat"><span class="ep-caption">Fair</span><b>{{fair}}</b><span class="ep-help">expected price</span></div>
+<div class="sv-stat"><span class="ep-caption">Low</span><b>{{low}}</b><span class="ep-help">bad case</span></div>
+</div>
+</div>
+<div class="ep-row" style="justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px">
+<span><span class="ep-muted">Target source:</span> <b style="font-weight: 600">{{consName}}</b><span class="ep-muted"> · {{consSub}}</span></span>
+<a href="#settings-valuation" class="ep-small">Valuation settings</a>
+</div>
+<div class="ep-advice" role="note" style="margin-top: auto"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Estimates based on historical prices, not investment advice.</div>
+</sc-if>
+<sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+<div aria-busy="true" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 24px"><div style="flex: 1; display: flex; flex-direction: column; gap: 10px"><div class="ep-skel" style="width: 180px; height: 14px"></div><div class="ep-skel" style="width: 260px; height: 32px"></div><div class="ep-skel" style="width: 320px; height: 14px"></div></div>
+<div style="display: flex; gap: 24px; padding-left: 24px; border-left: 1px solid var(--border)"><div class="ep-skel" style="width: 80px; height: 52px"></div><div class="ep-skel" style="width: 80px; height: 52px"></div></div></div>
+<div class="ep-skel" style="height: 18px; width: 70%"></div>
+</div>
+<div class="ep-advice" role="note" style="margin-top: auto"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Estimates based on historical prices, not investment advice.</div>
+</sc-if>
+</section>
+</div>
+
+<section class="ep-card" style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px" aria-label="Price and targets">
+<div class="ep-row" style="justify-content: space-between; align-items: flex-start">
+<div><h2 class="ep-h3">Price and targets</h2><p class="ep-help" style="margin-top: 2px">{{chartHelp}}</p></div>
+<div class="ep-seg" role="group" aria-label="View">
+<button type="button" aria-pressed="{{isChartS}}" onClick="{{showChart}}"><span style="display: inline-flex; align-items: center; gap: 6px"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 6-6"></path></svg>Chart</span></button>
+<button type="button" aria-pressed="{{isTableS}}" onClick="{{showTable}}"><span style="display: inline-flex; align-items: center; gap: 6px"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M3 15h18M9 3v18"></path></svg>Show as table</span></button>
+</div>
+</div>
+
+<div class="ep-chart-legend" role="group" aria-label="Models shown in the chart">
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; font-size: 13px"><span style="width: 14px; height: 2px; background: var(--chart-price)"></span>Price</span>
+<sc-for list="{{legend}}" as="l" hint-placeholder-count="4">
+<button type="button" aria-pressed="{{l.pressed}}" onClick="{{l.toggle}}" disabled="{{l.disabled}}" style="{{l.btnStyle}}"><span class="sw" style="color: {{l.color}}; background: {{l.swBg}}"></span>{{l.name}}<sc-if value="{{l.disabled}}" hint-placeholder-val="{{ false }}"><span class="ep-muted" style="font-size: 12px">· no targets</span></sc-if></button>
+</sc-for>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 1px solid var(--target-source); border-radius: var(--radius-md); font-size: 13px; font-weight: 600"><span class="sw" style="width: 14px; height: 10px; border-radius: 2px; border: 2px solid var(--model-consensus); background: rgba(31,61,99,.2)"></span>{{consShort}}<span class="tgt" style="font-size: 11px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--foreground); color: var(--background)">target</span></span>
+</div>
+
+<sc-if value="{{showChartArea}}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; width: 1096px; height: 504px; max-width: 100%" role="img" aria-label="{{chartLabel}}">
+<svg width="1096" height="504" viewBox="0 0 1096 504" style="position: absolute; left: 0; top: 0" aria-hidden="true">
+<rect x="{{projX}}" y="24" width="{{projW}}" height="372" style="fill: var(--muted); opacity: 0.7"></rect>
+<path d="{{gridPath}}" style="stroke: var(--chart-grid); stroke-width: 1; fill: none"></path>
+<path d="{{axisPath}}" style="stroke: var(--chart-axis); stroke-width: 1; fill: none"></path>
+</svg>
+<sc-for list="{{bands}}" as="b" hint-placeholder-count="5">
+<svg width="1096" height="504" viewBox="0 0 1096 504" style="position: absolute; left: 0; top: 0" aria-hidden="true">
+<path d="{{b.area}}" style="fill: {{b.color}}; fill-opacity: {{b.fillOp}}; stroke: none"></path>
+<path d="{{b.lo}}" style="fill: none; stroke: {{b.color}}; stroke-opacity: {{b.edgeOp}}; stroke-width: {{b.edgeW}}"></path>
+<path d="{{b.hi}}" style="fill: none; stroke: {{b.color}}; stroke-opacity: {{b.edgeOp}}; stroke-width: {{b.edgeW}}"></path>
+<path d="{{b.fair}}" style="fill: none; stroke: {{b.color}}; stroke-width: {{b.fairW}}; stroke-dasharray: {{b.dash}}"></path>
+</svg>
+</sc-for>
+<svg width="1096" height="504" viewBox="0 0 1096 504" style="position: absolute; left: 0; top: 0" aria-hidden="true">
+<path d="{{todayPath}}" style="stroke: var(--chart-today); stroke-width: 1; stroke-dasharray: 4 3; fill: none"></path>
+<path d="{{linePath}}" style="stroke: var(--chart-price); stroke-width: 1.5; fill: none; stroke-linejoin: round"></path>
+<circle cx="{{endX}}" cy="{{endY}}" r="4" style="fill: var(--chart-price); stroke: var(--card); stroke-width: 2"></circle>
+<rect x="56" y="440" width="928" height="36" rx="4" style="fill: var(--muted); stroke: var(--chart-zoom); stroke-width: 1"></rect>
+<rect x="{{selX}}" y="440" width="{{selW}}" height="36" style="fill: var(--chart-zoom-fill); opacity: 0.8"></rect>
+<path d="{{miniArea}}" style="fill: var(--chart-zoom); opacity: 0.6; stroke: none"></path>
+<path d="{{miniLine}}" style="stroke: var(--primary); stroke-width: 1; fill: none"></path>
+<path d="{{miniToday}}" style="stroke: var(--chart-today); stroke-width: 1; stroke-dasharray: 2 2; fill: none"></path>
+<rect x="{{handleL}}" y="446" width="8" height="24" rx="3" style="fill: var(--card); stroke: var(--chart-axis); stroke-width: 1"></rect>
+<rect x="{{handleR}}" y="446" width="8" height="24" rx="3" style="fill: var(--card); stroke: var(--chart-axis); stroke-width: 1"></rect>
+</svg>
+<sc-for list="{{yTicks}}" as="t" hint-placeholder-count="6"><div class="sv-axis" style="left: 0; top: {{t.top}}px; width: 48px; text-align: right">{{t.label}}</div></sc-for>
+<sc-for list="{{xTicks}}" as="t" hint-placeholder-count="10"><div class="sv-axis" style="left: {{t.left}}px; top: 402px; width: 64px; text-align: center">{{t.label}}</div></sc-for>
+<div class="sv-axis" style="left: {{todayLabelLeft}}px; top: 4px; font-size: 12px; color: var(--chart-today); font-weight: 500">Today</div>
+<div class="sv-axis" style="left: {{endWinLeft}}px; top: 4px; width: 120px; text-align: right; font-size: 12px; color: var(--chart-today)">{{endDate}}</div>
+<div class="sv-axis" style="left: {{priceLabelLeft}}px; top: {{priceLabelTop}}px; font-size: 12px; font-weight: 600; color: var(--foreground); background: var(--card); padding: 0 3px; border-radius: 3px">{{lastCloseS}}</div>
+<sc-for list="{{endLabels}}" as="e" hint-placeholder-count="3"><div class="sv-axis" style="left: 994px; top: {{e.top}}px; font-size: 12px; color: var(--foreground); font-weight: {{e.weight}}">{{e.text}}</div></sc-for>
+<div class="sv-axis" style="left: 56px; top: 480px">{{periodStart}}</div>
+<div class="sv-axis" style="left: 864px; top: 480px; width: 120px; text-align: right">{{endDate}}</div>
+</div>
+<p class="ep-help">Shaded band: low to high. Dashed line: fair. Bands start at today's close and end on {{endDate}}. Drag the slider or scroll in the chart to zoom; the slider spans the {{period}} analysis period.</p>
+</sc-if>
+
+<sc-if value="{{showTableArea}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start">
+<div style="grid-column: span 7"><p class="ep-caption" style="margin: 0 0 6px">Targets on {{endDate}}</p>
+<div class="ep-table-wrap"><table class="ep-table">
+<thead><tr><th scope="col">Model</th><th scope="col" class="r">Low</th><th scope="col" class="r">Fair</th><th scope="col" class="r">High</th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><tr class="{{r.trClass}}"><td>{{r.name}}</td><td class="r num">{{r.lo}}</td><td class="r num">{{r.fair}}</td><td class="r num">{{r.hi}}</td></tr></sc-for>
+</tbody></table></div></div>
+<div style="grid-column: span 5"><p class="ep-caption" style="margin: 0 0 6px">Price history ({{period}})</p>
+<div class="ep-table-wrap"><table class="ep-table">
+<thead><tr><th scope="col">Date</th><th scope="col" class="r">Close</th></tr></thead>
+<tbody><sc-for list="{{recent}}" as="c" hint-placeholder-count="8"><tr><td class="num">{{c.d}}</td><td class="r num">{{c.v}}</td></tr></sc-for></tbody></table>
+<div class="ep-pager" style="border-top: 1px solid var(--border)"><span class="num">1–8 of {{closesCount}}</span><div class="ep-row" style="gap: 6px"><button type="button" class="ep-btn ep-btn-outline ep-btn-sm" disabled>Previous</button><button type="button" class="ep-btn ep-btn-outline ep-btn-sm">Next</button></div></div></div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; width: 1096px; max-width: 100%; height: 504px" aria-busy="true">
+<div class="ep-skel" style="position: absolute; left: 0; top: 20px; width: 40px; height: 12px"></div>
+<div class="ep-skel" style="position: absolute; left: 0; top: 112px; width: 40px; height: 12px"></div>
+<div class="ep-skel" style="position: absolute; left: 0; top: 204px; width: 40px; height: 12px"></div>
+<div class="ep-skel" style="position: absolute; left: 0; top: 296px; width: 40px; height: 12px"></div>
+<div class="ep-skel" style="position: absolute; left: 0; top: 388px; width: 40px; height: 12px"></div>
+<div class="ep-skel" style="position: absolute; left: 56px; top: 24px; width: 928px; height: 372px; border-radius: 6px"></div>
+<div class="ep-skel" style="position: absolute; left: 56px; top: 440px; width: 928px; height: 36px; border-radius: 6px"></div>
+</div>
+</sc-if>
+</section>
+
+<section class="ep-card" style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; position: relative" aria-labelledby="cmp-t">
+<div class="ep-row" style="justify-content: space-between; align-items: flex-start">
+<div><h2 id="cmp-t" class="ep-h3">Model comparison</h2><p class="ep-help" style="margin-top: 2px">{{tableHelp}}</p></div>
+</div>
+<sc-if value="{{tipOpen}}" hint-placeholder-val="{{ false }}">
+<div class="ep-tip-body" role="tooltip" id="acc-tip" style="position: absolute; right: 20px; top: 14px; max-width: 340px; z-index: 2"><b>Hit rate:</b> share of past dates where the high was reached within the same window length.<br><b>Median error:</b> typical distance between the fair target and the actual price at window end.</div>
+</sc-if>
+
+<sc-if value="{{loaded}}" hint-placeholder-val="{{ true }}">
+<div class="ep-table-wrap"><table class="ep-table sv-table">
+<caption style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Target prices, score and accuracy per model, with the target source in the last row</caption>
+<thead><tr>
+<th scope="col">Model</th>
+<th scope="col" class="r">Low</th>
+<th scope="col" class="r">Fair</th>
+<th scope="col" class="r">High</th>
+<th scope="col" style="width: 168px">Range vs last close</th>
+<th scope="col">Score</th>
+<th scope="col" class="r" style="border-left: 1px solid var(--border)"><span style="display: inline-flex; align-items: center; gap: 2px">Hit rate<button type="button" class="ep-btn ep-btn-ghost ep-btn-icon" style="width: 22px; height: 22px" aria-label="What are hit rate and median error?" aria-describedby="acc-tip" onClick="{{toggleTip}}"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg></button></span></th>
+<th scope="col" class="r">Median error</th>
+<th scope="col" class="r">Samples</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+<tr class="{{r.trClass}}">
+<td class="wrap" style="min-width: 250px">
+<div style="display: flex; gap: 8px; align-items: flex-start">
+<span style="flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 2px; background: {{r.color}}"></span>
+<div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-start">
+<span>{{r.name}}<sc-if value="{{r.isTarget}}" hint-placeholder-val="{{ false }}"> <span style="font-size: 11px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: var(--foreground); color: var(--background); margin-left: 4px">target</span></sc-if></span>
+<sc-if value="{{r.hasNote}}" hint-placeholder-val="{{ false }}"><span class="ep-small ep-muted" style="font-weight: 400">{{r.note}}</span></sc-if>
+<sc-if value="{{r.few}}" hint-placeholder-val="{{ false }}"><span class="ep-badge ep-badge-warning"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>{{r.fewText}}</span></sc-if>
+</div></div>
+</td>
+<td class="r num {{r.tCls}}">{{r.lo}}</td>
+<td class="r num {{r.tCls}}">{{r.fair}}</td>
+<td class="r num {{r.tCls}}">{{r.hi}}</td>
+<td>
+<div style="position: relative; width: 150px; height: 20px">
+<div style="position: absolute; left: 0; right: 0; top: 9px; height: 2px; background: var(--chart-grid)"></div>
+<sc-if value="{{r.hasTargets}}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; top: 4px; height: 12px; left: {{r.bl}}%; width: {{r.bw}}%; background: {{r.color}}; opacity: {{r.barOp}}; border-radius: 2px"></div>
+<div style="position: absolute; top: 1px; height: 18px; width: 2px; margin-left: -1px; left: {{r.fl}}%; background: {{r.color}}"></div>
+</sc-if>
+<div style="position: absolute; top: -2px; height: 24px; left: {{pricePos}}%; border-left: 1px dashed var(--foreground)"></div>
+</div>
+</td>
+<td>
+<sc-if value="{{r.hasScore}}" hint-placeholder-val="{{ true }}"><span class="{{r.valCls}}">{{r.label}} <span class="score">{{r.scoreS}}</span></span></sc-if>
+<sc-if value="{{r.noScore}}" hint-placeholder-val="{{ false }}"><span style="display: flex; flex-direction: column; gap: 2px"><span class="ep-muted" aria-label="No score">—</span><span class="ep-small ep-muted" style="font-weight: 400">adds targets only</span></span></sc-if>
+</td>
+<td class="r num {{r.aCls}}" style="border-left: 1px solid var(--border)">{{r.hit}}</td>
+<td class="r num {{r.aCls}}">{{r.err}}</td>
+<td class="r num {{r.aCls}}">{{r.samp}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<p class="ep-help"><b style="color: var(--foreground); font-weight: 600">Hit rate</b>: how often, on past dates in the {{period}} period, the price reached the model's high within {{winText}}. Higher means a limit order at the high would have filled more often.</p>
+<p class="ep-help"><b style="color: var(--foreground); font-weight: 600">Median error</b>: typical gap between the fair target and the actual close at window end. Negative means the price usually ended below the fair target, so the model was too high.</p>
+<p class="ep-help"><b style="color: var(--foreground); font-weight: 600">Samples</b>: past dates tested, each using only prices known on that date. Range: low to high band, fair as a tick, last close as a dashed line.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+<div class="ep-table-wrap" aria-busy="true"><table class="ep-table">
+<thead><tr><th scope="col">Model</th><th scope="col" class="r">Low</th><th scope="col" class="r">Fair</th><th scope="col" class="r">High</th><th scope="col">Range vs last close</th><th scope="col">Score</th><th scope="col" class="r">Hit rate</th><th scope="col" class="r">Median error</th><th scope="col" class="r">Samples</th></tr></thead>
+<tbody>
+<sc-for list="{{skelRows}}" as="s" hint-placeholder-count="5"><tr><td><div class="ep-skel" style="width: 190px; height: 14px"></div></td><td><div class="ep-skel" style="width: 64px; height: 14px; margin-left: auto"></div></td><td><div class="ep-skel" style="width: 64px; height: 14px; margin-left: auto"></div></td><td><div class="ep-skel" style="width: 64px; height: 14px; margin-left: auto"></div></td><td><div class="ep-skel" style="width: 150px; height: 12px"></div></td><td><div class="ep-skel" style="width: 110px; height: 22px"></div></td><td><div class="ep-skel" style="width: 40px; height: 14px; margin-left: auto"></div></td><td><div class="ep-skel" style="width: 50px; height: 14px; margin-left: auto"></div></td><td><div class="ep-skel" style="width: 40px; height: 14px; margin-left: auto"></div></td></tr></sc-for>
+</tbody></table></div>
+</sc-if>
+</section>
+
+<div class="ep-advice" role="note"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>Estimates based on historical prices, not investment advice.</div>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","default":"short","options":["short","long","fallback","fewdata","nohistory","recalculating","stale"],"tsType":"string"},"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const variant = this.props.variant || 'short';
+    const nl = (n, d) => new Intl.NumberFormat('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+    const eur = (n) => '€ ' + nl(n, 2);
+    const sgn = (v, d) => (v > 0 ? '+' : v < 0 ? '−' : '') + nl(Math.abs(v), d);
+    const sScore = (s) => (s > 0 ? '+' : s < 0 ? '−' : '') + Math.abs(s);
+    const lab = (s) => s > 33 ? ['Overpriced', 'ep-val ep-val-over'] : s < -33 ? ['Underpriced', 'ep-val ep-val-under'] : ['On price', 'ep-val ep-val-on'];
+
+    const META = {
+      trend: { name: 'Log-linear trend channel', color: 'var(--model-trend-channel)', dash: '6 4' },
+      mc: { name: 'Monte Carlo GBM', color: 'var(--model-monte-carlo)', dash: '2 3' },
+      rec: { name: 'Record high / drawdown', color: 'var(--model-record-high)', dash: '10 3 2 3' },
+      tech: { name: 'Technical indicators', color: 'var(--model-technical)', dash: '4 2' }
+    };
+    const m = (lo, fair, hi, score, hit, err, samp, x) => Object.assign({ lo, fair, hi, score, hit, err, samp }, x || {});
+    const NT = { noTargets: true, accNA: true };
+    const V = {
+      short: { winNum: 3, unit: 'm', winM: 3, winText: '3 months', winPhrase: '3-month', endDate: '22 feb 2027', period: '3Y', periodM: 36, periodStart: '22 nov 2023', suggested: '3Y', closes: '756',
+        models: { trend: m(84.70, 92.80, 101.70, 54, 41, -1.8, 693), mc: m(89.30, 99.90, 111.60, null, 23, 0.6, 138, { touch: 19 }), rec: m(94.00, 101.10, 103.80, 71, 58, -2.9, 693), tech: m(92.30, 97.20, 102.10, 16, 64, 0.4, 693) },
+        cons: m(90.08, 97.75, 104.80, 47, 47, -0.9, 693), consName: 'Consensus of 4 models', consShort: 'Consensus of 4 models', consSub: 'equal weights, Monte Carlo not in the score' },
+      long: { winNum: 1, unit: 'y', winM: 12, winText: '1 year', winPhrase: '1-year', endDate: '22 nov 2027', period: '5Y', periodM: 60, periodStart: '22 nov 2021', suggested: '5Y', closes: '1.262',
+        models: { trend: m(88.20, 99.10, 111.40, 38, 52, -3.6, 1008), mc: m(84.60, 104.90, 127.30, null, 27, 1.2, 201, { touch: 21 }), rec: m(99.20, 110.10, 111.80, 68, 61, -5.4, 1008), tech: m(null, null, null, 16, null, null, null, NT) },
+        cons: m(90.67, 104.70, 116.83, 41, 49, -2.8, 1008), consName: 'Consensus of 3 models', consShort: 'Consensus of 3 models', consSub: 'Technical indicators gives no targets for this window, the others are re-weighted' },
+      fallback: { winNum: 6, unit: 'm', winM: 6, winText: '6 months', winPhrase: '6-month', endDate: '22 may 2027', period: '3Y', periodM: 36, periodStart: '22 nov 2023', suggested: '3Y', closes: '756',
+        models: { trend: m(86.30, 94.50, 103.50, 54, 44, -2.6, 630), mc: m(86.10, 101.50, 119.70, null, 25, 0.9, 126, { touch: 20 }), rec: m(95.70, 103.90, 106.60, 71, 57, -4.1, 630), tech: m(null, null, null, 16, null, null, null, Object.assign({ isDefault: true }, NT)) },
+        cons: m(89.37, 99.97, 109.93, 47, 46, -1.9, 630), consName: 'Consensus of 3 models (fallback)', consShort: 'Consensus of 3 models (fallback)', consSub: 'your default model, Technical indicators, gives no value for this window' },
+      fewdata: { winNum: 1, unit: 'm', winM: 1, winText: '1 month', winPhrase: '1-month', endDate: '22 dec 2026', period: '6M', periodM: 6, periodStart: '22 may 2026', suggested: '1Y', closes: '127', fewData: true,
+        models: { trend: m(95.10, 99.60, 104.30, 22, 38, -1.1, 106, { few: '127 of 250 closes needed' }), mc: m(93.40, 98.80, 104.50, null, 22, 0.3, 21, { touch: 18 }), rec: m(95.60, 99.40, 100.90, 78, 71, -0.8, 106, { few: '127 of 250 closes needed' }), tech: m(95.80, 97.20, 100.10, 16, 66, 0.2, 106, { few: '127 of 200 closes needed' }) },
+        cons: m(94.98, 98.75, 102.45, 39, 52, -0.4, 106), consName: 'Consensus of 4 models', consShort: 'Consensus of 4 models', consSub: 'three models have too few data points in 6M' },
+      nohistory: { winNum: 9, unit: 'm', winM: 9, winText: '9 months', winPhrase: '9-month', endDate: '22 aug 2027', period: '1Y', periodM: 12, periodStart: '22 nov 2025', suggested: '5Y', closes: '254',
+        models: { trend: m(92.40, 103.80, 116.60, 35, 56, -4.8, 63), mc: m(86.90, 105.20, 126.40, null, null, null, 13, { touch: 22, neh: true }), rec: m(97.60, 108.50, 110.10, 74, 49, -6.2, 63), tech: m(null, null, null, 16, null, null, null, NT) },
+        cons: m(92.30, 105.83, 117.70, 42, 52, -4.1, 63), consName: 'Consensus of 3 models', consShort: 'Consensus of 3 models', consSub: 'Technical indicators gives no targets for this window, the others are re-weighted' }
+    };
+    const isLoading = variant === 'recalculating';
+    const isStale = variant === 'stale';
+    const base = isLoading || isStale ? 'short' : variant;
+    const c = Object.assign({}, V[base] || V.short);
+    if (isLoading) { c.period = '5Y'; c.periodM = 60; c.periodStart = '22 nov 2021'; }
+    const last = isStale ? 97.85 : 98.31;
+    const lastDate = isStale ? '20 nov 2026' : '21 nov 2026';
+
+    // ----- price series (same seed for every frame) -----
+    let seed = 11;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return (u - 3) / Math.sqrt(0.5); };
+    const dips = [[-52, 0.10, 2.5], [-43, 0.08, 1.5], [-31, 0.16, 3.5], [-19, 0.07, 1.8], [-7.5, 0.085, 1.4], [-2.2, 0.03, 0.5]];
+    const N = 1260, raw = [];
+    let nz = 0;
+    for (let i = 0; i <= N; i++) {
+      const t = -60 + 60 * i / N;
+      let d = 0;
+      for (const k of dips) d += k[1] * Math.exp(-Math.pow((t - k[0]) / k[2], 2));
+      nz = nz * 0.97 + gauss() * 0.0055;
+      raw.push([t, 0.11 * t / 12 - d + nz]);
+    }
+    const kk = Math.log(last) - raw[N][1];
+    const series = raw.map((p) => [p[0], Math.exp(p[1] + kk)]);
+
+    // ----- rows -----
+    const ids = ['trend', 'mc', 'rec', 'tech'];
+    const off = st.off || {};
+    const all = ids.map((id) => Object.assign({ id }, META[id], c.models[id]));
+    const withT = all.filter((x) => !x.noTargets);
+    let rmin = last, rmax = last;
+    withT.concat([c.cons]).forEach((x) => { rmin = Math.min(rmin, x.lo); rmax = Math.max(rmax, x.hi); });
+    const pad = (rmax - rmin) * 0.04; rmin -= pad; rmax += pad;
+    const pos = (v) => +((v - rmin) / (rmax - rmin) * 100).toFixed(1);
+    const fmtRow = (x, isT) => {
+      const L = x.score == null ? null : lab(x.score);
+      let note = '';
+      if (x.touch != null) note = 'Chance to touch the high within ' + c.winText + ': ' + x.touch + '%';
+      if (x.noTargets) note = 'No targets for windows over 3 months' + (x.isDefault ? ' · your default model' : '');
+      if (isT) note = c.consSub.charAt(0).toUpperCase() + c.consSub.slice(1);
+      let hit, err, samp, aCls = '';
+      if (x.accNA) { hit = 'n/a'; err = 'n/a'; samp = '—'; aCls = 'ep-muted'; }
+      else if (x.neh) { hit = 'Not enough history'; err = '—'; samp = x.samp + ' of 20'; aCls = 'ep-muted'; }
+      else { hit = x.hit + '%'; err = sgn(x.err, 1) + '%'; samp = nl(x.samp, 0); }
+      return {
+        name: isT ? c.consShort : x.name, color: isT ? 'var(--model-consensus)' : x.color, isTarget: !!isT,
+        trClass: isT ? 'ep-target' : '',
+        note, hasNote: !!note, few: !!x.few, fewText: x.few ? 'Too few data: ' + x.few : '',
+        hasTargets: !x.noTargets, tCls: x.noTargets ? 'ep-muted' : '',
+        lo: x.noTargets ? '—' : eur(x.lo), fair: x.noTargets ? '—' : eur(x.fair), hi: x.noTargets ? '—' : eur(x.hi),
+        bl: x.noTargets ? 0 : pos(x.lo), bw: x.noTargets ? 0 : +(pos(x.hi) - pos(x.lo)).toFixed(1), fl: x.noTargets ? 0 : pos(x.fair), barOp: isT ? 0.45 : 0.3,
+        hasScore: L != null, noScore: L == null, label: L ? L[0] : '', valCls: L ? L[1] : '', scoreS: L ? sScore(x.score) : '',
+        hit, err, samp, aCls
+      };
+    };
+    const rows = all.map((x) => fmtRow(x, false)).concat([fmtRow(c.cons, true)]);
+
+    // ----- chart -----
+    const W = 1096, L0 = 56, R0 = 112, T0 = 24, PH = 372, B0 = T0 + PH, PW = W - L0 - R0;
+    const SY = 440, SH = 36;
+    const winM = c.winM, perM = c.periodM;
+    const t0 = -Math.min(perM, Math.max(3 * winM, 3)), t1 = winM;
+    const vis = series.filter((p) => p[0] >= t0 - 1e-9);
+    const stride = Math.max(1, Math.ceil(vis.length / 420));
+    const visS = vis.filter((p, i) => i % stride === 0 || i === vis.length - 1);
+    let ymin = Infinity, ymax = -Infinity;
+    visS.forEach((p) => { ymin = Math.min(ymin, p[1]); ymax = Math.max(ymax, p[1]); });
+    withT.concat([c.cons]).forEach((x) => { ymin = Math.min(ymin, x.lo); ymax = Math.max(ymax, x.hi); });
+    const rawStep = (ymax - ymin) / 5;
+    const step = [1, 2, 2.5, 5, 10, 20, 25, 50].find((s) => s >= rawStep) || 50;
+    const yMin = Math.floor(ymin / step) * step, yMax = Math.ceil(ymax / step) * step;
+    const X = (t) => L0 + (t - t0) / (t1 - t0) * PW;
+    const Y = (v) => T0 + PH * (1 - (v - yMin) / (yMax - yMin));
+    const f1 = (n) => n.toFixed(1);
+    const linePath = visS.map((p, i) => (i ? 'L' : 'M') + f1(X(p[0])) + ' ' + f1(Y(p[1]))).join('');
+    let gridPath = '';
+    const yTicks = [];
+    for (let v = yMin; v <= yMax + 1e-9; v += step) {
+      gridPath += 'M' + L0 + ' ' + f1(Y(v)) + 'H' + (W - R0);
+      yTicks.push({ top: Math.round(Y(v) - 8), label: '€ ' + nl(v, step % 1 ? 1 : 0) });
+    }
+    const mon = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const span = t1 - t0;
+    const stepM = span <= 15 ? 1 : span <= 30 ? 3 : 6;
+    let axisPath = 'M' + L0 + ' ' + B0 + 'H' + (W - R0);
+    const xTicks = [];
+    for (let k = Math.ceil(t0); k <= Math.floor(t1); k++) {
+      const idx = 10 + k, yr = 2026 + Math.floor(idx / 12), mo = ((idx % 12) + 12) % 12;
+      if (((idx % stepM) + stepM) % stepM !== 0) continue;
+      const x = X(k);
+      axisPath += 'M' + f1(x) + ' ' + B0 + 'v5';
+      const showYear = mo === 0 || stepM > 1 || k === Math.ceil(t0);
+      xTicks.push({ left: Math.round(x - 32), label: mon[mo] + (showYear ? ' ' + yr : '') });
+    }
+    const fan = (val, sq) => {
+      const out = [];
+      for (let i = 0; i <= 20; i++) { const s = i / 20; out.push([X(winM * s), Y(last + (val - last) * Math.sqrt(s))]); }
+      return out;
+    };
+    const toD = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + f1(p[0]) + ' ' + f1(p[1])).join('');
+    const band = (x, isT) => {
+      const lo = fan(x.lo), hi = fan(x.hi), fair = fan(x.fair);
+      return {
+        area: toD(hi) + lo.slice().reverse().map((p) => 'L' + f1(p[0]) + ' ' + f1(p[1])).join('') + 'Z',
+        lo: toD(lo), hi: toD(hi), fair: toD(fair), color: isT ? 'var(--model-consensus)' : x.color,
+        fillOp: isT ? 0.2 : 0.08, edgeOp: isT ? 1 : 0.6, edgeW: isT ? 2 : 1, fairW: isT ? 2.5 : 2, dash: isT ? '8 4' : x.dash
+      };
+    };
+    const bands = withT.filter((x) => !off[x.id]).map((x) => band(x, false)).concat([band(c.cons, true)]);
+    const endLabels = [
+      { top: Math.round(Y(c.cons.hi) - 8), text: 'High ' + eur(c.cons.hi), weight: 600 },
+      { top: Math.round(Y(c.cons.fair) - 8), text: 'Fair ' + eur(c.cons.fair), weight: 400 },
+      { top: Math.round(Y(c.cons.lo) - 8), text: 'Low ' + eur(c.cons.lo), weight: 400 }
+    ];
+    // minimap over the whole analysis period plus the window
+    const Xm = (t) => L0 + (t + perM) / (perM + winM) * (W - R0 - L0);
+    const per = series.filter((p) => p[0] >= -perM - 1e-9);
+    const ms = Math.max(1, Math.ceil(per.length / 300));
+    const perS = per.filter((p, i) => i % ms === 0 || i === per.length - 1);
+    let mMin = Infinity, mMax = -Infinity;
+    perS.forEach((p) => { mMin = Math.min(mMin, p[1]); mMax = Math.max(mMax, p[1]); });
+    mMax = Math.max(mMax, c.cons.hi);
+    const MY = (v) => SY + SH - 3 - (SH - 6) * (v - mMin) / (mMax - mMin);
+    const miniLine = perS.map((p, i) => (i ? 'L' : 'M') + f1(Xm(p[0])) + ' ' + f1(MY(p[1]))).join('');
+    const miniArea = miniLine + 'L' + f1(Xm(0)) + ' ' + (SY + SH) + 'L' + f1(Xm(-perM)) + ' ' + (SY + SH) + 'Z';
+    const x0 = X(0);
+
+    // table view data
+    const recDates = isStale ? ['20 nov 2026', '19 nov 2026', '18 nov 2026', '17 nov 2026', '16 nov 2026', '13 nov 2026', '12 nov 2026', '11 nov 2026'] : ['21 nov 2026', '20 nov 2026', '19 nov 2026', '18 nov 2026', '17 nov 2026', '16 nov 2026', '13 nov 2026', '12 nov 2026'];
+    const recent = recDates.map((d, i) => {
+      let v = series[N - i][1];
+      if (!isStale && i === 1) v = 97.85;
+      return { d, v: eur(v) };
+    });
+
+    const view = st.view || 'chart';
+    const loaded = !isLoading;
+    const tipOpen = st.tip != null ? st.tip : variant === 'short';
+    const periodsList = ['6M', '1Y', '3Y', '5Y', '10Y', 'Max', 'Custom'];
+    const overridden = c.period !== c.suggested;
+    const cons = c.cons;
+    const L = lab(cons.score);
+    return {
+      quote: eur(last), isStale, notStale: !isStale, loading: isLoading, loaded,
+      winNum: String(c.winNum), unitW: c.unit === 'w' ? 'true' : 'false', unitM: c.unit === 'm' ? 'true' : 'false', unitY: c.unit === 'y' ? 'true' : 'false',
+      endDate: c.endDate, period: c.period, periodStart: c.periodStart, winText: c.winText,
+      periods: periodsList.map((p) => ({ label: p, pressed: p === c.period ? 'true' : 'false', sugg: p === c.suggested ? 'true' : 'false', aria: p === c.suggested ? p + ' (suggested)' : p })),
+      hint: 'Suggested for a ' + c.winPhrase + ' window: ' + c.suggested + (overridden ? '. You chose ' + c.period + '.' : ''),
+      overridden, useSuggested: 'Use ' + c.suggested,
+      fewData: !!c.fewData && loaded, fallback: base === 'fallback',
+      score: cons.score, scoreS: sScore(cons.score), gaugeText: sScore(cons.score) + ', ' + L[0].toLowerCase(),
+      zU: cons.score < -33 ? 'on' : '', zO: cons.score >= -33 && cons.score <= 33 ? 'on' : '', zV: cons.score > 33 ? 'on' : '',
+      markerLeft: (cons.score + 100) / 2,
+      limit: eur(cons.hi), fair: eur(cons.fair), low: eur(cons.lo),
+      aboveClose: sgn((cons.hi / last - 1) * 100, 2) + '%', lastCloseS: eur(last), lastCloseDate: lastDate,
+      consName: c.consName, consShort: c.consShort, consSub: c.consSub,
+      chartHelp: 'Daily close over the ' + c.period + ' analysis period. Bands run from today to ' + c.endDate + ', the end of the ' + c.winPhrase + ' sell window.',
+      tableHelp: 'Targets on ' + c.endDate + ' for a ' + c.winPhrase + ' sell window, learned from the ' + c.period + ' analysis period. Accuracy tests the same models on past ' + c.winPhrase + ' windows in that period.',
+      isChartS: view === 'chart' ? 'true' : 'false', isTableS: view === 'table' ? 'true' : 'false',
+      showChart: () => this.setState({ view: 'chart' }), showTable: () => this.setState({ view: 'table' }),
+      showChartArea: loaded && view === 'chart', showTableArea: loaded && view === 'table',
+      toggleTip: () => this.setState({ tip: !tipOpen }), tipOpen: tipOpen && loaded,
+      legend: all.map((x) => {
+        const on = !x.noTargets && !off[x.id];
+        return {
+          name: x.name, color: x.color, swBg: on ? 'color-mix(in srgb, ' + x.color + ' 20%, transparent)' : 'transparent',
+          pressed: on ? 'true' : 'false', disabled: !!x.noTargets, btnStyle: x.noTargets ? 'cursor: not-allowed' : '',
+          toggle: () => { const o = Object.assign({}, off); o[x.id] = !o[x.id]; this.setState({ off: o }); }
+        };
+      }),
+      chartLabel: 'Price over the ' + c.period + ' analysis period, with low, fair and high bands per model from today to ' + c.endDate + '. Target source high ' + eur(cons.hi) + '. Use Show as table for exact values.',
+      projX: f1(x0), projW: f1(X(t1) - x0),
+      gridPath, axisPath, linePath, bands, yTicks, xTicks, endLabels,
+      todayPath: 'M' + f1(x0) + ' ' + (T0 - 4) + 'V' + B0,
+      endX: f1(x0), endY: f1(Y(last)),
+      todayLabelLeft: Math.round(x0 + 6), endWinLeft: W - R0 - 124,
+      priceLabelLeft: Math.round(x0 - 72), priceLabelTop: Math.round(Y(last) - 26),
+      selX: f1(Xm(t0)), selW: f1(Xm(t1) - Xm(t0)), handleL: f1(Xm(t0) - 4), handleR: f1(Xm(t1) - 4),
+      miniLine, miniArea, miniToday: 'M' + f1(Xm(0)) + ' ' + SY + 'V' + (SY + SH),
+      rows, pricePos: pos(last), recent, closesCount: c.closes,
+      skelRows: [1, 2, 3, 4, 5]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<!-- @dsCard group="Forms" height=230 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>FileDropZone</title></head>
+<body>
+<div class="ep-pad" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+<div class="ep-drop"><span class="ep-muted"><i data-icon="upload" data-class="big"></i></span><b>Drop a DEGIRO or Interactive Brokers CSV export</b><span class="ep-small ep-muted">or</span><button class="ep-btn ep-btn-outline ep-btn-sm">Choose file</button></div>
+<div class="ep-drop" data-over="true"><span style="color:var(--primary)"><i data-icon="file-text"></i></span><b>Transactions.csv</b><span class="ep-badge ep-badge-success"><i data-icon="check"></i>Detected: DEGIRO Transactions</span></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-11-22T19:00:00Z"},"title":"ETF Sell Planner – Import","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1440,"h":900,"title":"1 Upload: idle","expand":"fill"},
+"Upload-detected.dc.html":{"x":1520,"y":0,"w":1440,"h":900,"title":"1 Upload: format detected","expand":"fill"},
+"Upload-error.dc.html":{"x":3040,"y":0,"w":1440,"h":900,"title":"1 Upload: unrecognised format","expand":"fill"},
+"Expired.dc.html":{"x":4560,"y":0,"w":1440,"h":900,"title":"Import session expired","expand":"fill"},
+"Preview-blocked.dc.html":{"x":0,"y":1400,"w":1440,"h":1500,"title":"2 Preview: unreadable rows block confirm","expand":"fill"},
+"Preview-ready.dc.html":{"x":1520,"y":1400,"w":1440,"h":1300,"title":"2 Preview: all rows readable","expand":"fill"},
+"Preview-loading.dc.html":{"x":3040,"y":1400,"w":1440,"h":1000,"title":"2 Preview: loading","expand":"fill"},
+"Match-blocked.dc.html":{"x":0,"y":3400,"w":1440,"h":1500,"title":"3 Match: ambiguous, missing and non-EUR","expand":"fill"},
+"Match-resolved.dc.html":{"x":1520,"y":3400,"w":1440,"h":1200,"title":"3 Match: all resolved","expand":"fill"},
+"Duplicates.dc.html":{"x":0,"y":5400,"w":1440,"h":1300,"title":"4 Duplicates: skipped rows","expand":"fill"},
+"Duplicates-all.dc.html":{"x":1520,"y":5400,"w":1440,"h":900,"title":"4 Duplicates: nothing new to import","expand":"fill"},
+"Confirm.dc.html":{"x":3040,"y":5400,"w":1440,"h":900,"title":"5 Confirm","expand":"fill"},
+"Complete.dc.html":{"x":4560,"y":5400,"w":1440,"h":900,"title":"5 Confirm: import complete","expand":"fill"}
+},
+"order":["Main.dc.html","Upload-detected.dc.html","Upload-error.dc.html","Expired.dc.html","Preview-blocked.dc.html","Preview-ready.dc.html","Preview-loading.dc.html","Match-blocked.dc.html","Match-resolved.dc.html","Duplicates.dc.html","Duplicates-all.dc.html","Confirm.dc.html","Complete.dc.html"],
+"notes":{
+"t-upload":{"x":0,"y":-300,"text":"Import: upload and session states","kind":"title1","maxW":6000},
+"t-preview":{"x":0,"y":1100,"text":"Import: preview","kind":"title1","maxW":4480},
+"t-match":{"x":0,"y":3100,"text":"Import: match symbols","kind":"title1","maxW":2960},
+"t-dup":{"x":0,"y":5100,"text":"Import: duplicates and confirm","kind":"title1","maxW":6000}
+},
+"designSystems":[{"title":"ETF Sell Planner Design System","namespace":"etfplanner","artifact":"https://claude.ai/artifact/15oX62VhPAfB5EgHG1x4Df","version":"1795365072-e9c2","copiedAt":"2026-11-22T19:00:00Z"}]}

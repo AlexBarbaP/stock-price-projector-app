@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import: Preview blocked</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ds/etfplanner/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#f6f7f9}
+a{color:#1f3d63}a:hover{color:#17212b}
+.stepfoot{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 20px;border-top:1px solid var(--border)}
+.why{font-size:13px;color:var(--status-error-text);display:flex;gap:8px;align-items:center}
+.dense td,.dense th{padding:0 10px}
+.chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:var(--radius-full);font-size:13px;font-weight:500;border:1px solid var(--border);background:var(--card)}
+.chip b{font-weight:600}
+.chip-info{background:var(--status-info-subtle);border-color:var(--status-info-border);color:var(--status-info-text)}
+.chip-error{background:var(--status-error-subtle);border-color:var(--status-error-border);color:var(--status-error-text)}
+.raw{font-family:var(--font-mono);font-size:12px;color:var(--muted-foreground);max-width:620px;overflow:hidden;text-overflow:ellipsis}
+tr.bad td{background:var(--status-error-subtle)}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; align-items: stretch; min-height: 900px; background: var(--background); font-family: var(--font-sans); color: var(--foreground)">
+
+<nav class="ep-sidebar" aria-label="Main" style="flex: 0 0 240px; width: 240px; box-sizing: border-box; position: relative">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#dashboard"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>Dashboard</a></li>
+<li><a href="#wallet"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"></path><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"></path></svg>Wallet</a></li>
+<li><a href="#plan"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M17 14h-6M13 18H7M7 14h.01M17 18h.01"></path></svg>Withdrawal plan</a></li>
+<li><a href="#import" aria-current="page"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5M12 3v12"></path></svg>Import</a></li>
+<li><a href="#notifications"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#settings"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.830 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav">
+<li><a href="#search"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.3-4.3"></path></svg>Search symbols</a></li>
+<li><a href="#logout"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>Log out</a></li>
+</ul></div>
+</nav>
+
+<main class="ep-main" style="flex: 999 1 560px; min-width: 0">
+<div class="ep-content">
+
+<header class="ep-pagehead">
+<div>
+<h1 class="ep-h1">Import transactions</h1>
+<div class="meta"><span>Step 2 of 5</span><span>·</span><span>degiro-transactions-2026.csv</span><span>·</span><span>DEGIRO Transactions</span></div>
+</div>
+<div class="ep-row"><button class="ep-btn ep-btn-ghost" type="button">Cancel import</button></div>
+</header>
+
+<section class="ep-card" aria-label="Import progress"><div class="ep-card-body" style="padding-top:16px;padding-bottom:16px">
+<ol class="ep-steps" aria-label="Import steps">
+<li data-state="done"><span class="n"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="M20 6L9 17l-5-5"></path></svg></span>Upload</li>
+<li data-state="blocked" aria-current="step"><span class="n"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="M18 6L6 18M6 6l12 12"></path></svg></span>Preview <span class="ep-badge ep-badge-error" style="margin-left:4px">2 unreadable</span></li>
+<li><span class="n">3</span>Match</li>
+<li><span class="n">4</span>Duplicates</li>
+<li><span class="n">5</span>Confirm</li>
+</ol>
+</div></section>
+
+<section class="ep-card" aria-labelledby="pv-t">
+<div class="ep-card-head"><h2 class="ep-h2" id="pv-t">Preview</h2>
+<div class="chips" aria-label="Row counts">
+<span class="chip chip-info"><b class="num">41</b> new</span>
+<span class="chip"><b class="num">12</b> duplicates</span>
+<span class="chip chip-error"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4M12 16h.01"></path></svg><b class="num">2</b> unreadable</span>
+</div></div>
+<div class="ep-card-body" style="display:flex;flex-direction:column;gap:16px">
+<div class="ep-alert ep-alert-error" role="alert">
+<svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4M12 16h.01"></path></svg>
+<div><p class="ep-alert-title" style="margin:0 0 2px">2 rows could not be read</p>
+<span>Fix the file and upload it again. Nothing is imported while any row is unreadable.</span></div>
+<button class="ep-btn ep-btn-outline ep-btn-sm ep-alert-action" type="button" style="background:var(--card)">Upload fixed file</button>
+</div>
+
+<div class="ep-table-wrap" style="border-color:var(--status-error-border)">
+<div class="ep-toolbar" style="height:52px;background:var(--status-error-subtle);border-bottom-color:var(--status-error-border)"><h3 class="ep-h3" style="margin:0;margin-right:auto;font-size:15px;color:var(--status-error-text)">Unreadable rows</h3><span class="ep-small num" style="color:var(--status-error-text)">2 rows · line numbers refer to your file</span></div>
+<table class="ep-table dense">
+<caption style="position:absolute;left:-9999px">Unreadable rows with reason</caption>
+<thead><tr><th scope="col" style="width:90px">Line</th><th scope="col" style="width:300px">Reason</th><th scope="col">Row as found in the file</th></tr></thead>
+<tbody>
+<tr><td class="num"><b>Line 17</b></td><td>Price is not a number: “n/a”</td><td><div class="raw">14/03/2026,09:12,Example S&amp;P 500 UCITS ETF (Acc),XS0000FAKE01,XET,12,n/a,EUR,-1156.80,2.00</div></td></tr>
+<tr><td class="num"><b>Line 31</b></td><td>Date is not valid: “31/02/2026”</td><td><div class="raw">31/02/2026,10:41,Example Tech Sector UCITS ETF,XS0000FAKE02,AMS,8,60.15,EUR,-481.20,2.00</div></td></tr>
+</tbody></table>
+</div>
+
+<div class="ep-table-wrap">
+<div class="ep-toolbar" style="height:52px"><h3 class="ep-h3" style="margin:0;margin-right:auto;font-size:15px">Parsed rows</h3>
+<div class="ep-seg" role="group" aria-label="Filter parsed rows"><button type="button" aria-pressed="true" style="background:var(--card);color:var(--foreground);box-shadow:var(--shadow-xs)">All 53</button><button type="button" aria-pressed="false">New 41</button><button type="button" aria-pressed="false">Duplicate 12</button></div>
+</div>
+<table class="ep-table dense">
+<caption style="position:absolute;left:-9999px">Parsed rows in file order</caption>
+<thead><tr>
+<th scope="col" style="width:56px">Line</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col">Product</th><th scope="col" class="r">Quantity</th><th scope="col" class="r">Price</th><th scope="col" class="r">Amount</th><th scope="col" class="r">Fees</th><th scope="col">Status</th>
+</tr></thead>
+<tbody>
+<tr><td class="num ep-muted">2</td><td><span class="ep-badge ep-badge-outline">Buy</span></td><td class="num">14 jan 2026</td><td><div class="ep-sym"><b>Example S&amp;P 500 UCITS ETF (Acc)</b><span>XS0000FAKE01</span></div></td><td class="r">25</td><td class="r">€&nbsp;96,40</td><td class="r">€&nbsp;2.410,00</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-secondary">Duplicate</span></td></tr>
+<tr><td class="num ep-muted">3</td><td><span class="ep-badge ep-badge-outline">Buy</span></td><td class="num">14 jan 2026</td><td><div class="ep-sym"><b>Example Tech Sector UCITS ETF</b><span>XS0000FAKE02</span></div></td><td class="r">20</td><td class="r">€&nbsp;59,80</td><td class="r">€&nbsp;1.196,00</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-secondary">Duplicate</span></td></tr>
+<tr><td class="num ep-muted">4</td><td><span class="ep-badge ep-badge-outline">Buy</span></td><td class="num">03 feb 2026</td><td><div class="ep-sym"><b>Example Health Care Sector UCITS ETF</b><span>XS0000FAKE03</span></div></td><td class="r">40</td><td class="r">€&nbsp;38,10</td><td class="r">€&nbsp;1.524,00</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-secondary">Duplicate</span></td></tr>
+<tr><td class="num ep-muted">5</td><td><span class="ep-badge ep-badge-outline">Sell</span></td><td class="num">17 feb 2026</td><td><div class="ep-sym"><b>Example World Small Cap UCITS ETF</b><span>XS0000FAKE04</span></div></td><td class="r">15</td><td class="r">€&nbsp;28,40</td><td class="r">€&nbsp;426,00</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-secondary">Duplicate</span></td></tr>
+<tr><td class="num ep-muted">6</td><td><span class="ep-badge ep-badge-outline">Buy</span></td><td class="num">02 mar 2026</td><td><div class="ep-sym"><b>Example S&amp;P 500 UCITS ETF (Acc)</b><span>XS0000FAKE01</span></div></td><td class="r">10</td><td class="r">€&nbsp;97,85</td><td class="r">€&nbsp;978,50</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-info">New</span></td></tr>
+<tr><td class="num ep-muted">7</td><td><span class="ep-badge ep-badge-outline">Buy</span></td><td class="num">02 mar 2026</td><td><div class="ep-sym"><b>Example Tech Sector UCITS ETF</b><span>XS0000FAKE02</span></div></td><td class="r">12</td><td class="r">€&nbsp;61,20</td><td class="r">€&nbsp;734,40</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-info">New</span></td></tr>
+<tr><td class="num ep-muted">8</td><td><span class="ep-badge ep-badge-outline">Buy</span></td><td class="num">16 mar 2026</td><td><div class="ep-sym"><b>Example Emerging Markets UCITS ETF</b><span>XS0000FAKE06</span></div></td><td class="r">50</td><td class="r">€&nbsp;31,15</td><td class="r">€&nbsp;1.557,50</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-info">New</span></td></tr>
+<tr><td class="num ep-muted">9</td><td><span class="ep-badge ep-badge-outline">Sell</span></td><td class="num">09 apr 2026</td><td><div class="ep-sym"><b>Example Health Care Sector UCITS ETF</b><span>XS0000FAKE03</span></div></td><td class="r">20</td><td class="r">€&nbsp;39,40</td><td class="r">€&nbsp;788,00</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-info">New</span></td></tr>
+<tr><td class="num ep-muted">10</td><td><span class="ep-badge ep-badge-outline">Buy</span></td><td class="num">21 apr 2026</td><td><div class="ep-sym"><b>Example US Treasury 7-10Y UCITS ETF (USD)</b><span>XS0000FAKE05</span></div></td><td class="r">30</td><td class="r">USD&nbsp;58,90</td><td class="r">USD&nbsp;1.767,00</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-info">New</span></td></tr>
+<tr><td class="num ep-muted">11</td><td><span class="ep-badge ep-badge-outline">Buy</span></td><td class="num">05 may 2026</td><td><div class="ep-sym"><b>Example World Small Cap UCITS ETF</b><span>XS0000FAKE04</span></div></td><td class="r">40</td><td class="r">€&nbsp;30,25</td><td class="r">€&nbsp;1.210,00</td><td class="r">€&nbsp;2,00</td><td><span class="ep-badge ep-badge-info">New</span></td></tr>
+</tbody></table>
+<div class="ep-pager" style="border-top:1px solid var(--border)"><span class="num">1–10 of 53</span><div class="ep-row" style="gap:6px"><button class="ep-btn ep-btn-outline ep-btn-sm" type="button" disabled>Previous</button><button class="ep-btn ep-btn-outline ep-btn-sm" type="button">Next</button></div></div>
+</div>
+</div>
+
+<div class="stepfoot">
+<button class="ep-btn ep-btn-outline" type="button">Back</button>
+<div class="ep-row" style="gap:16px"><span class="why"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4M12 16h.01"></path></svg>Continue is disabled: 2 rows are unreadable.</span><button class="ep-btn ep-btn-default" type="button" disabled>Continue to match</button></div>
+</div>
+</section>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

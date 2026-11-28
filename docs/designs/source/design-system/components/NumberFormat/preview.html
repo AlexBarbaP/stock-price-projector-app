@@ -1,0 +1,31 @@
+<!-- @dsCard group="Foundations" height=600 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>NumberFormat</title></head>
+<body>
+<div class="ep-pad">
+<div class="ep-table-wrap"><table class="ep-table" id="t">
+<thead><tr><th>Kind</th><th>Rule</th><th class="r">Example</th><th class="r">Example</th></tr></thead><tbody></tbody></table></div>
+<p class="ep-help" style="margin-top:12px">Every figure uses tabular numerals (<code>tnum</code>) and is right-aligned in tables. The sign is part of the text: colour (gain / loss) only repeats it.</p>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+var rows = [
+ ['EUR amount','2 dp, € + no-break space', F.eur(1234.56), F.eur(182410.37)],
+ ['Negative amount','U+2212 before €', F.eur(-412), F.eur(-87.15)],
+ ['Signed change','+ or −, coloured as well', '<span class="gain">'+F.eurSigned(412)+'</span>', '<span class="loss">'+F.eurSigned(-87.15)+'</span>'],
+ ['Price','2–4 dp', F.price(98.4), F.price(61.205)],
+ ['Shares','whole', F.shares(12), F.shares(1240)],
+ ['Percentage','1 dp; tax rates 2 dp', F.pct(1.8), F.pct(6.04,2)],
+ ['Signed percentage','+ or −', '<span class="gain">'+F.pctSigned(12.4)+'</span>', '<span class="loss">'+F.pctSigned(-0.4)+'</span>'],
+ ['Valuation score','−100…+100', F.score(47), F.score(-12)],
+ ['Scaling factor','×', F.factor(1.5), F.factor(0.75)],
+ ['Date','d mmm yyyy', F.date('2026-11-21'), F.date('2027-02-22')],
+ ['Data age','d mmm, hh:mm', F.dateTime('2026-11-21T18:35'), F.dateShort('2026-11-20')],
+ ['Month','mmm yyyy', F.month('2026-12-01'), F.month('2027-01-01')]
+];
+document.querySelector('#t tbody').innerHTML = rows.map(function(r){return '<tr><td>'+r[0]+'</td><td class="ep-muted">'+r[1]+'</td><td class="r">'+r[2]+'</td><td class="r">'+r[3]+'</td></tr>';}).join('');
+EP.mountIcons();
+</script>
+</body>
+</html>

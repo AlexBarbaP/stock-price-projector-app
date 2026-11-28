@@ -1,0 +1,20 @@
+<!-- @dsCard group="Forms" height=160 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SellWindowInput</title></head>
+<body>
+<div class="ep-pad ep-col">
+<div class="ep-field"><label id="sw">Sell within</label>
+<div class="ep-row" role="group" aria-labelledby="sw" style="gap:8px">
+<input class="ep-input num" style="width:72px" value="3" inputmode="numeric" aria-label="Number">
+<div class="ep-seg" role="group" aria-label="Unit"><button aria-pressed="false">weeks</button><button aria-pressed="true">months</button><button aria-pressed="false">years</button></div>
+<span class="ep-small ep-muted" id="by"></span></div></div>
+<div class="ep-field"><label>Sell within (invalid)</label><div class="ep-row" style="gap:8px"><input class="ep-input num" style="width:72px" value="0" aria-invalid="true"><div class="ep-seg"><button aria-pressed="true">weeks</button><button aria-pressed="false">months</button><button aria-pressed="false">years</button></div><p class="ep-error"><i data-icon="alert-circle"></i>Enter at least 1.</p></div></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+document.getElementById('by').textContent = 'ends ' + F.date('2027-02-22');
+EP.mountIcons();
+</script>
+</body>
+</html>

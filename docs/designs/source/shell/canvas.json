@@ -1,0 +1,42 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-22T12:00:00Z"},
+  "title": "ETF Sell Planner – Shell, Dashboard & Settings",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Shell.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 900, "title": "App shell (reusable template)", "expand": "fill"},
+    "Coming-soon.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 900, "title": "Shell while building: Coming soon", "expand": "fill"},
+    "Main.dc.html": {"x": 0, "y": 1400, "w": 1440, "h": 900, "title": "Dashboard: filled", "expand": "fill", "is_interactive": true},
+    "Dashboard-stale.dc.html": {"x": 1520, "y": 1400, "w": 1440, "h": 1000, "title": "Dashboard: stale data", "expand": "fill"},
+    "Dashboard-empty.dc.html": {"x": 3040, "y": 1400, "w": 1440, "h": 1000, "title": "Dashboard: first run (empty)", "expand": "fill"},
+    "Dashboard-loading.dc.html": {"x": 4560, "y": 1400, "w": 1440, "h": 900, "title": "Dashboard: loading", "expand": "fill"},
+    "Settings-valuation.dc.html": {"x": 0, "y": 2900, "w": 1440, "h": 1960, "title": "Settings: Valuation", "expand": "fill", "is_interactive": true},
+    "Settings-withdrawal.dc.html": {"x": 1520, "y": 2900, "w": 1440, "h": 1000, "title": "Settings: Withdrawal", "expand": "fill", "is_interactive": true},
+    "Settings-taxation.dc.html": {"x": 3040, "y": 2900, "w": 1440, "h": 1000, "title": "Settings: Taxation (Box 3)", "expand": "fill", "is_interactive": true},
+    "Settings-error.dc.html": {"x": 4560, "y": 2900, "w": 1440, "h": 900, "title": "Settings: Withdrawal with validation error", "expand": "fill", "is_interactive": true},
+    "Settings-saved.dc.html": {"x": 6080, "y": 2900, "w": 1440, "h": 900, "title": "Settings: Market data, saved toast", "expand": "fill", "is_interactive": true}
+  },
+  "order": [
+    "Shell.dc.html",
+    "Coming-soon.dc.html",
+    "Main.dc.html",
+    "Dashboard-stale.dc.html",
+    "Dashboard-empty.dc.html",
+    "Dashboard-loading.dc.html",
+    "Settings-valuation.dc.html",
+    "Settings-withdrawal.dc.html",
+    "Settings-taxation.dc.html",
+    "Settings-error.dc.html",
+    "Settings-saved.dc.html"
+  ],
+  "notes": {
+    "t-shell": {"x": 0, "y": -300, "text": "App shell", "kind": "title1", "maxW": 2960},
+    "t-dash": {"x": 0, "y": 1100, "text": "Dashboard", "kind": "title1", "maxW": 6000},
+    "t-settings": {"x": 0, "y": 2600, "text": "Settings", "kind": "title1", "maxW": 7520},
+    "shell-specs": {"x": 3040, "y": 0, "w": 520, "fill": "gray", "size": "s", "text": "Shell measurements (reuse in D03–D09)\n\nSidebar: fixed 240px, full height, sidebar bg #eef1f4, 1px right border. Padding 16px top/bottom, 12px sides. Wordmark row 22px mark + 15px semibold, 16px below. Nav items 36px tall, 2px apart, 12px inner padding, 16px icon + 12px gap. Active: sidebar-accent fill, 3px navy inset bar, semibold. Footer group (Search symbols, Log out) pinned to bottom above a 1px rule, 12px top padding.\n\nContent column: fluid, max 1440px, centred. Padding 24px top, 32px sides, 32px bottom. 24px between page header and each section.\n\nPage header: min 64px, bottom-aligned. h1 24/32 semibold; meta line 13px muted, 4px under the title; actions right (max one primary).\n\nDashboard: 12-col grid, 16px gap. Settings: 12-col grid, 3 (section nav) + 9 (section card)."}
+  },
+  "designSystems": [
+    {"title": "ETF Sell Planner Design System", "namespace": "etfplanner", "artifact": "https://claude.ai/artifact/15oX62VhPAfB5EgHG1x4Df", "version": "1795365072-e9c2", "copiedAt": "2026-11-22T12:00:00Z"}
+  ]
+}

@@ -1,0 +1,23 @@
+<!-- @dsCard group="Forms" height=250 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Select</title></head>
+<body>
+<div class="ep-pad" style="display:flex;gap:24px;align-items:flex-start">
+<div class="ep-field" style="width:300px"><label>Default model</label>
+<button class="ep-select" style="text-align:left;display:flex;align-items:center;justify-content:space-between" aria-expanded="true">Log-linear trend channel<i data-icon="chevrons-up-down"></i></button>
+<div class="ep-card" style="box-shadow:var(--shadow-md);padding:4px;margin-top:4px" role="listbox">
+<div role="option" aria-selected="true" style="display:flex;justify-content:space-between;padding:8px;border-radius:4px;background:var(--accent)">Log-linear trend channel<i data-icon="check"></i></div>
+<div role="option" style="padding:8px">Monte Carlo GBM</div>
+<div role="option" style="padding:8px">Record high / drawdown</div>
+<div role="option" style="padding:8px">Technical indicators</div></div></div>
+<div class="ep-field" style="width:220px"><label>Year</label><div class="ep-select-wrap"><select class="ep-select"><option>2026</option><option>2025</option><option>2024</option><option>2023</option></select><i data-icon="chevron-down"></i></div></div>
+<div class="ep-field" style="width:260px"><label>Symbol</label><div class="ep-select-wrap"><select class="ep-select"><option>All symbols</option><option>Example S&amp;P 500 UCITS ETF (Acc)</option></select><i data-icon="chevron-down"></i></div></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

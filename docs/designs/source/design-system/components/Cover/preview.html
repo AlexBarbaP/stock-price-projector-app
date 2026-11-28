@@ -1,0 +1,104 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ETF Sell Planner</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--background); color:var(--foreground); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; width:480px; height:288px; }
+  .navy { fill:var(--primary); }
+  .over { fill:var(--valuation-overpriced); }
+  .under { fill:var(--valuation-underpriced); }
+  .tint { fill:var(--muted); stroke:var(--border); stroke-width:1; }
+  .dot { fill:var(--valuation-on-price); }
+  .blk { rx:var(--radius-lg); }
+  .sm { rx:var(--radius-sm); }
+  .words { position:absolute; left:var(--space-8); bottom:var(--space-8); max-width:440px; }
+  .name { margin:0; font-size:88px; line-height:.95; font-weight:600; letter-spacing:-.02em; color:var(--foreground); }
+  .tag { margin:var(--space-3) 0 0 4px; font-size:14px; line-height:20px; color:var(--muted-foreground); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      primary navy 128x232 slab bled off the top (the identity colour) · valuation-overpriced 144x80 (sell opportunity, the app's key signal) · valuation-underpriced 144x56 · muted tint 144x168 with border
+  arrangement flush modular grid of three columns at space-4 gutters, bottoms on one line space-6 above the edge, navy slab first and tallest
+  pattern     dot grid at space-4 pitch on the tint, from "precise, technical, dense UI, tabular figures": on-price slate dots, the neutral middle of the scale
+  scales      sides in space-4 multiples; gutters space-4; pitch space-4; corners radius-lg
+-->
+<rect class="navy blk" x="0" y="-8" width="128" height="272" rx="8"/>
+<rect class="tint blk" x="144" y="96" width="144" height="168" rx="8"/>
+<circle class="dot" cx="176" cy="112" r="2"/>
+<circle class="dot" cx="192" cy="112" r="2"/>
+<circle class="dot" cx="208" cy="112" r="2"/>
+<circle class="dot" cx="224" cy="112" r="2"/>
+<circle class="dot" cx="240" cy="112" r="2"/>
+<circle class="dot" cx="256" cy="112" r="2"/>
+<circle class="dot" cx="272" cy="112" r="2"/>
+<circle class="dot" cx="288" cy="112" r="2"/>
+<circle class="dot" cx="176" cy="128" r="2"/>
+<circle class="dot" cx="192" cy="128" r="2"/>
+<circle class="dot" cx="208" cy="128" r="2"/>
+<circle class="dot" cx="224" cy="128" r="2"/>
+<circle class="dot" cx="240" cy="128" r="2"/>
+<circle class="dot" cx="256" cy="128" r="2"/>
+<circle class="dot" cx="272" cy="128" r="2"/>
+<circle class="dot" cx="288" cy="128" r="2"/>
+<circle class="dot" cx="176" cy="144" r="2"/>
+<circle class="dot" cx="192" cy="144" r="2"/>
+<circle class="dot" cx="208" cy="144" r="2"/>
+<circle class="dot" cx="224" cy="144" r="2"/>
+<circle class="dot" cx="240" cy="144" r="2"/>
+<circle class="dot" cx="256" cy="144" r="2"/>
+<circle class="dot" cx="272" cy="144" r="2"/>
+<circle class="dot" cx="288" cy="144" r="2"/>
+<circle class="dot" cx="176" cy="160" r="2"/>
+<circle class="dot" cx="192" cy="160" r="2"/>
+<circle class="dot" cx="208" cy="160" r="2"/>
+<circle class="dot" cx="224" cy="160" r="2"/>
+<circle class="dot" cx="240" cy="160" r="2"/>
+<circle class="dot" cx="256" cy="160" r="2"/>
+<circle class="dot" cx="272" cy="160" r="2"/>
+<circle class="dot" cx="288" cy="160" r="2"/>
+<circle class="dot" cx="176" cy="176" r="2"/>
+<circle class="dot" cx="192" cy="176" r="2"/>
+<circle class="dot" cx="208" cy="176" r="2"/>
+<circle class="dot" cx="224" cy="176" r="2"/>
+<circle class="dot" cx="240" cy="176" r="2"/>
+<circle class="dot" cx="256" cy="176" r="2"/>
+<circle class="dot" cx="272" cy="176" r="2"/>
+<circle class="dot" cx="288" cy="176" r="2"/>
+<circle class="dot" cx="176" cy="192" r="2"/>
+<circle class="dot" cx="192" cy="192" r="2"/>
+<circle class="dot" cx="208" cy="192" r="2"/>
+<circle class="dot" cx="224" cy="192" r="2"/>
+<circle class="dot" cx="240" cy="192" r="2"/>
+<circle class="dot" cx="256" cy="192" r="2"/>
+<circle class="dot" cx="272" cy="192" r="2"/>
+<circle class="dot" cx="288" cy="192" r="2"/>
+<circle class="dot" cx="176" cy="208" r="2"/>
+<circle class="dot" cx="192" cy="208" r="2"/>
+<circle class="dot" cx="208" cy="208" r="2"/>
+<circle class="dot" cx="224" cy="208" r="2"/>
+<circle class="dot" cx="240" cy="208" r="2"/>
+<circle class="dot" cx="256" cy="208" r="2"/>
+<circle class="dot" cx="272" cy="208" r="2"/>
+<circle class="dot" cx="288" cy="208" r="2"/>
+<rect class="over blk" x="304" y="32" width="144" height="128" rx="8"/>
+<rect class="under blk" x="304" y="176" width="144" height="88" rx="8"/>
+<rect class="over blk" x="464" y="32" width="64" height="232" rx="8"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">ETF Sell<br>Planner</h1>
+<p class="tag">Calm, precise planning for selling ETFs to fund withdrawals.</p>
+</div>
+</div>
+</body>
+</html>

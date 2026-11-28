@@ -1,0 +1,26 @@
+<!-- @dsCard group="Valuation" height=130 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>ValuationBadge</title></head>
+<body>
+<div class="ep-pad ep-col">
+<div class="ep-row">
+<span class="ep-val ep-val-over">Overpriced <span class="score">+47</span></span>
+<span class="ep-val ep-val-on">On price <span class="score">+8</span></span>
+<span class="ep-val ep-val-under">Underpriced <span class="score">−41</span></span>
+</div>
+<div class="ep-row">
+<span class="ep-val ep-val-over">Overpriced</span>
+<span class="ep-val ep-val-on">On price</span>
+<span class="ep-val ep-val-under">Underpriced</span>
+<span class="ep-val ep-val-solid ep-val-over">Sell opportunity · Overpriced</span>
+</div>
+<p class="ep-help">Overpriced = a good moment to sell (green, as in "go"). Underpriced = hold (calm blue). Each label also has its own marker shape: diamond, dot, ring.</p>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>

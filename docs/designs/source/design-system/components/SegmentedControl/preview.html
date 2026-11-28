@@ -1,0 +1,20 @@
+<!-- @dsCard group="Forms" height=170 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SegmentedControl</title></head>
+<body>
+<div class="ep-pad ep-col">
+<div><span class="ep-label">Analysis period</span>
+<div class="ep-seg" role="group" aria-label="Analysis period" id="seg">
+<button aria-pressed="false">6M</button><button aria-pressed="false">1Y</button><button aria-pressed="true" data-suggested="true">3Y</button><button aria-pressed="false">5Y</button><button aria-pressed="false">10Y</button><button aria-pressed="false">Max</button><button aria-pressed="false">Custom</button></div>
+<p class="ep-help" style="margin-top:6px"><span style="color:var(--status-info-text)">●</span> Suggested for a 3-month window: 3Y</p></div>
+<div class="ep-row"><div class="ep-seg" role="group" aria-label="Filter"><button aria-pressed="true">All</button><button aria-pressed="false">Unread <span class="num">(3)</span></button></div>
+<div class="ep-seg" role="group" aria-label="View"><button aria-pressed="true">Chart</button><button aria-pressed="false">Table</button></div></div>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+document.getElementById('seg').addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b) return; this.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed', x===b);}); });
+EP.mountIcons();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!-- @dsCard group="Status" height=96 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>DataAgeBadge</title></head>
+<body>
+<div class="ep-pad ep-col">
+<div class="ep-row">
+<span class="ep-age" title="Latest quote stored"><i data-icon="clock"></i><span id="a1"></span></span>
+<span class="ep-age ep-age-stale" role="status"><i data-icon="alert-triangle"></i><span id="a2"></span></span>
+<span class="ep-age"><i data-icon="clock"></i>Delayed quote</span>
+</div>
+<p class="ep-help">Normal (neutral) · stale (warning, with "stale" in the text) · delayed quote marker next to a live price.</p>
+</div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+document.getElementById('a1').textContent = 'Prices as of ' + F.dateTime('2026-11-21T18:35');
+document.getElementById('a2').textContent = 'Stale: prices from ' + F.dateShort('2026-11-20');
+EP.mountIcons();
+</script>
+</body>
+</html>

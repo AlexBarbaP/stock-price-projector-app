@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wallet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/etf-planner/tokens.css">
+<link rel="stylesheet" href="ds/etf-planner/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0;font-family:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif}
+.ep-dense td,.ep-dense th{padding:0 10px}
+.ep-select[aria-invalid="true"]{border-color:var(--destructive)}
+.ep-slot{border:1px dashed var(--input);border-radius:var(--radius-lg);background:var(--muted)}
+button.ep-link-btn{all:unset;cursor:pointer;color:var(--primary);text-decoration:underline;text-underline-offset:2px;font-size:13px}
+button.ep-link-btn:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:{{rootH}}px;overflow:hidden;background:var(--background);color:var(--foreground);font-family:var(--font-sans)">
+<div class="ep-shell" style="height:100%">
+
+<!-- Sidebar: identical to D00 AppSidebar, Wallet current -->
+<nav class="ep-sidebar" aria-label="Main">
+<div class="ep-wordmark"><i></i>ETF Sell Planner</div>
+<ul class="ep-nav">
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a></li>
+<li><a href="#" aria-current="page"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"/></svg>Wallet</a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M17 14h-6M13 18H7M7 14h.01M17 18h.01"/></svg>Withdrawal plan</a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>Import</a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Notifications<span class="ep-count" aria-label="3 unread">3</span></a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</a></li>
+</ul>
+<div class="foot"><ul class="ep-nav">
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>Search symbols</a></li>
+<li><a href="#"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Log out</a></li>
+</ul></div>
+</nav>
+
+<main class="ep-main"><div class="ep-content">
+
+<!-- Page header (D00 PageHeader) -->
+<header class="ep-pagehead">
+<div>
+<h1 class="ep-h1">Wallet</h1>
+<div class="meta">
+<sc-if value="{{ hasData }}" hint-placeholder-val="{{ true }}"><span>4 symbols</span><span>·</span><span>63 transactions</span></sc-if>
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}"><span>Nothing recorded yet</span></sc-if>
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}"><div class="ep-skel" style="width:200px;height:14px"></div></sc-if>
+</div>
+</div>
+<sc-if value="{{ hasData }}" hint-placeholder-val="{{ true }}">
+<div class="ep-row">
+<button class="ep-btn ep-btn-ghost"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>Box 3 estimate</button>
+<button class="ep-btn ep-btn-outline"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>Import CSV</button>
+<button class="ep-btn ep-btn-default"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add transaction</button>
+</div>
+</sc-if>
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+<div class="ep-row"><div class="ep-skel" style="width:130px;height:36px"></div><div class="ep-skel" style="width:110px;height:36px"></div><div class="ep-skel" style="width:140px;height:36px"></div></div>
+</sc-if>
+</header>
+
+<!-- EMPTY WALLET -->
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+<section class="ep-card" aria-labelledby="empty-t"><div class="ep-empty">
+<div class="ic"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M3 7h16a2 2 0 0 1 2 2v3h-5a2 2 0 0 0 0 4h5"/></svg></div>
+<h2 class="ep-h2" id="empty-t">No transactions yet</h2>
+<p>Import your history from DEGIRO or Interactive Brokers, or add a transaction by hand.</p>
+<div class="ep-row" style="justify-content:center">
+<button class="ep-btn ep-btn-default"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>Import CSV</button>
+<button class="ep-btn ep-btn-outline"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add transaction</button>
+</div>
+</div></section>
+</sc-if>
+
+<!-- LOADING -->
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+<section class="ep-slot" aria-busy="true" style="height:176px;padding:20px;border-style:solid;background:var(--card);display:flex;flex-direction:column;gap:14px">
+<div class="ep-skel" style="width:160px;height:16px"></div><div class="ep-skel" style="width:100%;flex:1"></div>
+</section>
+<section class="ep-table-wrap" aria-busy="true" aria-label="Holdings loading">
+<div class="ep-toolbar" style="height:52px"><div class="ep-skel" style="width:90px;height:18px"></div></div>
+<div style="padding:16px 12px;display:flex;flex-direction:column;gap:18px">
+<sc-for list="{{ skelHold }}" as="s" hint-placeholder-count="5"><div class="ep-skel" style="height:16px;width:{{s.w}}%"></div></sc-for>
+</div>
+</section>
+<section class="ep-table-wrap" aria-busy="true" aria-label="Transactions loading">
+<div class="ep-toolbar" style="height:52px"><div class="ep-skel" style="width:120px;height:18px"></div></div>
+<div style="padding:16px 12px;display:flex;flex-direction:column;gap:18px">
+<sc-for list="{{ skelTx }}" as="s" hint-placeholder-count="8"><div class="ep-skel" style="height:16px;width:{{s.w}}%"></div></sc-for>
+</div>
+</section>
+</sc-if>
+
+<!-- WALLET WITH DATA -->
+<sc-if value="{{ hasData }}" hint-placeholder-val="{{ true }}">
+
+<!-- Slot for D07: performance chart (and Box 3 detail) -->
+<section class="ep-slot" aria-label="Performance section placeholder" style="min-height:176px;padding:20px;display:flex;flex-direction:column;justify-content:space-between">
+<div class="ep-row" style="justify-content:space-between">
+<h2 class="ep-h2" style="color:var(--muted-foreground)">Performance</h2>
+<span class="ep-badge ep-badge-outline">Reserved slot · designed in D07</span>
+</div>
+<p class="ep-small ep-muted" style="margin:0;max-width:640px">Wallet value over time with the Chart / Table toggle and the analysis period control goes here. The Box 3 estimate opens from the header button. Full width, about 320 px tall once designed.</p>
+</section>
+
+<!-- Holdings -->
+<section class="ep-table-wrap" aria-labelledby="hold-t">
+<div class="ep-toolbar" style="height:52px">
+<h2 class="ep-h2" id="hold-t" style="margin-right:auto">Holdings</h2>
+<span class="ep-age" title="Latest quote stored"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Prices as of 21 nov, 18:35</span>
+</div>
+<table class="ep-table ep-dense">
+<caption style="position:absolute;left:-9999px">Holdings per symbol, in euro</caption>
+<thead><tr>
+<th scope="col" aria-sort="none"><button>Symbol <svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg></button></th>
+<th scope="col" class="r">Shares</th>
+<th scope="col" class="r">Avg cost</th>
+<th scope="col" class="r">Cost basis</th>
+<th scope="col" class="r" aria-sort="descending"><button>Value <svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></th>
+<th scope="col" class="r" aria-sort="none"><button>Unrealized € <svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg></button></th>
+<th scope="col" class="r">Unrealized %</th>
+<th scope="col" class="r">Realized</th>
+<th scope="col" class="r">Dividends</th>
+<th scope="col" class="r">Fees</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ holdings }}" as="h" hint-placeholder-count="4">
+<tr>
+<td><div class="ep-sym"><a href="#"><b>{{h.name}}</b></a><span>{{h.isin}}</span></div></td>
+<td class="r">{{h.shares}}</td>
+<td class="r">{{h.avg}}</td>
+<td class="r">{{h.cost}}</td>
+<td class="r">{{h.value}}</td>
+<td class="r {{h.uc}}">{{h.unreal}}</td>
+<td class="r {{h.uc}}">{{h.unrealPct}}</td>
+<td class="r {{h.rc}}">{{h.realized}}</td>
+<td class="r">{{h.div}}</td>
+<td class="r">{{h.fees}}</td>
+</tr>
+</sc-for>
+</tbody>
+<tfoot><tr>
+<td>Total</td><td></td><td></td>
+<td class="r">€&nbsp;89.255,80</td>
+<td class="r">€&nbsp;109.483,00</td>
+<td class="r gain">+€&nbsp;20.227,20</td>
+<td class="r gain">+22,66%</td>
+<td class="r gain">+€&nbsp;4.678,65</td>
+<td class="r">€&nbsp;606,75</td>
+<td class="r">€&nbsp;87,50</td>
+</tr></tfoot>
+</table>
+</section>
+
+<!-- Transactions -->
+<section class="ep-table-wrap" aria-labelledby="tx-t">
+<div class="ep-toolbar" style="height:52px">
+<h2 class="ep-h2" id="tx-t" style="margin-right:auto">Transactions</h2>
+<span class="ep-small ep-muted num">{{txCount}}</span>
+</div>
+<div class="ep-toolbar" role="group" aria-label="Filter transactions" style="background:var(--card)">
+<div class="ep-select-wrap" style="width:260px"><button class="ep-select" aria-label="Filter by symbol" style="text-align:left;{{f.symStyle}}">{{f.symbol}}</button><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+<div class="ep-select-wrap" style="width:140px"><button class="ep-select" aria-label="Filter by type" style="text-align:left;{{f.typeStyle}}">{{f.type}}</button><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+<div class="ep-select-wrap" style="width:170px"><button class="ep-select" aria-label="Filter by source" style="text-align:left">{{f.source}}</button><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+<button class="ep-select num" aria-label="Filter by date range" style="width:230px;display:flex;align-items:center;gap:8px;text-align:left"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>{{f.dates}}</button>
+<sc-if value="{{ filtersActive }}" hint-placeholder-val="{{ false }}"><button class="ep-link-btn" style="margin-left:4px">Clear filters</button></sc-if>
+</div>
+
+<sc-if value="{{ showRows }}" hint-placeholder-val="{{ true }}">
+<table class="ep-table ep-dense">
+<caption style="position:absolute;left:-9999px">Transactions, newest first</caption>
+<thead><tr>
+<th scope="col" aria-sort="descending"><button>Date <svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></th>
+<th scope="col">Type</th>
+<th scope="col">Symbol</th>
+<th scope="col" class="r">Quantity</th>
+<th scope="col" class="r">Price</th>
+<th scope="col" class="r">Amount</th>
+<th scope="col" class="r">Fees</th>
+<th scope="col">Source</th>
+<th scope="col" class="r"><span style="position:absolute;left:-9999px">Actions</span></th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ transactions }}" as="t" hint-placeholder-count="10">
+<tr>
+<td class="num">{{t.date}}</td>
+<td><span class="ep-badge {{t.typeClass}}">{{t.type}}</span></td>
+<td>{{t.symbol}}</td>
+<td class="r">{{t.qty}}</td>
+<td class="r">{{t.price}}</td>
+<td class="r">{{t.amount}}</td>
+<td class="r">{{t.fees}}</td>
+<td>
+<sc-if value="{{ t.isImport }}" hint-placeholder-val="{{ true }}"><span class="ep-badge ep-badge-secondary"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>{{t.source}}</span></sc-if>
+<sc-if value="{{ t.isManual }}" hint-placeholder-val="{{ false }}"><span class="ep-badge ep-badge-outline"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.85 2.85 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>Manual</span></sc-if>
+</td>
+<td class="r"><span style="display:inline-flex;gap:2px">
+<button class="ep-btn ep-btn-ghost ep-btn-icon" aria-label="Edit transaction"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.85 2.85 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></button>
+<button class="ep-btn ep-btn-ghost ep-btn-icon" aria-label="Delete transaction"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<div class="ep-pager" style="border-top:1px solid var(--border)">
+<span class="num">1–10 of 63</span>
+<div class="ep-row" style="gap:6px"><span class="ep-small num" style="margin-right:6px">Page 1 of 7</span>
+<button class="ep-btn ep-btn-outline ep-btn-sm" disabled><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Previous</button>
+<button class="ep-btn ep-btn-outline ep-btn-sm">Next<svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showNoMatch }}" hint-placeholder-val="{{ false }}">
+<table class="ep-table ep-dense"><thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Symbol</th><th scope="col" class="r">Quantity</th><th scope="col" class="r">Price</th><th scope="col" class="r">Amount</th><th scope="col" class="r">Fees</th><th scope="col">Source</th><th scope="col"></th></tr></thead></table>
+<div class="ep-empty" style="padding:32px 24px"><p>No transactions match these filters.</p><button class="ep-btn ep-btn-outline ep-btn-sm">Clear filters</button></div>
+</sc-if>
+</section>
+
+</sc-if>
+
+</div></main>
+</div>
+
+<!-- SHEET OVERLAY (Add / edit transaction) -->
+<sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;inset:0;background:var(--overlay)"></div>
+<aside class="ep-sheet" role="dialog" aria-labelledby="sheet-t">
+<div class="ep-sheet-head">
+<h2 class="ep-h2" id="sheet-t">Add transaction</h2>
+<p class="ep-muted ep-small" style="margin:4px 0 0">Choose the type first; the fields change with it.</p>
+<button class="ep-btn ep-btn-ghost ep-btn-icon" aria-label="Close" style="position:absolute;top:20px;right:20px"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+</div>
+<div class="ep-sheet-body">
+
+<div class="ep-field"><span class="ep-label" style="margin:0;font-size:13px;line-height:18px;color:var(--foreground);font-weight:500;letter-spacing:0">Type</span>
+<div class="ep-seg" role="group" aria-label="Transaction type" style="display:flex">
+<button style="flex:1" aria-pressed="{{sheet.pBuy}}">Buy</button>
+<button style="flex:1" aria-pressed="{{sheet.pSell}}">Sell</button>
+<button style="flex:1" aria-pressed="{{sheet.pDividend}}">Dividend</button>
+<button style="flex:1" aria-pressed="{{sheet.pFee}}">Fee</button>
+</div></div>
+
+<div class="ep-field"><label for="f-date">Date</label>
+<div class="ep-adorn"><span><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><input id="f-date" class="ep-input num" style="text-align:left;padding-left:34px" defaultValue="21-11-2026"></div></div>
+
+<div class="ep-field"><label for="f-sym">Symbol</label>
+<div class="ep-select-wrap"><button id="f-sym" class="ep-select" aria-invalid="{{sheet.symInvalid}}" style="text-align:left;{{sheet.symStyle}}">{{sheet.symbol}}</button><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"/></svg></div>
+<sc-if value="{{ sheet.errSymbol }}" hint-placeholder-val="{{ false }}"><p class="ep-error"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Choose a symbol.</p></sc-if>
+<sc-if value="{{ sheet.hasHold }}" hint-placeholder-val="{{ true }}"><p class="ep-help">{{sheet.holdHelp}}</p></sc-if>
+</div>
+
+<sc-if value="{{ sheet.isTrade }}" hint-placeholder-val="{{ true }}">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+<div class="ep-field"><label for="f-qty">Quantity</label><input id="f-qty" class="ep-input num" aria-invalid="{{sheet.qtyInvalid}}" defaultValue="{{sheet.qty}}" placeholder="0">
+<sc-if value="{{ sheet.errQty }}" hint-placeholder-val="{{ false }}"><p class="ep-error"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>{{sheet.errQtyText}}</p></sc-if></div>
+<div class="ep-field"><label for="f-price">Price</label><div class="ep-adorn"><span>€</span><input id="f-price" class="ep-input num" aria-invalid="{{sheet.priceInvalid}}" defaultValue="{{sheet.price}}" placeholder="0,00"></div>
+<sc-if value="{{ sheet.errPrice }}" hint-placeholder-val="{{ false }}"><p class="ep-error"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Enter a price greater than 0.</p></sc-if></div>
+<div class="ep-field"><label for="f-fees">Fees</label><div class="ep-adorn"><span>€</span><input id="f-fees" class="ep-input num" defaultValue="{{sheet.fees}}"></div><p class="ep-help">Optional.</p></div>
+<div class="ep-field"><label for="f-amt">Amount</label><div class="ep-adorn"><span>€</span><input id="f-amt" class="ep-input num" disabled defaultValue="{{sheet.amount}}"></div><p class="ep-help">Calculated by the server from quantity and price.</p></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sheet.isDividend }}" hint-placeholder-val="{{ false }}">
+<div class="ep-field"><label for="f-div">Amount</label><div class="ep-adorn"><span>€</span><input id="f-div" class="ep-input num" defaultValue="54,10"></div><p class="ep-help">The dividend amount received, in euro.</p></div>
+</sc-if>
+
+</div>
+<div class="ep-sheet-foot"><button class="ep-btn ep-btn-secondary">Cancel</button><button class="ep-btn ep-btn-default" disabled="{{sheet.submitDisabled}}">Add transaction</button></div>
+</aside>
+</sc-if>
+
+<!-- DELETE CONFIRMATION -->
+<sc-if value="{{ dialogOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;inset:0;background:var(--overlay);display:grid;place-items:center">
+<div class="ep-dialog" role="alertdialog" aria-labelledby="dt" aria-describedby="dd">
+<div><h2 class="ep-h2" id="dt">Delete this transaction?</h2>
+<p class="ep-muted" id="dd" style="margin:6px 0 0">Buy · 6 nov 2026 · 5 × Example S&amp;P 500 UCITS ETF (Acc) · €&nbsp;486,00 · Manual. Holdings and the plan are recalculated. This can't be undone.</p></div>
+<div class="ep-row" style="justify-content:flex-end"><button class="ep-btn ep-btn-secondary">Cancel</button><button class="ep-btn ep-btn-destructive"><svg class="ep-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete transaction</button></div>
+</div></div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","default":"filled","options":["filled","loading","nomatch","buy","dividend","oversell","errors","delete","empty"],"section":"Frame"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mode = this.props.mode || 'filled';
+    const heights = { filled: 1300, loading: 1200, nomatch: 1000, buy: 900, dividend: 900, oversell: 900, errors: 900, delete: 900, empty: 720 };
+    const gain = 'gain', loss = 'loss';
+    const holdings = [
+      { name: 'Example S&P 500 UCITS ETF (Acc)', isin: 'XS0000FAKE01', shares: '640', avg: '€ 74,12', cost: '€ 47.436,80', value: '€ 62.918,40', unreal: '+€ 15.481,60', unrealPct: '+32,64%', uc: gain, realized: '+€ 3.212,45', rc: gain, div: '—', fees: '€ 38,00' },
+      { name: 'Example Tech Sector UCITS ETF', isin: 'XS0000FAKE02', shares: '410', avg: '€ 48,90', cost: '€ 20.049,00', value: '€ 25.083,80', unreal: '+€ 5.034,80', unrealPct: '+25,11%', uc: gain, realized: '+€ 1.045,20', rc: gain, div: '€ 214,60', fees: '€ 22,50' },
+      { name: 'Example Health Care Sector UCITS ETF', isin: 'XS0000FAKE03', shares: '520', avg: '€ 39,75', cost: '€ 20.670,00', value: '€ 20.238,40', unreal: '−€ 431,60', unrealPct: '−2,09%', uc: loss, realized: '−€ 85,30', rc: loss, div: '€ 392,15', fees: '€ 18,00' },
+      { name: 'Example World Small Cap UCITS ETF', isin: 'XS0000FAKE04', shares: '40', avg: '€ 27,50', cost: '€ 1.100,00', value: '€ 1.242,40', unreal: '+€ 142,40', unrealPct: '+12,95%', uc: gain, realized: '+€ 506,30', rc: gain, div: '—', fees: '€ 9,00' }
+    ];
+    const SP = 'Example S&P 500 UCITS ETF (Acc)', TECH = 'Example Tech Sector UCITS ETF', HC = 'Example Health Care Sector UCITS ETF', WSC = 'Example World Small Cap UCITS ETF';
+    const D = 'DEGIRO import', I = 'IBKR import', M = 'Manual';
+    const tx = (date, type, symbol, qty, price, amount, fees, source) => ({
+      date, type, symbol, qty, price, amount, fees, source,
+      typeClass: (type === 'Buy' || type === 'Sell') ? 'ep-badge-outline' : 'ep-badge-secondary',
+      isImport: source !== M, isManual: source === M
+    });
+    const e = (v) => '€ ' + v;
+    const transactions = [
+      tx('18 nov 2026', 'Sell', TECH, '13', e('61,20'), e('795,60'), e('2,00'), M),
+      tx('14 nov 2026', 'Dividend', HC, '—', '—', e('96,40'), '—', I),
+      tx('6 nov 2026', 'Buy', SP, '5', e('97,20'), e('486,00'), e('1,00'), M),
+      tx('31 okt 2026', 'Fee', '—', '—', '—', e('4,50'), '—', D),
+      tx('22 okt 2026', 'Buy', TECH, '10', e('58,40'), e('584,00'), e('1,00'), I),
+      tx('15 okt 2026', 'Dividend', TECH, '—', '—', e('54,10'), '—', I),
+      tx('2 okt 2026', 'Sell', SP, '12', e('96,00'), e('1.152,00'), e('2,00'), M),
+      tx('18 sep 2026', 'Buy', WSC, '20', e('29,80'), e('596,00'), e('1,00'), D),
+      tx('9 sep 2026', 'Buy', HC, '25', e('40,10'), e('1.002,50'), e('1,00'), D),
+      tx('1 sep 2026', 'Fee', HC, '—', '—', e('3,00'), '—', M)
+    ];
+    const SP_OPT = SP + ' · XS0000FAKE01', TECH_OPT = TECH + ' · XS0000FAKE02', WSC_OPT = WSC + ' · XS0000FAKE04';
+    const base = { isTrade: true, isDividend: false, pBuy: true, pSell: false, pDividend: false, pFee: false, symbol: SP_OPT, symInvalid: false, symStyle: '', errSymbol: false, hasHold: true, holdHelp: 'You hold 640 shares.', qty: '12', qtyInvalid: false, errQty: false, errQtyText: '', price: '98,40', priceInvalid: false, errPrice: false, fees: '2,00', amount: '1.180,80', submitDisabled: false };
+    const sheets = {
+      buy: base,
+      dividend: Object.assign({}, base, { isTrade: false, isDividend: true, pBuy: false, pDividend: true, symbol: TECH_OPT, holdHelp: 'You hold 410 shares.' }),
+      oversell: Object.assign({}, base, { pBuy: false, pSell: true, symbol: WSC_OPT, holdHelp: 'You hold 40 shares.', qty: '55', qtyInvalid: true, errQty: true, errQtyText: "You hold 40 shares; you can't sell 55.", price: '31,06', amount: '—', submitDisabled: true }),
+      errors: Object.assign({}, base, { symbol: 'Choose a symbol', symInvalid: true, symStyle: 'color:var(--muted-foreground)', errSymbol: true, hasHold: false, qty: '', qtyInvalid: true, errQty: true, errQtyText: 'Enter a quantity greater than 0.', price: '', priceInvalid: true, errPrice: true, fees: '0,00', amount: '—', submitDisabled: true })
+    };
+    const noMatch = mode === 'nomatch';
+    const f = noMatch
+      ? { symbol: TECH, symStyle: '', type: 'Fee', typeStyle: '', source: 'All sources', dates: '1 sep 2026 – 21 nov 2026' }
+      : { symbol: 'All symbols', symStyle: 'color:var(--muted-foreground)', type: 'All types', typeStyle: 'color:var(--muted-foreground)', source: 'All sources', dates: 'All dates' };
+    const w = (arr) => arr.map((x) => ({ w: x }));
+    return {
+      rootH: heights[mode] || 1300,
+      isEmpty: mode === 'empty',
+      isLoading: mode === 'loading',
+      hasData: mode !== 'empty' && mode !== 'loading',
+      showRows: !noMatch,
+      showNoMatch: noMatch,
+      filtersActive: noMatch,
+      txCount: noMatch ? '0 of 63' : '63 transactions',
+      sheetOpen: !!sheets[mode],
+      dialogOpen: mode === 'delete',
+      sheet: sheets[mode] || base,
+      f,
+      holdings,
+      transactions,
+      skelHold: w([34, 92, 96, 90, 88]),
+      skelTx: w([94, 90, 96, 88, 92, 95, 89, 93])
+    };
+  }
+}
+</script>
+</body>
+</html>

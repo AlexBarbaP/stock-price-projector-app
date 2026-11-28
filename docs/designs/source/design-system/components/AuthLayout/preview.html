@@ -1,0 +1,24 @@
+<!-- @dsCard group="Layout" height=560 width=1280 -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AuthLayout</title></head>
+<body>
+<div class="ep-auth" style="height:560px">
+<div style="display:flex;flex-direction:column;align-items:center;gap:20px">
+<div class="ep-wordmark" style="padding:0"><i></i>ETF Sell Planner</div>
+<div class="ep-auth-card">
+<div><h1 class="ep-h2">Log in</h1></div>
+<div class="ep-alert ep-alert-info"><i data-icon="clock"></i><div>Your session expired. Log in again to continue.</div></div>
+<div class="ep-field"><label for="u">E-mail or username</label><input id="u" class="ep-input" value="owner@example.com"></div>
+<div class="ep-field"><label for="p">Password</label><input id="p" class="ep-input" type="password" value="••••••••••••"></div>
+<button class="ep-btn ep-btn-default" style="width:100%">Log in</button>
+</div>
+<p class="ep-small ep-muted" style="margin:0">Single-user app running on this computer.</p>
+</div></div>
+<script>
+var EP = window.EtfPlanner, F = EP.fmt;
+
+EP.mountIcons();
+</script>
+</body>
+</html>
