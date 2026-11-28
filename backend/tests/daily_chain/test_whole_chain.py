@@ -9,7 +9,7 @@ day. The fake provider then serves each Symbol the same gentle trend as the seed
 import math
 from collections.abc import AsyncIterator, Iterable, Mapping
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 from typing import Any
 
 import pytest
@@ -19,6 +19,7 @@ from sqlalchemy import text
 from app.marketdata.domain.price import PriceBar
 from app.notifications.application.commands.raise_notification import RaiseNotification
 from app.shared_kernel.symbol_id import SymbolId
+from app.valuation.application.api import SellWindow
 from app.withdrawal.adapters.inbound.events import subscriptions as withdrawal_subscriptions
 from tests.daily_chain.test_label_change_alert import HISTORY_START, ChainUnderTest
 from tests.marketdata.fakes import FakeMarketDataProvider
@@ -358,7 +359,14 @@ async def test_the_limit_price_comes_from_real_valuations_and_the_close_from_the
                 {"id": whole.held.value},
             )
         ).scalars()
-    assert limit != Decimal("50.00")  # not the fake's target: valuation computed it
+    [valuation] = (
+        await whole.chain.app.state.valuation_api.window_valuations(
+            [whole.held], SellWindow.months(1)
+        )
+    ).items.values()
+    assert valuation.high_target is not None
+    assert limit == valuation.high_target.amount.quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
+    assert limit != Decimal("50.00")  # not the fake's target
     assert limit < stored_close
     assert message == (
         f"Held Fund closed at €{stored_close:,.2f}, above this month's limit €{limit:,.2f}."

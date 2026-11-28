@@ -49,7 +49,7 @@ MODULE = "withdrawal"
 
 # The transaction subscriptions catch up (ADR 0041): a transaction recorded before they existed
 # still reaches the plan. Each is a batch handler, so catch-up costs one recalculation per
-# handler per dispatcher pass, and the inputs fingerprint stores a snapshot only if the plan
+# handler per batch of events, and the inputs fingerprint stores a snapshot only if the plan
 # inputs changed. The valuation-settings subscription does not catch up.
 
 
@@ -150,8 +150,8 @@ def _own_subscriptions(recalculate: _Recalculate) -> list[Subscription[Any]]:
 
 def _input_subscriptions(recalculate: _Recalculate) -> list[Subscription[Any]]:
     """What the plan reads: Portfolio transactions (any trade date, since holdings are
-    cumulative) and the valuation settings. A batch of events recalculates once; the inputs
-    fingerprint stores nothing when they did not change."""
+    cumulative) and the valuation settings. A batch of events recalculates once (a failed
+    batch is retried per event); the inputs fingerprint stores nothing when they did not change."""
 
     async def on_transactions(_events: Sequence[Any], ctx: HandlerContext) -> None:
         await recalculate(ctx).execute(PlanTrigger.TRANSACTIONS_CHANGED)

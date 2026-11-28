@@ -199,6 +199,24 @@ async def test_several_settings_saves_in_one_pass_cost_one_rerun(
     assert log.count("from marketdata.price_daily") == 1
 
 
+async def test_a_batched_settings_rerun_precomputes_for_the_last_save(
+    chain: ChainUnderTest, logged_in_client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = await chain.symbols(1)
+    await chain.announced_tuesday(ids)
+    doc = await settings_document(logged_in_client)
+    for k in (2.0, 2.5, 3.0):
+        doc["parameters"]["trend_channel_k"] = k
+        assert (await logged_in_client.put(SETTINGS, json=doc)).status_code == 200
+
+    await chain.chain.drain()
+
+    counting = CountingRunners(monkeypatch)
+    for window in SELL_WINDOW_PRESETS:
+        await project(logged_in_client, ids[0], window)
+    assert counting.ran == []  # the cache holds entries for the last saved parameters
+
+
 async def test_a_settings_rerun_logs_a_valuation_step_and_a_notification_step_without_a_run(
     chain: ChainUnderTest, logged_in_client: AsyncClient
 ) -> None:
@@ -216,6 +234,8 @@ async def test_a_settings_rerun_logs_a_valuation_step_and_a_notification_step_wi
     assert valuation["correlation_id"] is None
     assert valuation["source"] == "settings"
     assert valuation["labels_announced"] == 1
+    assert "is_latest" not in valuation  # no daily run: the claim would be false
+    assert "withdrawal" not in {x["step"] for x in steps}  # it ignores a settings rerun
     [notification] = [x for x in steps if x["step"] == "notifications"]
     assert notification["is_latest"] is None  # no daily run: the claim would be false
     assert notification["trading_day"] == TUE.isoformat()

@@ -374,15 +374,15 @@ async def test_a_failed_batch_retried_wednesday_then_tuesday_never_moves_a_label
     ids = await chain.symbols(1)
     await chain.announced_tuesday(ids)
     await chain.wednesday(jump=ids)
-    # Tuesday's close changes between the runs, so a recomputed Tuesday differs from the stored
-    # one and a stale read of the board would write it over Wednesday's label.
+    # The Symbol's Tuesday close changes between the runs, so a recomputed Tuesday differs from
+    # the stored one and a stale read of the board would write it over Wednesday's label.
     async with chain.chain.engine.begin() as conn:
         await conn.execute(
             text(
                 "UPDATE marketdata.price_daily SET adjusted_close = 10"
-                " WHERE day = CAST(:tue AS date)"
+                " WHERE day = CAST(:tue AS date) AND symbol_id = :id"
             ),
-            {"tue": TUE},
+            {"tue": TUE, "id": ids[0].value},
         )
     real = recalculate_daily_labels.RecalculateDailyLabels.__call__
 
@@ -480,9 +480,9 @@ async def test_a_symbol_failing_on_the_latest_day_is_not_announced_from_an_older
         await conn.execute(
             text(
                 "UPDATE marketdata.price_daily SET adjusted_close = adjusted_close * 1.2"
-                " WHERE day = CAST(:tue AS date)"
+                " WHERE day = CAST(:tue AS date) AND symbol_id = :id"
             ),
-            {"tue": TUE},
+            {"tue": TUE, "id": ids[0].value},
         )
     await chain.publish(chain.event(FRIDAY, ids))  # announced as of Friday: on price
     await chain.wednesday(jump=ids, close=BROKEN_CLOSE)

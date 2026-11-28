@@ -2,10 +2,10 @@
 
 Handlers run in the dispatcher's transaction on the `valuation` schema and never commit or roll
 back the `HandlerContext` session. The PricesUpdated subscription refreshes the label board and
-publishes nothing (Grill Decision 15); a settings change reruns the daily recalculation,
-once per pass. The
-PricesUpdated subscription catches up (ADR 0041), so a Symbol priced before it existed still
-gets a board entry. Redelivery is a no-op twice over: the inbox, and a refresh that finds no change.
+publishes nothing (Grill Decision 15); it catches up (ADR 0041), so a Symbol priced before it
+existed still gets a board entry. Redelivery is a no-op twice over: the inbox, and a refresh
+that finds no change. A settings change reruns the daily recalculation once per batch of events;
+if a batch fails, the dispatcher retries it one event at a time, so a rerun per event.
 
 The DailyPricesUpdated subscription is the daily recalculation (spec 12): it announces label
 changes, precomputes the sell-window projections and publishes `ValuationsRecalculated`. It
@@ -18,7 +18,7 @@ from typing import Any
 
 from app.marketdata.application.api import DailyPricesUpdated, MarketdataApi, PricesUpdated
 from app.platform.events.outbox import OutboxEventPublisher
-from app.platform.step_metrics import step_metrics
+from app.platform.step_metrics import MetricValue, step_metrics
 from app.ports.compute import ComputeExecutor
 from app.ports.events import HandlerContext, Subscription, subscribe_many
 from app.ports.ids import IdGenerator
@@ -31,7 +31,11 @@ from app.valuation.adapters.outbound.settings_store import SqlValuationSettingsR
 from app.valuation.application.api import ValuationSettingsChanged
 from app.valuation.application.ports.outbound.failure_reporter import FailureReporter
 from app.valuation.application.precompute_projections import PrecomputeProjections
-from app.valuation.application.recalculate_daily_labels import PricedDay, RecalculateDailyLabels
+from app.valuation.application.recalculate_daily_labels import (
+    DailyRecalculation,
+    PricedDay,
+    RecalculateDailyLabels,
+)
 from app.valuation.application.refresh_valuation_labels import RefreshValuationLabels
 from app.valuation.application.window_valuations import GetWindowValuations
 from app.valuation.domain.sell_window import SellWindow
@@ -78,6 +82,17 @@ def build_daily_recalculation(
     )
 
 
+def _recalculation_fields(done: DailyRecalculation) -> dict[str, MetricValue]:
+    """The metrics fields both recalculation handlers share."""
+    return {
+        "symbols_recalculated": done.recalculated,
+        "symbols_failed": done.failed,
+        "labels_announced": done.announced,
+        "cache_entries_written": done.cache_written,
+        "cache_entries_pruned": done.cache_pruned,
+    }
+
+
 def subscriptions(
     marketdata: MarketdataApi,
     *,
@@ -102,19 +117,13 @@ def subscriptions(
     async def on_settings_changed(
         events: Sequence[ValuationSettingsChanged], ctx: HandlerContext
     ) -> None:
-        # One rerun for a whole pass: it reads the current settings, so every save of the pass
-        # is covered by it. No daily run exists, so the line has no correlation ID.
+        # One rerun per batch: it reads the current settings, so every save in the batch is
+        # covered by it (a failed batch falls back to one rerun per event, each reading the
+        # then-current settings). No daily run exists, so the line has no correlation ID.
         with step_metrics("valuation", None, source="settings") as metrics:
             rerun = build_daily_recalculation(ctx, marketdata, failures(), ids, on_commit, compute)
             done = await rerun.rerun(await marketdata.added_symbol_ids())
-            metrics.set(
-                settings_events=len(events),
-                symbols_recalculated=done.recalculated,
-                symbols_failed=done.failed,
-                labels_announced=done.announced,
-                cache_entries_written=done.cache_written,
-                cache_entries_pruned=done.cache_pruned,
-            )
+            metrics.set(settings_events=len(events), **_recalculation_fields(done))
 
     async def on_daily_prices_updated(
         events: Sequence[DailyPricesUpdated], ctx: HandlerContext
@@ -138,14 +147,7 @@ def subscriptions(
             done = await build_daily_recalculation(
                 ctx, marketdata, failures(), ids, on_commit, compute
             )(days)
-            metrics.set(
-                trading_days=len(days),
-                symbols_recalculated=done.recalculated,
-                symbols_failed=done.failed,
-                labels_announced=done.announced,
-                cache_entries_written=done.cache_written,
-                cache_entries_pruned=done.cache_pruned,
-            )
+            metrics.set(trading_days=len(days), **_recalculation_fields(done))
 
     return [
         subscribe_many(
