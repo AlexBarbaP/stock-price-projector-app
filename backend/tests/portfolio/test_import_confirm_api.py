@@ -11,15 +11,17 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.platform.clock import FixedClock
+from app.platform.database import DbSession
 from app.platform.events.outbox import OutboxEventPublisher
 from app.platform.ids import Uuid7Generator
 from app.platform.symbol_lock import SqlSymbolLock
+from app.portfolio.adapters.inbound import imports_http
 from app.portfolio.adapters.outbound.imported_references import SqlImportedReferences
 from app.portfolio.adapters.outbound.imports import SqlImportRepository
 from app.portfolio.adapters.outbound.ledgers import SqlLedgerRepository
@@ -247,6 +249,14 @@ async def test_confirm_needs_a_session(migrated_app: FastAPI):
         assert (await anonymous.post(f"{URL}/{UUID(int=5)}/confirm")).status_code == 401
 
 
+class FaultAfterDelete(SqlImportRepository):
+    """The real repository, failing right after it has deleted the import: the last step."""
+
+    async def delete(self, import_id: UUID) -> None:
+        await super().delete(import_id)
+        raise RuntimeError("injected fault")
+
+
 class FaultAfterWrite(SqlLedgerRepository):
     """The real repository, failing right after it has written the ledgers."""
 
@@ -291,6 +301,97 @@ async def test_a_fault_after_rows_are_written_rolls_everything_back(
     assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.ledger") == 0
     assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.outbox") == 0
     assert (await client.get(f"{URL}/{preview['id']}")).status_code == 200
+
+
+async def test_a_fault_after_the_event_and_the_import_delete_rolls_everything_back(
+    client: AsyncClient,
+    parser: SwappableParser,
+    migrated_app: FastAPI,
+    portfolio_engine: AsyncEngine,
+    sessions: async_sessionmaker[AsyncSession],
+):
+    preview = await upload(client, parser, buys())
+    state = migrated_app.state
+
+    with pytest.raises(RuntimeError, match="injected fault"):
+        async with sessions() as session, session.begin():
+            reviewer = ImportReviewer(
+                ProductMatcher(
+                    [parser],
+                    MarketdataSymbolLookup(state.marketdata_api),
+                    SqlProductMappingRepository(session),
+                ),
+                SqlImportedReferences(session),
+            )
+            confirm = ConfirmImport(
+                FaultAfterDelete(session),
+                reviewer,
+                SqlLedgerRepository(session),
+                MarketdataSymbolCatalog(state.marketdata_api),
+                OutboxEventPublisher(session, "portfolio", lambda: None),
+                FixedClock(state.clock.now()),
+                Uuid7Generator(),
+                SqlSymbolLock(session),
+            )
+            await confirm(UUID(preview["id"]))
+
+    assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.transaction") == 0
+    assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.ledger") == 0
+    assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.outbox") == 0
+    assert (await client.get(f"{URL}/{preview['id']}")).status_code == 200
+
+
+class StaleReferences(SqlImportedReferences):
+    """A review that saw no stored rows: another confirm committed them after it looked."""
+
+    async def existing(
+        self, references: Sequence[tuple[TransactionSource, str]]
+    ) -> frozenset[tuple[TransactionSource, str]]:
+        return frozenset()
+
+
+async def test_a_racing_duplicate_answers_409_and_writes_nothing_more(
+    client: AsyncClient,
+    parser: SwappableParser,
+    migrated_app: FastAPI,
+    portfolio_engine: AsyncEngine,
+):
+    rows = buys()
+    first = await upload(client, parser, rows)
+    second = await upload(client, parser, rows)  # previews as all new: nothing stored yet
+    assert (await client.post(f"{URL}/{first['id']}/confirm")).status_code == 200
+
+    def racing_confirm(request: Request, session: DbSession) -> ConfirmImport:
+        state = request.app.state
+        reviewer = ImportReviewer(
+            ProductMatcher(
+                [parser],
+                MarketdataSymbolLookup(state.marketdata_api),
+                SqlProductMappingRepository(session),
+            ),
+            StaleReferences(session),
+        )
+        return ConfirmImport(
+            SqlImportRepository(session),
+            reviewer,
+            SqlLedgerRepository(session),
+            MarketdataSymbolCatalog(state.marketdata_api),
+            OutboxEventPublisher(session, "portfolio", state.dispatcher.wake),
+            state.clock,
+            state.ids,
+            SqlSymbolLock(session),
+        )
+
+    migrated_app.dependency_overrides[imports_http._confirm] = racing_confirm  # pyright: ignore[reportPrivateUsage]
+    try:
+        r = await client.post(f"{URL}/{second['id']}/confirm")
+    finally:
+        migrated_app.dependency_overrides.pop(imports_http._confirm)  # pyright: ignore[reportPrivateUsage]
+
+    assert r.status_code == 409, r.text
+    assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.transaction") == 10
+    assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.outbox") == 1
+    assert (await client.get(f"{URL}/{second['id']}")).status_code == 200
 
 
 async def test_confirm_writes_more_rows_than_one_insert_statement_can_bind(

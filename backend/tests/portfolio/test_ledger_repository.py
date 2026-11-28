@@ -26,7 +26,7 @@ from app.portfolio.domain.transaction import (
     TransactionType,
 )
 from app.shared_kernel import SymbolId
-from tests.portfolio.builders import SYMBOL, buy, eur, fee, next_id, sell
+from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL, buy, eur, fee, next_id, sell
 from tests.portfolio.fakes import FakeCatalog
 from tests.support.n_plus_one import query_budget
 
@@ -330,3 +330,65 @@ async def test_saving_more_rows_than_one_statement_can_bind_is_a_bounded_number_
     assert sum(counts.values()) <= 4
     assert (await _load(sessions)).transactions == tuple(rows)
     assert (await _load(sessions, None)).transactions == tuple(charges)
+
+
+async def _load_both(sessions: Sessions) -> tuple[SymbolLedger, SymbolLedger]:
+    async with sessions() as session, session.begin():
+        found = await SqlLedgerRepository(session).get_many([SYMBOL, OTHER_SYMBOL])
+    first, second = found[SYMBOL], found[OTHER_SYMBOL]
+    assert isinstance(first, SymbolLedger) and isinstance(second, SymbolLedger)
+    return first, second
+
+
+async def _save_all(sessions: Sessions, *ledgers: SymbolLedger) -> None:
+    async with sessions() as session, session.begin():
+        await SqlLedgerRepository(session).save_all(ledgers)
+
+
+async def test_one_stale_ledger_among_several_refuses_the_whole_save_all(
+    sessions: Sessions, portfolio_engine: AsyncEngine
+):
+    seed_a, seed_b = SymbolLedger(SYMBOL), SymbolLedger(OTHER_SYMBOL)
+    seed_a.record(buy(D1, "1", "10"))
+    seed_b.record(buy(D1, "1", "10", symbol=OTHER_SYMBOL))
+    await _save_all(sessions, seed_a, seed_b)
+    mine_a, mine_b = await _load_both(sessions)
+    rival_b = await _load(sessions, OTHER_SYMBOL)
+    assert isinstance(rival_b, SymbolLedger)
+    rival_b.record(buy(D2, "5", "10", symbol=OTHER_SYMBOL))
+    await _save_all(sessions, rival_b)  # the rival commits first: B is now version 2
+    mine_a.record(buy(D2, "2", "10"))
+    mine_b.record(buy(D2, "3", "10", symbol=OTHER_SYMBOL))
+
+    with pytest.raises(ConcurrentChangeError):
+        await _save_all(sessions, mine_a, mine_b)
+
+    async with portfolio_engine.connect() as conn:
+        stored = (
+            await conn.execute(text("SELECT symbol_id, quantity FROM portfolio.transaction"))
+        ).all()
+    quantities = sorted((str(r.symbol_id)[-1], str(r.quantity)) for r in stored)
+    assert quantities == [("1", "1.000000"), ("2", "1.000000"), ("2", "5.000000")]
+
+
+async def test_a_first_save_next_to_a_stale_ledger_writes_neither(
+    sessions: Sessions, portfolio_engine: AsyncEngine
+):
+    seed_b = SymbolLedger(OTHER_SYMBOL)
+    seed_b.record(buy(D1, "1", "10", symbol=OTHER_SYMBOL))
+    await _save_all(sessions, seed_b)
+    fresh_a, mine_b = SymbolLedger(SYMBOL), (await _load_both(sessions))[1]
+    rival_b = await _load(sessions, OTHER_SYMBOL)
+    assert isinstance(rival_b, SymbolLedger)
+    rival_b.record(buy(D2, "5", "10", symbol=OTHER_SYMBOL))
+    await _save_all(sessions, rival_b)
+    fresh_a.record(buy(D2, "2", "10"))
+    mine_b.record(buy(D2, "3", "10", symbol=OTHER_SYMBOL))
+
+    with pytest.raises(ConcurrentChangeError):
+        await _save_all(sessions, fresh_a, mine_b)
+
+    async with portfolio_engine.connect() as conn:
+        ledgers = (await conn.execute(text("SELECT count(*) FROM portfolio.ledger"))).scalar_one()
+        txs = (await conn.execute(text("SELECT count(*) FROM portfolio.transaction"))).scalar_one()
+    assert (ledgers, txs) == (1, 2)
