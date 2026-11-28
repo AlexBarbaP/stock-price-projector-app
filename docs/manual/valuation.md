@@ -116,7 +116,7 @@ The technical model gives Bollinger-band targets for windows up to 3 months; for
 
 ### Chart
 
-The price history of the analysis period, then from "Today" (a vertical marker at the last price date) projected bands to the end of the window: a shaded low-to-high range and a dashed fair line per model. The price axis shows whole euros with Dutch grouping ("€ 12.000"), and the chart uses the shared chart look. The Target source band is drawn in the foreground colour. The legend above the chart has one checkbox per model, each with its colour; untick one to hide its band (it also leaves the table below). **Show as table** swaps the chart for a table of the same bands (band, from, to, start price, low, fair, high); press it again to go back.
+The price history of the analysis period, then from "Today" (a vertical marker at the last price date) projected bands to the end of the window: a shaded low-to-high range and a dashed fair line per model. The price axis shows prices with 2 to 4 decimals and Dutch grouping ("€ 12.000,00"), and the chart uses the shared chart look. The Target source band is drawn in the foreground colour. The legend above the chart has one checkbox per model, each with its colour; untick one to hide its band (it also leaves the table below). **Show as table** swaps the chart for a table of the same bands (band, from, to, start price, low, fair, high); press it again to go back.
 
 ### Warnings and data age
 

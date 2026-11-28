@@ -9,7 +9,7 @@
 
 ## Decision
 
-`frontend/src/lib/echartsTheme.ts` registers, once, every ECharts chart, component and the `SVGRenderer`, and the theme `etfPlanner` built from the design tokens (`cssToken`). `useEchart` initialises every chart with that theme and the SVG renderer. Charts register nothing themselves and set only what is specific to them (series, axes, layout). Euro axes use `euroAxisLabel` (whole euros, Dutch grouping). This replaces the canvas choice of ADR 0035; its lazy loading, direct wrapping and "reuse this dependency" rules stand.
+`frontend/src/lib/echartsTheme.ts` registers, once, every ECharts chart, component and the `SVGRenderer`, and the theme `etfPlanner` built from the design tokens (`cssToken`). `useEchart` initialises every chart with that theme and the SVG renderer. Charts register nothing themselves and set only what is specific to them (series, axes, layout). Price axes use `priceAxisLabel` (the price format, 2 to 4 decimals); only portfolio-value axes use `euroAxisLabel` (whole euros, Dutch grouping). This replaces the canvas choice of ADR 0035; its lazy loading, direct wrapping and "reuse this dependency" rules stand.
 
 ## Consequences
 
@@ -17,3 +17,7 @@
 - SVG creates a node per point. The price chart (up to about 15 years of daily closes) uses `lttb` sampling and stays usable, but a much denser chart would need a re-check.
 - The theme draws lines without markers; a series that can have a single point sets `showSymbol` itself (Longevity).
 - jsdom still cannot draw; tests mock the chart wrapper or assert the options.
+
+## Update 2026-11-28: price axes use the price format
+
+Whole-euro labels collapsed narrow price ranges (29.5 to 30.5 all read "€ 30"). Price axes (Symbol price chart, valuation projection) now use `priceAxisLabel` (`formatPrice`, 2 to 4 decimals, so "€ 3.940,00"). Whole euros stay on portfolio-value axes (Performance, withdrawal baseline) via `euroAxisLabel`. The decision is otherwise unchanged.

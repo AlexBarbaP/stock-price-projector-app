@@ -27,7 +27,7 @@ If the download failed you see "The price history could not be loaded." It is re
 
 ## Price chart
 
-The chart shows the Symbol's adjusted daily closing prices over its whole history, as one line. Hover (or touch) the line to see the date and the closing price of that day. The price axis shows whole euros with Dutch grouping ("€ 12.000"). Every chart in the app shares one look (colours, fonts, grid lines and tooltip come from the design tokens).
+The chart shows the Symbol's adjusted daily closing prices over its whole history, as one line. Hover (or touch) the line to see the date and the closing price of that day. The price axis shows prices with 2 to 4 decimals and Dutch grouping ("€ 12.000,00"), so narrow price ranges stay readable. Every chart in the app shares one look (colours, fonts, grid lines and tooltip come from the design tokens).
 
 - **Zoom.** Drag the slider under the chart (its ends or its middle), or scroll over the chart to zoom in and out and drag to move along it.
 - **Presets.** **1Y**, **5Y** and **Max** buttons above the chart set the zoom to the last year, the last five years or the whole history. The selected preset is filled in (and announced as pressed). A preset longer than the history shows everything. The chart opens on **Max**.

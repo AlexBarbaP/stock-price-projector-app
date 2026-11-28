@@ -33,7 +33,7 @@ Past days use Quoted closes and today uses the Latest price, so the step from ye
 
 The **Performance** section sits at the top of the [Wallet](wallet.md), above the holdings table. It shows two lines, **Portfolio value** and **Net invested**, one point per day.
 
-- **Look**: the value axis shows whole euros with Dutch grouping ("€ 12.000"). The chart uses the shared chart look; Portfolio value and Net invested take the design's first and axis chart colours.
+- **Look**: the value axis (Portfolio value) shows whole euros with Dutch grouping ("€ 12.000"). The chart uses the shared chart look; Portfolio value and Net invested take the design's first and axis chart colours.
 - **Zoom**: drag the slider under the chart, or zoom inside the chart (scroll wheel or pinch).
 - **Tooltip**: hover a day to see the date, both values, and the difference between them in euros and as a percentage. The percentage is left out when Net invested is zero or below.
 - **Table view**: the "Table view" toggle swaps the chart for a table of the same days, newest first. "Show more" adds older days until the whole series is listed. Toggle back for the chart.
