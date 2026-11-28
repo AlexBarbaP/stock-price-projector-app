@@ -21,6 +21,7 @@ How to use it:
 - Anything that is not a plain number is refused, with the reason shown under the field ("Enter a percentage such as 5,5"). A refusal clears when you edit that field. Nothing is saved until every field is valid.
 - With a partner, leave Your allocation % blank and it is 50 %.
 - Each row has its own Save button. It saves that year only, and creates the year if it is new.
+- A Year that is not a whole number shows "Enter the year as a whole number." under the field, and nothing is saved.
 - "Add year" adds an empty row for a new year. If rates for that year already exist, Save is refused with "Rates for YYYY already exist. Edit that row instead." under the Year field, and nothing is saved.
 - With no years yet, the section says "No rates yet" and offers Add year.
 - Enter the Belastingdienst's published figures yourself. Nothing is filled in for you.
