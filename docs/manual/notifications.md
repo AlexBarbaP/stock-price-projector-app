@@ -35,7 +35,7 @@ After each daily price update, and after each change to the Valuation settings, 
 
 ## New plan month alert
 
-When the first daily price update of a new calendar month has recalculated your Withdrawal plan, a **New plan month** notification appears (blue, a calendar icon, no attention colour), for example "December 2026 plan is ready: sell ≈ €1,250.00." It links to the Withdrawal plan.
+When the first daily price update of a new calendar month has recalculated your Withdrawal plan, a **New plan month** notification appears (blue, a calendar icon, no attention colour), for example "December 2026 plan is ready: sell ≈ €1,250.00." It links to the Withdrawal plan. The month is always written as its English name, whatever the language of the machine the app runs on.
 
 - It fires only when you have a Yearly target for the year; without one there is no plan and no notification. After you set the target, the next daily update announces the current month.
 - If the month has nothing to sell (for example the target is reached or no ETF is eligible) the text reads "December 2026 plan is ready: nothing to sell this month."

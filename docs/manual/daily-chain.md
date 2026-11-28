@@ -21,6 +21,11 @@ If the app was closed for some days, the daily job fetches every missed trading 
 - the new plan month is announced once, naming the latest month, even if the gap crossed several month ends;
 - the limit price is checked on the latest day only; an earlier day that closed above the limit raises nothing.
 
+## Known limits
+
+- **A dead-lettered daily price event leaves yesterday's labels.** If the `DailyPricesUpdated` delivery for a day fails five times, the valuation step does not run for it, so the labels stay as the previous day left them until the next daily run. The **Background task failed** notification tells you it happened.
+- **A late catch-up day can skip its plan.** The daily plan step reads the year's latest plan snapshot under the year lock. If that snapshot is planned as of a later day than the catch-up day being handled (for example one you triggered yourself), the day is skipped: the newer snapshot is already current, and the plan never moves backwards.
+
 ## Reruns and redelivery are safe
 
 Running the job again for a day that is already stored, or delivering an event a second time, changes nothing: labels, cache entries, plan snapshots and notifications stay as they were, and no duplicate notification appears. Each step skips an event it has already handled, and each alert has its own key (the plan month for "New plan month", the Symbol and plan month for "Limit price reached").

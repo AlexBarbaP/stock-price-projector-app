@@ -22,3 +22,7 @@ The valuation models, the GBM and the longevity value series are CPU-bound. Run 
 - P1 timing tests now include the thread hop, so they still measure end-to-end time.
 - The precompute still writes the cache in one `put_many` inside the dispatcher transaction. A live request inserting the same key can wait for that commit: measured 2.9 ms on the whole chain, accepted.
 - New cross-cutting code that needs heavy pure computation uses the port instead of `to_thread`. A process pool stays possible behind the same port.
+
+## Update 2026-11-28 (spec 13 ticket 10): the executor owns its pool
+
+The consequence "the pool is module-level and not shut down on stop" no longer holds. Each `ThreadComputeExecutor` creates its own pool of 4 workers and has a `shutdown()` that waits for running work and then refuses new work (`run` raises `RuntimeError`). The composition root builds one executor per app, so there is one pool per app, and the lifespan shuts it down after the scheduler and the dispatcher have stopped (so no handler can submit to a closed pool), before the engine is disposed. A model call already running in a worker finishes first.
