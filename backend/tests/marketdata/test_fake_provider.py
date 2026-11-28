@@ -8,6 +8,7 @@ import pytest
 from app.marketdata.adapters.outbound.fake_provider import (
     FAKE_GROWTH_LISTING,
     FAKE_LISTING,
+    FAKE_STEADY_LISTING,
     FakeMarketDataProvider,
 )
 from app.marketdata.adapters.outbound.yahoo import YahooMarketDataProvider
@@ -116,3 +117,12 @@ async def test_growth_quote_is_the_last_close() -> None:
     quote = await provider.quote(FAKE_GROWTH_LISTING.ticker)
     assert quote.price.amount == bars[-1].adjusted_close
     assert quote.price.currency == FAKE_GROWTH_LISTING.currency
+
+
+async def test_every_fake_bar_is_quoted_at_its_adjusted_close() -> None:
+    # The fake funds never distribute or split, so their two closes are equal.
+    provider = FakeMarketDataProvider(_Clock())
+    for listing in (FAKE_LISTING, FAKE_GROWTH_LISTING, FAKE_STEADY_LISTING):
+        bars = await provider.daily_history(listing.ticker, date(2026, 11, 2))
+        assert bars
+        assert all(bar.quoted_close == bar.adjusted_close for bar in bars)

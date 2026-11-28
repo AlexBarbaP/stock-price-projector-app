@@ -81,7 +81,7 @@ class SymbolRemoved(DomainEvent):
 class PricePoint:
     day: date
     close: Decimal
-    """Adjusted close, four decimal places (ADR 0004)."""
+    """The series' kind of close (Adjusted or Quoted), four decimal places (ADR 0004)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,6 +187,17 @@ class MarketdataApi(Protocol):
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, PriceSeries]:
         """One query for every Symbol; a Symbol with no rows maps to an empty series."""
+        ...
+
+    async def quoted_close_series(self, symbol_id: SymbolId, period: DateRange) -> PriceSeries:
+        """Quoted closes: one query; sorted by day; a day without a Quoted close is left out."""
+        ...
+
+    async def quoted_close_series_batch(
+        self, symbol_ids: Sequence[SymbolId], period: DateRange
+    ) -> Mapping[SymbolId, PriceSeries]:
+        """Quoted closes, one query for every Symbol; a day without a Quoted close is left out,
+        and a Symbol with none maps to an empty series."""
         ...
 
     async def price_history_stamps(

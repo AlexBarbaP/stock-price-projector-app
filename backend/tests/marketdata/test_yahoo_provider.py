@@ -7,6 +7,7 @@ The error cassette is the quote cassette with the chart response replaced by a 5
 be asked to fail, and an unknown ticker sends yfinance through Yahoo's consent pages).
 """
 
+import math
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -52,16 +53,19 @@ UNKNOWN_ISIN = ISIN("ZZTEST000012")
 
 NOW = datetime(2026, 11, 24, 17, 0, tzinfo=UTC)
 
-# Read off the recorded JSON by hand (its closes are binary floats, e.g. 129.97500610351562).
-EXPECTED_BARS = [
-    PriceBar(date(2026, 11, 16), Decimal("129.9750")),
-    PriceBar(date(2026, 11, 17), Decimal("127.0800")),
-    PriceBar(date(2026, 11, 18), Decimal("127.1050")),
-    PriceBar(date(2026, 11, 19), Decimal("126.7900")),
-    PriceBar(date(2026, 11, 20), Decimal("122.7150")),
-    PriceBar(date(2026, 11, 23), Decimal("126.6450")),
-    PriceBar(date(2026, 11, 24), Decimal("124.5650")),
+# Read off the recorded JSON by hand (its closes are binary floats, e.g. 129.97500610351562). The
+# fund distributes nothing and did not split in the window, so its Quoted close (Yahoo's `close`)
+# equals its Adjusted close (`adjclose`) on every day.
+_RECORDED_CLOSES = [
+    (date(2026, 11, 16), "129.9750"),
+    (date(2026, 11, 17), "127.0800"),
+    (date(2026, 11, 18), "127.1050"),
+    (date(2026, 11, 19), "126.7900"),
+    (date(2026, 11, 20), "122.7150"),
+    (date(2026, 11, 23), "126.6450"),
+    (date(2026, 11, 24), "124.5650"),
 ]
+EXPECTED_BARS = [PriceBar(day, Decimal(c), Decimal(c)) for day, c in _RECORDED_CLOSES]
 EXPECTED_QUOTE = Quote(
     Money(Decimal("124.5650"), EUR),
     datetime(2026, 11, 24, 16, 35, 55, tzinfo=UTC),
@@ -470,6 +474,36 @@ async def test_daily_history_maps_dates_and_adjusted_closes_to_four_places(
 
     assert bars == EXPECTED_BARS
     assert all(b.adjusted_close == b.adjusted_close.quantize(Decimal("0.0001")) for b in bars)
+
+
+def _day(d: int) -> datetime:
+    return datetime(2026, 3, d, tzinfo=UTC)
+
+
+async def test_daily_history_reads_the_quoted_close_beside_the_adjusted_close(
+    monkeypatch: pytest.MonkeyPatch, yahoo: YahooMarketDataProvider
+) -> None:
+    # A pence listing that paid a distribution and split 1:10 on 4 March. Yahoo's `close` is
+    # already divided by the split; the Quoted close is what the exchange showed that day.
+    frame = {
+        "Close": {_day(2): 250.0, _day(3): 260.0, _day(4): 26.5, _day(5): math.nan},
+        "Adj Close": {_day(2): 240.0, _day(3): 250.0, _day(4): 26.0, _day(5): 27.0},
+        "Stock Splits": {_day(2): 0.0, _day(3): 0.0, _day(4): 10.0, _day(5): 0.0},
+    }
+
+    def chart(_ticker: str, **_kw: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+        return frame, {"currency": "GBp"}
+
+    monkeypatch.setattr(yahoo_module, "_chart", chart)
+
+    bars = await yahoo.daily_history("X.L", date(2026, 3, 2))
+
+    assert bars == [
+        PriceBar(date(2026, 3, 2), Decimal("2.4000"), Decimal("25.0000")),
+        PriceBar(date(2026, 3, 3), Decimal("2.5000"), Decimal("26.0000")),
+        PriceBar(date(2026, 3, 4), Decimal("0.2600"), Decimal("0.2650")),
+        PriceBar(date(2026, 3, 5), Decimal("0.2700"), None),
+    ]
 
 
 async def test_a_start_after_today_has_no_bars_and_is_not_an_error(

@@ -42,13 +42,15 @@ class SymbolRow(Base):
 
 
 class PriceDailyRow(Base):
-    """One adjusted close per Symbol and day. No foreign key: the Symbol is referenced by ID."""
+    """One Adjusted close per Symbol and day, and its Quoted close where known. No foreign key:
+    the Symbol is referenced by ID."""
 
     __tablename__ = "price_daily"
 
     symbol_id: Mapped[UUID] = mapped_column(primary_key=True)
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     adjusted_close: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    quoted_close: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
 
 
 class QuoteRow(Base):

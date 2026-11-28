@@ -46,12 +46,17 @@ def _weekdays(start: date, end: date) -> list[date]:
     return [day for day in days if day.weekday() < 5]
 
 
+def _bar(day: date, close: Decimal) -> PriceBar:
+    """The fake funds never distribute or split: the Quoted close equals the Adjusted close."""
+    return PriceBar(day, close, close)
+
+
 def _growth_bars(today: date) -> list[PriceBar]:
     """Seeded walk from 50: about 7 % a year drift, 20 % volatility, one close per weekday."""
     days = _weekdays(GROWTH_START, today)
     steps = np.random.default_rng(_GROWTH_SEED).normal(0.07 / 252, 0.20 / math.sqrt(252), len(days))
     closes = 50.0 * np.exp(np.cumsum(steps))
-    return [PriceBar(day, Decimal(f"{close:.4f}")) for day, close in zip(days, closes, strict=True)]
+    return [_bar(day, Decimal(f"{close:.4f}")) for day, close in zip(days, closes, strict=True)]
 
 
 def _steady_bars(today: date) -> list[PriceBar]:
@@ -64,7 +69,7 @@ def _steady_bars(today: date) -> list[PriceBar]:
     for index, day in enumerate(days):
         back = last - index
         close = 100.0 * math.exp(-0.0004 * back + 0.002 * math.sin(back / 7))
-        bars.append(PriceBar(day, Decimal(f"{close:.4f}")))
+        bars.append(_bar(day, Decimal(f"{close:.4f}")))
     return bars
 
 
@@ -99,7 +104,7 @@ class FakeMarketDataProvider:
         # Every weekday from `from_day` (floored at 1 January two years back) to today, so a journey
         # can price last year's 1 January without a 56-year history.
         from_day = max(from_day, date(today.year - 2, 1, 1))
-        return [PriceBar(day, FAKE_PRICE) for day in _weekdays(from_day, today)]
+        return [_bar(day, FAKE_PRICE) for day in _weekdays(from_day, today)]
 
     async def quote(self, ticker: str) -> Quote:
         now = self._clock.now()

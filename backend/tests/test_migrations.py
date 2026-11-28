@@ -142,3 +142,28 @@ async def test_marketdata_migration_adds_quote_and_default_settings_and_downgrad
 
     await asyncio.to_thread(command.downgrade, alembic_config("marketdata", fresh_url), "0003")
     assert await _query(fresh_url, sql) == []
+
+
+async def test_the_quoted_close_migration_is_additive_and_keeps_existing_closes(fresh_url: str):
+    cfg = alembic_config("marketdata", fresh_url)
+    await asyncio.to_thread(run_migrations, fresh_url)
+    await asyncio.to_thread(command.downgrade, cfg, "0006")
+    engine = create_async_engine(fresh_url)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "insert into marketdata.price_daily (symbol_id, day, adjusted_close)"
+                " values ('00000000-0000-0000-0000-000000000001', '2026-11-20', 40.1234)"
+            )
+        )
+    await engine.dispose()
+    columns = "select day::text, adjusted_close::text"
+
+    await asyncio.to_thread(command.upgrade, cfg, "head")
+    upgraded = await _query(fresh_url, f"{columns}, quoted_close from marketdata.price_daily")
+    await asyncio.to_thread(command.downgrade, cfg, "0006")
+
+    assert upgraded == [("2026-11-20", "40.1234", None)]
+    assert await _query(fresh_url, f"{columns} from marketdata.price_daily") == [
+        ("2026-11-20", "40.1234")
+    ]

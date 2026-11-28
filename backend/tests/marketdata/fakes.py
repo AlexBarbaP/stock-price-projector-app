@@ -159,11 +159,15 @@ class InMemoryPrices:
 
     def __init__(self) -> None:
         self.rows: dict[tuple[SymbolId, date], Decimal] = {}
+        """Adjusted closes."""
+        self.quoted: dict[tuple[SymbolId, date], Decimal] = {}
         self.upsert_many_calls = 0
 
     async def upsert(self, symbol_id: SymbolId, bars: Sequence[PriceBar]) -> None:
         for bar in bars:
             self.rows[(symbol_id, bar.day)] = bar.adjusted_close
+            if bar.quoted_close is not None:
+                self.quoted[(symbol_id, bar.day)] = bar.quoted_close
 
     async def upsert_many(self, bars_by_symbol: Mapping[SymbolId, Sequence[PriceBar]]) -> None:
         self.upsert_many_calls += 1
@@ -177,8 +181,13 @@ class InMemoryPrices:
                 found[sid] = day
         return found
 
+    async def symbols_lacking_quoted_closes(self) -> Sequence[SymbolId]:
+        lacking = {key[0] for key in self.rows if key not in self.quoted}
+        return sorted(lacking, key=lambda i: i.value)
+
     async def delete_all(self, symbol_id: SymbolId) -> None:
         self.rows = {key: close for key, close in self.rows.items() if key[0] != symbol_id}
+        self.quoted = {key: close for key, close in self.quoted.items() if key[0] != symbol_id}
 
     async def series(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
@@ -186,7 +195,8 @@ class InMemoryPrices:
         found: dict[SymbolId, list[PriceBar]] = {}
         for (symbol_id, day), close in sorted(self.rows.items(), key=lambda r: r[0][1]):
             if symbol_id in symbol_ids and period.contains(day):
-                found.setdefault(symbol_id, []).append(PriceBar(day, close))
+                quoted = self.quoted.get((symbol_id, day))
+                found.setdefault(symbol_id, []).append(PriceBar(day, close, quoted))
         return found
 
 

@@ -1,4 +1,4 @@
-"""Outbound port: stored daily adjusted closes (the price history)."""
+"""Outbound port: stored daily closes, Adjusted and Quoted (the price history)."""
 
 from collections.abc import Mapping, Sequence
 from datetime import date
@@ -11,7 +11,8 @@ from app.shared_kernel.symbol_id import SymbolId
 
 class PriceStore(Protocol):
     async def upsert(self, symbol_id: SymbolId, bars: Sequence[PriceBar]) -> None:
-        """Idempotent: one row per (Symbol, day); a repeated day replaces its close.
+        """Idempotent: one row per (Symbol, day); a repeated day replaces its closes, except that
+        a bar without a Quoted close keeps the stored one.
 
         One statement per batch of rows (the adapter chunks a long history).
         """
@@ -25,6 +26,10 @@ class PriceStore(Protocol):
         """Each Symbol's newest stored day, one query; Symbols with no rows are absent."""
         ...
 
+    async def symbols_lacking_quoted_closes(self) -> Sequence[SymbolId]:
+        """Every Symbol with a stored day that has no Quoted close, one query."""
+        ...
+
     async def delete_all(self, symbol_id: SymbolId) -> None:
         """Drop every stored price of the Symbol."""
         ...
@@ -32,5 +37,7 @@ class PriceStore(Protocol):
     async def series(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, list[PriceBar]]:
-        """One query for all Symbols; each list sorted by day; Symbols with no rows are absent."""
+        """One query for all Symbols; each list sorted by day; Symbols with no rows are absent.
+
+        Each bar carries both closes (the Quoted close None where it is not known)."""
         ...

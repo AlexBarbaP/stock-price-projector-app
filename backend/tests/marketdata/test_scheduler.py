@@ -120,6 +120,33 @@ async def test_startup_resumes_unfinished_backfills_and_runs_the_catch_up(
         await _until(done)  # no earlier success: only the latest due day is owed
 
 
+async def test_startup_fills_the_quoted_closes_of_a_symbol_stored_with_only_adjusted_closes(
+    migrated_url: str, engine: AsyncEngine
+):
+    await _store(engine, _symbol(1, BackfillState.COMPLETE))
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close)"
+                " VALUES (:id, :day, 40.0000)"
+            ),
+            {"id": UUID(int=1), "day": date(2026, 11, 20)},
+        )
+    history = [PriceBar(b.day, b.adjusted_close, Decimal("42.0000")) for b in HISTORY]
+    app = _app(migrated_url, FakeMarketDataProvider(history=history))
+
+    async with _running(app):
+
+        async def filled() -> bool:
+            async with engine.connect() as conn:
+                row = await conn.execute(
+                    text("SELECT count(*) FROM marketdata.price_daily WHERE quoted_close IS NULL")
+                )
+                return int(row.scalar_one()) == 0 and await _startup_run_done(engine)
+
+        await _until(filled)
+
+
 async def test_a_queued_backfill_runs_and_a_failing_one_is_reported_while_the_scheduler_lives(
     migrated_url: str, engine: AsyncEngine
 ):

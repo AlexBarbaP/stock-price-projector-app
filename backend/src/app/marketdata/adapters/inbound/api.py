@@ -89,6 +89,28 @@ class SqlMarketdataApi:
             for symbol_id in symbol_ids
         }
 
+    async def quoted_close_series(self, symbol_id: SymbolId, period: DateRange) -> PriceSeries:
+        return (await self.quoted_close_series_batch([symbol_id], period))[symbol_id]
+
+    async def quoted_close_series_batch(
+        self, symbol_ids: Sequence[SymbolId], period: DateRange
+    ) -> Mapping[SymbolId, PriceSeries]:
+        async with self._session_factory() as session, session.begin():
+            bars = await SqlPriceStore(session).series(symbol_ids, period)
+        # Only EUR listings can be added (the Symbol invariant), so every series is in EUR.
+        return {
+            symbol_id: PriceSeries(
+                symbol_id,
+                EUR,
+                [
+                    PricePoint(bar.day, bar.quoted_close)
+                    for bar in bars.get(symbol_id, [])
+                    if bar.quoted_close is not None
+                ],
+            )
+            for symbol_id in symbol_ids
+        }
+
     async def price_history_stamps(
         self, symbol_ids: Sequence[SymbolId]
     ) -> Mapping[SymbolId, PriceHistoryStamp]:

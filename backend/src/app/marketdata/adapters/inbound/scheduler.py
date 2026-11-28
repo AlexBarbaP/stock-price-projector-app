@@ -4,8 +4,9 @@ Three kinds of job, each run inside `reporting_unhandled_errors` and each unable
 scheduler:
 
 - the daily price job, a cron job at the Market data settings' `job_time` (Europe/Amsterdam);
-- the startup run (the daily use case itself: it resumes `pending`, `backfilling` and `failed`
-  backfills, then catches up on missed trading days);
+- the startup run: first the Quoted-close fill (Symbols with stored days lacking a Quoted close
+  are backfilled again, ADR 0055), then the daily use case itself (it resumes `pending`,
+  `backfilling` and `failed` backfills, then catches up on missed trading days);
 - one-off backfill jobs, queued after `SymbolAdded` is delivered (that is, after `AddSymbol`
   committed).
 
@@ -29,6 +30,8 @@ from fastapi import FastAPI
 
 from app.marketdata.adapters.inbound.daily_job import JOB_SOURCE as DAILY_SOURCE
 from app.marketdata.adapters.inbound.daily_job import run_daily_prices
+from app.marketdata.adapters.inbound.quoted_close_fill import JOB_SOURCE as FILL_SOURCE
+from app.marketdata.adapters.inbound.quoted_close_fill import run_quoted_close_fill
 from app.marketdata.adapters.outbound.backfill_units import SqlBackfillUnits
 from app.marketdata.adapters.outbound.settings import SqlMarketDataSettingsRepository
 from app.marketdata.application.commands.backfill_price_history import (
@@ -82,7 +85,7 @@ class MarketDataScheduler:
             settings = await SqlMarketDataSettingsRepository(session).get()
         self._scheduler.start()
         self.reschedule(settings.job_time)
-        self._scheduler.add_job(self._run_daily_prices, id=_STARTUP_JOB_ID)
+        self._scheduler.add_job(self._run_startup, id=_STARTUP_JOB_ID)
 
     async def stop(self) -> None:
         """Stop starting jobs, wait for the running ones (they hold the engine), then shut down.
@@ -133,6 +136,19 @@ class MarketDataScheduler:
         if not self._scheduler.running:
             return
         self._scheduler.add_job(self._run_backfill, args=[symbol_id])
+
+    async def _run_startup(self) -> None:
+        """Fill missing Quoted closes, then the daily run (whose resume retries a failed fill)."""
+        provider = self._provider
+        if provider is None:
+            return
+        try:
+            async with self._tracked():
+                await run_quoted_close_fill(self._app, provider, self._in_flight)
+        except Exception:
+            # Already logged and reported by the entry point; the daily run still goes.
+            log.warning("marketdata_job_failed", job=FILL_SOURCE)
+        await self._run_daily_prices()
 
     async def _run_daily_prices(self) -> None:
         """The cron run and the startup run are the same use case (it catches up by itself)."""

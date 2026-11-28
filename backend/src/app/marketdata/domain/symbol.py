@@ -59,6 +59,14 @@ class Symbol:
             raise InvalidValueError("The backfill is already complete.")
         self._backfill_state = BackfillState.BACKFILLING
 
+    def restart_backfill(self) -> None:
+        """Backfill a complete Symbol's history again (to fill its Quoted closes): `backfilling`.
+
+        Only for a complete one; it then completes or fails like any backfill."""
+        if self._backfill_state is not BackfillState.COMPLETE:
+            raise InvalidValueError("Only a complete backfill can be restarted.")
+        self._backfill_state = BackfillState.BACKFILLING
+
     def complete_backfill(self, first_trading_date: date, finished_at: datetime) -> None:
         self._require_backfilling()
         if finished_at.utcoffset() is None:

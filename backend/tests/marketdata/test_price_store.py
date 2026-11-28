@@ -212,3 +212,49 @@ async def test_a_backfill_changes_the_stamp_without_a_new_last_day(
     await _store(factory, ONE, PriceBar(DAY - timedelta(30), Decimal("1.0000")))
 
     assert (await api.price_history_stamps([ONE])) != before
+
+
+async def test_the_quoted_close_series_holds_only_the_days_with_a_quoted_close(
+    factory: async_sessionmaker[AsyncSession], marketdata_engine: AsyncEngine
+):
+    await _store(
+        factory,
+        ONE,
+        PriceBar(DAY, Decimal("1.5000"), Decimal("1.6000")),
+        PriceBar(DAY + timedelta(1), Decimal("2.5000")),
+        PriceBar(DAY + timedelta(2), Decimal("3.5000"), Decimal("3.712345")),
+    )
+    await _store(factory, TWO, PriceBar(DAY, Decimal("9.0000")))
+    api = SqlMarketdataApi(factory, FixedClock(DAY_NOON))
+    unknown = SymbolId(UUID(int=99))
+
+    single = await api.quoted_close_series(ONE, EVER)
+    with _counting_statements(marketdata_engine) as statements, query_budget(threshold=1):
+        batch = await api.quoted_close_series_batch([ONE, TWO, unknown], EVER)
+
+    assert [(p.day, p.close) for p in single.points] == [
+        (DAY, Decimal("1.6000")),
+        (DAY + timedelta(2), Decimal("3.7123")),
+    ]
+    assert single.currency.code == "EUR"
+    assert len(statements) == 1
+    assert batch[ONE] == single
+    assert batch[TWO].points == [] and batch[unknown].points == []
+    adjusted = await api.adjusted_close_series(ONE, EVER)
+    assert [p.close for p in adjusted.points] == [
+        Decimal("1.5000"),
+        Decimal("2.5000"),
+        Decimal("3.5000"),
+    ]
+
+
+async def test_writing_a_day_again_sets_both_closes_and_never_erases_a_quoted_close(
+    factory: async_sessionmaker[AsyncSession],
+):
+    await _store(factory, ONE, PriceBar(DAY, Decimal("1.0000")))
+    await _store(factory, ONE, PriceBar(DAY, Decimal("2.0000"), Decimal("2.2000")))
+    filled = await _read(factory, ONE)
+    await _store(factory, ONE, PriceBar(DAY, Decimal("3.0000")))
+
+    assert filled == [PriceBar(DAY, Decimal("2.0000"), Decimal("2.2000"))]
+    assert await _read(factory, ONE) == [PriceBar(DAY, Decimal("3.0000"), Decimal("2.2000"))]

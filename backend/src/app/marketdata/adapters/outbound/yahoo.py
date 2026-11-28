@@ -22,6 +22,7 @@ code not in the table, such as the US `NMS`/`NYQ`, passes through as Yahoo spell
 """
 
 import asyncio
+import math
 import os
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -128,9 +129,13 @@ def _caused_by_unavailable(error: BaseException) -> bool:
 
 
 def _chart(ticker: str, **kwargs: Any) -> tuple[Any, dict[str, Any]]:
-    """One chart call: the daily frame and the listing metadata that comes with it."""
+    """One chart call: the daily frame and the listing metadata that comes with it.
+
+    Not auto-adjusted, so the frame keeps both of Yahoo's closes: `Close` (divided by later
+    splits, but not by distributions) and `Adj Close`; `Stock Splits` holds each split's ratio.
+    """
     tk = yf.Ticker(ticker)
-    frame = tk.history(auto_adjust=True, timeout=CALL_TIMEOUT_SECONDS, **kwargs)
+    frame = tk.history(auto_adjust=False, timeout=CALL_TIMEOUT_SECONDS, **kwargs)
     return frame, dict(tk.get_history_metadata())
 
 
@@ -205,6 +210,40 @@ def _currency(meta: dict[str, Any]) -> tuple[Currency, Decimal]:
 
 def _price(value: Any, divisor: Decimal) -> Decimal:
     return round_price(from_model_float(float(value)) / divisor)
+
+
+def _is_missing(value: Any) -> bool:
+    return value is None or math.isnan(float(value))
+
+
+def _later_split_factors(splits: Any, stamps: list[Any]) -> dict[Any, Decimal]:
+    """Per bar, the product of the ratios of the splits after its day: what undoes Yahoo's split
+    adjustment of `Close`. A frame without a `Stock Splits` column has no splits."""
+    ratios: dict[Any, Any] = {} if splits is None else dict(splits.items())
+    factors: dict[Any, Decimal] = {}
+    factor = Decimal(1)
+    for stamp in sorted(stamps, reverse=True):
+        factors[stamp] = factor
+        ratio = ratios.get(stamp, 0.0)
+        if ratio is not None and not _is_missing(ratio) and float(ratio) > 0:
+            factor *= from_model_float(float(ratio))
+    return factors
+
+
+def _bars(frame: Any, divisor: Decimal) -> list[PriceBar]:
+    """One bar per day with an Adjusted close; its Quoted close is `Close` with later splits
+    undone (None where Yahoo has none). Both are in the major unit at price precision."""
+    adjusted = {s: value for s, value in frame["Adj Close"].items() if not _is_missing(value)}
+    closes = frame["Close"]
+    factors = _later_split_factors(frame.get("Stock Splits"), list(adjusted))
+    bars: list[PriceBar] = []
+    for stamp, value in adjusted.items():
+        close = closes.get(stamp)
+        quoted = None
+        if not _is_missing(close):
+            quoted = round_price(from_model_float(float(close)) * factors[stamp] / divisor)
+        bars.append(PriceBar(stamp.date(), _price(value, divisor), quoted))
+    return bars
 
 
 def _listings_of(outcomes: list[Listing | BaseException | None]) -> list[Listing]:
@@ -364,10 +403,7 @@ class YahooMarketDataProvider:
             raise
         try:
             _, divisor = _currency(meta)
-            return [
-                PriceBar(stamp.date(), _price(close, divisor))
-                for stamp, close in frame["Close"].dropna().items()
-            ]
+            return _bars(frame, divisor)
         except (KeyError, AttributeError, TypeError, ValueError) as e:
             raise ProviderError("The provider returned an unreadable price history.") from e
 

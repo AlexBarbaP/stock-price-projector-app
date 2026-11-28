@@ -99,3 +99,17 @@ def test_a_complete_backfill_cannot_be_started_again():
 
     with pytest.raises(InvalidValueError):
         symbol.start_backfill()
+
+
+def test_only_a_complete_backfill_can_be_restarted_and_it_completes_again():
+    symbol = _symbol()
+    with pytest.raises(InvalidValueError):
+        symbol.restart_backfill()
+    symbol.start_backfill()
+    symbol.complete_backfill(FIRST_DAY, FINISHED)
+
+    symbol.restart_backfill()
+    assert symbol.backfill_state is BackfillState.BACKFILLING
+    symbol.complete_backfill(FIRST_DAY, FINISHED)
+
+    assert symbol.backfill_state is BackfillState.COMPLETE

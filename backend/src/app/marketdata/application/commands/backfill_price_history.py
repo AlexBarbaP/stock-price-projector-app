@@ -4,8 +4,10 @@
 `failed` with `PriceUpdateFailed` (scope `backfill`). Each step commits on its own: the
 `backfilling` state is visible while the provider is called, and `PricesUpdated` is published in
 the transaction of the last write. Re-running it stores no duplicates. A Symbol that is already
-`complete` (a redelivered `SymbolAdded`) is left alone. The history is cut at the newest trading
-day whose job time has passed, so no unfinished day's bar is stored.
+`complete` (a redelivered `SymbolAdded`) is left alone, unless the call asks to fill its Quoted
+closes: then it is backfilled again (`complete` -> `backfilling` -> `complete` or `failed`,
+reported the same way) and the stored days get both closes (ADR 0055). The history is cut at the
+newest trading day whose job time has passed, so no unfinished day's bar is stored.
 """
 
 from datetime import date
@@ -77,25 +79,30 @@ class BackfillPriceHistory:
         self._ids = ids
         self._calendar = calendar
 
-    async def __call__(self, symbol_id: SymbolId) -> int:
+    async def __call__(self, symbol_id: SymbolId, *, fill_quoted_closes: bool = False) -> int:
         """The provider calls made: 0 when skipped, else 1.
 
         A Symbol that no longer exists is skipped (it may be removed while queued), and so is
-        one that is already being backfilled or already complete.
+        one that is already being backfilled, or already complete unless `fill_quoted_closes`.
         """
         if not self._in_flight.claim(symbol_id):
             return 0
         try:
-            return await self._run(symbol_id)
+            return await self._run(symbol_id, fill_quoted_closes)
         finally:
             self._in_flight.release(symbol_id)
 
-    async def _run(self, symbol_id: SymbolId) -> int:
+    async def _run(self, symbol_id: SymbolId, fill_quoted_closes: bool) -> int:
         async with self._units.begin() as scope:
             symbol = await scope.symbols.get(symbol_id)
-            if symbol is None or symbol.backfill_state is BackfillState.COMPLETE:
+            if symbol is None:
                 return 0
-            symbol.start_backfill()
+            if symbol.backfill_state is not BackfillState.COMPLETE:
+                symbol.start_backfill()
+            elif fill_quoted_closes:
+                symbol.restart_backfill()
+            else:
+                return 0
             await scope.symbols.update(symbol)
             settings = await scope.settings.get()
         try:
