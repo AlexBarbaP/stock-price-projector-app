@@ -262,3 +262,26 @@ def test_every_mistyped_field_is_a_row_error_not_an_exception(change: dict[str, 
 
     assert isinstance(row, RowError)
     assert row.line == 8
+
+
+@pytest.mark.parametrize(
+    ("format", "source"),
+    [
+        (ImportFormat.DEGIRO_TRANSACTIONS, TransactionSource.DEGIRO_IMPORT),
+        (ImportFormat.DEGIRO_ACCOUNT, TransactionSource.DEGIRO_IMPORT),
+        (ImportFormat.IBKR_FLEX, TransactionSource.IBKR_IMPORT),
+    ],
+)
+def test_each_format_names_the_source_its_transactions_carry(
+    format: ImportFormat, source: TransactionSource
+):
+    assert format.source is source
+
+
+def test_an_import_refuses_rows_from_another_source_than_its_format():
+    """The `TransactionsImported` event takes its source from the format, so the rows must agree."""
+    now = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
+    degiro_row = ParseResult(rows=(a_buy(),), ignored=(), errors=())
+
+    with pytest.raises(InvalidValueError):
+        Import.start(UUID(int=1), ImportFormat.IBKR_FLEX, degiro_row, now)

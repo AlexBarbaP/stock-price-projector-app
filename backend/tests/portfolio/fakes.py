@@ -149,6 +149,10 @@ class SwappableParser(FakeParser):
     def parse(self, content: str) -> ParseResult:
         return self.result
 
+    def claim_as(self, format: ImportFormat) -> None:
+        """Answer later uploads as this format (its rows must carry its source)."""
+        self._format = format
+
 
 class InMemoryImports:
     """Fake `ImportRepository`."""

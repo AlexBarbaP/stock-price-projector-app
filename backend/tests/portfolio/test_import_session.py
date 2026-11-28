@@ -1,6 +1,8 @@
 """Import session use cases with in-memory fakes (seam b): upload, preview, cancel, expiry."""
 
-from datetime import UTC, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 import pytest
@@ -19,10 +21,14 @@ from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.imports import (
     IgnoredRow,
     ImportFormat,
+    ParsedProduct,
+    ParsedRow,
     ParseResult,
     RowError,
+    RowKind,
 )
-from app.shared_kernel import Currency
+from app.portfolio.domain.transaction import TransactionSource
+from app.shared_kernel import Currency, Money
 from tests.portfolio.fakes import (
     FAKE_ISIN,
     FakeLookup,
@@ -161,3 +167,53 @@ async def test_creating_an_import_purges_the_expired_ones():
 
     assert r.imports.ids() == [fresh.import_id]
     assert old.import_id not in r.imports.ids()
+
+
+def _account_fee(currency: str, line: int) -> ParsedRow:
+    money = Money(Decimal("2.50"), Currency(currency))
+    return ParsedRow(
+        kind=RowKind.FEE,
+        trade_date=date(2026, 11, 20),
+        product=None,
+        quantity=None,
+        price=None,
+        amount=money,
+        fees=Money.zero(Currency(currency)),
+        fingerprint=f"fee-{line}",
+        source=TransactionSource.DEGIRO_IMPORT,
+        line=line,
+    )
+
+
+async def test_a_non_eur_account_fee_blocks_confirm_at_the_preview_naming_its_line():
+    result = ParseResult(rows=(a_buy(), _account_fee("USD", 9)), ignored=(), errors=())
+
+    preview = await rig(result).create("a.csv", "FAKE-A body")
+
+    assert preview.can_confirm is False
+    assert preview.reasons == ("Line 9: amounts in USD; only EUR amounts can be imported.",)
+
+
+async def test_usd_fees_on_an_eur_product_trade_block_confirm_by_row():
+    """A trade in EUR whose fees are in USD: the product is EUR, so only the row can say why."""
+    usd_fees = replace(a_buy(), fees=Money(Decimal("1"), Currency("USD")), line=4)
+
+    preview = await rig(ParseResult((usd_fees,), (), ())).create("a.csv", "FAKE-A body")
+
+    assert preview.reasons == ("Line 4: amounts in USD; only EUR amounts can be imported.",)
+
+
+async def test_the_rows_of_a_non_eur_product_are_covered_by_the_product_reason_alone():
+    usd = Currency("USD")
+    product = ParsedProduct("Fake US Fund", FAKE_ISIN, "XET", usd)
+    trade = replace(
+        a_buy(),
+        product=product,
+        price=Money(Decimal("10"), usd),
+        amount=Money(Decimal("35"), usd),
+        fees=Money(Decimal("1"), EUR),
+    )
+
+    preview = await rig(ParseResult((trade,), (), ())).create("a.csv", "FAKE-A body")
+
+    assert preview.reasons == ("Fake US Fund trades in USD; only EUR products can be imported.",)

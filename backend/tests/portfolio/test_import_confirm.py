@@ -22,6 +22,7 @@ from app.portfolio.application.import_review import ImportReviewer
 from app.portfolio.application.product_matcher import ProductMatcher
 from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.imports import (
+    ImportFormat,
     ParsedProduct,
     ParsedRow,
     ParseResult,
@@ -198,6 +199,7 @@ async def test_the_same_fingerprint_from_another_source_is_not_a_duplicate():
     r = Rig()
     await r.confirm((await r.upload(buy("fp-1"))).import_id)
     other = replace(buy("fp-1"), source=TransactionSource.IBKR_IMPORT)
+    r.parser.claim_as(ImportFormat.IBKR_FLEX)
 
     preview = await r.upload(other)
 
@@ -376,12 +378,26 @@ async def test_a_row_breaking_a_transaction_rule_refuses_the_confirm_and_names_i
 async def test_a_row_with_money_outside_eur_is_refused_even_for_an_eur_product():
     r = Rig()
     preview = await r.upload(buy("fp-1", currency="USD"))
+    assert preview.can_confirm is False  # said at the preview, not only at confirm
 
     with pytest.raises(ImportNotConfirmableError) as refused:
         await r.confirm(preview.import_id)
 
-    assert refused.value.rows == (1,)
-    assert "EUR" in refused.value.reasons[0]
+    assert refused.value.reasons == preview.reasons
+    assert "Line 2" in refused.value.reasons[0]
+    assert r.ledgers.all_transactions() == []
+
+
+async def test_a_row_breaking_a_transaction_rule_does_not_hide_the_ledger_refusals():
+    r = Rig()
+    preview = await r.upload(buy("  "), sell("fp-2", isin=ISIN_B))
+
+    with pytest.raises(ImportNotConfirmableError) as refused:
+        await r.confirm(preview.import_id)
+
+    assert refused.value.rows == (1, 2)
+    assert [reason.split(" (")[0] for reason in refused.value.reasons] == ["Line 2", "Line 3"]
+    assert r.ledgers.all_transactions() == []
 
 
 async def test_a_symbol_removed_since_the_match_refuses_the_confirm():
@@ -393,6 +409,20 @@ async def test_a_symbol_removed_since_the_match_refuses_the_confirm():
         await r.confirm(preview.import_id)
 
     assert r.ledgers.all_transactions() == []
+
+
+async def test_every_refusal_reason_names_its_rows():
+    r = Rig()
+    preview = await r.upload(buy("fp-1"), buy("fp-2"), buy("fp-3"), sell("fp-4", isin=ISIN_B))
+    r.catalog.untrack(SYMBOL_A.symbol_id)
+
+    with pytest.raises(ImportNotConfirmableError) as refused:
+        await r.confirm(preview.import_id)
+
+    assert refused.value.rows == (1, 2, 3, 4)
+    untracked, below_zero = refused.value.reasons
+    assert untracked.startswith("Line 2 (buy Fake ZZTEST000004 on 2026-11-20) and 2 more row(s):")
+    assert below_zero.startswith("Line 5 (sell Fake ZZTEST000012 on 2026-11-20):")
 
 
 async def test_an_expired_or_unknown_import_cannot_be_confirmed():

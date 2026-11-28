@@ -38,10 +38,13 @@ class ImportFormat(StrEnum):
 
     @property
     def source(self) -> TransactionSource:
-        """The source every Transaction imported from this format carries."""
-        if self is ImportFormat.IBKR_FLEX:
-            return TransactionSource.IBKR_IMPORT
-        return TransactionSource.DEGIRO_IMPORT
+        """The source every Transaction imported from this format carries. A new format must
+        name its own: no default (pyright checks the match is exhaustive)."""
+        match self:
+            case ImportFormat.DEGIRO_TRANSACTIONS | ImportFormat.DEGIRO_ACCOUNT:
+                return TransactionSource.DEGIRO_IMPORT
+            case ImportFormat.IBKR_FLEX:
+                return TransactionSource.IBKR_IMPORT
 
 
 class RowKind(StrEnum):
@@ -278,6 +281,8 @@ class Import:
     def __post_init__(self) -> None:
         if self.expires_at <= self.created_at:
             raise InvalidValueError("An Import must expire after it is created.")
+        if any(row.source is not self.format.source for row in self.rows):
+            raise InvalidValueError(f"Every row of a {self.format} Import has its source.")
 
     @classmethod
     def start(
@@ -328,4 +333,18 @@ class Import:
         if self.errors:
             reasons.append(f"{len(self.errors)} row(s) in the file could not be read.")
         reasons.extend(m.reason for m in matches if m.reason is not None)
+        reasons.extend(_non_eur_reason(row) for row in self.rows if _has_non_eur_money(row))
         return Confirmability(not reasons, tuple(reasons))
+
+
+def _has_non_eur_money(row: ParsedRow) -> bool:
+    """A row of a non-EUR product is left to its product's reason: one reason, not one a row."""
+    if row.product is not None and row.product.currency != EUR:
+        return False
+    return any(m.currency != EUR for m in (row.price, row.amount, row.fees) if m is not None)
+
+
+def _non_eur_reason(row: ParsedRow) -> str:
+    codes = sorted({m.currency.code for m in (row.price, row.amount, row.fees) if m is not None})
+    others = ", ".join(code for code in codes if code != EUR.code)
+    return f"Line {row.line}: amounts in {others}; only EUR amounts can be imported."

@@ -60,6 +60,12 @@ def _describe(row: ParsedRow) -> str:
     return f"Line {row.line} ({what} on {row.trade_date.isoformat()})"
 
 
+def _describe_all(group: Sequence[_Planned]) -> str:
+    """The first row in full and how many more: a refusal can cover thousands of rows."""
+    more = len(group) - 1
+    return _describe(group[0].row) + (f" and {more} more row(s)" if more else "")
+
+
 def _command(row: ParsedRow, symbol_id: SymbolId | None) -> RecordTransactionCommand:
     """The spec 04 command of a Parsed row: the fingerprint is the external reference."""
     if any(m is not None and m.currency != EUR for m in (row.price, row.amount, row.fees)):
@@ -114,9 +120,14 @@ class ConfirmImport:
         confirmability = imp.confirmability(now, review.matches)
         if not confirmability.can_confirm:
             raise ImportNotConfirmableError(confirmability.reasons)
-        planned = self._plan(imp, review)
+        planned, refusals = self._plan(imp, review)
+        ledgers: list[SymbolLedger | AccountLedger] = []
         if planned:
-            ledgers = await self._record(planned)
+            ledgers, more = await self._record(planned)
+            refusals.extend(more)
+        if refusals:
+            raise _refuse(refusals)
+        if planned:
             await self._ledgers.save_all(ledgers)
             await self._publisher.publish(
                 TransactionsImported(
@@ -130,8 +141,9 @@ class ConfirmImport:
         await self._imports.delete(imp.import_id)
         return ConfirmResult(written=len(planned), skipped=len(imp.rows) - len(planned))
 
-    def _plan(self, imp: Import, review: ImportReview) -> list[_Planned]:
-        """A Transaction for every new row, built by spec 04's rules; every refusal is named."""
+    def _plan(self, imp: Import, review: ImportReview) -> tuple[list[_Planned], list[_Refusal]]:
+        """A Transaction for every new row that spec 04's rules accept, and a named refusal for
+        every other one."""
         symbols = {m.item.product_key: m.symbol_id for m in review.matches}
         planned: list[_Planned] = []
         refusals: list[_Refusal] = []
@@ -147,34 +159,37 @@ class ConfirmImport:
                 planned.append(_Planned(position, row, tx))
             except InvalidValueError as e:
                 refusals.append(_Refusal((position,), f"{_describe(row)}: {e}"))
-        if refusals:
-            raise _refuse(refusals)
-        return planned
+        return planned, refusals
 
-    async def _record(self, planned: Sequence[_Planned]) -> list[SymbolLedger | AccountLedger]:
+    async def _record(
+        self, planned: Sequence[_Planned]
+    ) -> tuple[list[SymbolLedger | AccountLedger], list[_Refusal]]:
         """Lock the affected Symbols, check they are still tracked, then record each ledger's
-        rows as one change. Raises with every refused ledger named; nothing is saved here."""
+        rows as one change: the ledgers, and a refusal per untracked Symbol or refused ledger.
+        Nothing is saved here."""
         groups: defaultdict[SymbolId | None, list[_Planned]] = defaultdict(list)
         for p in planned:
             groups[p.tx.symbol_id].append(p)
         symbol_ids = [s for s in groups if s is not None]
         await self._symbol_lock.acquire_all(symbol_ids)
         tracked = set(await self._catalog.summaries(symbol_ids)) if symbol_ids else set[SymbolId]()
-        untracked = [s for s in symbol_ids if s not in tracked]
-        if untracked:
-            positions = tuple(p.position for s in untracked for p in groups[s])
-            raise ImportNotConfirmableError(
-                ("A matched Symbol is no longer tracked; match its product again.",), positions
-            )
-        ledgers = await self._ledgers.get_many(list(groups))
         refusals = [
-            refusal
-            for key, group in groups.items()
-            if (refusal := _record_group(ledgers[key], group)) is not None
+            _Refusal(
+                tuple(p.position for p in groups[s]),
+                f"{_describe_all(groups[s])}: A matched Symbol is no longer tracked; "
+                "match its product again.",
+            )
+            for s in symbol_ids
+            if s not in tracked
         ]
-        if refusals:
-            raise _refuse(refusals)
-        return [ledgers[key] for key in groups]
+        keys = [key for key in groups if key is None or key in tracked]
+        ledgers = await self._ledgers.get_many(keys)
+        refusals.extend(
+            refusal
+            for key in keys
+            if (refusal := _record_group(ledgers[key], groups[key])) is not None
+        )
+        return [ledgers[key] for key in keys], refusals
 
 
 def _record_group(ledger: SymbolLedger | AccountLedger, group: list[_Planned]) -> _Refusal | None:
@@ -191,5 +206,5 @@ def _record_group(ledger: SymbolLedger | AccountLedger, group: list[_Planned]) -
         named = ", ".join(_describe(p.row) for p in group if p.position in culprits)
         return _Refusal(culprits, f"{named}: {e}")
     except InvalidValueError as e:
-        return _Refusal(tuple(p.position for p in group), str(e))
+        return _Refusal(tuple(p.position for p in group), f"{_describe_all(group)}: {e}")
     return None
