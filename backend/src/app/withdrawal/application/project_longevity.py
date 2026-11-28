@@ -23,12 +23,12 @@ from app.withdrawal.application.longevity_results import (
     LongevityProjection,
     LongevityStatus,
 )
+from app.withdrawal.application.owner_today import owner_today
 from app.withdrawal.application.ports.outbound.gbm_simulator import GbmRunRequest, GbmSimulator
 from app.withdrawal.application.ports.outbound.longevity_cache import LongevityCache
 from app.withdrawal.application.ports.outbound.portfolio_reader import PortfolioReader
 from app.withdrawal.application.ports.outbound.price_history import PriceHistoryReader
 from app.withdrawal.application.ports.outbound.repositories import WithdrawalYearReader
-from app.withdrawal.application.recalculate_plan import owner_today
 from app.withdrawal.domain.longevity import (
     MONTHS_PER_YEAR,
     LongevityResult,

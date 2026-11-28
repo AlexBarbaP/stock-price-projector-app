@@ -14,11 +14,12 @@ import structlog
 
 from app.shared_kernel.clock import Clock
 from app.withdrawal.application.get_current_plan import CurrentPlan, GetCurrentPlan, PlanStatus
+from app.withdrawal.application.owner_today import owner_today
 from app.withdrawal.application.ports.outbound.best_effort import BestEffortScope
 from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotReader
 from app.withdrawal.application.ports.outbound.repositories import WithdrawalYearReader
 from app.withdrawal.application.ports.outbound.sale_recorder import SaleRecorder, SaleToRecord
-from app.withdrawal.application.recalculate_plan import RecalculatePlan, owner_today
+from app.withdrawal.application.recalculate_plan import RecalculatePlan
 from app.withdrawal.domain.plan_snapshot import PlanTrigger
 
 log = structlog.get_logger("withdrawal")

@@ -21,6 +21,7 @@ class FirstCloseReader(Protocol):
     async def first_closes(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, Mapping[YearMonth, Money]]:
-        """Each Symbol's First trading-day close per (year, month) in the period, one batch
-        call. A month with no stored close is absent."""
+        """Each Symbol's First trading-day Quoted close per (year, month) in the period, one
+        batch call. A month with no Quoted close is absent. Raises `CurrencyNotSupportedError`
+        for a Symbol with closes quoted in another currency."""
         ...

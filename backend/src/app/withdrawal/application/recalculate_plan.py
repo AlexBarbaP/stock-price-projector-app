@@ -14,7 +14,6 @@ from collections.abc import Iterable, Sequence
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from app.ports.events import EventPublisher
 from app.ports.ids import IdGenerator
@@ -23,6 +22,7 @@ from app.shared_kernel.date_range import DateRange
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money
 from app.withdrawal.application.api import PlanRecalculated
+from app.withdrawal.application.owner_today import owner_today
 from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotRepository
 from app.withdrawal.application.ports.outbound.portfolio_reader import (
     HeldEtf,
@@ -47,13 +47,6 @@ from app.withdrawal.domain.plan import (
 )
 from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
 from app.withdrawal.domain.withdrawal_year import WithdrawalYear
-
-OWNER_ZONE = ZoneInfo("Europe/Amsterdam")
-"""The owner's time zone: the Withdrawal year and its months are Amsterdam days."""
-
-
-def owner_today(clock: Clock) -> date:
-    return clock.now().astimezone(OWNER_ZONE).date()
 
 
 def _withdrawn_by_month(withdrawals: Iterable[RecordedWithdrawal]) -> tuple[WithdrawnInMonth, ...]:

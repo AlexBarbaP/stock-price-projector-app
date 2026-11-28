@@ -9,6 +9,7 @@ from decimal import Decimal
 from enum import StrEnum
 
 from app.shared_kernel.money import Money
+from app.withdrawal.application.history_stamp import HistoryStamp
 from app.withdrawal.domain.longevity import PESSIMISTIC_PERCENTILE, LongevityResult
 
 LONGEVITY_PATHS = 10_000
@@ -33,9 +34,9 @@ class LongevityKey:
     target: Money
     paths: int
     horizon_months: int
-    history_stamp: str
-    """Each held Symbol's first day, last day and row count: a new close or a backfill changes
-    it, so a cached projection never outlives the history it was run on."""
+    history_stamp: HistoryStamp
+    """A new close or a backfill changes it, so a cached projection never outlives the history
+    it was run on."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -9,11 +9,11 @@ from uuid import UUID
 
 from app.shared_kernel.clock import Clock
 from app.withdrawal.application.errors import InvalidCursorError
+from app.withdrawal.application.owner_today import owner_today
 from app.withdrawal.application.ports.outbound.plan_snapshots import (
     PlanSnapshotReader,
     PlanSnapshotSummary,
 )
-from app.withdrawal.application.recalculate_plan import owner_today
 
 
 def encode_cursor(summary: PlanSnapshotSummary) -> str:

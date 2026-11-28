@@ -7,9 +7,10 @@ from enum import StrEnum
 
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.money import Money
+from app.withdrawal.application.owner_today import owner_today
 from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotReader
 from app.withdrawal.application.ports.outbound.repositories import WithdrawalYearReader
-from app.withdrawal.application.recalculate_plan import RecalculatePlan, owner_today
+from app.withdrawal.application.recalculate_plan import RecalculatePlan
 from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
 
 _PROGRESS_STEP = Decimal("0.0001")

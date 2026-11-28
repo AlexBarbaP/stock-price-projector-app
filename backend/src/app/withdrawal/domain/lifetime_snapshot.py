@@ -8,7 +8,7 @@ from datetime import datetime
 
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.money import Money
-from app.withdrawal.domain.longevity import LongevityResult, ProjectedLifetime
+from app.withdrawal.domain.longevity import LongevityResult
 from app.withdrawal.domain.withdrawal_year import MAX_YEAR, MIN_YEAR, YEAR_CURRENCY
 
 
@@ -29,23 +29,3 @@ class LifetimeSnapshot:
         horizon = self.result.horizon_months
         if max(self.result.median.months, self.result.pessimistic.months) > horizon:
             raise InvalidValueError("a Projected lifetime never exceeds the horizon")
-
-    @classmethod
-    def restore(
-        cls,
-        year: int,
-        target: Money,
-        median_months: int,
-        pessimistic_months: int,
-        horizon_months: int,
-        computed_at: datetime,
-    ) -> LifetimeSnapshot:
-        """From stored months: a lifetime at the horizon lasts beyond it (as when projected)."""
-
-        def lifetime(months: int) -> ProjectedLifetime:
-            return ProjectedLifetime(months, beyond_horizon=months == horizon_months)
-
-        result = LongevityResult(
-            lifetime(median_months), lifetime(pessimistic_months), horizon_months
-        )
-        return cls(year, target, result, computed_at)

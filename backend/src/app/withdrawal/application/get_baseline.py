@@ -9,8 +9,8 @@ from enum import StrEnum
 from app.shared_kernel.clock import Clock
 from app.shared_kernel.date_range import DateRange
 from app.withdrawal.application.errors import InvalidCursorError
+from app.withdrawal.application.owner_today import owner_today
 from app.withdrawal.application.ports.outbound.baseline_inputs import FirstCloseReader, SaleHistory
-from app.withdrawal.application.recalculate_plan import owner_today
 from app.withdrawal.domain.baseline_comparison import (
     BaselineComparison,
     SaleInYear,
