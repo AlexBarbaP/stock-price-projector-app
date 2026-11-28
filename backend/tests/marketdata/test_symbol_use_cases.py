@@ -37,6 +37,7 @@ from tests.marketdata.fakes import (
     FakeSymbolUsage,
     InMemoryPrices,
     InMemoryQuotes,
+    InMemorySymbolReadUnits,
     InMemorySymbols,
     InMemorySymbolUnits,
     RecordingPublisher,
@@ -226,7 +227,7 @@ class _Search:
         units = InMemorySymbolUnits(self.symbols)
         self.reader = units.reader
         self._tracked = tracked
-        self._query = SearchSymbols(provider, units)
+        self._query = SearchSymbols(provider, InMemorySymbolReadUnits(units.reader))
 
     async def __call__(self, query: str) -> list[ListingView]:
         for isin, exchange, ticker, symbol_id in self._tracked:

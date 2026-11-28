@@ -18,6 +18,7 @@ from app.marketdata.application.ports.outbound.backfill_units import BackfillSco
 from app.marketdata.application.ports.outbound.daily_price_units import DailyPriceScope
 from app.marketdata.application.ports.outbound.price_reader import PriceReading
 from app.marketdata.application.ports.outbound.quote_units import QuoteScope
+from app.marketdata.application.ports.outbound.symbol_read_units import SymbolReadScope
 from app.marketdata.application.ports.outbound.symbol_units import SymbolScope
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.job_run import JobRun, JobRunStatus
@@ -436,3 +437,12 @@ class InMemorySymbolUnits:
     @asynccontextmanager
     async def begin(self) -> AsyncGenerator[SymbolScope]:
         yield SymbolScope(self.symbols, self.reader, self.publisher)
+
+
+class InMemorySymbolReadUnits:
+    def __init__(self, reader: InMemorySymbolReader) -> None:
+        self.reader = reader
+
+    @asynccontextmanager
+    async def begin(self) -> AsyncGenerator[SymbolReadScope]:
+        yield SymbolReadScope(self.reader)

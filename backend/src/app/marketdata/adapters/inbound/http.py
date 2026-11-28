@@ -11,7 +11,7 @@ from app.marketdata.adapters.outbound.prices import SqlPriceStore
 from app.marketdata.adapters.outbound.quote_units import SqlQuoteUnits
 from app.marketdata.adapters.outbound.quotes import SqlPriceReader, SqlQuoteStore
 from app.marketdata.adapters.outbound.symbol_reader import SqlSymbolReader
-from app.marketdata.adapters.outbound.symbol_units import SqlSymbolUnits
+from app.marketdata.adapters.outbound.symbol_units import SqlSymbolReadUnits, SqlSymbolUnits
 from app.marketdata.adapters.outbound.symbol_usage import PortfolioSymbolUsage
 from app.marketdata.adapters.outbound.symbols import SqlSymbolRepository
 from app.marketdata.application.commands.add_symbol import AddSymbol
@@ -150,7 +150,7 @@ def _search(
     request: Request,
     provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
 ) -> SearchSymbols:
-    return SearchSymbols(provider, _units(request))
+    return SearchSymbols(provider, SqlSymbolReadUnits(request.app.state.session_factory))
 
 
 def _series(request: Request, session: DbSession) -> GetPriceSeries:

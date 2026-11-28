@@ -1,7 +1,7 @@
 """Query: search the provider for listings and mark which can be added."""
 
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
-from app.marketdata.application.ports.outbound.symbol_units import SymbolUnits
+from app.marketdata.application.ports.outbound.symbol_read_units import SymbolReadUnits
 from app.marketdata.application.queries.views import ListingView
 from app.shared_kernel.currency import Currency
 
@@ -12,7 +12,7 @@ _EUR = Currency("EUR")
 
 
 class SearchSymbols:
-    def __init__(self, provider: MarketDataProvider, units: SymbolUnits) -> None:
+    def __init__(self, provider: MarketDataProvider, units: SymbolReadUnits) -> None:
         self._provider = provider
         self._units = units
 
