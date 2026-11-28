@@ -14,7 +14,7 @@ prd_refs: [F5, F6, F7, F8, F9, F33]
 ## Screens and content (from spec 03)
 
 - **Symbols list and search** (an addition to F33, reached from Wallet and Dashboard; to be confirmed in 03's grill):
-  - Added symbols with name, ISIN, exchange, ticker, last price and data age.
+  - Added symbols with name, ISIN, exchange (name and code), ticker, last price and an "As of" date (spec 14: the design's "As of" column replaces "data age").
   - A search by name, ticker or ISIN. Results show name, ISIN, exchange, ticker and currency.
   - The owner adds the exact listing. Non-EUR results are shown but disabled, with the reason "Only EUR listings can be added". The same ETF on two exchanges shows as two results.
 - **Basic Symbol screen:**
@@ -33,7 +33,7 @@ Search empty, searching, no results, non-EUR result disabled, symbol added; Symb
 >
 > **Symbols**: a table of added symbols (name, ISIN, exchange, ticker, last price, "as of" date). A search box "Search by name, ticker or ISIN". Results list name, ISIN, exchange, ticker and currency, with an "Add" button per listing. The same ETF on two exchanges appears as two rows (e.g. Example S&P 500 UCITS ETF on XETRA EUR and on LSE USD). A non-EUR row is visible but its Add button is disabled with the reason "Only EUR listings can be added". Frames: list with search results; no results; just-added confirmation.
 >
-> **Symbol** (first stage; valuation is added later on the same page, so leave clear space below the chart for period/window controls, a comparison table and a gauge): a header with fund name, ISIN, exchange, ticker, delayed quote "€98.31 (delayed)" and data-age badge; a large price-history line chart from 2010 to today with a zoom slider and range presets. Frames: normal; "Loading full price history…" backfilling state; stale data ("Market data unavailable — showing prices from 20 Nov") warning.
+> **Symbol** (first stage; valuation is added later on the same page, so leave clear space below the chart for period/window controls, a comparison table and a gauge): a header with fund name, ISIN, exchange, ticker, delayed quote "€98.31 (delayed)" and data-age badge; a large price-history line chart from 2010 to today with a zoom slider and range presets. Frames: normal; "Loading full price history…" backfilling state; stale data ("Market data unavailable — showing prices from 20 Nov") warning. (Spec 14: built as the artifact draws it, a title "Market data unavailable" and a body line "Showing prices from 20 nov. They update when the provider is back.")
 
 ## Validation checklist (owner)
 

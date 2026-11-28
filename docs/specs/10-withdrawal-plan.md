@@ -124,7 +124,7 @@ The plan recalculates after every recorded sale and when settings change. The da
 - [ ] The plan recalculates after any recorded, edited or deleted transaction and after any relevant settings change.
 - [ ] Plan history lists past snapshots.
 - [ ] The Dashboard shows "This month's plan" and "Yearly progress" tiles.
-- [ ] The F35 notice is shown on the plan and on the Dashboard tiles.
+- [ ] The F35 notice is shown on the plan and on the Dashboard's "This month's plan" tile. (Spec 14: only that tile, as the D02 design shows; it was "the Dashboard tiles".)
 - [ ] Property tests and e2e journey 3 pass. `openapi.json` and the client are updated. The user manual covers the plan.
 
 ## Out of Scope

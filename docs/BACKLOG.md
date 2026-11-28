@@ -70,6 +70,7 @@ Design readiness: `ready-to-design` when every design it depends on is `approved
 | 16 | [11 Plan outcomes: baseline and longevity](specs/11-plan-outcomes.md) | F29, F30, timing test extended | 10, D09 | high | complex | ✓ | | done | waiting-on-deps | — |
 | 17 | [12 Daily recalculation and alerts](specs/12-daily-recalculation-alerts.md) | F28 (daily trigger), F31 (recalculation + limit-price, label-change, new-month alerts), hybrid-cache precompute | 10, 09 | high | standard | ✓ | ✓ | done | waiting-on-deps | — |
 | 18 | [13 Cleanup: quoted closes, open questions and agent guardrails](specs/13-cleanup-closes-and-guardrails.md) | F14, F15, F29, F31 (open questions from 11/12), Q3, Q7, Q8 (agent guardrails), leftovers of 11 and 12 | 07, 11, 12 | high | standard | ✓ | ✓ | planned | waiting-on-deps | The owner applies script patches 02 and 03 in the docs task, and 04 after pytest-randomly lands |
+| 19 | [14 Design conformance: every screen built to its design](specs/14-design-conformance.md) | F33–F35 (screens built to D00–D09), A11, A12, W15; design-system foundation, all screens, backend fields the designs need | 05, 13, D00–D09 | high | standard | ✓ | ✓ | planned | waiting-on-deps | — |
 | — | [99 Deployment hardening](specs/99-deployment-hardening.md) | H1–H5 | 01 | high | complex | ✓ | ✓ | draft | parked | Not scheduled. Required only before the app is ever deployed. |
 
 ### Swaps allowed in the order

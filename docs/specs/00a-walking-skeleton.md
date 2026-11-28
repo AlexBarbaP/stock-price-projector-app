@@ -106,7 +106,7 @@ When it's done, the owner runs `make up`, opens the browser on `localhost`, and 
 
 - [ ] `make up` starts db, api and web on `localhost`; `make down` stops them.
 - [ ] `make dev` runs the stack with hot reload for backend and frontend.
-- [ ] The SPA shell, using the generated client, shows that the backend is ready.
+- [ ] The SPA shell, using the generated client, shows that the backend is ready. (Spec 14: the "System status" line is no longer shown on the Dashboard; the design has none.)
 - [ ] `/api/v1/system/status` is in `openapi.json` and reports backend and database readiness.
 - [ ] Liveness returns OK whenever the process runs; readiness fails when the database is unreachable.
 - [ ] All seven modules exist with identical `domain` / `application` / `adapters` layers, produced by the module template.

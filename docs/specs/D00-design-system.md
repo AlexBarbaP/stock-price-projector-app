@@ -27,7 +27,7 @@ One visual language for every screen of the ETF sell-planning app, so that the s
 ## What the design system holds
 
 1. **Tokens:** colour (neutral surfaces, primary, the semantic colours below), typography, spacing, radius, shadows. Light theme, plus a dark theme if it costs little.
-2. **Number styling:** tabular numerals in every table and figure. Formats for EUR amounts, share counts (whole numbers), prices (2 to 4 decimals), percentages and signed changes (+/−, never colour alone).
+2. **Number styling:** tabular numerals in every table and figure. Formats for EUR amounts, share counts (whole numbers; a fractional holding shows its decimals with no trailing zeros), prices (2 to 4 decimals), percentages and signed changes (+/−, never colour alone; signed money puts the sign before the euro sign: "+€ 412,00", "−€ 412,00"; spec 14).
 3. **Semantic colours:**
    - **Valuation labels:** overpriced / on price / underpriced. Overpriced means a *good moment to sell*, so don't use the usual "red = bad". Pick a scheme where overpriced reads as "sell opportunity", and always show the word next to the colour.
    - **Gains and losses:** positive and negative.

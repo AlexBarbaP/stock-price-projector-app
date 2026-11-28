@@ -25,7 +25,7 @@ prd_refs: [F16, F17, F18, F19, F20, F21, F22, F35, Q9]
 - **Comparison table:**
   - One row per model: low, fair, high, score, and accuracy (09): hit rate, signed median error of fair, and sample count.
   - The target source in a final, emphasised row.
-  - "No value" with the reason where a model gives none (Monte Carlo has no score; Technical indicators gives no targets for windows over 3 months).
+  - "—" in the value cells with the reason as a note under the model name where a model gives none (Monte Carlo has no score; Technical indicators gives no targets for windows over 3 months). (Spec 14: as the artifact draws it; it was the text "No value".)
   - Monte Carlo also shows the chance of touching the high within the window.
   - A short explanation of hit rate and median error.
 - **Valuation gauge:** the target source's score from −100 to +100, the label overpriced / on price / underpriced, and the thresholds (±33).
