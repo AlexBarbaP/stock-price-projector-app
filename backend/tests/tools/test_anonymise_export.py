@@ -320,3 +320,15 @@ def test_autofx_fee_column_is_scaled_not_refused() -> None:
     )
     rows = _rows(anonymise_text(text, "degiro-transactions", Decimal(2)))
     assert rows[1][13] == "-1,66"
+
+
+def test_ibkr_trade_currency_columns_are_kept_not_refused() -> None:
+    text = (
+        '"CurrencyPrimary","Symbol","ISIN","TradeDate","Quantity","TradePrice","IBCommission",'
+        '"IBCommissionCurrency","Buy/Sell","TransactionID"\n'
+        '"EUR","ACME","IE00FAKE0001","20240102","10.00","1.50","-1.00","EUR","BUY","1000200"\n'
+    )
+    rows = _rows(anonymise_text(text, "ibkr-flex", Decimal(2)))
+    assert rows[1][0] == "EUR"
+    assert rows[1][7] == "EUR"
+    assert rows[1][4] == "20.00"

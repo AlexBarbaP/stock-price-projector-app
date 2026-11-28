@@ -52,6 +52,7 @@ _IBKR_SAFE = frozenset(
     | {"exchange", "listingexchange", "multiplier", "openclose", "putcall", "strike", "expiry"}
     | {"ordertype", "code", "levelofdetail", "transactiontype", "type", "side", "issuer"}
     | {"availabilitydate", "positiondate", "reportingdate", "exchangerate"}
+    | {"currencyprimary", "ibcommissioncurrency"}
 )
 
 FORMATS: dict[str, FormatSpec] = {
