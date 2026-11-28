@@ -66,7 +66,7 @@ Gate tiers and omissions: ADR 0007.
 | `make merge-ff BRANCH=<name> [EXPECT=<sha>]` | Fast-forward `main` to the branch tip (with `EXPECT`, only if the tip is exactly that SHA); refuses non-fast-forwards; never touches uncommitted work outside a checkout of `main`. The only allowed way to move `main` (orchestrator only) | 00c ticket 02 (done) |
 | `make task-up TASK=<spec-id>-<NN>-<slug> SLOT=<1..3>` / `make task-down TASK=<spec-id>-<NN>[-<slug>] [FORCE=1]` | Create or tear down a task worktree stack (see "Task stacks"); `make task-list` / `make task-clean` show slots and drop stale ones (orchestrator only) | 00d ticket 01 (done) |
 | `make queue` / `make queue-status` | Land ready merge-queue tickets one at a time (see "Merge queue"); last stdout line is a JSON summary; status shows tickets, parked tasks, the blocker and the lock holder (orchestrator only) | 00d ticket 02 (done) |
-| `make gate` | `make check` with coverage, then Playwright (`frontend/e2e/`) against a throwaway Compose project, teardown, writes `gate-report.md` (git-ignored) | 00b ticket 04 (done) |
+| `make gate` | `make check` with coverage, then Playwright (`frontend/e2e/`) against a throwaway Compose project, teardown, writes `gate-report.md` (git-ignored); once the owner applies `.backlog/13/owner-patches/04-gate-random-order.patch` it runs backend tests in random order (seed from `GATE_TEST_SEED` or random, echoed and in the report with a replay command; pytest-randomly is off by default via `-p no:randomly`, so `make check` keeps file order) | 00b ticket 04 (done), 13 ticket 04 |
 
 ## Backlog scripts
 
