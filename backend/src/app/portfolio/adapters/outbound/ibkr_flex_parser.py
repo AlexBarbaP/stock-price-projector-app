@@ -291,7 +291,7 @@ class _Parse:
         if isinstance(outcome, IgnoredRow):
             self.ignored.append(outcome)
         elif isinstance(outcome, RowError):
-            self.errors.append(RowError(outcome.line, outcome.reason))
+            self.errors.append(outcome)
         else:
             self.rows.append(outcome)
 

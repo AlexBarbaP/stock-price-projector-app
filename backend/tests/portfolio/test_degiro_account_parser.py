@@ -9,23 +9,29 @@ exists yet; ticket 09 validates the parser on real ones).
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
 from app.portfolio.adapters.outbound.degiro_account import DegiroAccountParser
 from app.portfolio.adapters.outbound.degiro_transactions import DegiroTransactionsParser
-from app.portfolio.domain.imports import ImportFormat, ParsedProduct, RowKind
+from app.portfolio.adapters.outbound.ibkr_flex_parser import IbkrFlexParser
+from app.portfolio.domain.imports import Import, ImportFormat, ParsedProduct, RowKind
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.isin import ISIN
 from app.shared_kernel.money import Money
+from tests.portfolio.import_builders import START
 
 BROKER_EXPORTS = Path(__file__).parent / "fixtures/broker_exports/synthetic/degiro"
 FIXTURES = BROKER_EXPORTS / "account"
+IBKR_SAMPLE = BROKER_EXPORTS.parent / "ibkr/flex/sample.csv"
+SPANISH_SAMPLE = BROKER_EXPORTS.parent.parent / "degiro" / "account" / "degiro-account.csv"
 HEADER = "Date,Time,Value date,Product,ISIN,Description,FX,Change,,Balance,,Order Id"
 EUR = Currency("EUR")
 SRC = TransactionSource.DEGIRO_IMPORT
 parser = DegiroAccountParser()
+IMPORT_ID = UUID("00000000-0000-7000-8000-000000000017")
 WORLD = ParsedProduct("SAMPLE WORLD ETF", ISIN("ZZTEST000004"), "", EUR)
 US = ParsedProduct("SAMPLE US ETF", ISIN("ZZTEST000012"), "", EUR)
 
@@ -149,6 +155,11 @@ def test_the_transactions_parser_refuses_the_account_sample() -> None:
     assert not DegiroTransactionsParser().detect(read("english.csv"))
 
 
+@pytest.mark.parametrize("path", [FIXTURES / "english.csv", FIXTURES / "dutch.csv", SPANISH_SAMPLE])
+def test_the_ibkr_parser_refuses_the_account_files(path: Path) -> None:
+    assert not IbkrFlexParser().detect(path.read_text("utf-8"))
+
+
 def test_an_empty_file_is_one_row_error() -> None:
     result = parser.parse("")
     assert (result.rows, result.ignored) == ((), ())
@@ -253,9 +264,6 @@ def test_parse_never_raises_on_binary_garbage() -> None:
     parser.parse('"unterminated\n')
 
 
-IBKR_SAMPLE = BROKER_EXPORTS.parent / "ibkr/flex/sample.csv"
-
-
 def test_detect_refuses_the_ibkr_sample() -> None:
     assert not parser.detect(IBKR_SAMPLE.read_text("utf-8"))
 
@@ -277,14 +285,17 @@ def test_a_header_without_order_id_is_a_row_error_and_imports_no_fee() -> None:
 @pytest.mark.parametrize(
     ("header", "description"),
     [
-        (HEADER, "DEGIRO Currency Conversion Fee"),
+        (HEADER, "DEGIRO Withdrawal Fee"),  # "withdrawal" alone is ignored
         (
             "Datum,Tijd,Valutadatum,Product,ISIN,Omschrijving,FX,Mutatie,,Saldo,,Order Id",
-            "DEGIRO Valutakosten",
+            "DEGIRO Valutakosten",  # "valuta" alone is a currency conversion
         ),
     ],
+    ids=["english", "dutch"],
 )
-def test_currency_conversion_fees_are_imported_as_fees(header: str, description: str) -> None:
+def test_a_fee_word_wins_over_an_ignore_word_in_one_description(
+    header: str, description: str
+) -> None:
     text = f'{header}\n05-01-2023,07:00,05-01-2023,,,{description},,EUR,"-0,50",EUR,"10,00",\n'
 
     result = parser.parse(text)
@@ -326,9 +337,6 @@ def test_a_continued_product_is_joined() -> None:
 def test_a_continuation_straight_after_the_header_is_a_row_error() -> None:
     first = parser.parse(f"{HEADER}\n,,,ETF,,,,,,,,\n")
     assert [e.line for e in first.errors] == [2]
-
-
-SPANISH_SAMPLE = BROKER_EXPORTS.parent.parent / "degiro" / "account" / "degiro-account.csv"
 
 
 @pytest.mark.parametrize(
@@ -438,3 +446,54 @@ def test_the_fingerprint_holds_the_amount_as_stored() -> None:
     )
 
     assert [r.fingerprint for r in result.rows] == ["degiro_import|2023-01-15||fee||2.5|1"]
+
+
+def test_a_fee_with_a_product_name_but_no_isin_is_a_row_error() -> None:
+    result = parser.parse(
+        row(
+            '20-01-2023,07:00,20-01-2023,SAMPLE WORLD ETF,,ADR/GDR Pass-Through Fee,,EUR,"-0,35",EUR,"1,00",'
+        )
+    )
+
+    assert result.rows == ()
+    assert [e.line for e in result.errors] == [2]
+    assert "ISIN" in result.errors[0].reason
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        '01-02-2023,08:00,01-02-2023,SAMPLE US ETF,ZZTEST000013,Dividend,,USD,"2,50",USD,"1,00",',
+        '01-02-2023,08:00,01-02-2023,SAMPLE US ETF,ZZTEST000012,Dividend,,USD,"-2,50",USD,"1,00",',
+        '01-02-2023,08:00,01-02-2023,SAMPLE US ETF,,Dividendo,,USD,"2,50",USD,"1,00",',
+    ],
+    ids=["bad-isin", "negative", "no-product"],
+)
+def test_a_bad_dividend_in_another_currency_is_a_row_error_not_ignored(fields: str) -> None:
+    result = parser.parse(row(fields))
+
+    assert result.ignored == ()
+    assert [e.line for e in result.errors] == [2]
+
+
+@pytest.mark.parametrize("description", ["Coffee refund", "Feedback bonus", "Toffee costing"])
+def test_a_fee_word_inside_another_word_does_not_make_a_fee(description: str) -> None:
+    result = parser.parse(
+        row(f'15-01-2023,07:00,15-01-2023,,,{description},,EUR,"-2,50",EUR,"1,00",')
+    )
+
+    assert result.rows == ()
+    assert [e.line for e in result.errors] == [2]
+
+
+def test_a_later_fee_in_another_currency_for_the_same_isin_blocks_confirm() -> None:
+    eur_fee = '20-01-2023,07:00,20-01-2023,SAMPLE WORLD ETF,ZZTEST000004,ADR/GDR Pass-Through Fee,,EUR,"-0,35",EUR,"1,00",'
+    usd_fee = eur_fee.replace("EUR", "USD").replace("20-01", "21-01")
+    result = parser.parse(f"{HEADER}\n{eur_fee}\n{usd_fee}\n")
+    an_import = Import.start(IMPORT_ID, ImportFormat.DEGIRO_ACCOUNT, result, START)
+
+    assert result.errors == ()
+    assert [r.product for r in result.rows] == [WORLD, WORLD]
+    assert an_import.confirmability(START, []).reasons == (
+        "Line 3: amounts in USD; only EUR amounts can be imported.",
+    )

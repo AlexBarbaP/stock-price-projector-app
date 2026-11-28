@@ -10,11 +10,12 @@ The statement has no exchange column, so a product comes with an empty exchange 
 `market_exchange` knows no code: the owner matches each product once and the mapping is remembered
 under the empty code. Headers are English or Dutch; descriptions are English, Dutch or the
 Spanish ones of the owner's sample (each mapped to the kind of its English equivalent). A dividend
-in a currency other than EUR is an ignored row: the app handles EUR only. DEGIRO leaves the header
-of the currency column empty; it follows `Change`. Some exports put the currency under `Change`
-and the amount in the unnamed column, so either order is read. The fingerprint is
+in a currency other than EUR that passes every other check is an ignored row: the app handles EUR
+only. A row naming a product without an ISIN is a Row error. DEGIRO leaves the header of the
+currency column empty; it follows `Change`. Some exports put the currency under `Change` and the
+amount in the unnamed column, so either order is read. The fingerprint is
 `source|date|ISIN|kind|quantity|amount|n` (Grill Decision 6), with an empty ISIN for an
-account-level fee and an empty quantity.
+account-level fee, an empty quantity and the amount rounded as stored.
 """
 
 import re
@@ -37,7 +38,9 @@ from app.portfolio.domain.imports import (
     IgnoredRow,
     ImportFormat,
     ParsedProduct,
+    ParsedRow,
     ParseResult,
+    RowError,
     RowKind,
     read_row,
 )
@@ -78,7 +81,13 @@ _IGNORED = (
     ),
     (("interest", "rente"), "Interest is not a transaction."),
 )
-_FEES = ("fee", "kosten", "costs", "stamp duty", "zegelrecht", "comisión de conectividad")
+_FEE = re.compile(r"\b(?:fees?|costs|stamp duty|zegelrecht|comisión de conectividad)\b|kosten\b")
+"""Fee words as whole words, so "Coffee refund" is no fee. Dutch `kosten` closes compounds
+(`Aansluitingskosten`, `Valutakosten`), so only its end is a word boundary."""
+_DIVIDENDS = ("dividend", "dividenden", "dividendo")
+_DEPOSIT = "ingreso"
+"""Matched exactly: "Ingreso" alone is a deposit, while "Ingreso Cambio de Divisa" is the credit
+side of a currency conversion, so a substring match would mislabel it."""
 _TRADE_LINKED = (
     "The row is tied to a trade by its order ID; its fees come from the Transactions file."
 )
@@ -101,10 +110,7 @@ class DegiroAccountParser:
         return parse_file(content, _LAYOUT, self._reader, self._header_problems)
 
     def _reader(self, header: Header) -> RowReader:
-        def read(line: int, fields: Sequence[str]) -> RowOutcome:
-            return self._read(header, line, fields)
-
-        return read
+        return _Rows(header, self.format)
 
     @staticmethod
     def _header_problems(header: Header) -> list[str]:
@@ -113,43 +119,54 @@ class DegiroAccountParser:
             problems.append("The change column has no currency column after it.")
         return problems
 
-    def _read(self, header: Header, line: int, fields: Sequence[str]) -> RowOutcome:
-        header.check_width(fields)
+
+class _Rows:
+    """Reads the data records of one file. A product takes the currency of its first Parsed
+    row in the file, so a later row of that ISIN in another currency is flagged at confirm as
+    a non-EUR row, not hidden behind its product's first currency."""
+
+    def __init__(self, header: Header, format: ImportFormat) -> None:
+        self._header = header
+        self._source = format.source
+        self._currencies: dict[str, Currency] = {}
+
+    def __call__(self, line: int, fields: Sequence[str]) -> RowOutcome:
+        self._header.check_width(fields)
         if any("\x00" in f for f in fields):
             raise BadValueError("The row holds a NUL character.")
-
-        def cell(key: str) -> str:
-            return header.cell(fields, key)
-
-        description = cell("description")
-        lowered = description.lower()
-        if cell("order_id"):
+        description = self._cell(fields, "description")
+        if self._cell(fields, "order_id"):
             return IgnoredRow(line, _TRADE_LINKED)
-        ignored = self._ignore_reason(lowered)
+        ignored = self._ignore_reason(description.lower())
         if ignored:
             return IgnoredRow(line, ignored)
-        is_dividend = lowered in ("dividend", "dividenden", "dividendo")
-        if not is_dividend and not any(word in lowered for word in _FEES):
+        is_dividend = description.lower() in _DIVIDENDS
+        if not is_dividend and not _FEE.search(description.lower()):
             raise BadValueError(f"The row kind {description!r} is not known.")
+        outcome = self._row(line, fields, RowKind.DIVIDEND if is_dividend else RowKind.FEE)
+        if not isinstance(outcome, ParsedRow):
+            return outcome
+        if is_dividend and outcome.amount.currency != EUR:
+            code = outcome.amount.currency.code
+            return IgnoredRow(line, f"Dividend in {code}; the app handles EUR only")
+        if outcome.product is not None:
+            self._currencies.setdefault(outcome.product.isin.value, outcome.amount.currency)
+        return outcome
 
-        trade_date = parse_date(cell("date"))
-        amount, currency = self._change(fields, header)
-        if is_dividend and currency != EUR:
-            return IgnoredRow(line, f"Dividend in {currency.code}; the app handles EUR only")
-        isin = ISIN(cell("isin")) if cell("isin") else None
-        product = (
-            None
-            if isin is None
-            else ParsedProduct(cell("product") or isin.value, isin, "", currency)
-        )
-        kind = RowKind.DIVIDEND if is_dividend else RowKind.FEE
+    def _cell(self, fields: Sequence[str], key: str) -> str:
+        return self._header.cell(fields, key)
+
+    def _row(self, line: int, fields: Sequence[str], kind: RowKind) -> ParsedRow | RowError:
+        """The row checked against the Parsed row rules (so a bad row is a Row error, whatever
+        its currency)."""
+        trade_date = parse_date(self._cell(fields, "date"))
+        amount, currency = self._change(fields)
+        product = self._product(fields, currency)
         if kind is RowKind.FEE:
             if amount > 0:
                 raise BadValueError("The fee is positive (a refund); refunds are not supported.")
             amount = amount.copy_negate()
-        fingerprint = fingerprint_base(
-            self.format.source, trade_date, "" if isin is None else isin.value, kind, None, amount
-        )
+        isin = "" if product is None else product.isin.value
         return read_row(
             line=line,
             kind=kind,
@@ -159,27 +176,37 @@ class DegiroAccountParser:
             price=None,
             amount=Money(amount, currency),
             fees=Money.zero(currency),
-            fingerprint=fingerprint,
-            source=self.format.source,
+            fingerprint=fingerprint_base(self._source, trade_date, isin, kind, None, amount),
+            source=self._source,
         )
+
+    def _product(self, fields: Sequence[str], currency: Currency) -> ParsedProduct | None:
+        name, code = self._cell(fields, "product"), self._cell(fields, "isin")
+        if not code:
+            if name:
+                raise BadValueError(f"The product {name!r} has no ISIN.")
+            return None
+        isin = ISIN(code)
+        return ParsedProduct(name or code, isin, "", self._currencies.get(code, currency))
 
     @staticmethod
     def _ignore_reason(lowered: str) -> str | None:
-        if lowered == "ingreso":
+        """Why the row is ignored, or None. A fee word wins over the ignore words, so a
+        currency conversion fee (`DEGIRO Valutakosten`) is a fee, not a conversion."""
+        if lowered == _DEPOSIT:
             return "A deposit is not a transaction."
         if any(word in lowered for word in _WITHHOLDING):
             return "Withholding tax isn't modelled."
-        if any(word in lowered for word in _FEES):
+        if _FEE.search(lowered):
             return None
         for words, reason in _IGNORED:
             if any(word in lowered for word in words):
                 return reason
         return None
 
-    @staticmethod
-    def _change(fields: Sequence[str], header: Header) -> tuple[Decimal, Currency]:
-        named = fields[header.index["change"]].strip()
-        other = fields[header.currency["change"]].strip()
+    def _change(self, fields: Sequence[str]) -> tuple[Decimal, Currency]:
+        named = fields[self._header.index["change"]].strip()
+        other = fields[self._header.currency["change"]].strip()
         if _CODE.fullmatch(named):
             code, text = named, other
         else:
