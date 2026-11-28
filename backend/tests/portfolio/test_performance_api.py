@@ -45,11 +45,11 @@ class CountingMarketdata:
         """Not counted: recording a Transaction checks the Symbol through it."""
         return await self._inner.symbol_summaries(symbol_ids)
 
-    async def adjusted_close_series_batch(
+    async def quoted_close_series_batch(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, PriceSeries]:
         self.series_calls += 1
-        return await self._inner.adjusted_close_series_batch(symbol_ids, period)
+        return await self._inner.quoted_close_series_batch(symbol_ids, period)
 
 
 @pytest.fixture
@@ -83,14 +83,22 @@ async def _clear_prices(engine: AsyncEngine) -> None:
 
 
 async def _closes(engine: AsyncEngine, symbol_id: str, closes: Mapping[date, str]) -> None:
-    """Stored adjusted closes straight into marketdata's table (test side: no code under test)."""
+    """Stored closes, adjusted equal to quoted, straight into marketdata's table (test side:
+    no code under test)."""
+    await _closes_split(engine, symbol_id, {d: (c, c) for d, c in closes.items()})
+
+
+async def _closes_split(
+    engine: AsyncEngine, symbol_id: str, closes: Mapping[date, tuple[str, str | None]]
+) -> None:
+    """Stored (adjusted close, Quoted close or None) per day."""
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close)"
-                " VALUES (:s, :d, :c)"
+                "INSERT INTO marketdata.price_daily (symbol_id, day, adjusted_close, quoted_close)"
+                " VALUES (:s, :d, :a, :q)"
             ),
-            [{"s": UUID(symbol_id), "d": d, "c": c} for d, c in closes.items()],
+            [{"s": UUID(symbol_id), "d": d, "a": a, "q": q} for d, (a, q) in closes.items()],
         )
 
 
@@ -176,6 +184,47 @@ async def test_a_held_symbol_without_prices_is_listed_as_missing(
 
     assert body["points"][-1] == _point("2026-11-24", "100.00", "120.00", "-20.00", "-16.67")
     assert body["missing_prices"] == [OTHER_ID]
+
+
+async def test_a_distributing_symbols_past_value_uses_the_quoted_close_not_the_adjusted(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    """Adjusted closes sit below the quoted ones after a distribution; the past day shows the
+    quoted 100, not the adjusted 95."""
+    await _post(client, _buy("2026-11-23", "10", "100", "0"))
+    await _closes_split(portfolio_engine, SYMBOL_ID, {date(2026, 11, 23): ("95", "100")})
+    await _quote(portfolio_engine, SYMBOL_ID, "98", QUOTE_AS_OF)
+
+    body = (await client.get(URL)).json()
+
+    assert body["points"][0] == _point("2026-11-23", "1000.00", "1000.00", "0.00", "0.00")
+    assert body["missing_prices"] == []
+
+
+async def test_todays_value_still_uses_the_latest_price(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    await _post(client, _buy("2026-11-23", "10", "100", "0"))
+    await _closes_split(portfolio_engine, SYMBOL_ID, {date(2026, 11, 23): ("95", "100")})
+    await _quote(portfolio_engine, SYMBOL_ID, "98", QUOTE_AS_OF)
+
+    points = (await client.get(URL)).json()["points"]
+
+    assert points[0]["value"] == "1000.00"  # the past day: the Quoted close
+    assert points[-1] == _point("2026-11-24", "980.00", "1000.00", "-20.00", "-2.00")
+
+
+async def test_a_past_day_with_only_an_adjusted_close_lists_the_symbol_as_missing(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    await _post(client, _buy("2026-11-23", "10", "100", "0"))
+    await _closes_split(portfolio_engine, SYMBOL_ID, {date(2026, 11, 23): ("95", None)})
+    await _quote(portfolio_engine, SYMBOL_ID, "98", QUOTE_AS_OF)
+
+    body = (await client.get(URL)).json()
+
+    assert body["points"][0]["value"] == "0.00"
+    assert body["missing_prices"] == [SYMBOL_ID]
 
 
 async def test_an_empty_wallet_returns_an_empty_series(

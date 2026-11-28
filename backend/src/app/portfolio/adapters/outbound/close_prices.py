@@ -1,4 +1,4 @@
-"""`ClosePrices` over marketdata's published interface: one batch close-series read."""
+"""`ClosePrices` over marketdata's published interface: one batch Quoted-close read."""
 
 from collections.abc import Mapping, Sequence
 
@@ -15,7 +15,7 @@ class MarketdataClosePrices:
     async def series(
         self, symbol_ids: Sequence[SymbolId], period: DateRange
     ) -> Mapping[SymbolId, Sequence[DailyClose]]:
-        batch = await self._marketdata.adjusted_close_series_batch(symbol_ids, period)
+        batch = await self._marketdata.quoted_close_series_batch(symbol_ids, period)
         return {
             s: [DailyClose(p.day, p.close) for p in series.points] for s, series in batch.items()
         }
