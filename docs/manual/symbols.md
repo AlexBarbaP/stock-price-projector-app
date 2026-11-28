@@ -12,7 +12,7 @@ Open it from the **Symbols** tile on the Dashboard (link **Search symbols**) or 
 
 - **Last price** is shown in euro in Dutch format (for example "€ 98,31"); a symbol with no price shows "–".
 - **Data-age badge** reads "Prices as of 21 nov 2026, 18:35 · 2 h old" (Amsterdam time; "just now", "N min old", "N h old" or "N d old"). When the last refresh failed and the price is the stored one, the badge turns amber and starts with "Stale". A symbol with no price yet (for example a new one) shows "No price yet".
-- **Backfill** shows Pending, Backfilling history, Complete or Failed. A new symbol turns Pending and then Backfilling history by itself. Complete also shows "Finished" with the date and time (Amsterdam) the history finished loading. While any symbol is Pending or Backfilling the list reloads every 3 seconds, so the state changes without a reload; it stops when none is.
+- **Backfill** shows Pending, Backfilling history, Complete or Failed. A new symbol turns Pending and then Backfilling history by itself. Complete also shows "Finished" with the date and time (Amsterdam, without the year, for example "21 nov, 18:35") the history finished loading. While any symbol is Pending or Backfilling the list reloads every 3 seconds, so the state changes without a reload; it stops when none is.
 - While the list first loads you see grey placeholder rows instead of text.
 - The **Actions** column has a visible heading.
 - The list loads in one request; "Load more" appears when there are more than 100 symbols.

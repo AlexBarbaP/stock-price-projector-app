@@ -35,7 +35,7 @@ The screen shows the estimate for one year.
 - The holdings on 1 January: one row per Symbol with its shares, the last close on or before 1 January, that price's date and the value. A Symbol with no price shows "No price" and "—".
 - The calculation card, with no fiscal partner: Value on 1 January, Allowance, Box 3 base, Deemed return, Rate and one **Estimated tax** row.
 - With a fiscal partner: **Allowance × 2 (fiscal partner)**, **Estimated household tax** and **Your estimated share (x%)**, where x is your allocation.
-- Percentages show exactly as you entered them (6,04 % stays 6,04 %, not rounded), with a decimal comma.
+- Rates show with a decimal comma and at least two decimals ("36,00%", "6,04%"); extra digits you entered are kept (6,045% stays 6,045%).
 - While another year loads, the view shows "Loading estimate…" and not the previous year's figures.
 - A `year` in the address below 2000 or after next year is ignored, and the view opens the current year.
 - It is an estimate, never an assessment.

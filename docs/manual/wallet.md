@@ -21,7 +21,7 @@ One row per Symbol you hold:
 - **Realized**: gain or loss on shares you already sold.
 - **Dividends** and **Fees**: dividends received and fees paid on that Symbol.
 
-The bold **Total** row at the bottom adds up cost basis, value, unrealized gain and %, realized gain, dividends and fees. Shares and average cost have no total. Numbers use Dutch formatting (for example "€ 1.234,56" and "22,89%"). Unrealized and realized gains carry a sign, so a gain reads "€ +900,00" and "+17,31%" and a loss reads "€ −120,00" (a zero has no sign). Every negative amount uses a true minus sign (−), not a hyphen. The sign is there so you never rely on colour alone. The screen only displays what the server worked out.
+The bold **Total** row at the bottom adds up cost basis, value, unrealized gain and %, realized gain, dividends and fees. Shares and average cost have no total. Share counts show no trailing zeros ("10", "2,5", up to 6 decimals). Numbers use Dutch formatting (for example "€ 1.234,56"). Unrealized and realized gains carry a sign before the currency, so a gain reads "+€ 900,00" and "+17,3%" (percentages have one decimal) and a loss reads "−€ 120,00" (a zero has no sign). Every negative amount uses a true minus sign (−), not a hyphen. The sign is there so you never rely on colour alone. The screen only displays what the server worked out.
 
 A "–" means the figure is not available, usually because the Symbol has no price yet.
 

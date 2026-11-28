@@ -17,7 +17,7 @@ Notifications are listed newest first. Each one shows:
   - Any other kind shows a plain bell icon.
 - **A blue dot** and a bold title while the notification is unread. A read one has no dot and a normal-weight title.
 - **A count such as "3 times"** when the same fault happened again within an hour. Repeats of one fault add to this count instead of adding new rows.
-- **The message** and **how long ago** it was raised.
+- **The message** and **how long ago** it was raised: "just now", "10 min ago", "2 h ago", "Yesterday", "3 days ago", "2 weeks ago", and the date (day, month and year) after four weeks.
 - **Open**, a link to the related screen (for example the Wallet or Settings), when there is one. A notification with no related screen, or one whose screen is not built yet, shows no link.
 - **Mark as read**, on unread notifications only.
 
