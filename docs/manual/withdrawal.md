@@ -24,7 +24,7 @@ One row per month of the year, with the columns **Month**, **Portfolio label**, 
 
 - The current month is highlighted (bold, grey background) and marked "This month".
 - A past month shows the amount withdrawn in it and the word "Withdrawn".
-- The current month and each future month show the portfolio label badge with its multiplier (for example "×1,5"), the suggested amount, and the sales for that month.
+- The current month and each future month show the portfolio label badge with its multiplier (for example "× 1,50", with a space after the sign and two decimals), the suggested amount, and the sales for that month.
 - The current month also shows under its amount "Withdrawn X, still to sell Y".
 
 ### Suggested sales

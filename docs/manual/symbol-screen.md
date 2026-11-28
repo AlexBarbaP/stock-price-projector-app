@@ -13,7 +13,7 @@ The Symbol screen shows one tracked ETF listing: who it is, its delayed price, h
 
 ## Data-age badge
 
-The same badge as on the Symbols page and the Wallet: "Prices as of 21 nov 2026, 18:35 · 2 h old", in Amsterdam time ("just now", "N min old", "N h old", "N d old"). When the refresh failed and the price shown is the stored one, the badge turns amber and starts with "Stale". With no price it reads "No price yet".
+The same badge as on the Symbols page and the Wallet: "Prices as of 21 nov, 18:35" with a clock icon, in Amsterdam time; hover it or tab to it for the full date and time. The age ("2 h old") is no longer shown. When the refresh failed and the price shown is the stored one, the badge turns amber and reads "Stale: prices from 20 nov". With no price it reads "No price yet".
 
 ## Stale data
 
