@@ -12,9 +12,11 @@ It runs the four models on the Symbol's stored closes and returns, for the chose
 - The Consensus: the weighted average of the models that have a value, and which models it used.
 - The Target source: what the suggested targets and score come from, by default the Consensus. If the Default model has no value, the answer falls back and carries notices saying so.
 - `accuracy`, on each model and on the Target source: how the targets fared on past dates in the analysis period, for the same sell window (see below).
+- `target_source` also carries `high_vs_last_close` (the High target against the last close as a ratio, `high / last close - 1`, 4 decimals, so 0.0660 is +6,60%; null without targets) and `summary`, one sentence on where the targets and score come from. The first case that applies wins: every weight is 0; a weighted model gives no targets for the window (the others are re-weighted); weighted models have too few data points in the analysis period (a custom period is named by its dates); otherwise the weighting (equal weights or your weights, Monte Carlo not in the score, models left out by weight 0). With a Default model it names the model, or says why the answer fell back to the Consensus (no value, or no score). The wording can change as the screens do; show it as written. "Consensus of N models" still counts the models that had a value.
 - `history`: the closes in the analysis period.
 - `bands`: low, fair and high lines from the last price date to the end of the sell window, per model and for the Target source.
 - `currency`: the Symbol's currency (ISO 4217), the currency of the targets, bands and history.
+- `label` on each model entry: the label of its score under the stored thresholds (overpriced, on price or underpriced); null when the model has no score.
 - `thresholds`: the stored Label thresholds (`lower` and `upper`) the label was drawn with, so the screen can place the gauge ticks.
 - `data_age_seconds`: the Data age of the last close, counted from its Session close (17:30 Europe/Amsterdam), in whole seconds, never negative.
 
@@ -38,10 +40,10 @@ A model with too few closes for its hard floor gives no value and a reason such 
 
 ### Accuracy
 
-Each model entry and the target source carry an `accuracy` object with `status`:
+Each model entry and the target source carry an `accuracy` object with `status` and `min_samples` (the required number of dates, 20, always present):
 
 - `measured`: `hit_rate` (share of past dates on which the price reached the high target within the window, 0 to 1), `median_error` (signed: negative means the fair target was too high, positive too low) and `median_abs_error`, all ratios rounded to 4 decimal places, and `samples` (the number of dates scored).
-- `not_enough_history`: fewer than 20 past dates could be scored; `samples` says how many. The rates are empty.
+- `not_enough_history`: fewer than the required number of past dates could be scored; `samples` says how many and `min_samples` how many are required (20), so a screen can say "13 of 20". The rates are empty.
 - `not_applicable`: the model gives no targets for this window, with a `reason`. The technical model gives none for windows over 3 months, so it always reads not applicable there.
 
 The target source's accuracy is that of the Default model when it gives its own targets, and otherwise that of the Consensus. It is computed on every request; the models' accuracy is cached with their results.
@@ -161,12 +163,21 @@ What a save changes:
 
 The Symbol page refreshes its numbers and suggested period after a save, and so does the Dashboard Valuation labels tile. The gauge ticks and the label both follow the thresholds you save.
 
+### `GET /api/v1/valuation/settings/defaults`
+
+Returns the defaults the reset restores, in the same shape as the settings document, at `settings_version` 0. Stores nothing. Needs a session (401 without one).
+
+### `POST /api/v1/valuation/settings/reset`
+
+Replaces the whole stored document with the defaults and returns it. It raises `settings_version` by one and publishes `ValuationSettingsChanged` like any save. When the stored settings already equal the defaults nothing changes: same version, no event. Needs a session (401 without one). Reset is an API behaviour for now; the Settings screen does not offer a button yet.
+
 ### `GET /api/v1/valuation/settings`
 
 Returns the whole document and `settings_version`. Before the first save it returns the defaults at version 0. Needs a session (401 without one). Send back the `settings_version` you read when you save.
 
 Fields:
 
+- `weight_shares`: derived from `weights`, per model `{ "targets", "score" }` as fractions 0 to 1 (4 decimals). `targets` is the weight over the sum of all four weights; `score` is the weight over the sum of the three non-Monte-Carlo weights, so Monte Carlo's score share is always 0. Read-only: send only `weights` on a PUT.
 - `default_model`: the model that drives the label, or `null` for the Consensus.
 - `weights`: `trend_channel`, `monte_carlo`, `record_high`, `technical`, each 0 to 1000 (0 leaves a model out). At least one weight other than Monte Carlo must be above 0.
 - `thresholds`: `lower` and `upper`. Scores above `upper` are overpriced, below `lower` underpriced. `lower` must be between -100 and 0 and `upper` between 0 and 100.
@@ -184,6 +195,7 @@ Replaces the whole document: send every field, there are no partial updates. It 
 - A PUT that changes nothing keeps the version and publishes no event.
 - A PUT that changes something raises `settings_version` by one and publishes `ValuationSettingsChanged` (version and changed section names) in the same transaction. Section names: `target_source`, `weights`, `thresholds`, `parameters`, `period_rule`, `min_points`.
 - 401 without a session.
+- The Monte Carlo weight is stored exactly as sent (any 0 to 1000); the API never turns it into 0. The settings screen currently shows it as a disabled 0 and sends that, which a later change fixes.
 
 ## Label board
 
