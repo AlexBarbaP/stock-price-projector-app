@@ -11,6 +11,13 @@ const outDir = path.resolve(
 );
 
 const stack = startStack();
+// An interrupted run must not leave the Compose project and its volume behind.
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    stack.stop();
+    process.exit(130);
+  });
+}
 let exitCode = 0;
 try {
   const { written, failed } = await capture({ baseUrl: stack.baseUrl, outDir });

@@ -216,4 +216,18 @@ describe("formatRelative", () => {
   it("falls back to the short date after a month", () => {
     expect(formatRelative(ago(60 * DAY), now)).toBe("29 sep 2026");
   });
+
+  it("counts Amsterdam calendar days near midnight, in any machine time zone", () => {
+    // 28 nov 00:30 Amsterdam against 26 nov 23:00 Amsterdam: 25.5 h, two calendar days.
+    const justAfterMidnight = new Date("2026-11-27T23:30:00Z");
+    expect(formatRelative("2026-11-26T22:00:00Z", justAfterMidnight)).toBe("2 days ago");
+    // 28 nov 23:30 Amsterdam against 26 nov 23:30 Amsterdam: 48 h, two calendar days.
+    expect(formatRelative("2026-11-26T22:30:00Z", new Date("2026-11-28T22:30:00Z"))).toBe(
+      "2 days ago",
+    );
+    // 28 nov 00:10 Amsterdam against 27 nov 23:50 Amsterdam: 20 min, "min ago" not a day count.
+    expect(formatRelative("2026-11-27T22:50:00Z", new Date("2026-11-27T23:10:00Z"))).toBe(
+      "20 min ago",
+    );
+  });
 });

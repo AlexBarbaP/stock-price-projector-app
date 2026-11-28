@@ -141,9 +141,18 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** "yesterday" is the Amsterdam calendar day before `now`, whatever the hour. */
-const amsterdamDay = (date: Date) =>
-  Math.floor(new Date(date.toLocaleString("en-US", { timeZone: TIME_ZONE })).getTime() / DAY);
+const dayParts = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  timeZone: TIME_ZONE,
+});
+
+/** The Amsterdam calendar day as a day number, independent of the machine time zone. */
+function amsterdamDay(date: Date): number {
+  const part = Object.fromEntries(dayParts.formatToParts(date).map((p) => [p.type, p.value]));
+  return Date.UTC(Number(part.year), Number(part.month) - 1, Number(part.day)) / DAY;
+}
 
 /** A past instant as the designs write it: "just now", "10 min ago", "2 h ago", "Yesterday", "3 days ago", "2 weeks ago". */
 export function formatRelative(iso: string, now: Date = new Date()): string {

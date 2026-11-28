@@ -12,6 +12,6 @@ What it does:
 1. Starts a throwaway Compose project (`projector-shots`, own volume, ports 19480 web, 19400 api, 19832 db; override with `SHOTS_WEB_PORT`, `SHOTS_API_PORT`, `SHOTS_DB_PORT`, `SHOTS_PROJECT`) with the offline fake market data provider, and a random database password.
 2. Registers the fake owner (`owner@example.com`), takes the empty states, then seeds three fake funds, trades, a yearly target and Box 3 rates through the API and screens.
 3. Captures: `route-*` (every route with data, and the first-run `empty-*` set), `state-*` (loading, search results, valuation windows, wallet sheet, errors, delete dialog, filters, tables, Box 3, Settings, Import, Record sale, notifications, what-if target).
-4. Tears the stack down, whatever happened. Exit code 1 if any route could not be captured.
+4. Tears the stack down, whatever happened. Exit code 1 if any route or state step could not be captured; Ctrl-C or SIGTERM also tears the stack down.
 
 Fake data only (`fixtures/degiro-sample.csv` holds clearly fake rows). Each screen task re-runs this and looks at its screens next to `docs/designs/images/<design>--<Artboard>.png`; when a screen's flow changes, update the matching step here in the same change.

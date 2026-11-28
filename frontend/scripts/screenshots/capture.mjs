@@ -62,6 +62,7 @@ export async function capture({ baseUrl, outDir }) {
     try {
       await fn();
     } catch (error) {
+      failed.push(`step:${name}`);
       console.log("FAILED", name, String(error).split("\n")[0].slice(0, 200));
       await page
         .screenshot({ path: path.join(outDir, `FAILED-${slug(name)}.png`), fullPage: true })
