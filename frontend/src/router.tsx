@@ -118,8 +118,8 @@ const settingsRoute = createRoute({
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/register",
-  beforeLoad: async () => {
-    if ((await registrationOpen()) === false) throw redirect({ to: "/login" });
+  beforeLoad: async ({ context }) => {
+    if ((await registrationOpen(context.queryClient)) === false) throw redirect({ to: "/login" });
   },
   component: RegisterPage,
 });
@@ -134,8 +134,8 @@ const loginRoute = createRoute({
     expired: search.expired === 1 || search.expired === "1" || search.expired === true,
   }),
   // No account yet: there is nothing to log in to.
-  beforeLoad: async () => {
-    if ((await registrationOpen()) === true) throw redirect({ to: "/register" });
+  beforeLoad: async ({ context }) => {
+    if ((await registrationOpen(context.queryClient)) === true) throw redirect({ to: "/register" });
   },
   component: function LoginRoute() {
     const { redirect: target, expired } = loginRoute.useSearch();

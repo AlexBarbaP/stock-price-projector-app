@@ -30,6 +30,7 @@ function renderAt(path: string) {
 }
 
 const PASSWORD = "fake-pass-" + "phrase";
+const OPEN = { open: true, password_min_length: 12 };
 
 function fillForm(identifier: string, password: string, confirm: string) {
   fireEvent.change(screen.getByLabelText("E-mail or username"), {
@@ -57,16 +58,121 @@ const noSession = {
 
 describe("Register screen", () => {
   it("shows the password rule and the single-account explanation up front", async () => {
-    stubApi({ "GET /api/v1/auth/registration": () => json({ open: true }) });
+    stubApi({ "GET /api/v1/auth/registration": () => json(OPEN) });
     renderAt("/register");
 
     expect(await screen.findByRole("heading", { name: "Create your account" })).toBeVisible();
-    expect(screen.getByText("At least 12 characters. No other rules.")).toBeVisible();
-    expect(screen.getByText(/one account/i)).toHaveTextContent("registration closes");
+    expect(screen.getByText("At least 12 characters.")).toBeVisible();
+    expect(
+      screen.getByText("This app has a single account. Registration closes once you create it."),
+    ).toBeVisible();
+  });
+
+  it("takes the password minimum from the API, not from the page", async () => {
+    stubApi({ "GET /api/v1/auth/registration": () => json({ ...OPEN, password_min_length: 15 }) });
+    renderAt("/register");
+    await screen.findByRole("heading", { name: "Create your account" });
+
+    expect(screen.getByText("At least 15 characters.")).toBeVisible();
+    fillForm("owner@example.com", "x".repeat(14), "x".repeat(14));
+
+    expect(await screen.findByText("Use at least 15 characters.")).toBeVisible();
+  });
+
+  it("hints the identifier with an example and sits in the auth layout", async () => {
+    stubApi({ "GET /api/v1/auth/registration": () => json(OPEN) });
+    renderAt("/register");
+    await screen.findByRole("heading", { name: "Create your account" });
+
+    expect(screen.getByLabelText("E-mail or username")).toHaveAttribute(
+      "placeholder",
+      "owner@example.com",
+    );
+    expect(screen.getByText("Single-user app running on this computer.")).toBeVisible();
+    expect(screen.getByText("Stock Price Projector")).toBeVisible();
+  });
+
+  it("reports a too-short password and a mismatch at once, without calling the API", async () => {
+    const fetchMock = stubApi({ "GET /api/v1/auth/registration": () => json(OPEN) });
+    renderAt("/register");
+    await screen.findByRole("heading", { name: "Create your account" });
+
+    fillForm("owner@example.com", "hunter2", "hunter");
+
+    expect(await screen.findByText("Use at least 12 characters.")).toBeVisible();
+    expect(screen.getByText("Passwords don't match.")).toBeVisible();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Confirm password")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("E-mail or username")).not.toHaveAttribute("aria-invalid");
+    const posts = fetchMock.mock.calls.filter(
+      ([input]) => input instanceof Request && input.method === "POST",
+    );
+    expect(posts).toHaveLength(0);
+  });
+
+  it("flags every empty field when the empty form is sent", async () => {
+    const fetchMock = stubApi({ "GET /api/v1/auth/registration": () => json(OPEN) });
+    renderAt("/register");
+    await screen.findByRole("heading", { name: "Create your account" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByText("Enter an e-mail or username.")).toBeVisible();
+    expect(screen.getByText("Use at least 12 characters.")).toBeVisible();
+    expect(screen.getByLabelText("E-mail or username")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Confirm your password.")).toBeVisible();
+    expect(screen.getByLabelText("Confirm password")).toHaveAttribute("aria-invalid", "true");
+    expect(
+      fetchMock.mock.calls.filter(([input]) => input instanceof Request && input.method === "POST"),
+    ).toHaveLength(0);
+  });
+
+  it("disables the fields and busies the button while the account is created", async () => {
+    stubApi({
+      "GET /api/v1/auth/registration": () => json(OPEN),
+      "POST /api/v1/auth/register": () => new Promise<Response>(() => {}),
+    });
+    renderAt("/register");
+    await screen.findByRole("heading", { name: "Create your account" });
+
+    fillForm("owner@example.com", PASSWORD, PASSWORD);
+
+    const button = await screen.findByRole("button", { name: "Creating account…" });
+    expect(button).toBeDisabled();
+    expect(button.closest("form")).toHaveAttribute("aria-busy", "true");
+    for (const label of ["E-mail or username", "Password", "Confirm password"]) {
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
+  });
+
+  it("shows a refusal of the whole form as an error alert", async () => {
+    stubApi({
+      "GET /api/v1/auth/registration": () => json(OPEN),
+      "POST /api/v1/auth/register": () =>
+        problem(
+          {
+            type: "about:blank",
+            title: "Conflict",
+            status: 409,
+            detail: "Registration is closed.",
+            instance: "/api/v1/auth/register",
+          },
+          409,
+        ),
+    });
+    renderAt("/register");
+    await screen.findByRole("heading", { name: "Create your account" });
+
+    fillForm("owner@example.com", PASSWORD, PASSWORD);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Registration is closed.");
+    expect(alert).toHaveAttribute("data-tone", "error");
   });
 
   it("shows a mismatch error without calling the API", async () => {
-    const fetchMock = stubApi({ "GET /api/v1/auth/registration": () => json({ open: true }) });
+    const fetchMock = stubApi({ "GET /api/v1/auth/registration": () => json(OPEN) });
     renderAt("/register");
     await screen.findByRole("heading", { name: "Create your account" });
 
@@ -81,7 +187,7 @@ describe("Register screen", () => {
 
   it("shows the API's validation errors next to their fields", async () => {
     stubApi({
-      "GET /api/v1/auth/registration": () => json({ open: true }),
+      "GET /api/v1/auth/registration": () => json(OPEN),
       "POST /api/v1/auth/register": () =>
         problem(
           {
@@ -104,7 +210,7 @@ describe("Register screen", () => {
     renderAt("/register");
     await screen.findByRole("heading", { name: "Create your account" });
 
-    fillForm("owner", "short", "short");
+    fillForm("owner", PASSWORD, PASSWORD);
 
     expect(await screen.findByText("Password must be at least 12 characters.")).toBeVisible();
     expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
@@ -113,7 +219,7 @@ describe("Register screen", () => {
   it("creates the account and goes on to Login (registering starts no session)", async () => {
     let body: unknown;
     stubApi({
-      "GET /api/v1/auth/registration": () => json({ open: body === undefined }),
+      "GET /api/v1/auth/registration": () => json({ ...OPEN, open: body === undefined }),
       "POST /api/v1/auth/register": async (request) => {
         body = await request.json();
         return new Response(null, { status: 201 });
@@ -139,7 +245,7 @@ describe("Register screen", () => {
   });
 
   it("is where a first visit to the app lands", async () => {
-    stubApi({ "GET /api/v1/auth/registration": () => json({ open: true }), ...noSession });
+    stubApi({ "GET /api/v1/auth/registration": () => json(OPEN), ...noSession });
     const router = renderAt("/");
 
     expect(await screen.findByRole("heading", { name: "Create your account" })).toBeVisible();

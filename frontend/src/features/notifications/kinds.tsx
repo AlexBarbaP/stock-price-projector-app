@@ -1,12 +1,11 @@
 import {
-  AlertTriangle,
   Bell,
-  CalendarDays,
-  CloudOff,
+  CalendarCheck,
+  CircleAlert,
   OctagonAlert,
-  RefreshCwOff,
-  Scale,
+  Tag,
   Target,
+  TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
 
@@ -15,61 +14,58 @@ export type KindStyle = {
   key: string;
   label: string;
   icon: LucideIcon;
-  /** Tailwind classes for the icon badge. */
+  /** Tailwind classes for the icon tile (.ep-note .kind): act, warn, err or neutral. */
   tone: string;
-  /** Actionable kinds (something needs the owner's attention) stand out in the list. */
-  actionable: boolean;
 };
+
+// The tile tones of the design: act (something to do), warn, err and the neutral default.
+const act = "bg-target-source-subtle text-primary";
+const warn = "bg-status-warning-subtle text-status-warning-text";
+const err = "bg-status-error-subtle text-status-error-text";
+const neutral = "bg-muted text-muted-foreground";
 
 const kinds: Record<string, KindStyle> = {
   event_dead_lettered: {
     key: "event_dead_lettered",
     label: "Background task failed",
-    icon: OctagonAlert,
-    tone: "bg-destructive/10 text-destructive",
-    actionable: true,
+    icon: CircleAlert,
+    tone: err,
   },
   unexpected_error: {
     key: "unexpected_error",
     label: "Unexpected error",
-    icon: AlertTriangle,
-    tone: "bg-destructive/10 text-destructive",
-    actionable: true,
+    icon: OctagonAlert,
+    tone: err,
   },
   price_update_failed: {
     key: "price_update_failed",
     label: "Price update failed",
-    icon: RefreshCwOff,
-    tone: "bg-status-warning-subtle text-status-warning-text",
-    actionable: false,
+    icon: TriangleAlert,
+    tone: warn,
   },
   provider_unavailable: {
     key: "provider_unavailable",
     label: "Provider unavailable",
-    icon: CloudOff,
-    tone: "bg-status-warning-subtle text-status-warning-text",
-    actionable: false,
+    icon: TriangleAlert,
+    tone: warn,
   },
   valuation_label_changed: {
     key: "valuation_label_changed",
     label: "Valuation label changed",
-    icon: Scale,
-    tone: "bg-status-info-subtle text-status-info-text",
-    actionable: false,
+    icon: Tag,
+    tone: neutral,
   },
   plan_month_started: {
     key: "plan_month_started",
     label: "New plan month",
-    icon: CalendarDays,
-    tone: "bg-status-info-subtle text-status-info-text",
-    actionable: false,
+    icon: CalendarCheck,
+    tone: act,
   },
   limit_price_reached: {
     key: "limit_price_reached",
     label: "Limit price reached",
     icon: Target,
-    tone: "bg-status-success-subtle text-status-success-text",
-    actionable: true,
+    tone: act,
   },
 };
 
@@ -77,8 +73,7 @@ const fallback: KindStyle = {
   key: "default",
   label: "Notification",
   icon: Bell,
-  tone: "bg-muted text-muted-foreground",
-  actionable: false,
+  tone: neutral,
 };
 
 /** Icon and tone of a notification kind; a kind this build does not know gets the default. */

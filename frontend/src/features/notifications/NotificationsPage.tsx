@@ -5,6 +5,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Bell, Check, CheckCheck } from "lucide-react";
 import { useState } from "react";
 import type { NotificationView } from "@/api/generated";
 import {
@@ -13,10 +14,15 @@ import {
   markAllNotificationsReadMutation,
   markNotificationReadMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/EmptyState";
+import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { PageHeader } from "@/components/PageHeader";
-import { formatRelative } from "@/lib/format";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatDateTimeWithYear, formatRelative } from "@/lib/format";
 import { useUnreadCount } from "./unread";
 import { kindStyle } from "./kinds";
 import { notificationLink, notificationLinkLabel } from "./links";
@@ -30,13 +36,55 @@ function isListKey(key: QueryKey): boolean {
   );
 }
 
-function Skeleton() {
+const ROW =
+  "grid grid-cols-[12px_32px_1fr_auto] items-start gap-3 border-b border-border px-5 py-4 last:border-b-0";
+
+function SkeletonRows() {
   return (
-    <ul aria-label="Loading notifications" className="flex animate-pulse flex-col gap-3">
+    <ul aria-label="Loading notifications" aria-busy="true">
       {[0, 1, 2].map((n) => (
-        <li key={n} className="h-16 rounded-md bg-muted" />
+        <li key={n} className={ROW}>
+          <span />
+          <Skeleton className="size-8 rounded-md" />
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-3.5 w-2/3" />
+          </div>
+          <Skeleton className="h-3 w-12" />
+        </li>
       ))}
     </ul>
+  );
+}
+
+/** The message with the error reference set in mono (.ep-mono) where the message quotes it. */
+function MessageText({ message, reference }: { message: string; reference: string | null }) {
+  const at = reference ? message.indexOf(reference) : -1;
+  if (!reference || at < 0) return message;
+  return (
+    <>
+      {message.slice(0, at)}
+      <span className="text-mono">{reference}</span>
+      {message.slice(at + reference.length)}
+    </>
+  );
+}
+
+function CopyReference({ reference }: { reference: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      onClick={() => {
+        void navigator.clipboard.writeText(reference).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        });
+      }}
+    >
+      {copied ? "Copied" : "Copy reference"}
+    </Button>
   );
 }
 
@@ -54,54 +102,65 @@ function NotificationItem({
   const unread = notification.read_at === null;
   const target = notificationLink(notification.link);
   return (
-    <li
-      className={`flex items-start gap-3 rounded-md border p-4 ${
-        style.actionable && unread ? "border-destructive/40 bg-destructive/5" : "bg-card"
-      }`}
-    >
+    <li className={ROW}>
+      <span>
+        {unread && (
+          <span
+            role="img"
+            aria-label="Unread"
+            className="mt-3 block size-2 rounded-full bg-unread"
+          />
+        )}
+      </span>
       <span
         data-testid={`kind-${style.key}`}
         role="img"
         aria-label={style.label}
-        className={`flex size-8 shrink-0 items-center justify-center rounded-full ${style.tone}`}
+        className={`flex size-8 items-center justify-center rounded-md ${style.tone}`}
       >
         <Icon className="size-4" aria-hidden />
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          {unread && (
-            <span role="img" aria-label="Unread" className="size-2 rounded-full bg-primary" />
-          )}
-          <h2 className={`text-sm ${unread ? "font-semibold" : "font-medium"}`}>
-            {notification.title}
-          </h2>
-          {notification.occurrences > 1 && (
-            <span className="text-xs text-muted-foreground">{notification.occurrences} times</span>
-          )}
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">{notification.message}</p>
-        <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
-          <time dateTime={notification.created_at}>{formatRelative(notification.created_at)}</time>
-          {target && (
-            <Link
-              {...target}
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              {notificationLinkLabel(notification.link)}
-            </Link>
-          )}
-        </div>
+      <div className="min-w-0">
+        <b className={`block text-body ${unread ? "font-semibold" : "font-medium"}`}>
+          {notification.title}
+        </b>
+        <p className="mt-0.5 mb-1.5 text-small text-muted-foreground">
+          <MessageText message={notification.message} reference={notification.reference} />
+        </p>
+        {notification.reference && <CopyReference reference={notification.reference} />}
+        {target && (
+          <Link
+            {...target}
+            className="block text-small text-primary underline hover:text-foreground"
+          >
+            {notificationLinkLabel(notification.link)}
+          </Link>
+        )}
       </div>
-      {unread && (
-        <Button
-          variant="outline"
-          className="h-8 px-3"
-          disabled={pending}
-          onClick={() => onMarkRead(notification.id)}
+      <div className="flex flex-col items-end gap-1">
+        <time
+          dateTime={notification.created_at}
+          title={formatDateTimeWithYear(notification.created_at)}
+          className="text-caption whitespace-nowrap text-muted-foreground"
         >
-          Mark as read
-        </Button>
-      )}
+          {formatRelative(notification.created_at)}
+        </time>
+        {notification.occurrences > 1 && (
+          <span className="text-caption text-muted-foreground">
+            {notification.occurrences} times
+          </span>
+        )}
+        {unread && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() => onMarkRead(notification.id)}
+          >
+            Mark as read
+          </Button>
+        )}
+      </div>
     </li>
   );
 }
@@ -127,72 +186,108 @@ export function NotificationsPage() {
   const markAll = useMutation({ ...markAllNotificationsReadMutation(), onSuccess: refresh });
 
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const unread = unreadCount.data?.count;
+  const cardName = filter === "unread" ? "Unread notifications" : "Notifications list";
 
   return (
     <>
       <PageHeader
         title="Notifications"
-        meta="Messages from the app. Nothing is sent outside it."
+        meta={
+          <>
+            {unread !== undefined && (
+              <>
+                <span className="tnum">{unread} unread</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <span>
+              Nothing is sent outside the app. This list is the only place notifications appear.
+            </span>
+          </>
+        }
         actions={
           <Button
             variant="outline"
-            disabled={markAll.isPending || unreadCount.data?.count === 0}
+            disabled={markAll.isPending || unreadCount.isPending || unread === 0}
             onClick={() => markAll.mutate({})}
           >
+            <CheckCheck aria-hidden="true" />
             Mark all as read
           </Button>
         }
       />
-      <div role="tablist" aria-label="Filter" className="mb-4 flex gap-2">
-        {(["all", "unread"] as const).map((value) => (
-          <Button
-            key={value}
-            role="tab"
-            aria-selected={filter === value}
-            variant={filter === value ? "secondary" : "outline"}
-            onClick={() => setFilter(value)}
-          >
-            {value === "all" ? "All" : "Unread"}
-            {value === "unread" && unreadCount.data !== undefined && ` (${unreadCount.data.count})`}
-          </Button>
-        ))}
-      </div>
-      {list.isPending && <Skeleton />}
-      {list.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Could not load notifications.
-        </p>
-      )}
-      {list.isSuccess && items.length === 0 && (
-        <Card>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">No notifications</p>
-          </CardContent>
-        </Card>
-      )}
-      {items.length > 0 && (
-        <ul className="flex flex-col gap-3">
-          {items.map((notification) => (
-            <NotificationItem
-              key={notification.id}
-              notification={notification}
-              pending={markRead.isPending}
-              onMarkRead={(id) => markRead.mutate({ path: { notification_id: id } })}
-            />
-          ))}
-        </ul>
-      )}
-      {list.hasNextPage && (
-        <div className="mt-4 flex justify-center">
-          <Button
-            variant="outline"
-            disabled={list.isFetchingNextPage}
-            onClick={() => void list.fetchNextPage()}
-          >
-            Load more
-          </Button>
+      <div className="flex flex-col gap-6">
+        <div className="flex items-center justify-between gap-3">
+          <SegmentedControl
+            aria-label="Filter notifications"
+            value={filter}
+            onValueChange={setFilter}
+            options={[
+              { value: "all", label: "All" },
+              {
+                value: "unread",
+                label: (
+                  <>
+                    Unread
+                    {unread !== undefined && (
+                      <>
+                        {" "}
+                        <span className="tnum">({unread})</span>
+                      </>
+                    )}
+                  </>
+                ),
+              },
+            ]}
+          />
+          <span className="text-small text-muted-foreground">Newest first</span>
         </div>
-      )}
+        {list.isError && <Alert tone="error">Could not load notifications.</Alert>}
+        {!list.isError && (
+          <Card aria-label={cardName}>
+            {list.isPending && <SkeletonRows />}
+            {list.isSuccess && items.length === 0 && (
+              <EmptyState
+                icon={filter === "unread" ? Check : Bell}
+                title={filter === "unread" ? "You're all caught up" : "No notifications"}
+                description={
+                  filter === "unread"
+                    ? "No unread notifications. Read ones are still under All."
+                    : "Messages from the app appear here."
+                }
+                actions={
+                  filter === "unread" && (
+                    <Button variant="outline" onClick={() => setFilter("all")}>
+                      Show all notifications
+                    </Button>
+                  )
+                }
+              />
+            )}
+            {items.length > 0 && (
+              <ul>
+                {items.map((notification) => (
+                  <NotificationItem
+                    key={notification.id}
+                    notification={notification}
+                    pending={markRead.isPending}
+                    onMarkRead={(id) => markRead.mutate({ path: { notification_id: id } })}
+                  />
+                ))}
+              </ul>
+            )}
+            {list.hasNextPage && (
+              <div className="border-t border-border px-5 py-3">
+                <LoadMoreButton
+                  loading={list.isFetchingNextPage}
+                  onClick={() => void list.fetchNextPage()}
+                />
+              </div>
+            )}
+          </Card>
+        )}
+      </div>
     </>
   );
 }

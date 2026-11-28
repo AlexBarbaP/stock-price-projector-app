@@ -5,7 +5,7 @@ import type { LinkScreen } from "@/api/generated";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
 import { navItems } from "@/features/shell/nav";
-import { notificationLink } from "./links";
+import { notificationLink, notificationLinkLabel } from "./links";
 
 type Item = {
   id: string;
@@ -17,6 +17,7 @@ type Item = {
   created_at: string;
   read_at: string | null;
   occurrences: number;
+  reference: string | null;
 };
 
 const NOW = new Date("2026-11-24T12:00:00Z");
@@ -30,6 +31,7 @@ const item = (over: Partial<Item> & { id: string }): Item => ({
   created_at: "2026-11-24T11:00:00Z",
   read_at: null,
   occurrences: 1,
+  reference: null,
   ...over,
 });
 
@@ -42,6 +44,8 @@ type Api = {
   countFails?: boolean;
   /** Holds the unread-count response until resolved. */
   countHeld?: Promise<void>;
+  /** Makes the list request fail. */
+  listFails?: boolean;
 };
 
 /** A tiny in-memory notifications API behind `fetch`. */
@@ -57,6 +61,7 @@ function stubApi(api: Api, delayMs = 0) {
       if (key === "GET /api/v1/auth/registration") return json({ open: false });
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications") {
+        if (api.listFails) return json({}, 500);
         if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
         const unreadOnly = url.searchParams.get("unread") === "true";
         const all = api.items.filter((i) => !unreadOnly || i.read_at === null);
@@ -170,13 +175,13 @@ describe("Notifications screen", () => {
     });
     renderPage();
     await screen.findByText("Title r");
-    expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
 
-    fireEvent.click(screen.getByRole("tab", { name: /^Unread/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Unread/ }));
 
     expect(await screen.findByText("Title u")).toBeVisible();
     expect(screen.queryByText("Title r")).toBeNull();
-    expect(screen.getByRole("tab", { name: /^Unread/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("radio", { name: /^Unread/ })).toBeChecked();
     expect(calls.some((c) => c.includes("unread=true"))).toBe(true);
   });
 
@@ -184,11 +189,11 @@ describe("Notifications screen", () => {
     const calls = stubApi({ items: [item({ id: "u" })] });
     renderPage();
     const row = within(await waitFor(() => entry("Title u")));
-    expect(await screen.findByRole("tab", { name: "Unread (1)" })).toBeVisible();
+    expect(await screen.findByRole("radio", { name: "Unread (1)" })).toBeVisible();
 
     fireEvent.click(row.getByRole("button", { name: "Mark as read" }));
 
-    expect(await screen.findByRole("tab", { name: "Unread (0)" })).toBeVisible();
+    expect(await screen.findByRole("radio", { name: "Unread (0)" })).toBeVisible();
     expect(row.queryByRole("button", { name: "Mark as read" })).toBeNull();
     expect(calls).toContain("POST /api/v1/notifications/u/read");
   });
@@ -204,7 +209,7 @@ describe("Notifications screen", () => {
       expect(screen.queryAllByRole("button", { name: "Mark as read" })).toEqual([]),
     );
     expect(screen.queryAllByLabelText("Unread")).toEqual([]);
-    expect(await screen.findByRole("tab", { name: "Unread (0)" })).toBeVisible();
+    expect(await screen.findByRole("radio", { name: "Unread (0)" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
   });
 
@@ -221,7 +226,7 @@ describe("Notifications screen", () => {
 
     fireEvent.click(button);
 
-    expect(await screen.findByRole("tab", { name: "Unread (0)" })).toBeVisible();
+    expect(await screen.findByRole("radio", { name: "Unread (0)" })).toBeVisible();
     expect(button).toBeDisabled();
   });
 
@@ -233,32 +238,49 @@ describe("Notifications screen", () => {
     expect(screen.getByRole("button", { name: "Mark all as read" })).toBeEnabled();
   });
 
-  it("keeps mark all as read enabled while the unread count is loading", async () => {
+  it("disables mark all as read while the unread count is loading", async () => {
     let release = () => {};
     const countHeld = new Promise<void>((resolve) => (release = resolve));
     stubApi({ items: [item({ id: "1" })], countHeld });
     renderPage();
     await screen.findByText("Title 1");
 
-    expect(screen.getByRole("button", { name: "Mark all as read" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
     release();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Mark all as read" })).toBeEnabled(),
+    );
   });
 
-  it("shows 'No notifications' when there are none", async () => {
+  it("shows 'No notifications' in the card when there are none", async () => {
     stubApi({ items: [] });
     renderPage();
 
-    expect(await screen.findByText("No notifications")).toBeVisible();
+    const heading = await screen.findByRole("heading", { name: "No notifications" });
+    expect(
+      within(screen.getByRole("region", { name: "Notifications list" })).getByText(
+        "No notifications",
+      ),
+    ).toBe(heading);
   });
 
-  it("shows 'No notifications' in the Unread filter when everything is read", async () => {
+  it("shows 'You're all caught up' in the Unread filter and offers all notifications", async () => {
     stubApi({ items: [item({ id: "r", read_at: "2026-11-24T11:30:00Z" })] });
     renderPage();
     await screen.findByText("Title r");
 
-    fireEvent.click(screen.getByRole("tab", { name: /^Unread/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Unread/ }));
 
-    expect(await screen.findByText("No notifications")).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "You're all caught up" })).toBeVisible();
+    expect(
+      screen.getByText("No unread notifications. Read ones are still under All."),
+    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "Unread notifications" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all notifications" }));
+
+    expect(await screen.findByText("Title r")).toBeVisible();
+    expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
   });
 
   it("shows a loading skeleton while the first page loads", async () => {
@@ -389,7 +411,213 @@ describe("Notifications screen", () => {
     const limit = within(entry("Limit price reached"));
     expect(limit.getByTestId("kind-limit_price_reached")).toBeVisible();
     expect(limit.getByRole("link", { name: /open/i })).toHaveAttribute("href", "/withdrawal-plan");
-    expect(entry("Limit price reached").className).toContain("border-destructive/40");
+    expect(entry("Limit price reached").className).not.toContain("destructive");
+  });
+
+  it("heads the page with the unread count and where notifications appear", async () => {
+    stubApi({ items: [item({ id: "1" }), item({ id: "2", read_at: "2026-11-24T11:30:00Z" })] });
+    renderPage();
+
+    const header = (await screen.findByRole("heading", { level: 1 })).closest("header")!;
+    expect(await within(header).findByText("1 unread")).toBeVisible();
+    expect(
+      within(header).getByText(
+        "Nothing is sent outside the app. This list is the only place notifications appear.",
+      ),
+    ).toBeVisible();
+    expect(within(header).getByRole("button", { name: "Mark all as read" })).toBeVisible();
+  });
+
+  it("filters with a named segmented control and says the order", async () => {
+    stubApi({ items: [item({ id: "1" })] });
+    renderPage();
+    await screen.findByText("Title 1");
+
+    expect(screen.getByRole("radiogroup", { name: "Filter notifications" })).toBeVisible();
+    expect(screen.getByText("Newest first")).toBeVisible();
+    expect(await screen.findByRole("radio", { name: "Unread (1)" })).toBeVisible();
+  });
+
+  it("puts the list in one card named for the filter, rows divided inside it", async () => {
+    stubApi({ items: [item({ id: "1" }), item({ id: "2", read_at: "2026-11-24T11:30:00Z" })] });
+    renderPage();
+    await screen.findByText("Title 1");
+
+    const card = screen.getByRole("region", { name: "Notifications list" });
+    expect(within(card).getAllByRole("listitem")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("radio", { name: /^Unread/ }));
+    expect(await screen.findByRole("region", { name: "Unread notifications" })).toBeVisible();
+  });
+
+  it("keeps the unread dot in its own column so titles share one left edge", async () => {
+    stubApi({ items: [item({ id: "u" }), item({ id: "r", read_at: "2026-11-24T11:30:00Z" })] });
+    renderPage();
+    await screen.findByText("Title u");
+
+    const unread = entry("Title u");
+    const read = entry("Title r");
+    expect(unread.children).toHaveLength(4);
+    expect(read.children).toHaveLength(4);
+    expect(within(unread.children[0] as HTMLElement).getByLabelText("Unread")).toBeVisible();
+    expect(read.children[0]).toBeEmptyDOMElement();
+    expect(screen.getByText("Title u").closest("div")).toBe(unread.children[2] as HTMLElement);
+  });
+
+  it("tones the kind tiles by the design: act, neutral, warning, error", async () => {
+    stubApi({
+      items: [
+        item({ id: "a", kind: "limit_price_reached" }),
+        item({ id: "b", kind: "plan_month_started" }),
+        item({ id: "c", kind: "valuation_label_changed" }),
+        item({ id: "d", kind: "price_update_failed" }),
+        item({ id: "e", kind: "provider_unavailable" }),
+        item({ id: "f", kind: "event_dead_lettered" }),
+        item({ id: "g", kind: "unexpected_error" }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("Title a");
+
+    const toned = (key: string, ...classes: string[]) => {
+      const el = screen.getAllByTestId(`kind-${key}`)[0];
+      for (const c of classes) expect(el).toHaveClass(c);
+      expect(el).toHaveClass("rounded-md");
+      expect(el).not.toHaveClass("rounded-full");
+    };
+    toned("limit_price_reached", "bg-target-source-subtle", "text-primary");
+    toned("plan_month_started", "bg-target-source-subtle", "text-primary");
+    toned("valuation_label_changed", "bg-muted", "text-muted-foreground");
+    toned("price_update_failed", "bg-status-warning-subtle", "text-status-warning-text");
+    toned("provider_unavailable", "bg-status-warning-subtle", "text-status-warning-text");
+    toned("event_dead_lettered", "bg-status-error-subtle", "text-status-error-text");
+    toned("unexpected_error", "bg-status-error-subtle", "text-status-error-text");
+  });
+
+  it("gives every kind the icon the design draws", async () => {
+    stubApi({
+      items: [
+        item({ id: "a", kind: "limit_price_reached" }),
+        item({ id: "b", kind: "valuation_label_changed" }),
+        item({ id: "c", kind: "price_update_failed" }),
+        item({ id: "d", kind: "event_dead_lettered" }),
+        item({ id: "e", kind: "unexpected_error" }),
+        item({ id: "f", kind: "plan_month_started" }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("Title a");
+
+    const icon = (key: string) => screen.getByTestId(`kind-${key}`).querySelector("svg");
+    expect(icon("limit_price_reached")).toHaveClass("lucide-target");
+    expect(icon("valuation_label_changed")).toHaveClass("lucide-tag");
+    expect(icon("price_update_failed")).toHaveClass("lucide-triangle-alert");
+    expect(icon("event_dead_lettered")).toHaveClass("lucide-circle-alert");
+    expect(icon("unexpected_error")).toHaveClass("lucide-octagon-alert");
+    expect(icon("plan_month_started")).toHaveClass("lucide-calendar-check");
+  });
+
+  it("writes the time as the design does, with the exact date-time on hover", async () => {
+    stubApi({ items: [item({ id: "t", created_at: "2026-11-22T10:04:00Z" })] });
+    renderPage();
+    await screen.findByText("Title t");
+
+    const time = within(entry("Title t")).getByText("2 days ago");
+    expect(time).toHaveAttribute("title", "22 nov 2026, 11:04");
+    expect(time).toHaveAttribute("datetime", "2026-11-22T10:04:00Z");
+  });
+
+  it("labels each link by its screen", async () => {
+    stubApi({
+      items: [
+        item({ id: "p", link: { screen: "withdrawal_plan", id: null } }),
+        item({ id: "s", link: { screen: "symbol", id: "sym-1" } }),
+        item({ id: "w", link: { screen: "wallet", id: null } }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("Title p");
+
+    expect(
+      within(entry("Title p")).getByRole("link", { name: "Open withdrawal plan" }),
+    ).toBeVisible();
+    expect(within(entry("Title s")).getByRole("link", { name: "Open symbol" })).toBeVisible();
+    expect(within(entry("Title w")).getByRole("link", { name: "Open wallet" })).toBeVisible();
+  });
+
+  it("shows an error's reference in mono with a button that copies it", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    stubApi({
+      items: [
+        item({
+          id: "e",
+          message: "Quote refresh stopped after 5 attempts. Reference 01J9Z8K2QF.",
+          reference: "01J9Z8K2QF",
+        }),
+        item({ id: "n" }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("Title e");
+
+    const row = within(entry("Title e"));
+    expect(row.getByText("01J9Z8K2QF")).toHaveClass("text-mono");
+    expect(entry("Title e")).toHaveTextContent("Quote refresh stopped after 5 attempts.");
+    fireEvent.click(row.getByRole("button", { name: "Copy reference" }));
+
+    expect(writeText).toHaveBeenCalledWith("01J9Z8K2QF");
+    expect(await row.findByRole("button", { name: "Copied" })).toBeVisible();
+    expect(within(entry("Title n")).queryByRole("button", { name: "Copy reference" })).toBeNull();
+  });
+
+  it("marks as read with a ghost button under the time", async () => {
+    stubApi({ items: [item({ id: "u" })] });
+    renderPage();
+    await screen.findByText("Title u");
+
+    const button = within(entry("Title u")).getByRole("button", { name: "Mark as read" });
+    expect(button).toHaveAttribute("data-variant", "ghost");
+    expect(button).toHaveAttribute("data-size", "sm");
+    expect(button.parentElement).toContainElement(screen.getByText("1 h ago"));
+  });
+
+  it("shows the loading rows inside the card", async () => {
+    stubApi({ items: [item({ id: "1" })] }, 50);
+    renderPage();
+
+    const loading = await screen.findByLabelText("Loading notifications");
+    expect(screen.getByRole("region", { name: "Notifications list" })).toContainElement(loading);
+    expect(loading).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("puts Load more inside the card", async () => {
+    stubApi({ pageSize: 1, items: [item({ id: "1" }), item({ id: "2" })] });
+    renderPage();
+    await screen.findByText("Title 1");
+
+    expect(
+      within(screen.getByRole("region", { name: "Notifications list" })).getByRole("button", {
+        name: "Load more",
+      }),
+    ).toBeVisible();
+  });
+
+  it("says when the list cannot be loaded, as an error alert", async () => {
+    stubApi({ items: [], listFails: true });
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("data-tone", "error");
+    expect(alert).toHaveTextContent("Could not load notifications.");
+  });
+
+  it("keeps the repeat count of a notification beside its time", async () => {
+    stubApi({ items: [item({ id: "o", occurrences: 4 })] });
+    renderPage();
+    await screen.findByText("Title o");
+
+    expect(within(entry("Title o")).getByText("4 times")).toBeVisible();
   });
 
   it("is a ready item in the navigation", () => {
@@ -413,6 +641,22 @@ describe("notificationLink", () => {
       to: "/settings",
       search: { section: "market-data" },
     });
+  });
+
+  it.each<[LinkScreen, string]>([
+    ["withdrawal_plan", "Open withdrawal plan"],
+    ["symbol", "Open symbol"],
+    ["symbols", "Open symbols"],
+    ["wallet", "Open wallet"],
+    ["import", "Open import"],
+    ["settings", "Open settings"],
+    ["market_data_settings", "Open market data settings"],
+  ])("labels a %s link %s", (screenName, label) => {
+    expect(notificationLinkLabel({ screen: screenName, id: "x" })).toBe(label);
+  });
+
+  it("labels an unknown screen's link plainly", () => {
+    expect(notificationLinkLabel({ screen: "nope" as LinkScreen, id: null })).toBe("Open");
   });
 
   it("maps a symbol link to the symbol's page", () => {

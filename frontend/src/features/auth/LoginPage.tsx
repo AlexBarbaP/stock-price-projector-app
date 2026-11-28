@@ -2,14 +2,13 @@ import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { logInMutation } from "@/api/generated/@tanstack/react-query.gen";
+import { RefreshCw } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { AuthLayout } from "./AuthLayout";
 import { FormField } from "@/components/FormField";
 import { safeRedirect } from "./redirect";
 import { isUnauthorized } from "./session";
-
-const WRONG_CREDENTIALS = "Wrong username or password.";
-const SOMETHING_WRONG = "Something went wrong. Try again.";
 
 type LoginPageProps = {
   /** Where to go after login: a path inside the app, else the start page. */
@@ -26,11 +25,7 @@ export function LoginPage({ redirect, expired = false }: LoginPageProps) {
     ...logInMutation(),
     onSuccess: () => navigate({ href: safeRedirect(redirect), replace: true }),
   });
-  const error = logIn.error
-    ? isUnauthorized(logIn.error)
-      ? WRONG_CREDENTIALS
-      : SOMETHING_WRONG
-    : undefined;
+  const pending = logIn.isPending;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -38,36 +33,37 @@ export function LoginPage({ redirect, expired = false }: LoginPageProps) {
   }
 
   return (
-    <AuthLayout>
-      <h1 className="text-xl font-semibold">Log in</h1>
-      {expired && (
-        <p role="status" className="mt-3 rounded-md border bg-muted px-3 py-2 text-sm">
-          Your session expired. Log in again to continue.
-        </p>
-      )}
-      <form className="mt-6 flex flex-col gap-4" onSubmit={submit} noValidate>
-        <FormField
-          label="E-mail or username"
-          autoComplete="username"
-          value={identifier}
-          onChange={(e) => setIdentifier(e.target.value)}
-        />
-        <FormField
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <Button type="submit" disabled={logIn.isPending}>
-          {logIn.isPending ? "Logging in…" : "Log in"}
-        </Button>
-      </form>
+    <AuthLayout onSubmit={submit} aria-busy={pending}>
+      <h1 className="text-section-title">Log in</h1>
+      {expired && <Alert tone="info">Your session expired. Log in again to continue.</Alert>}
+      {logIn.error &&
+        (isUnauthorized(logIn.error) ? (
+          <Alert tone="error" title="Wrong username or password">
+            Check both and try again.
+          </Alert>
+        ) : (
+          <Alert tone="error">Something went wrong. Try again.</Alert>
+        ))}
+      <FormField
+        label="E-mail or username"
+        autoComplete="username"
+        placeholder="owner@example.com"
+        value={identifier}
+        disabled={pending}
+        onChange={(e) => setIdentifier(e.target.value)}
+      />
+      <FormField
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        disabled={pending}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending && <RefreshCw aria-hidden="true" />}
+        {pending ? "Logging in…" : "Log in"}
+      </Button>
     </AuthLayout>
   );
 }

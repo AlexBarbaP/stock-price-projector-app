@@ -83,7 +83,16 @@ describe("Login screen", () => {
 
     await logIn("owner", "wrong-" + "guess-123");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Wrong username or password.");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("data-tone", "error");
+    expect(alert).toHaveTextContent("Wrong username or password");
+    expect(alert).not.toHaveTextContent("Wrong username or password.");
+    expect(alert).toHaveTextContent("Check both and try again.");
+    // The alert sits under the heading, above the first field.
+    expect(
+      alert.compareDocumentPosition(screen.getByLabelText("E-mail or username")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.getByLabelText("E-mail or username")).not.toHaveAttribute("aria-invalid");
     expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
     expect(router.state.location.pathname).toBe("/login");
@@ -95,16 +104,49 @@ describe("Login screen", () => {
 
     await logIn();
 
-    expect(await screen.findByRole("button", { name: "Logging in…" })).toBeDisabled();
+    const button = await screen.findByRole("button", { name: "Logging in…" });
+    expect(button).toBeDisabled();
+    expect(button.closest("form")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByLabelText("E-mail or username")).toBeDisabled();
+    expect(screen.getByLabelText("Password")).toBeDisabled();
+  });
+
+  it("shows the design's empty form: placeholder, wordmark and footer line", async () => {
+    stubApi(closed);
+    renderAt("/login");
+
+    await screen.findByRole("heading", { name: "Log in" });
+    expect(screen.getByLabelText("E-mail or username")).toHaveAttribute(
+      "placeholder",
+      "owner@example.com",
+    );
+    expect(screen.getByLabelText("Password")).not.toBeDisabled();
+    expect(screen.getByText("Stock Price Projector")).toBeVisible();
+    expect(screen.getByText("Single-user app running on this computer.")).toBeVisible();
+  });
+
+  it("shows another failure as an error alert too", async () => {
+    stubApi({
+      ...closed,
+      "POST /api/v1/auth/login": () =>
+        json({ type: "about:blank", title: "Error", status: 500 }, 500, "application/problem+json"),
+    });
+    renderAt("/login");
+
+    await logIn();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("data-tone", "error");
+    expect(alert).toHaveTextContent("Something went wrong. Try again.");
   });
 
   it("shows the session-expired notice when sent here after an expiry", async () => {
     stubApi(closed);
     renderAt("/login?redirect=%2F&expired=1");
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Your session expired. Log in again to continue.",
-    );
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("Your session expired. Log in again to continue.");
+    expect(notice).toHaveAttribute("data-tone", "info");
   });
 
   it("shows no notice on a plain visit", async () => {

@@ -368,10 +368,8 @@ export async function capture({ baseUrl, outDir }) {
       await shot("state-dashboard-with-notifications");
       await go("/notifications");
       await shot("state-notifications-rows-all");
-      const unread = page
-        .getByRole("tab", { name: /Unread/ })
-        .or(page.getByRole("button", { name: /^Unread/ }));
-      await unread.first().click();
+      // The filter is a segmented control (radio group), named "Unread (n)".
+      await page.getByRole("radio", { name: /^Unread/ }).click();
       await shot("state-notifications-rows-unread");
       const markAll = page.getByRole("button", { name: /Mark all as read/ });
       if (await markAll.isEnabled().catch(() => false)) {
