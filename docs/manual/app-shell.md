@@ -1,23 +1,25 @@
 # App shell, Dashboard and Settings
 
-After you log in you see the **app shell**: a menu on the left and the page on the right. It wraps every screen except [Login](log-in-and-out.md) and [Register](register-account.md). The layout is for a desktop browser (1280 to 1920 px wide). Every control shows a visible outline when you reach it with the keyboard.
+After you log in you see the **app shell**: a menu on the left and the page on the right. It wraps every screen except [Login](log-in-and-out.md) and [Register](register-account.md). The layout is for a desktop browser (1280 to 1920 px wide). The menu is a 240 px sidebar; the page sits in a content column that grows with the window up to 1440 px and is centred beyond that. The browser tab shows a small navy icon with a white slanted "L" (the favicon) and the title "Stock Price Projector". Every control shows a visible outline when you reach it with the keyboard.
 
 ## The menu
 
-The menu lists six items: **Dashboard**, **Wallet**, **Withdrawal plan**, **Import**, **Notifications** and **Settings**. The page you are on is highlighted. Settings stays highlighted while you move between its sections.
+The sidebar starts with the app icon and the name, "Stock Price Projector". Under it the menu lists six items: **Dashboard**, **Wallet**, **Withdrawal plan**, **Import**, **Notifications** and **Settings**. Every entry has an icon before its label.
+
+The entry for the page you are on is highlighted (filled, bold, with a bar at its left edge) and announced as the current page. An entry stays highlighted on the pages below it: Settings while you move between its sections, **Wallet** on the [Box 3](box3.md) view, and **Search symbols** on a Symbol's page. Dashboard is highlighted only on the Dashboard itself.
 
 - [Withdrawal plan](withdrawal.md#the-withdrawal-plan-screen), [Wallet](wallet.md) and [Import](import.md) are built and have no badge. [Notifications](notifications.md) is built and has no "Coming soon" badge. Instead it can show an **unread badge**: a small round number with the count of unread notifications. It is hidden at 0, reads "99+" above 99, refreshes when you return to the browser window and every 60 seconds, and updates at once after you mark notifications read.
-- Below the menu you see the e-mail or username you are logged in with, and the **Log out** button.
+- At the foot of the sidebar a group holds **Search symbols** (a link to the [Symbols page](symbols.md)), the e-mail or username you are logged in with (shown in one line, cut short when long; hover it to see the whole value) and **Log out**, which looks like a menu row with an icon.
 
 ## Logging out
 
-**Log out** ends the session at once, clears everything the app had loaded and takes you to the Login screen. If your session had already expired, you still land on Login, without the "session expired" notice, because you chose to leave.
+**Log out**, the last row of the sidebar, ends the session at once, clears everything the app had loaded and takes you to the Login screen. If your session had already expired, you still land on Login, without the "session expired" notice, because you chose to leave.
 
 ## Dashboard
 
 The Dashboard is the page you land on after login. It is a grid of tiles, one per feature (for example the portfolio value, or the next withdrawal). A tile that is still loading shows a grey placeholder.
 
-Six tiles exist so far, in this order: **Portfolio value**, **Yearly progress**, **This month's plan**, **Valuation labels**, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page has no menu item yet; the tile is its way in.
+Six tiles exist so far, in this order: **Portfolio value**, **Yearly progress**, **This month's plan**, **Valuation labels**, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page is also reachable from **Search symbols** in the sidebar.
 
 **Portfolio value**:
 

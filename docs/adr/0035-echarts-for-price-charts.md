@@ -1,6 +1,6 @@
 # 0035. ECharts for price charts, wrapped directly and loaded lazily
 
-- **Status:** accepted
+- **Status:** accepted (the canvas renderer and per-chart registration are replaced by [ADR 0057](0057-one-echarts-theme-with-the-svg-renderer.md))
 - **Date:** 2026-11-24
 
 ## Context
