@@ -86,6 +86,8 @@ The backfill only stores completed trading days: it stops at the newest day whos
 
 Backfills start automatically after you add a symbol and at app start. One symbol is never backfilled twice at once.
 
+**Quoted closes after the upgrade.** Besides the adjusted close, the app now stores each day's Quoted close (the price as quoted that day, never adjusted afterwards). Days stored before this upgrade have none. When the app starts, it fills them by itself, before the daily catch-up: every symbol with a stored day that lacks a Quoted close is backfilled again, with one history download per symbol. It is reported like a backfill: the symbol goes from Complete to Backfilling history and back to Complete, or to Failed (with a Price update failed notification) if the download fails; the daily job then retries a Failed one. You do nothing. Until a day is filled, Box 3, the baseline and past Portfolio value show missing prices for it; the adjusted close never stands in. Once every stored day has its Quoted close, the fill downloads nothing. A symbol whose history the provider can no longer return (for example a delisted one), or that lacks a close for some stored day, stays unfilled and is tried again at every start.
+
 ## Reading prices
 
 `GET /api/v1/symbols/{id}/prices?from=2024-01-01&to=2024-12-31` returns two parallel arrays, sorted by date:

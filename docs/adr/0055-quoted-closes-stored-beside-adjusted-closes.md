@@ -27,3 +27,10 @@ Existing Symbols get their Quoted closes from a one-off re-fetch that runs on it
 - Until the re-fetch finishes, Box 3, the baseline and past Portfolio value show missing prices for the days not yet filled, rather than mixing in adjusted values.
 - Rows written after a re-adjustment keep their Quoted close, because a quoted price never changes afterwards; only the Adjusted close is rewritten.
 - A separate table was rejected: it would need its own backfill state and upsert path for one extra number per row.
+
+## Update 2026-11-28 (spec 13 ticket 05)
+
+- The Quoted close is derived, not read directly: the provider's chart call is no longer auto-adjusted, and its `Close` is already divided by later splits. The adapter multiplies it by the product of the split ratios after each day, so a later split does not rewrite it. The Adjusted close is the chart's `Adj Close`, unchanged in value.
+- The upsert keeps a known Quoted close: `quoted_close = coalesce(new, stored)`. A bar without one never erases it; a bar with one sets it.
+- The re-fetch is a separate command run by the start-up job before the daily run. It reuses the backfill (a complete Symbol goes back to backfilling), so a failed fill leaves the Symbol failed and the daily resume retries it.
+- Known limit: a Symbol whose days the provider cannot return keeps NULL Quoted closes and is re-fetched at every start.
