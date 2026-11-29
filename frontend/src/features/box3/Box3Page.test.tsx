@@ -326,6 +326,9 @@ describe("Box 3 estimate page", () => {
     const card = await calculation();
     expect(card).toHaveTextContent("Needs the 2026 rates");
     expect(card).toHaveTextContent("Add the 2026 rates to get one");
+    expect(card).toHaveTextContent("Not available yet");
+    expect(card).not.toHaveTextContent("€ 0,00");
+    expect(within(card).getAllByText("—")).toHaveLength(4);
   });
 
   it("shows the empty 'No value yet' card and a dash when 1 January is still ahead, rates or not", async () => {

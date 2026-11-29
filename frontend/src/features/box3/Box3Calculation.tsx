@@ -22,13 +22,12 @@ function stepsOf(data: Box3EstimateResponse, tax: TaxFigures | null, missing: Mi
   const steps: Step[] = [
     {
       title: `Value on ${day}`,
-      sub:
-        missing === "date"
-          ? "Not available yet"
-          : missing === "price"
-            ? "Total of the priced holdings"
-            : "Total of the holdings table",
-      amount: missing === "date" ? null : value,
+      sub: !data.value_date_reached
+        ? "Not available yet"
+        : missing === "price"
+          ? "Total of the priced holdings"
+          : "Total of the holdings table",
+      amount: data.value_date_reached ? value : null,
       caption: "Value",
     },
     {
