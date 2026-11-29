@@ -376,9 +376,7 @@ async def test_the_scaling_defaults_are_served(logged_in_client: AsyncClient, en
     r = await logged_in_client.get(DEFAULTS)
 
     assert r.status_code == 200
-    assert r.json() == {
-        "scaling": {"overpriced": "1.50", "on_price": "0.75", "underpriced": "0.00"}
-    }
+    assert r.json()["scaling"] == {"overpriced": "1.50", "on_price": "0.75", "underpriced": "0.00"}
 
 
 async def test_a_reset_restores_the_defaults_and_recalculates_the_plan(
@@ -394,8 +392,8 @@ async def test_a_reset_restores_the_defaults_and_recalculates_the_plan(
 
     assert r.status_code == 200
     defaults = {"scaling": {"overpriced": "1.50", "on_price": "0.75", "underpriced": "0.00"}}
-    assert r.json() == defaults
-    assert (await logged_in_client.get(SETTINGS)).json() == defaults
+    assert r.json()["scaling"] == defaults["scaling"]
+    assert (await logged_in_client.get(SETTINGS)).json()["scaling"] == defaults["scaling"]
     body = await _plan(logged_in_client)
     assert body["trigger"] == "scaling-changed"
     assert body["multiplier"] == "1.50"

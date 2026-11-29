@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -211,9 +212,12 @@ class ValuationSettingsView:
     min_points: Mapping[ModelId, int]
     settings_version: int
     weight_shares: Mapping[ModelId, WeightShareView]
+    weight_share_total: WeightShareView
+    """The Target shares and the Score shares summed before rounding."""
 
     @classmethod
     def of(cls, settings: ValuationSettings) -> ValuationSettingsView:
+        weights = settings.weights
         return cls(
             target_source=settings.target_source,
             weights=settings.weights,
@@ -229,4 +233,8 @@ class ValuationSettingsView:
                 )
                 for m in ModelId
             },
+            weight_share_total=WeightShareView(
+                ratio_4dp(math.fsum(weights.target_share(m) for m in ModelId)),
+                ratio_4dp(math.fsum(weights.score_share(m) for m in ModelId)),
+            ),
         )

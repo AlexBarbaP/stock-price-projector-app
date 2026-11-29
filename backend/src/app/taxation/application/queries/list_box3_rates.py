@@ -11,8 +11,9 @@ from app.taxation.domain.box3_rates import Box3Rates
 @dataclass(frozen=True, slots=True)
 class Box3RatesList:
     items: Sequence[Box3Rates]
+    """Newest year first."""
     years_without_rates: Sequence[int]
-    """This year and next year, ascending, when the owner has entered no rates for them."""
+    """Next year and this year, newest first, when the owner has entered no rates for them."""
 
 
 class ListBox3Rates:
@@ -21,8 +22,8 @@ class ListBox3Rates:
         self._clock = clock
 
     async def __call__(self) -> Box3RatesList:
-        items = await self._reader.list_all()
+        items = sorted(await self._reader.list_all(), key=lambda r: r.year, reverse=True)
         entered = {rates.year for rates in items}
         this_year = self._clock.today().year
-        missing = [year for year in (this_year, this_year + 1) if year not in entered]
+        missing = [year for year in (this_year + 1, this_year) if year not in entered]
         return Box3RatesList(items, missing)

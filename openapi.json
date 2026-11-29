@@ -583,7 +583,7 @@
         "type": "object"
       },
       "Box3RatesListResponse": {
-        "description": "Every year with rates, ordered by year: one bounded result, at most one row per year.",
+        "description": "Every year with rates, newest first: one bounded result, at most one row per year.",
         "properties": {
           "items": {
             "items": {
@@ -2953,6 +2953,28 @@
         "title": "PeriodRuleBody",
         "type": "object"
       },
+      "PeriodRuleLabelsBody": {
+        "description": "The Period step labels: one per step of `period_rule`, in order, and the longer step.",
+        "properties": {
+          "longer": {
+            "title": "Longer",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "longer"
+        ],
+        "title": "PeriodRuleLabelsBody",
+        "type": "object"
+      },
       "PeriodStepBody": {
         "properties": {
           "max_days": {
@@ -4150,6 +4172,75 @@
         "title": "ScalingBody",
         "type": "object"
       },
+      "ScalingEffectBody": {
+        "description": "What a multiplier does to the month's base amount: sell `percent` more or less than it,\nexactly it (`base`, percent 0) or nothing (`never`, percent 100).",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ScalingEffectKind"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "percent"
+        ],
+        "title": "ScalingEffectBody",
+        "type": "object"
+      },
+      "ScalingEffectKind": {
+        "enum": [
+          "more",
+          "less",
+          "base",
+          "never"
+        ],
+        "title": "ScalingEffectKind",
+        "type": "string"
+      },
+      "ScalingEffectsBody": {
+        "properties": {
+          "on_price": {
+            "$ref": "#/components/schemas/ScalingEffectBody"
+          },
+          "overpriced": {
+            "$ref": "#/components/schemas/ScalingEffectBody"
+          },
+          "underpriced": {
+            "$ref": "#/components/schemas/ScalingEffectBody"
+          }
+        },
+        "required": [
+          "overpriced",
+          "on_price",
+          "underpriced"
+        ],
+        "title": "ScalingEffectsBody",
+        "type": "object"
+      },
+      "SelectableYearsResponse": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "years"
+        ],
+        "title": "SelectableYearsResponse",
+        "type": "object"
+      },
       "SellRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5174,12 +5265,18 @@
           "period_rule": {
             "$ref": "#/components/schemas/PeriodRuleBody"
           },
+          "period_rule_labels": {
+            "$ref": "#/components/schemas/PeriodRuleLabelsBody"
+          },
           "settings_version": {
             "title": "Settings Version",
             "type": "integer"
           },
           "thresholds": {
             "$ref": "#/components/schemas/ThresholdsBody"
+          },
+          "weight_share_total": {
+            "$ref": "#/components/schemas/WeightShareBody"
           },
           "weight_shares": {
             "$ref": "#/components/schemas/WeightSharesBody"
@@ -5196,7 +5293,9 @@
           "period_rule",
           "min_points",
           "settings_version",
-          "weight_shares"
+          "weight_shares",
+          "weight_share_total",
+          "period_rule_labels"
         ],
         "title": "ValuationSettingsResponse",
         "type": "object"
@@ -5311,7 +5410,7 @@
         "title": "WindowUnitParam",
         "type": "string"
       },
-      "WithdrawalSettingsBody-Input": {
+      "WithdrawalSettingsBody": {
         "properties": {
           "scaling": {
             "$ref": "#/components/schemas/ScalingBody-Input"
@@ -5323,16 +5422,20 @@
         "title": "WithdrawalSettingsBody",
         "type": "object"
       },
-      "WithdrawalSettingsBody-Output": {
+      "WithdrawalSettingsResponse": {
         "properties": {
+          "effects": {
+            "$ref": "#/components/schemas/ScalingEffectsBody"
+          },
           "scaling": {
             "$ref": "#/components/schemas/ScalingBody-Output"
           }
         },
         "required": [
-          "scaling"
+          "scaling",
+          "effects"
         ],
-        "title": "WithdrawalSettingsBody",
+        "title": "WithdrawalSettingsResponse",
         "type": "object"
       },
       "WithdrawalYearRequest": {
@@ -5726,7 +5829,7 @@
     },
     "/api/v1/box3/rates/{year}": {
       "delete": {
-        "description": "Remove the rates of `year`. A year without rates is a no-op.",
+        "description": "Remove the rates of `year` (2000 to next year). A year without rates is a no-op.",
         "operationId": "deleteBox3Rates",
         "parameters": [
           {
@@ -5757,11 +5860,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ValidationProblem"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid year"
           }
         },
         "summary": "Delete Box3 Rates",
@@ -8670,7 +8773,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WithdrawalSettingsBody-Output"
+                  "$ref": "#/components/schemas/WithdrawalSettingsResponse"
                 }
               }
             },
@@ -8699,7 +8802,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawalSettingsBody-Input"
+                "$ref": "#/components/schemas/WithdrawalSettingsBody"
               }
             }
           },
@@ -8710,7 +8813,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WithdrawalSettingsBody-Output"
+                  "$ref": "#/components/schemas/WithdrawalSettingsResponse"
                 }
               }
             },
@@ -8752,7 +8855,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WithdrawalSettingsBody-Output"
+                  "$ref": "#/components/schemas/WithdrawalSettingsResponse"
                 }
               }
             },
@@ -8784,7 +8887,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WithdrawalSettingsBody-Output"
+                  "$ref": "#/components/schemas/WithdrawalSettingsResponse"
                 }
               }
             },
@@ -8802,6 +8905,38 @@
           }
         },
         "summary": "Reset Withdrawal Settings",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/years": {
+      "get": {
+        "description": "The Selectable years: this year and next year by the owner's Amsterdam date.",
+        "operationId": "listWithdrawalYears",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectableYearsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "List Withdrawal Years",
         "tags": [
           "withdrawal"
         ]

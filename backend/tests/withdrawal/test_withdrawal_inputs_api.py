@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from app.platform.clock import FixedClock
 from app.shared_kernel.money import Money
 from app.withdrawal.adapters.outbound.stores import (
     SqlWithdrawalSettingsRepository,
@@ -146,7 +147,7 @@ async def test_a_settings_put_then_a_get_round_trips(
     assert put.status_code == 200
     got = (await logged_in_client.get(SETTINGS)).json()["scaling"]
     assert {k: Decimal(v) for k, v in got.items()} == {k: Decimal(v) for k, v in scaling.items()}
-    assert put.json() == {"scaling": got}
+    assert put.json()["scaling"] == got
 
 
 @pytest.mark.parametrize(
@@ -192,3 +193,42 @@ async def test_repositories_round_trip_the_aggregates(engine: AsyncEngine):
         assert await SqlWithdrawalYearRepository(session).get(2027) == year
         assert await SqlWithdrawalYearRepository(session).get(2028) is None
         assert await SqlWithdrawalSettingsRepository(session).get() == settings
+
+
+async def test_the_selectable_years_are_this_year_and_next_year(
+    logged_in_client: AsyncClient, clock: FixedClock
+):
+    r = await logged_in_client.get("/api/v1/withdrawal/years")
+
+    assert r.status_code == 200
+    assert r.json() == {"current": 2026, "years": [2026, 2027]}
+
+
+async def test_the_selectable_years_need_a_session(client: AsyncClient):
+    assert (await client.get("/api/v1/withdrawal/years")).status_code == 401
+
+
+async def test_the_settings_say_what_each_default_multiplier_does(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    r = await logged_in_client.get(SETTINGS)
+
+    assert r.json()["effects"] == {
+        "overpriced": {"kind": "more", "percent": 50},
+        "on_price": {"kind": "less", "percent": 25},
+        "underpriced": {"kind": "never", "percent": 100},
+    }
+
+
+async def test_a_saved_multiplier_of_one_sells_the_base_amount(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    scaling = {"overpriced": "2.25", "on_price": "1", "underpriced": "0.1"}
+
+    r = await logged_in_client.put(SETTINGS, json={"scaling": scaling})
+
+    assert r.json()["effects"] == {
+        "overpriced": {"kind": "more", "percent": 125},
+        "on_price": {"kind": "base", "percent": 0},
+        "underpriced": {"kind": "less", "percent": 90},
+    }

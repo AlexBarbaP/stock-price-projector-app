@@ -309,7 +309,7 @@ export type Box3RatesBody = {
 /**
  * Box3RatesListResponse
  *
- * Every year with rates, ordered by year: one bounded result, at most one row per year.
+ * Every year with rates, newest first: one bounded result, at most one row per year.
  */
 export type Box3RatesListResponse = {
     /**
@@ -1698,6 +1698,22 @@ export type PeriodRuleBody = {
 };
 
 /**
+ * PeriodRuleLabelsBody
+ *
+ * The Period step labels: one per step of `period_rule`, in order, and the longer step.
+ */
+export type PeriodRuleLabelsBody = {
+    /**
+     * Longer
+     */
+    longer: string;
+    /**
+     * Steps
+     */
+    steps: Array<string>;
+};
+
+/**
  * PeriodStepBody
  */
 export type PeriodStepBody = {
@@ -2304,6 +2320,48 @@ export type ScalingBodyOutput = {
 };
 
 /**
+ * ScalingEffectBody
+ *
+ * What a multiplier does to the month's base amount: sell `percent` more or less than it,
+ * exactly it (`base`, percent 0) or nothing (`never`, percent 100).
+ */
+export type ScalingEffectBody = {
+    kind: ScalingEffectKind;
+    /**
+     * Percent
+     */
+    percent: number;
+};
+
+/**
+ * ScalingEffectKind
+ */
+export type ScalingEffectKind = 'more' | 'less' | 'base' | 'never';
+
+/**
+ * ScalingEffectsBody
+ */
+export type ScalingEffectsBody = {
+    on_price: ScalingEffectBody;
+    overpriced: ScalingEffectBody;
+    underpriced: ScalingEffectBody;
+};
+
+/**
+ * SelectableYearsResponse
+ */
+export type SelectableYearsResponse = {
+    /**
+     * Current
+     */
+    current: number;
+    /**
+     * Years
+     */
+    years: Array<number>;
+};
+
+/**
  * SellRequest
  */
 export type SellRequest = {
@@ -2842,11 +2900,13 @@ export type ValuationSettingsResponse = {
     min_points: MinPointsBody;
     parameters: ParametersBody;
     period_rule: PeriodRuleBody;
+    period_rule_labels: PeriodRuleLabelsBody;
     /**
      * Settings Version
      */
     settings_version: number;
     thresholds: ThresholdsBody;
+    weight_share_total: WeightShareBody;
     weight_shares: WeightSharesBody;
     weights: WeightsBody;
 };
@@ -2921,14 +2981,15 @@ export type WindowUnitParam = 'weeks' | 'months' | 'years';
 /**
  * WithdrawalSettingsBody
  */
-export type WithdrawalSettingsBodyInput = {
+export type WithdrawalSettingsBody = {
     scaling: ScalingBodyInput;
 };
 
 /**
- * WithdrawalSettingsBody
+ * WithdrawalSettingsResponse
  */
-export type WithdrawalSettingsBodyOutput = {
+export type WithdrawalSettingsResponse = {
+    effects: ScalingEffectsBody;
     scaling: ScalingBodyOutput;
 };
 
@@ -3202,9 +3263,9 @@ export type DeleteBox3RatesErrors = {
      */
     401: ProblemDetails;
     /**
-     * Validation Error
+     * Invalid year
      */
-    422: HttpValidationError;
+    422: ValidationProblem;
 };
 
 export type DeleteBox3RatesError = DeleteBox3RatesErrors[keyof DeleteBox3RatesErrors];
@@ -4842,13 +4903,13 @@ export type GetWithdrawalSettingsResponses = {
     /**
      * Successful Response
      */
-    200: WithdrawalSettingsBodyOutput;
+    200: WithdrawalSettingsResponse;
 };
 
 export type GetWithdrawalSettingsResponse = GetWithdrawalSettingsResponses[keyof GetWithdrawalSettingsResponses];
 
 export type PutWithdrawalSettingsData = {
-    body: WithdrawalSettingsBodyInput;
+    body: WithdrawalSettingsBody;
     path?: never;
     query?: never;
     url: '/api/v1/withdrawal/settings';
@@ -4871,7 +4932,7 @@ export type PutWithdrawalSettingsResponses = {
     /**
      * Successful Response
      */
-    200: WithdrawalSettingsBodyOutput;
+    200: WithdrawalSettingsResponse;
 };
 
 export type PutWithdrawalSettingsResponse = PutWithdrawalSettingsResponses[keyof PutWithdrawalSettingsResponses];
@@ -4896,7 +4957,7 @@ export type GetDefaultWithdrawalSettingsResponses = {
     /**
      * Successful Response
      */
-    200: WithdrawalSettingsBodyOutput;
+    200: WithdrawalSettingsResponse;
 };
 
 export type GetDefaultWithdrawalSettingsResponse = GetDefaultWithdrawalSettingsResponses[keyof GetDefaultWithdrawalSettingsResponses];
@@ -4921,10 +4982,35 @@ export type ResetWithdrawalSettingsResponses = {
     /**
      * Successful Response
      */
-    200: WithdrawalSettingsBodyOutput;
+    200: WithdrawalSettingsResponse;
 };
 
 export type ResetWithdrawalSettingsResponse = ResetWithdrawalSettingsResponses[keyof ResetWithdrawalSettingsResponses];
+
+export type ListWithdrawalYearsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/withdrawal/years';
+};
+
+export type ListWithdrawalYearsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type ListWithdrawalYearsError = ListWithdrawalYearsErrors[keyof ListWithdrawalYearsErrors];
+
+export type ListWithdrawalYearsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SelectableYearsResponse;
+};
+
+export type ListWithdrawalYearsResponse = ListWithdrawalYearsResponses[keyof ListWithdrawalYearsResponses];
 
 export type GetWithdrawalYearData = {
     body?: never;

@@ -9,7 +9,7 @@ import {
   putWithdrawalSettingsMutation,
   putWithdrawalYearMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
-import type { WithdrawalSettingsBodyOutput, WithdrawalYearResponse } from "@/api/generated";
+import type { WithdrawalSettingsResponse, WithdrawalYearResponse } from "@/api/generated";
 import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
@@ -104,7 +104,7 @@ function TargetForm({ year, data }: { year: number; data: WithdrawalYearResponse
   );
 }
 
-function MultipliersForm({ settings }: { settings: WithdrawalSettingsBodyOutput }) {
+function MultipliersForm({ settings }: { settings: WithdrawalSettingsResponse }) {
   const queryClient = useQueryClient();
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(LABELS.map((l) => [l.key, show(settings.scaling[l.key])])),

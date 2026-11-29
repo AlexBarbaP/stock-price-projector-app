@@ -77,6 +77,34 @@ class ValuationScaling:
                 return self.underpriced
 
 
+class ScalingEffectKind(StrEnum):
+    MORE = "more"
+    LESS = "less"
+    BASE = "base"
+    NEVER = "never"
+
+
+@dataclass(frozen=True, slots=True)
+class ScalingEffect:
+    """What a multiplier does to a month's Base amount: sell `percent` more or less than it,
+    exactly it (`base`, 0) or nothing (`never`, 100)."""
+
+    kind: ScalingEffectKind
+    percent: int
+
+    @classmethod
+    def of(cls, multiplier: Decimal) -> ScalingEffect:
+        _check_multiplier("multiplier", multiplier)
+        percent = int(abs(multiplier - 1) * 100)
+        if multiplier == 0:
+            return cls(ScalingEffectKind.NEVER, percent)
+        if multiplier > 1:
+            return cls(ScalingEffectKind.MORE, percent)
+        if multiplier < 1:
+            return cls(ScalingEffectKind.LESS, percent)
+        return cls(ScalingEffectKind.BASE, percent)
+
+
 def weighted_score(weighted: Iterable[tuple[Decimal, int]]) -> int | None:
     """The holdings-value-weighted score: sum(value x score) / sum(value), rounded half-even to a
     whole score so it classifies like a Symbol's score. None when no value carries a score."""

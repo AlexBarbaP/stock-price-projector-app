@@ -79,12 +79,12 @@ class Box3RatesResponse(BaseModel):
 
 
 class Box3RatesListResponse(BaseModel):
-    """Every year with rates, ordered by year: one bounded result, at most one row per year."""
+    """Every year with rates, newest first: one bounded result, at most one row per year."""
 
     items: list[Box3RatesResponse]
     years_without_rates: list[int]
-    """This year and next year, ascending, when no rates are entered for them (the "No rates
-    set" rows)."""
+    """Next year and this year, newest first, when no rates are entered for them (the "No
+    rates set" rows)."""
 
 
 def _save(session: DbSession, request: Request) -> SaveBox3Rates:
@@ -95,8 +95,8 @@ def _list(session: DbSession, request: Request) -> ListBox3Rates:
     return ListBox3Rates(SqlBox3RatesReader(session), request.app.state.clock)
 
 
-def _delete(session: DbSession) -> DeleteBox3Rates:
-    return DeleteBox3Rates(SqlBox3RatesRepository(session))
+def _delete(session: DbSession, request: Request) -> DeleteBox3Rates:
+    return DeleteBox3Rates(SqlBox3RatesRepository(session), request.app.state.clock)
 
 
 @router.get("/rates")
@@ -134,13 +134,20 @@ async def put_box3_rates(
     return Box3RatesResponse.of(rates)
 
 
-@router.delete("/rates/{year}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/rates/{year}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={422: {"model": ValidationProblem, "description": "Invalid year"}},
+)
 async def delete_box3_rates(
     year: int,
     command: Annotated[DeleteBox3Rates, Depends(_delete)],
 ) -> None:
-    """Remove the rates of `year`. A year without rates is a no-op."""
-    await command(year)
+    """Remove the rates of `year` (2000 to next year). A year without rates is a no-op."""
+    try:
+        await command(year)
+    except InvalidBox3RatesError as exc:
+        raise _refused(exc) from exc
 
 
 def _refused(exc: InvalidBox3RatesError) -> ProblemError:

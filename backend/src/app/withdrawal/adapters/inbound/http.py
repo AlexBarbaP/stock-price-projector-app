@@ -45,6 +45,7 @@ from app.withdrawal.application.get_withdrawal_settings import (
     WithdrawalSettingsView,
 )
 from app.withdrawal.application.get_withdrawal_year import GetWithdrawalYear, WithdrawalYearView
+from app.withdrawal.application.list_selectable_years import ListSelectableYears
 from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotSummary
 from app.withdrawal.application.ports.outbound.portfolio_reader import RecordedSaleView
 from app.withdrawal.application.ports.outbound.sale_recorder import SaleToRecord
@@ -64,7 +65,13 @@ from app.withdrawal.domain.plan import (
     SuggestedSale,
 )
 from app.withdrawal.domain.plan_snapshot import PlanTrigger
-from app.withdrawal.domain.portfolio_label import MULTIPLIER_DP, MULTIPLIER_MAX, ValuationLabel
+from app.withdrawal.domain.portfolio_label import (
+    MULTIPLIER_DP,
+    MULTIPLIER_MAX,
+    ScalingEffect,
+    ScalingEffectKind,
+    ValuationLabel,
+)
 from app.withdrawal.domain.withdrawal_year import MAX_YEAR, MIN_YEAR
 
 # Needs a session: mounted on `api_v1`, which carries `require_session`.
@@ -112,6 +119,32 @@ class ScalingBody(BaseModel):
 
 class WithdrawalSettingsBody(BaseModel):
     scaling: ScalingBody
+
+
+class ScalingEffectBody(BaseModel):
+    """What a multiplier does to the month's base amount: sell `percent` more or less than it,
+    exactly it (`base`, percent 0) or nothing (`never`, percent 100)."""
+
+    kind: ScalingEffectKind
+    percent: int
+
+
+class ScalingEffectsBody(BaseModel):
+    overpriced: ScalingEffectBody
+    on_price: ScalingEffectBody
+    underpriced: ScalingEffectBody
+
+
+class WithdrawalSettingsResponse(WithdrawalSettingsBody):
+    effects: ScalingEffectsBody
+    """The Scaling effect of each stored multiplier."""
+
+
+class SelectableYearsResponse(BaseModel):
+    current: int
+    """This year by the owner's Amsterdam date."""
+    years: list[int]
+    """The Withdrawal years the Settings form offers: this year, then next year."""
 
 
 class PlanSummary(BaseModel):
@@ -420,13 +453,23 @@ def _shown(multiplier: Decimal) -> Decimal:
     return multiplier.quantize(_MULTIPLIER_STEP, rounding=ROUND_HALF_EVEN)
 
 
-def _settings_body(settings: WithdrawalSettingsView) -> WithdrawalSettingsBody:
-    return WithdrawalSettingsBody(
+def _effect(multiplier: Decimal) -> ScalingEffectBody:
+    effect = ScalingEffect.of(multiplier)
+    return ScalingEffectBody(kind=effect.kind, percent=effect.percent)
+
+
+def _settings_body(settings: WithdrawalSettingsView) -> WithdrawalSettingsResponse:
+    return WithdrawalSettingsResponse(
         scaling=ScalingBody(
             overpriced=_shown(settings.overpriced),
             on_price=_shown(settings.on_price),
             underpriced=_shown(settings.underpriced),
-        )
+        ),
+        effects=ScalingEffectsBody(
+            overpriced=_effect(settings.overpriced),
+            on_price=_effect(settings.on_price),
+            underpriced=_effect(settings.underpriced),
+        ),
     )
 
 
@@ -549,6 +592,19 @@ def _plan_history(request: Request, session: DbSession) -> GetPlanHistory:
     return GetPlanHistory(SqlPlanSnapshotRepository(session), request.app.state.clock)
 
 
+def _selectable_years(request: Request) -> ListSelectableYears:
+    return ListSelectableYears(request.app.state.clock)
+
+
+@router.get("/years")
+async def list_withdrawal_years(
+    query: Annotated[ListSelectableYears, Depends(_selectable_years)],
+) -> SelectableYearsResponse:
+    """The Selectable years: this year and next year by the owner's Amsterdam date."""
+    years = query()
+    return SelectableYearsResponse(current=years.current, years=list(years.years))
+
+
 @router.get("/years/{year}", responses={422: {"model": ValidationProblem}})
 async def get_withdrawal_year(
     year: YearPath, query: Annotated[GetWithdrawalYear, Depends(_get_year)]
@@ -576,7 +632,7 @@ async def put_withdrawal_year(
 @router.get("/settings")
 async def get_withdrawal_settings(
     query: Annotated[GetWithdrawalSettings, Depends(_get_settings)],
-) -> WithdrawalSettingsBody:
+) -> WithdrawalSettingsResponse:
     return _settings_body(await query())
 
 
@@ -585,7 +641,7 @@ async def put_withdrawal_settings(
     body: WithdrawalSettingsBody,
     command: Annotated[SetValuationScaling, Depends(_set_scaling)],
     query: Annotated[GetWithdrawalSettings, Depends(_get_settings)],
-) -> WithdrawalSettingsBody:
+) -> WithdrawalSettingsResponse:
     """Saving the multipliers recalculates the current year's plan soon after, from the
     `ValuationScalingSet` event (trigger `scaling-changed`)."""
     try:
@@ -596,7 +652,7 @@ async def put_withdrawal_settings(
 
 
 @router.get("/settings/defaults")
-async def get_default_withdrawal_settings() -> WithdrawalSettingsBody:
+async def get_default_withdrawal_settings() -> WithdrawalSettingsResponse:
     """The Scaling defaults the reset restores."""
     return _settings_body(default_scaling())
 
@@ -605,7 +661,7 @@ async def get_default_withdrawal_settings() -> WithdrawalSettingsBody:
 async def reset_withdrawal_settings(
     command: Annotated[ResetValuationScaling, Depends(_reset_scaling)],
     query: Annotated[GetWithdrawalSettings, Depends(_get_settings)],
-) -> WithdrawalSettingsBody:
+) -> WithdrawalSettingsResponse:
     """Restore the Scaling defaults; the plan recalculates soon after, from the
     `ValuationScalingSet` event (trigger `scaling-changed`). Already at the defaults: nothing
     changes."""

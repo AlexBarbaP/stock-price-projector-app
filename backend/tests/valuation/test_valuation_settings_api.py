@@ -15,6 +15,7 @@ from tests.support.events import clear_event_tables
 URL = "/api/v1/valuation/settings"
 PROJECTION = "/api/v1/valuation/symbols/{}/projection"
 PROBLEM = "application/problem+json"
+DERIVED = ("weight_shares", "weight_share_total", "period_rule_labels")
 
 
 @pytest.fixture
@@ -36,7 +37,8 @@ async def engine(migrated_url: str, logged_in_client: AsyncClient):
 async def _document(client: AsyncClient) -> dict[str, Any]:
     body = (await client.get(URL)).json()
     del body["settings_version"]
-    del body["weight_shares"]
+    for derived in DERIVED:
+        del body[derived]
     return body
 
 
@@ -88,7 +90,7 @@ async def test_an_update_then_a_read_round_trips_and_writes_one_outbox_row(
     assert put.status_code == 200
     assert put.json()["settings_version"] == 1
     got = (await logged_in_client.get(URL)).json()
-    assert {k: v for k, v in got.items() if k != "weight_shares"} == {**doc, "settings_version": 1}
+    assert {k: v for k, v in got.items() if k not in DERIVED} == {**doc, "settings_version": 1}
     [row] = await _outbox(engine)
     assert row.event_type == "valuation.ValuationSettingsChanged"
     assert row.payload["settings_version"] == 1
@@ -301,6 +303,42 @@ async def test_the_shares_are_rounded_to_four_places(
 
     assert shares["trend_channel"] == {"targets": "0.3333", "score": "0.3333"}
     assert shares["monte_carlo"] == {"targets": "0.0000", "score": "0.0000"}
+
+
+async def test_the_share_totals_are_summed_before_rounding(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    doc = await _document(logged_in_client)
+    doc["weights"] = {"trend_channel": 1, "monte_carlo": 0, "record_high": 1, "technical": 1}
+
+    await logged_in_client.put(URL, json=doc)
+    body = (await logged_in_client.get(URL)).json()
+
+    assert body["weight_share_total"] == {"targets": "1.0000", "score": "1.0000"}
+
+
+async def test_the_period_rule_steps_are_named_by_their_sell_window(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    defaults = (await logged_in_client.get(URL)).json()["period_rule_labels"]
+    doc = await _document(logged_in_client)
+    doc["period_rule"]["steps"] = [
+        {"max_days": 45, "period": "1Y"},
+        {"max_days": 91.3125, "period": "3Y"},
+        {"max_days": 365.25, "period": "3Y"},
+    ]
+
+    await logged_in_client.put(URL, json=doc)
+    custom = (await logged_in_client.get(URL)).json()["period_rule_labels"]
+
+    assert defaults == {
+        "steps": ["Up to 1 month", "Up to 6 months", "Up to 2 years"],
+        "longer": "Longer than 2 years",
+    }
+    assert custom == {
+        "steps": ["Up to 45 days", "Up to 3 months", "Up to 1 year"],
+        "longer": "Longer than 1 year",
+    }
 
 
 async def test_the_defaults_endpoint_returns_the_defaults_whatever_is_stored(

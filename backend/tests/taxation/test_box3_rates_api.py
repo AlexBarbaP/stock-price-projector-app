@@ -78,10 +78,10 @@ async def test_repository_saves_replaces_and_lists_by_year(engine: AsyncEngine) 
 async def test_list_is_empty_when_nothing_entered(client: AsyncClient) -> None:
     response = await client.get("/api/v1/box3/rates")
     assert response.status_code == 200
-    assert response.json() == {"items": [], "years_without_rates": [2026, 2027]}
+    assert response.json() == {"items": [], "years_without_rates": [2027, 2026]}
 
 
-async def test_create_replace_and_list_ordered_by_year(client: AsyncClient) -> None:
+async def test_create_replace_and_list_newest_year_first(client: AsyncClient) -> None:
     created = await client.put("/api/v1/box3/rates/2026", json=BODY)
     assert created.status_code == 200
     assert created.json() == {
@@ -99,9 +99,9 @@ async def test_create_replace_and_list_ordered_by_year(client: AsyncClient) -> N
     )
     assert replaced.json()["owners_allocation"] == "0.500000"
     items = (await client.get("/api/v1/box3/rates")).json()["items"]
-    assert [i["year"] for i in items] == [2025, 2026]
-    assert Decimal(items[1]["rate"]) == Decimal("0.30")
-    assert items[1]["fiscal_partner"] is True
+    assert [i["year"] for i in items] == [2026, 2025]
+    assert Decimal(items[0]["rate"]) == Decimal("0.30")
+    assert items[0]["fiscal_partner"] is True
 
 
 async def test_a_whole_number_allowance_is_shown_with_two_decimals(client: AsyncClient) -> None:
@@ -187,7 +187,18 @@ async def test_deleting_a_years_rates_removes_only_that_year(client: AsyncClient
     assert deleted.status_code == 204
     listed = (await client.get("/api/v1/box3/rates")).json()
     assert [i["year"] for i in listed["items"]] == [2025]
-    assert listed["years_without_rates"] == [2026, 2027]
+    assert listed["years_without_rates"] == [2027, 2026]
+
+
+@pytest.mark.parametrize("year", [1999, 2028])
+async def test_deleting_a_year_out_of_range_is_refused_like_saving(
+    client: AsyncClient, year: int
+) -> None:
+    response = await client.delete(f"/api/v1/box3/rates/{year}")
+
+    assert response.status_code == 422, response.text
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert [e["loc"] for e in response.json()["errors"]] == [["path", "year"]]
 
 
 async def test_deleting_a_year_without_rates_is_a_no_op(client: AsyncClient) -> None:
