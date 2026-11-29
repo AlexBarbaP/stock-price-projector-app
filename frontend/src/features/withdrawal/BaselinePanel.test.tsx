@@ -119,6 +119,20 @@ describe("BaselinePanel", () => {
     ).toBeVisible();
   });
 
+  it("names a one-month range by its month, not as 'Nov–Nov'", async () => {
+    stub([year({ year: 2026, first_month: 11, last_month: 11 })]);
+    renderPanel();
+    const card = await panel();
+    expect(await within(card).findByText("2026 · Nov so far")).toBeVisible();
+    expect(card).not.toHaveTextContent("Nov–Nov");
+  });
+
+  it("sits at seven of twelve columns beside the Longevity panel", async () => {
+    stub([year()]);
+    renderPanel();
+    expect(await panel()).toHaveClass("lg:col-span-7");
+  });
+
   it("shows one figure per year: caption, signed difference in gain colour, percent and sub-line", async () => {
     stub([
       year({

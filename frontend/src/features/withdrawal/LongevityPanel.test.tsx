@@ -192,6 +192,17 @@ describe("LongevityPanel", () => {
     );
   });
 
+  it("sits at five of twelve columns and draws the band chip as a filled box", async () => {
+    stub(() => longevity());
+    const panel = await renderPanel();
+    await within(panel).findByTestId("longevity-chart");
+    expect(panel).toHaveClass("lg:col-span-5");
+    const swatch = (name: string) =>
+      within(panel).getByRole("button", { name }).querySelector("span[aria-hidden]")!;
+    expect(swatch("10th–90th percentile")).toHaveClass("h-3", "border");
+    expect(swatch("Median")).toHaveClass("h-0.5");
+  });
+
   it("turns a series off with its legend chip", async () => {
     stub(() => longevity());
     const panel = await renderPanel();

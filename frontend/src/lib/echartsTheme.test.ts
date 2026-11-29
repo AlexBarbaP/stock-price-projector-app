@@ -1,8 +1,10 @@
 import { vi } from "vitest";
 
 const registerTheme = vi.fn();
-vi.mock("echarts/core", () => ({ init: vi.fn(), use: vi.fn(), registerTheme }));
-vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {} }));
+const use = vi.fn();
+const CustomChart = { name: "CustomChart" };
+vi.mock("echarts/core", () => ({ init: vi.fn(), use, registerTheme }));
+vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {}, CustomChart }));
 vi.mock("echarts/components", () => ({
   GridComponent: {},
   TooltipComponent: {},
@@ -17,8 +19,17 @@ vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
 const { ETF_THEME, registerEtfTheme, euroAxisLabel, priceAxisLabel, etfThemeOptions } =
   await import("./echartsTheme");
 
+// Taken at import: the mocks are cleared between tests.
+const registered = use.mock.calls[0]?.[0];
+
 afterEach(() => {
   document.documentElement.removeAttribute("style");
+});
+
+describe("chart registration", () => {
+  it("registers the custom series here, once, so no chart registers parts itself", () => {
+    expect(registered).toContain(CustomChart);
+  });
 });
 
 describe("registerEtfTheme", () => {

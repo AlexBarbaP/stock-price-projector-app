@@ -1,13 +1,9 @@
-import { CustomChart } from "echarts/charts";
-import { use as registerEcharts } from "echarts/core";
 import { useEffect, useRef } from "react";
 import type { LongevityResponse, ProjectedLifetimeResponse } from "@/api/generated";
 import { formatMoney, formatMoneyCompact, formatWholeYears } from "@/lib/format";
 import { toPlainNumber } from "@/lib/plainNumber";
 import { cssToken } from "@/lib/tokens";
 import { useEchart } from "@/lib/useEchart";
-
-registerEcharts([CustomChart]);
 
 /** Which series the legend chips leave on. */
 export type ChartSeries = { median: boolean; band: boolean };

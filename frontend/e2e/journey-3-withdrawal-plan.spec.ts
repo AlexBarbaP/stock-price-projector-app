@@ -131,8 +131,10 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
     await expect(sheet.getByTestId("suggestion")).toContainText("Suggested: sell");
     await expect(sheet.getByLabel("Symbol")).toContainText(FUND);
     await sheet.getByRole("button", { name: "Record sale" }).click();
-    await expect(page.getByText(/^Sale recorded\./)).toBeVisible();
-    await expect(page.getByRole("link", { name: "View in wallet" })).toBeVisible();
+    // Scoped to the toast: the month table's recorded row also links "View in wallet".
+    const toast = page.locator("[data-sonner-toast]");
+    await expect(toast.getByText(/^Sale recorded\./)).toBeVisible();
+    await expect(toast.getByRole("link", { name: "View in wallet" })).toBeVisible();
     await expect(sheet).toBeHidden();
 
     // The sale counts as withdrawn and the month's suggestion changes.

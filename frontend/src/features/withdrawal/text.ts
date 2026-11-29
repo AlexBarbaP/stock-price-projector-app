@@ -52,6 +52,10 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** Month 1 to 12 as its English short name (D00: English text). */
 export const monthName = (month: number) => MONTHS[month - 1] ?? String(month);
 
+/** "Jan–Nov", or "Nov" alone when the range is one month. */
+export const monthSpan = (first: number, last: number) =>
+  first === last ? monthName(first) : `${monthName(first)}–${monthName(last)}`;
+
 const LONG_MONTHS = [
   "January",
   "February",

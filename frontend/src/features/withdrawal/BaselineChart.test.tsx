@@ -5,7 +5,7 @@ import type { BaselineYearResponse } from "@/api/generated";
 const setOption = vi.fn();
 const init = vi.fn(() => ({ setOption, resize: vi.fn(), dispose: vi.fn() }));
 vi.mock("echarts/core", () => ({ init, use: vi.fn(), registerTheme: vi.fn() }));
-vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {} }));
+vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {}, CustomChart: {} }));
 vi.mock("echarts/components", () => ({
   DataZoomComponent: {},
   GridComponent: {},
@@ -50,6 +50,12 @@ describe("BaselineChart", () => {
   it("labels the axis years, adding the months of the year in progress", () => {
     render(<BaselineChart years={[year(2026, "118.70", 11), year(2025, "412.00")]} />);
     expect(lastOption().xAxis.data).toEqual(["2025", "2026 (Jan–Nov)"]);
+  });
+
+  it("labels a one-month year in progress by its month alone", () => {
+    const one = { ...year(2026, "118.70", 11), first_month: 11 };
+    render(<BaselineChart years={[one]} />);
+    expect(lastOption().xAxis.data).toEqual(["2026 (Nov)"]);
   });
 
   it("hatches only the year in progress", () => {

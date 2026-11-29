@@ -29,7 +29,7 @@ import { formatMoney, formatSignedMoney, formatSignedPercent } from "@/lib/forma
 import { problemDetailOr } from "@/lib/problem";
 import { signTone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
-import { monthName } from "./text";
+import { monthName, monthSpan } from "./text";
 
 const BaselineChart = lazy(() => import("./BaselineChart"));
 
@@ -51,8 +51,7 @@ const orDash = (value: string | null, format: (v: string) => string) =>
   value === null ? DASH : format(value);
 
 /** "Jan–Nov": the months a year's comparison covers. */
-const monthRange = (year: BaselineYearResponse) =>
-  `${monthName(year.first_month)}–${monthName(year.last_month)}`;
+const monthRange = (year: BaselineYearResponse) => monthSpan(year.first_month, year.last_month);
 
 const isPartial = (year: BaselineYearResponse) => year.last_month < 12;
 const hasComparison = (year: BaselineYearResponse) => year.status !== "no-comparison";
@@ -285,7 +284,7 @@ export function BaselinePanel({ names, year }: { names: Names; year: number }) {
   const empty = query.isSuccess && years.length === 0;
   const currentYearEmpty = query.isSuccess && years.length > 0 && years[0].year !== year;
   return (
-    <Card aria-labelledby="baseline-heading" className="col-span-12 gap-4 p-5 lg:col-span-6">
+    <Card aria-labelledby="baseline-heading" className="col-span-12 gap-4 p-5 lg:col-span-7">
       <div className="flex items-center justify-between gap-3">
         <h3 id="baseline-heading" className="text-card-title">
           Baseline comparison

@@ -10,7 +10,7 @@ const init = vi.fn(() => ({
   dispose: vi.fn(),
 }));
 vi.mock("echarts/core", () => ({ init, use: vi.fn(), registerTheme: vi.fn() }));
-vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {} }));
+vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {}, CustomChart: {} }));
 vi.mock("echarts/components", () => ({
   DataZoomComponent: {},
   GridComponent: {},

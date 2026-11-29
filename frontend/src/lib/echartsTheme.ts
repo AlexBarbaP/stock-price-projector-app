@@ -1,4 +1,4 @@
-import { BarChart, LineChart } from "echarts/charts";
+import { BarChart, CustomChart, LineChart } from "echarts/charts";
 import {
   DataZoomComponent,
   GridComponent,
@@ -19,6 +19,7 @@ export const ETF_THEME = "etfPlanner";
 registerEcharts([
   LineChart,
   BarChart,
+  CustomChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,

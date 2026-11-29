@@ -5,7 +5,7 @@ import { formatSignedMoney } from "@/lib/format";
 import { toPlainNumber } from "@/lib/plainNumber";
 import { cssToken } from "@/lib/tokens";
 import { useEchart } from "@/lib/useEchart";
-import { monthName } from "./text";
+import { monthSpan } from "./text";
 
 /** A year with no comparison has a null difference: no bar, never a zero one. */
 const plainOrNull = (value: string | null) => (value === null ? null : toPlainNumber(value));
@@ -14,9 +14,7 @@ const isPartial = (y: BaselineYearResponse) => y.last_month < 12;
 
 /** "2025", or "2026 (Jan–Nov)" for the year in progress. */
 const axisLabel = (y: BaselineYearResponse) =>
-  isPartial(y)
-    ? `${y.year} (${monthName(y.first_month)}–${monthName(y.last_month)})`
-    : String(y.year);
+  isPartial(y) ? `${y.year} (${monthSpan(y.first_month, y.last_month)})` : String(y.year);
 
 /** D09 Main: the difference against the baseline per year in chart-5; the year in progress hatched. */
 export default function BaselineChart({ years }: { years: BaselineYearResponse[] }) {

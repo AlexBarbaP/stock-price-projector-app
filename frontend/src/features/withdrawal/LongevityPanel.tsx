@@ -106,7 +106,7 @@ function LegendChip({
         !pressed && "text-muted-foreground opacity-60",
       )}
     >
-      <span aria-hidden="true" className={cn("h-0.5 w-3.5 rounded-sm", swatch)} />
+      <span aria-hidden="true" className={cn("w-3.5 rounded-sm", swatch)} />
       {label}
     </button>
   );
@@ -243,13 +243,13 @@ function Result({ data, view }: { data: LongevityResponse; view: View }) {
             <LegendChip
               label="Median"
               pressed={shown.median}
-              swatch="bg-foreground"
+              swatch="h-0.5 bg-foreground"
               onToggle={() => setShown((s) => ({ ...s, median: !s.median }))}
             />
             <LegendChip
               label="10th–90th percentile"
               pressed={shown.band}
-              swatch="bg-model-monte-carlo/30"
+              swatch="h-3 border border-model-monte-carlo bg-model-monte-carlo/20"
               onToggle={() => setShown((s) => ({ ...s, band: !s.band }))}
             />
           </div>
@@ -273,7 +273,7 @@ export function LongevityPanel() {
   const data = longevity.data;
   const assumptions = data && data.median !== null ? assumptionsText(data) : null;
   return (
-    <Card aria-labelledby="longevity-heading" className="col-span-12 gap-4 p-5 lg:col-span-6">
+    <Card aria-labelledby="longevity-heading" className="col-span-12 gap-4 p-5 lg:col-span-5">
       <div className="flex items-center justify-between gap-3">
         <h3 id="longevity-heading" className="text-card-title">
           Longevity
