@@ -7,6 +7,7 @@ months that keep the label they had. Every expected value is worked out by hand 
 common setup of spec 10 (target 12,000, today 2026-10-15, A at a limit of 50.00).
 """
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -272,3 +273,39 @@ def test_a_changed_share_count_remembers_the_previous_one() -> None:
     ]
     assert [m.sales[0].shares for m in after.months[9:]] == [Decimal(30), Decimal(22), Decimal(8)]
     assert [m.sales[0].previous_shares for m in same.months[9:]] == [None, None, None]
+
+
+def test_carried_in_never_exceeds_what_is_still_to_withdraw_after_the_target_is_cut() -> None:
+    """The owner cuts the target to what is already withdrawn (14,200.00) after the first plan
+    of November froze its Opening amount at 4,694.16: December has nothing left to withdraw, so
+    it carries in nothing, not the 1,976.40 the cut removed on purpose (review 07-r2 N8)."""
+    main = plan_withdrawals(design(ON_PRICE_18))
+    cut = replace(design(ON_PRICE_18, today=date(2026, 11, 24)), target=eur("14200"))
+
+    december = plan_withdrawals(cut, previous=main).months[11]
+
+    assert december.still_to_withdraw_at_start == eur("0.00")
+    assert december.carried_in == eur("0.00")
+
+
+def test_a_cut_target_leaves_the_carried_in_that_is_still_to_withdraw() -> None:
+    """A smaller cut (to 15,000.00) leaves 800.00 still to withdraw in December: of the 1,976.40
+    the month meant to take, only that much is carried in."""
+    main = plan_withdrawals(design(ON_PRICE_18))
+    cut = replace(design(ON_PRICE_18, today=date(2026, 11, 24)), target=eur("15000"))
+
+    december = plan_withdrawals(cut, previous=main).months[11]
+
+    assert december.carried_in == december.still_to_withdraw_at_start
+    assert december.carried_in == eur("800.00")
+
+
+def test_a_past_months_unsold_amount_is_capped_at_what_is_still_to_withdraw_too() -> None:
+    """On 1 December, with the target cut to 14,200.00 since November's plans, nothing is left
+    to withdraw, so nothing is carried in."""
+    main = plan_withdrawals(design(ON_PRICE_18))
+    cut = replace(design(ON_PRICE_18, today=date(2026, 12, 1)), target=eur("14200"))
+
+    december = plan_withdrawals(cut, previous=main).months[11]
+
+    assert december.carried_in == eur("0.00")

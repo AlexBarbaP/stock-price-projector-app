@@ -252,11 +252,11 @@ class SqlPlanSnapshotRepository:
         if not_needed:
             await self._session.execute(insert(PlanNotNeededRow).values(not_needed))
 
-    async def refresh_prices_as_of(self, snapshot_id: UUID, prices_as_of: datetime) -> None:
+    async def save_prices_as_of(self, snapshot: PlanSnapshot) -> None:
         await self._session.execute(
             update(PlanSnapshotRow)
-            .where(PlanSnapshotRow.id == snapshot_id)
-            .values(prices_as_of=prices_as_of)
+            .where(PlanSnapshotRow.id == snapshot.snapshot_id)
+            .values(prices_as_of=snapshot.prices_as_of)
         )
 
     async def latest(self, year: int) -> PlanSnapshot | None:

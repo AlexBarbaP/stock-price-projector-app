@@ -627,6 +627,12 @@ def _unsold(meant: Money | None, month: PlanMonth) -> Money:
     return _clamp_zero(meant - month.withdrawn - month.planned_proceeds)
 
 
+def _capped(carried_in: Money, still_to_withdraw: Money) -> Money:
+    """Carried in never exceeds what is still to withdraw: a target or multiplier lowered during
+    the month leaves an Opening amount above what is left, and that gap was removed on purpose."""
+    return min(carried_in, still_to_withdraw, key=lambda m: m.amount)
+
+
 def plan_withdrawals(inputs: PlanInputs, previous: Plan | None = None) -> Plan:
     """The Withdrawal plan for `inputs.today`'s year (Grill Decision 8).
 
@@ -656,7 +662,7 @@ def plan_withdrawals(inputs: PlanInputs, previous: Plan | None = None) -> Plan:
     withdrawn_before = _total((m.withdrawn for m in months), inputs.target.currency)
     remaining = _clamp_zero(inputs.target - withdrawn_before)
     carried_in = (
-        _unsold(months[-1].opening_amount, months[-1])
+        _capped(_unsold(months[-1].opening_amount, months[-1]), remaining)
         if months
         else Money.zero(inputs.target.currency)
     )
@@ -687,6 +693,6 @@ def plan_withdrawals(inputs: PlanInputs, previous: Plan | None = None) -> Plan:
             opening_amount=opening,
         )
         months.append(month)
-        carried_in = _unsold(amount if opening is None else opening, month)
         remaining = _clamp_zero(remaining - withdrawn_now - month.planned_proceeds)
+        carried_in = _capped(_unsold(amount if opening is None else opening, month), remaining)
     return Plan(inputs.today, inputs.target, score, label, multiplier, tuple(months))

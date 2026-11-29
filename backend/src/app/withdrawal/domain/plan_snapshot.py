@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
@@ -66,8 +66,9 @@ class TriggeringSale:
 class PlanSnapshot:
     """A stored Plan with when and why it was made and the fingerprint of its inputs.
 
-    Snapshots are never changed; a recalculation whose inputs fingerprint equals the year's
-    latest snapshot's stores none.
+    Snapshots are never changed, except that equal inputs at newer prices move the Plan prices
+    as of forward (`with_prices_confirmed`); a recalculation whose inputs fingerprint equals the
+    year's latest snapshot's stores none.
     """
 
     snapshot_id: UUID
@@ -91,6 +92,16 @@ class PlanSnapshot:
             raise InvalidValueError("a snapshot's prices_as_of is timezone-aware")
         if self.sale is not None and self.trigger is not PlanTrigger.SALE_RECORDED:
             raise InvalidValueError("only a sale-recorded snapshot has a Triggering sale")
+
+    def with_prices_confirmed(self, as_of: datetime) -> PlanSnapshot | None:
+        """This snapshot with its Plan prices as of moved to `as_of`, when newer prices left the
+        plan unchanged (ADR 0052). None when `as_of` is not later than the current one: it never
+        moves backwards. A snapshot without a Plan prices as of takes any `as_of`."""
+        if as_of.utcoffset() is None:
+            raise InvalidValueError("a snapshot's prices_as_of is timezone-aware")
+        if self.prices_as_of is not None and as_of <= self.prices_as_of:
+            return None
+        return replace(self, prices_as_of=as_of)
 
     @property
     def year(self) -> int:

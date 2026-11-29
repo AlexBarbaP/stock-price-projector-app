@@ -24,8 +24,9 @@ class PlanSnapshotRepository(Protocol):
 
     async def add(self, snapshot: PlanSnapshot) -> None: ...
 
-    async def refresh_prices_as_of(self, snapshot_id: UUID, prices_as_of: datetime) -> None:
-        """Move a snapshot's Plan prices as of to newer prices that left its plan unchanged."""
+    async def save_prices_as_of(self, snapshot: PlanSnapshot) -> None:
+        """Store the snapshot's Plan prices as of (from `PlanSnapshot.with_prices_confirmed`);
+        nothing else of the stored snapshot changes."""
         ...
 
 

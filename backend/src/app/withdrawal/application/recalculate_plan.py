@@ -211,8 +211,9 @@ class RecalculatePlan:
         prices as of forward (a close equal to the last one must not read as stale)."""
         if prices_as_of is None:
             return
-        if latest.prices_as_of is None or prices_as_of > latest.prices_as_of:
-            await self._snapshots.refresh_prices_as_of(latest.snapshot_id, prices_as_of)
+        confirmed = latest.with_prices_confirmed(prices_as_of)
+        if confirmed is not None:
+            await self._snapshots.save_prices_as_of(confirmed)
 
     async def _inputs(
         self, today: date, withdrawal_year: WithdrawalYear, held: Sequence[HeldEtf]
