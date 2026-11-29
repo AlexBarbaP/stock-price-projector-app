@@ -146,7 +146,7 @@ def test_detect_refuses_other_files(content: str) -> None:
 
 
 def test_empty_file_is_one_row_error() -> None:
-    assert IbkrFlexParser().parse("").errors == (RowError(1, "The file is empty."),)
+    assert IbkrFlexParser().parse("").errors == (RowError(1, "The file is empty.", ""),)
 
 
 def test_activity_statement_parses_to_an_error_not_a_raise() -> None:
