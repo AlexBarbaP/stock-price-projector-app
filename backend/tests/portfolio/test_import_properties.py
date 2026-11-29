@@ -37,8 +37,11 @@ def ledger_rows(draw: st.DrawFn, isin: str, valid: bool) -> list[ParsedRow]:
 
 @st.composite
 def imports(draw: st.DrawFn, valid: bool = True) -> list[ParsedRow]:
-    """Rows of two products, in any file order."""
+    """Rows of two products, in any file order; at least one row, as an Import with nothing new
+    cannot be confirmed."""
     rows = draw(ledger_rows(ISIN_A, valid)) + draw(ledger_rows(ISIN_B, valid))
+    if not rows:
+        rows = [trade(RowKind.BUY, f"{ISIN_A}-0", "1", "1", isin=ISIN_A, on=START, fees="0")]
     return draw(st.permutations(rows))
 
 
@@ -95,15 +98,21 @@ def test_any_import_is_written_whole_or_not_at_all_and_never_oversells(rows: lis
 
 @settings(max_examples=60, deadline=None)
 @given(imports())
-def test_confirming_the_same_rows_twice_adds_nothing_the_second_time(rows: list[ParsedRow]):
+def test_confirming_the_same_rows_twice_is_refused_the_second_time(rows: list[ParsedRow]):
     async def run() -> None:
         r = Rig()
         await r.confirm((await r.upload(*rows)).import_id)
         before = r.ledgers.all_transactions()
 
-        again = await r.confirm((await r.upload(*rows)).import_id)
+        again = await r.upload(*rows)
 
-        assert (again.written, again.skipped) == (0, len(rows))
+        assert (again.new_count, again.duplicate_count) == (0, len(rows))
+        try:
+            await r.confirm(again.import_id)
+        except ImportNotConfirmableError as e:
+            assert e.reasons == ("Nothing new to import.",)
+        else:
+            raise AssertionError("confirmed an import with nothing new")
         assert r.ledgers.all_transactions() == before
 
     asyncio.run(run())

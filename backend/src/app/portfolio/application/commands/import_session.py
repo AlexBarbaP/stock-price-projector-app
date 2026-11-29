@@ -1,8 +1,8 @@
 """Import session: upload and parse, preview, cancel. Nothing here keeps the raw file."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from app.portfolio.application.errors import ImportNotFoundError, UnrecognisedFormatError
@@ -11,13 +11,16 @@ from app.portfolio.application.ports.outbound.broker_statement_parser import (
     BrokerStatementParser,
 )
 from app.portfolio.application.ports.outbound.imports import ImportRepository
+from app.portfolio.application.queries.performance import OWNER_ZONE
 from app.portfolio.domain.imports import (
     IgnoredRow,
     Import,
     ImportFormat,
     ParsedRow,
+    ProductCounts,
     RowError,
     RowStatus,
+    quote_lines,
 )
 from app.portfolio.domain.product_matching import ProductMatch
 from app.ports.ids import IdGenerator
@@ -32,8 +35,13 @@ class ImportPreview:
     ignored: tuple[IgnoredRow, ...]
     errors: tuple[RowError, ...]
     products: tuple[ProductMatch, ...]
+    product_counts: Mapping[str, ProductCounts]
+    """Per Product key; a Product of `products` always has its entry."""
     statuses: tuple[RowStatus, ...]
     """One per row: `new` rows are written by confirm, `duplicate` ones skipped."""
+    imported_on: tuple[date | None, ...]
+    """One per row: the owner's (Amsterdam) date the stored Transaction a duplicate repeats was
+    recorded; None for a new row, a repeat within the file, or when that was not kept."""
     row_count: int
     new_count: int
     duplicate_count: int
@@ -46,7 +54,7 @@ class ImportPreview:
 
 
 def preview_of(imp: Import, review: ImportReview, now: datetime) -> ImportPreview:
-    confirmability = imp.confirmability(now, review.matches)
+    confirmability = imp.confirmability(now, review.matches, review.statuses)
     duplicates = review.statuses.count(RowStatus.DUPLICATE)
     return ImportPreview(
         import_id=imp.import_id,
@@ -55,7 +63,11 @@ def preview_of(imp: Import, review: ImportReview, now: datetime) -> ImportPrevie
         ignored=imp.ignored,
         errors=imp.errors,
         products=review.matches,
+        product_counts=imp.product_counts(review.statuses),
         statuses=review.statuses,
+        imported_on=tuple(
+            None if at is None else at.astimezone(OWNER_ZONE).date() for at in review.recorded_at
+        ),
         row_count=len(imp.rows),
         new_count=len(imp.rows) - duplicates,
         duplicate_count=duplicates,
@@ -87,13 +99,28 @@ class CreateImport:
         """Exactly one parser must claim the file, else `UnrecognisedFormatError` and nothing is
         stored. Only the parsed rows are stored; `content` and `filename` are dropped."""
         claimed = [p for p in self._parsers if p.detect(content)]
-        if len(claimed) != 1:
+        if not claimed:
+            raise _unrecognised(self._parsers, content)
+        if len(claimed) > 1:
             raise UnrecognisedFormatError
         now = self._clock.now()
-        imp = Import.start(self._ids.new_id(), claimed[0].format, claimed[0].parse(content), now)
+        parsed = quote_lines(claimed[0].parse(content), content)
+        imp = Import.start(self._ids.new_id(), claimed[0].format, parsed, now)
         await self._imports.delete_expired(now)
         await self._imports.add(imp)
         return preview_of(imp, await self._reviewer(imp), now)
+
+
+def _unrecognised(
+    parsers: Sequence[BrokerStatementParser], content: str
+) -> UnrecognisedFormatError:
+    """Names the format whose header columns the file has most of (the first registered on a
+    tie) and the columns of it the file lacks."""
+    checks = [(p.format, p.check_columns(content)) for p in parsers]
+    if not checks:
+        return UnrecognisedFormatError()
+    best = max(checks, key=lambda c: c[1].found_share)  # max keeps the first on a tie
+    return UnrecognisedFormatError(best[0], best[1].missing)
 
 
 async def live_import(imports: ImportRepository, import_id: UUID, now: datetime) -> Import:

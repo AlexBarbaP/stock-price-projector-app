@@ -34,17 +34,19 @@ D1 = date(2026, 1, 5)
 D2 = date(2026, 2, 5)
 Sessions = async_sessionmaker[AsyncSession]
 
+CLOCK = FixedClock(datetime(2026, 11, 24, 9, 30, tzinfo=UTC))
+
 
 async def _save(sessions: Sessions, ledger: SymbolLedger | AccountLedger) -> None:
     async with sessions() as session, session.begin():
-        await SqlLedgerRepository(session).save(ledger)
+        await SqlLedgerRepository(session, CLOCK).save(ledger)
 
 
 async def _load(
     sessions: Sessions, symbol_id: SymbolId | None = SYMBOL
 ) -> SymbolLedger | AccountLedger:
     async with sessions() as session, session.begin():
-        return await SqlLedgerRepository(session).get(symbol_id)
+        return await SqlLedgerRepository(session, CLOCK).get(symbol_id)
 
 
 async def test_a_ledger_never_saved_loads_empty_at_version_zero(sessions: Sessions):
@@ -196,7 +198,7 @@ async def test_saving_the_same_ledger_twice_on_one_repository_inserts_nothing_ag
     ledger = SymbolLedger(SYMBOL)
     ledger.record(buy(D1, "1", "1"))
     async with sessions() as session, session.begin():
-        repository = SqlLedgerRepository(session)
+        repository = SqlLedgerRepository(session, CLOCK)
         await repository.save(ledger)
         await repository.save(ledger)
 
@@ -209,7 +211,7 @@ async def test_a_second_transaction_saved_on_the_same_repository_lands_at_versio
 ):
     ledger = SymbolLedger(SYMBOL)
     async with sessions() as session, session.begin():
-        repository = SqlLedgerRepository(session)
+        repository = SqlLedgerRepository(session, CLOCK)
         ledger.record(buy(D1, "1", "1"))
         await repository.save(ledger)
         ledger.record(buy(D2, "1", "1"))
@@ -253,7 +255,7 @@ async def test_loading_a_ledger_is_one_query_whatever_its_size(sessions: Session
 
     async with sessions() as session, session.begin():
         with query_budget() as counts:
-            loaded = await SqlLedgerRepository(session).get(SYMBOL)
+            loaded = await SqlLedgerRepository(session, CLOCK).get(SYMBOL)
 
     assert len(loaded.transactions) == 40
     assert sum(counts.values()) == 1
@@ -261,7 +263,7 @@ async def test_loading_a_ledger_is_one_query_whatever_its_size(sessions: Session
 
 def _record_use_case(session: AsyncSession) -> RecordTransaction:
     return RecordTransaction(
-        SqlLedgerRepository(session),
+        SqlLedgerRepository(session, CLOCK),
         FakeCatalog(SYMBOL),
         OutboxEventPublisher(session, "portfolio"),
         FixedClock(datetime(2026, 11, 24, 9, 30, tzinfo=UTC)),
@@ -325,7 +327,7 @@ async def test_saving_more_rows_than_one_statement_can_bind_is_a_bounded_number_
 
     async with sessions() as session, session.begin():
         with query_budget() as counts:
-            await SqlLedgerRepository(session).save_all([ledger, account])
+            await SqlLedgerRepository(session, CLOCK).save_all([ledger, account])
 
     assert sum(counts.values()) <= 4
     assert (await _load(sessions)).transactions == tuple(rows)
@@ -334,7 +336,7 @@ async def test_saving_more_rows_than_one_statement_can_bind_is_a_bounded_number_
 
 async def _load_both(sessions: Sessions) -> tuple[SymbolLedger, SymbolLedger]:
     async with sessions() as session, session.begin():
-        found = await SqlLedgerRepository(session).get_many([SYMBOL, OTHER_SYMBOL])
+        found = await SqlLedgerRepository(session, CLOCK).get_many([SYMBOL, OTHER_SYMBOL])
     first, second = found[SYMBOL], found[OTHER_SYMBOL]
     assert isinstance(first, SymbolLedger) and isinstance(second, SymbolLedger)
     return first, second
@@ -342,7 +344,7 @@ async def _load_both(sessions: Sessions) -> tuple[SymbolLedger, SymbolLedger]:
 
 async def _save_all(sessions: Sessions, *ledgers: SymbolLedger) -> None:
     async with sessions() as session, session.begin():
-        await SqlLedgerRepository(session).save_all(ledgers)
+        await SqlLedgerRepository(session, CLOCK).save_all(ledgers)
 
 
 async def test_one_stale_ledger_among_several_refuses_the_whole_save_all(

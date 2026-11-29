@@ -116,7 +116,8 @@ def test_value_is_zero_on_days_with_no_shares_held(
             sign = 1 if t.type is TransactionType.BUY else -1
             change[t.symbol_id][t.trade_date] += sign * t.quantity
 
-    series = performance_series(transactions, closes, {SYMBOL: Decimal(7)}, today)
+    latest = {SYMBOL: DailyClose(today, Decimal(7))}
+    series = performance_series(transactions, closes, latest, today)
 
     held = {s: Decimal(0) for s in SYMBOLS}
     for point in series.points:

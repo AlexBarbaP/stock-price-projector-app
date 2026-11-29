@@ -2725,6 +2725,18 @@
             "title": "Fingerprint",
             "type": "string"
           },
+          "imported_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported On"
+          },
           "kind": {
             "$ref": "#/components/schemas/RowKind"
           },
@@ -2789,7 +2801,8 @@
           "fingerprint",
           "source",
           "line",
-          "status"
+          "status",
+          "imported_on"
         ],
         "title": "ParsedRowResponse",
         "type": "object"
@@ -2797,6 +2810,10 @@
       "PerformancePointResponse": {
         "description": "One day: Portfolio value and Net invested, euro, 2 dp; the difference in euro and as a\npercentage of Net invested (2 dp; null when Net invested is zero or less).",
         "properties": {
+          "carried_forward": {
+            "title": "Carried Forward",
+            "type": "boolean"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -2831,7 +2848,8 @@
           "value",
           "net_invested",
           "difference",
-          "difference_pct"
+          "difference_pct",
+          "carried_forward"
         ],
         "title": "PerformancePointResponse",
         "type": "object"
@@ -3602,6 +3620,10 @@
             "title": "Currency",
             "type": "string"
           },
+          "duplicate_count": {
+            "title": "Duplicate Count",
+            "type": "integer"
+          },
           "exchange_code": {
             "title": "Exchange Code",
             "type": "string"
@@ -3614,9 +3636,23 @@
             "title": "Key",
             "type": "string"
           },
+          "listing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CandidateResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "new_count": {
+            "title": "New Count",
+            "type": "integer"
           },
           "reason": {
             "anyOf": [
@@ -3643,6 +3679,10 @@
               }
             ],
             "title": "Symbol Id"
+          },
+          "transaction_count": {
+            "title": "Transaction Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -3654,7 +3694,11 @@
           "state",
           "symbol_id",
           "candidates",
-          "reason"
+          "reason",
+          "listing",
+          "transaction_count",
+          "new_count",
+          "duplicate_count"
         ],
         "title": "ProductMatchResponse",
         "type": "object"
@@ -4099,6 +4143,17 @@
             "title": "Line",
             "type": "integer"
           },
+          "raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -4106,7 +4161,8 @@
         },
         "required": [
           "line",
-          "reason"
+          "reason",
+          "raw"
         ],
         "title": "RowErrorResponse",
         "type": "object"
@@ -5103,6 +5159,59 @@
         "title": "UnreadCountResponse",
         "type": "object"
       },
+      "UnrecognisedFormatProblem": {
+        "description": "No supported format claims the file; nothing was stored.",
+        "properties": {
+          "closest_format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "missing_columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Columns",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "closest_format",
+          "missing_columns"
+        ],
+        "title": "UnrecognisedFormatProblem",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -6079,11 +6188,19 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UnrecognisedFormatProblem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    }
+                  ],
+                  "title": "Response 422 Createimport"
                 }
               }
             },
-            "description": "Invalid body or unrecognised format"
+            "description": "Unrecognised format (with the missing columns), or an invalid body"
           }
         },
         "summary": "Create Import",

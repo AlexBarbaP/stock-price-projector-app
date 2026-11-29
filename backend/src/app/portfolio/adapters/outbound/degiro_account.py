@@ -28,12 +28,14 @@ from app.portfolio.adapters.outbound.degiro_format import (
     Layout,
     RowOutcome,
     RowReader,
+    check_columns,
     detect_file,
     fingerprint_base,
     parse_date,
     parse_file,
     parse_number,
 )
+from app.portfolio.application.ports.outbound.broker_statement_parser import ColumnCheck
 from app.portfolio.domain.imports import (
     IgnoredRow,
     ImportFormat,
@@ -66,6 +68,13 @@ _LAYOUT = Layout(
     required=("date", "description", "change", "isin", "product", "order_id"),
     claiming=("description", "change", "balance", "product", "isin"),
     wrapped=("product", "description"),
+    shown={
+        "description": "Description",
+        "change": "Change",
+        "balance": "Balance",
+        "product": "Product",
+        "isin": "ISIN",
+    },
 )
 _CODE = re.compile(r"[A-Za-z]{3}")
 
@@ -105,6 +114,9 @@ class DegiroAccountParser:
 
     def detect(self, content: str) -> bool:
         return detect_file(content, _LAYOUT)
+
+    def check_columns(self, content: str) -> ColumnCheck:
+        return check_columns(content, _LAYOUT)
 
     def parse(self, content: str) -> ParseResult:
         return parse_file(content, _LAYOUT, self._reader, self._header_problems)

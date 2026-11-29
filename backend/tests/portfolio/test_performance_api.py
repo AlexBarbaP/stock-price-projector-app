@@ -129,13 +129,16 @@ def _buy(day: str, quantity: str, price: str, fees: str, symbol_id: str = SYMBOL
     }
 
 
-def _point(day: str, value: str, net: str, difference: str, pct: str | None) -> dict[str, Any]:
+def _point(
+    day: str, value: str, net: str, difference: str, pct: str | None, carried: bool = False
+) -> dict[str, Any]:
     return {
         "date": day,
         "value": value,
         "net_invested": net,
         "difference": difference,
         "difference_pct": pct,
+        "carried_forward": carried,
     }
 
 
@@ -161,8 +164,8 @@ async def test_a_buy_over_a_weekend_with_todays_quote_and_its_data_age(
     assert r.json() == {
         "points": [
             _point("2026-11-20", "1010.00", "1002.00", "8.00", "0.80"),
-            _point("2026-11-21", "1010.00", "1002.00", "8.00", "0.80"),
-            _point("2026-11-22", "1010.00", "1002.00", "8.00", "0.80"),
+            _point("2026-11-21", "1010.00", "1002.00", "8.00", "0.80", carried=True),
+            _point("2026-11-22", "1010.00", "1002.00", "8.00", "0.80", carried=True),
             _point("2026-11-23", "990.00", "1002.00", "-12.00", "-1.20"),
             _point("2026-11-24", "985.00", "1002.00", "-17.00", "-1.70"),
         ],
@@ -171,6 +174,32 @@ async def test_a_buy_over_a_weekend_with_todays_quote_and_its_data_age(
         "data_age_seconds": 90 * 60,
         "missing_prices": [],
     }
+
+
+async def test_today_without_a_latest_price_is_carried_forward_from_the_last_close(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    """Buy on Monday with a close that day and no quote: Tuesday (today) uses Monday's close."""
+    await _post(client, _buy("2026-11-23", "10", "100", "0"))
+    await _closes(portfolio_engine, SYMBOL_ID, {date(2026, 11, 23): "101"})
+
+    points = (await client.get(URL)).json()["points"]
+
+    assert [p["carried_forward"] for p in points] == [False, True]
+    assert points[-1]["value"] == "1010.00"
+
+
+async def test_a_day_with_nothing_held_is_not_carried_forward(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    await _post(client, {"type": "fee", "trade_date": "2026-11-21", "amount": "3"})
+    await _post(client, _buy("2026-11-23", "10", "100", "0"))
+    await _closes(portfolio_engine, SYMBOL_ID, {date(2026, 11, 23): "101"})
+    await _quote(portfolio_engine, SYMBOL_ID, "98", QUOTE_AS_OF)
+
+    points = (await client.get(URL)).json()["points"]
+
+    assert [p["carried_forward"] for p in points] == [False, False, False, False]
 
 
 async def test_a_held_symbol_without_prices_is_listed_as_missing(
@@ -182,7 +211,10 @@ async def test_a_held_symbol_without_prices_is_listed_as_missing(
 
     body = (await client.get(URL)).json()
 
-    assert body["points"][-1] == _point("2026-11-24", "100.00", "120.00", "-20.00", "-16.67")
+    # Today without a quote: the Latest price is Monday's close, carried forward.
+    assert body["points"][-1] == _point(
+        "2026-11-24", "100.00", "120.00", "-20.00", "-16.67", carried=True
+    )
     assert body["missing_prices"] == [OTHER_ID]
 
 

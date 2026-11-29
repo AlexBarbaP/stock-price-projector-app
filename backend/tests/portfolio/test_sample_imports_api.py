@@ -182,7 +182,7 @@ async def test_the_same_degiro_sample_twice_adds_nothing(
 
     assert again["counts"]["duplicate"] == 54
     assert again["counts"]["new"] == 0
-    assert await confirm(client, again) == {"written": 0, "skipped": 54}
+    assert (again["can_confirm"], again["reasons"]) == (False, ["Nothing new to import."])
     assert await holdings(client) == before
 
 
@@ -243,7 +243,7 @@ async def test_the_same_ibkr_sample_twice_adds_nothing(client: AsyncClient):
     again = await import_text(client, content, "flex_2.csv")
 
     assert again["counts"]["new"] == 0
-    assert await confirm(client, again) == {"written": 0, "skipped": 31}
+    assert (again["can_confirm"], again["reasons"]) == (False, ["Nothing new to import."])
     assert await holdings(client) == before
 
 
@@ -256,7 +256,7 @@ async def test_the_same_degiro_account_sample_twice_adds_nothing(client: AsyncCl
 
     assert again["counts"]["duplicate"] == 8
     assert again["counts"]["new"] == 0
-    assert await confirm(client, again) == {"written": 0, "skipped": 8}
+    assert (again["can_confirm"], again["reasons"]) == (False, ["Nothing new to import."])
     assert await holdings(client) == before
 
 
@@ -269,5 +269,5 @@ async def test_the_same_ibkr_flex_1_sample_twice_adds_nothing(client: AsyncClien
 
     assert again["counts"]["duplicate"] == 2
     assert again["counts"]["new"] == 0
-    assert await confirm(client, again) == {"written": 0, "skipped": 2}
+    assert (again["can_confirm"], again["reasons"]) == (False, ["Nothing new to import."])
     assert await holdings(client) == before

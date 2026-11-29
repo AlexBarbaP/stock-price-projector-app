@@ -16,7 +16,7 @@ import pytest
 from app.portfolio.adapters.outbound.degiro_account import DegiroAccountParser
 from app.portfolio.adapters.outbound.degiro_transactions import DegiroTransactionsParser
 from app.portfolio.adapters.outbound.ibkr_flex_parser import IbkrFlexParser
-from app.portfolio.domain.imports import Import, ImportFormat, ParsedProduct, RowKind
+from app.portfolio.domain.imports import Import, ImportFormat, ParsedProduct, RowKind, RowStatus
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel.currency import Currency
 from app.shared_kernel.isin import ISIN
@@ -494,6 +494,6 @@ def test_a_later_fee_in_another_currency_for_the_same_isin_blocks_confirm() -> N
 
     assert result.errors == ()
     assert [r.product for r in result.rows] == [WORLD, WORLD]
-    assert an_import.confirmability(START, []).reasons == (
+    assert an_import.confirmability(START, [], [RowStatus.NEW] * 2).reasons == (
         "Line 3: amounts in USD; only EUR amounts can be imported.",
     )

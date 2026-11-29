@@ -5,6 +5,7 @@ from datetime import datetime
 from uuid import UUID
 
 from app.portfolio.application.errors import ConcurrentChangeError, MarketDataUnavailableError
+from app.portfolio.application.ports.outbound.broker_statement_parser import ColumnCheck
 from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol
 from app.portfolio.domain.imports import Import, ImportFormat, ImportProduct, ParseResult
 from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
@@ -77,14 +78,15 @@ class InMemoryImportedReferences:
 
     async def existing(
         self, references: Sequence[tuple[TransactionSource, str]]
-    ) -> frozenset[tuple[TransactionSource, str]]:
+    ) -> Mapping[tuple[TransactionSource, str], datetime | None]:
+        """No recording time: the in-memory ledgers keep none."""
         self.calls += 1
         stored = {
             (tx.source, tx.external_reference)
             for tx in self._ledgers.all_transactions()
             if tx.external_reference is not None
         }
-        return frozenset(r for r in references if r in stored)
+        return dict.fromkeys((r for r in references if r in stored), None)
 
 
 class FakeCatalog:
@@ -134,6 +136,11 @@ class FakeParser:
 
     def detect(self, content: str) -> bool:
         return content.startswith(self._marker)
+
+    def check_columns(self, content: str) -> ColumnCheck:
+        """The marker stands for the header: missing unless the file starts with it."""
+        looked_for = (self._marker,)
+        return ColumnCheck(looked_for, () if self.detect(content) else looked_for)
 
     def parse(self, content: str) -> ParseResult:
         return self._result

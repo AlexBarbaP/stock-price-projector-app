@@ -26,6 +26,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Final
 
+from app.portfolio.application.ports.outbound.broker_statement_parser import ColumnCheck
 from app.portfolio.domain.imports import (
     IgnoredRow,
     ImportFormat,
@@ -58,6 +59,8 @@ _TRADE_REQUIRED: Final = (
     "TradePrice",
     "IBCommission",
 )
+_CLAIMING: Final = ("TransactionID", "Buy/Sell")
+"""The Trades header columns that claim a file for this format."""
 _TRADE_OPTIONAL: Final = (
     "ClientAccountID",
     "AssetClass",
@@ -207,6 +210,17 @@ class IbkrFlexParser:
         except csv.Error, ValueError:
             return False
         return False
+
+    def check_columns(self, content: str) -> ColumnCheck:
+        """A Trades header is looked for: `TransactionID` and `Buy/Sell` in the first row that is
+        not a boundary line (a Cash Transactions header, with `Type`, lacks nothing)."""
+        try:
+            first = next((row for _, row in _rows(content) if not _is_boundary(row)), list[str]())
+        except csv.Error, ValueError:
+            first = list[str]()
+        if _is_header(first) and _Section(first).recognised:
+            return ColumnCheck(_CLAIMING, ())
+        return ColumnCheck(_CLAIMING, tuple(c for c in _CLAIMING if c not in first))
 
     def parse(self, content: str) -> ParseResult:
         state = _Parse()

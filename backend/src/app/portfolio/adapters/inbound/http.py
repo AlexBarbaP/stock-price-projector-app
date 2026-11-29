@@ -209,7 +209,7 @@ def _command(
 
 def _record(request: Request, session: DbSession) -> RecordTransaction:
     return RecordTransaction(
-        SqlLedgerRepository(session),
+        SqlLedgerRepository(session, request.app.state.clock),
         MarketdataSymbolCatalog(request.app.state.marketdata_api),
         OutboxEventPublisher(session, "portfolio", request.app.state.dispatcher.wake),
         request.app.state.clock,
@@ -252,7 +252,7 @@ class TransactionPreview(BaseModel):
 
 def _preview(request: Request, session: DbSession) -> PreviewTransaction:
     return PreviewTransaction(
-        SqlLedgerRepository(session),
+        SqlLedgerRepository(session, request.app.state.clock),
         MarketdataSymbolCatalog(request.app.state.marketdata_api),
         request.app.state.ids,
     )
@@ -362,7 +362,7 @@ async def list_transactions(
 
 def _edit(request: Request, session: DbSession) -> EditTransaction:
     return EditTransaction(
-        SqlLedgerRepository(session),
+        SqlLedgerRepository(session, request.app.state.clock),
         OutboxEventPublisher(session, "portfolio", request.app.state.dispatcher.wake),
         request.app.state.clock,
         request.app.state.ids,
@@ -372,7 +372,7 @@ def _edit(request: Request, session: DbSession) -> EditTransaction:
 
 def _delete(request: Request, session: DbSession) -> DeleteTransaction:
     return DeleteTransaction(
-        SqlLedgerRepository(session),
+        SqlLedgerRepository(session, request.app.state.clock),
         OutboxEventPublisher(session, "portfolio", request.app.state.dispatcher.wake),
         request.app.state.clock,
         request.app.state.ids,

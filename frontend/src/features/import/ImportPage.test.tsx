@@ -35,6 +35,17 @@ const product = (over: Partial<ProductMatchResponse> = {}): ProductMatchResponse
     },
   ],
   reason: null,
+  listing: {
+    symbol_id: "sym-1",
+    name: "Example S&P 500 UCITS ETF",
+    exchange: "XETRA",
+    exchange_name: "XETRA",
+    currency: "EUR",
+    ticker: "EXS5",
+  },
+  transaction_count: 1,
+  new_count: 1,
+  duplicate_count: 0,
   ...over,
 });
 
@@ -57,6 +68,7 @@ const row = (over: Partial<ParsedRowResponse> = {}): ParsedRowResponse => ({
   fingerprint: "fp-2",
   source: "degiro_import",
   status: "new",
+  imported_on: null,
   ...over,
 });
 
@@ -217,7 +229,7 @@ describe("Preview", () => {
       [IMPORTS]: () =>
         json(
           preview({
-            errors: [{ line: 17, reason: "price is not a number" }],
+            errors: [{ line: 17, reason: "price is not a number", raw: null }],
             counts: { rows: 2, new: 1, duplicate: 1, ignored: 1, errors: 1 },
             can_confirm: false,
             reasons: ["1 row could not be read"],

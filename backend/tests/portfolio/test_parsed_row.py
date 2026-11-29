@@ -16,6 +16,7 @@ from app.portfolio.domain.imports import (
     ParseResult,
     RowError,
     RowKind,
+    RowStatus,
     read_row,
 )
 from app.portfolio.domain.transaction import TransactionSource
@@ -130,7 +131,7 @@ def test_a_signed_fee_row_becomes_a_row_error_and_the_preview_cannot_confirm():
         ParseResult(rows=(a_buy(),), ignored=(), errors=(signed,)),
         now,
     )
-    assert not imp.confirmability(now, []).can_confirm
+    assert not imp.confirmability(now, [], [RowStatus.NEW]).can_confirm
 
 
 def test_a_conforming_row_is_returned_as_a_row():

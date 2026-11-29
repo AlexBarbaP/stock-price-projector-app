@@ -76,6 +76,9 @@ class PerformancePoint:
     value: Money
     """Portfolio value: shares held at the end of the day x the price used, summed."""
     net_invested: Money
+    carried_forward: bool
+    """The value uses a close carried forward from an earlier day for at least one held Symbol
+    (a weekend, a holiday, or today without a Latest price)."""
 
     @property
     def difference(self) -> Money:
@@ -100,19 +103,28 @@ class PerformanceSeries:
     """Symbols with shares at the end of the last day (sorted by ID)."""
 
 
+@dataclass(frozen=True, slots=True)
+class _Price:
+    amount: Decimal
+    carried: bool
+    """A close of an earlier day than the one it prices."""
+
+
 class _CarryForward:
     """The last close on or before a day; days must be asked in ascending order."""
 
     def __init__(self, closes: Sequence[DailyClose]) -> None:
         self._closes = sorted(closes, key=lambda c: c.day)
         self._next = 0
-        self._last: Decimal | None = None
+        self._last: DailyClose | None = None
 
-    def on(self, day: date) -> Decimal | None:
+    def on(self, day: date) -> _Price | None:
         while self._next < len(self._closes) and self._closes[self._next].day <= day:
-            self._last = self._closes[self._next].close
+            self._last = self._closes[self._next]
             self._next += 1
-        return self._last
+        if self._last is None:
+            return None
+        return _Price(self._last.close, self._last.day < day)
 
 
 class _Wallet:
@@ -145,13 +157,15 @@ class _Wallet:
 def performance_series(
     transactions: Sequence[DatedTransaction],
     closes: Mapping[SymbolId, Sequence[DailyClose]],
-    latest: Mapping[SymbolId, Decimal],
+    latest: Mapping[SymbolId, DailyClose],
     today: date,
 ) -> PerformanceSeries:
     """The daily series from the first Transaction to `today`, both inclusive.
 
     A past day prices each held Symbol at its last close on or before that day (carry-forward);
-    `today` prices it at its Latest price, falling back to the carried close. Empty when there
+    `today` prices it at its Latest price (`latest`: the price and its owner's date), falling
+    back to the carried close. A point is carried forward when any held Symbol's price dates
+    from an earlier day. Empty when there
     are no Transactions. When the first one is dated after `today` the series is that one day,
     priced at the Latest price, so it agrees with the holdings total."""
     if not transactions:
@@ -166,8 +180,9 @@ def performance_series(
         wallet.apply_until(day)
         prices = {s: c.on(day) for s, c in cursors.items()}
         if day == last:
-            prices.update(latest)
+            prices.update({s: _Price(p.close, p.day < day) for s, p in latest.items()})
         value = _ZERO
+        carried = False
         for symbol_id, shares in wallet.shares.items():
             if shares == 0:
                 continue
@@ -175,8 +190,11 @@ def performance_series(
             if price is None:
                 missing.add(symbol_id)
             else:
-                value += shares * price
-        points.append(PerformancePoint(day, Money(value, EUR), Money(wallet.net_invested, EUR)))
+                value += shares * price.amount
+                carried = carried or price.carried
+        points.append(
+            PerformancePoint(day, Money(value, EUR), Money(wallet.net_invested, EUR), carried)
+        )
         day += _ONE_DAY
     held = (s for s, shares in wallet.shares.items() if shares != 0)
     return PerformanceSeries(tuple(points), _by_id(missing), _by_id(held))

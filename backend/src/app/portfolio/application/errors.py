@@ -1,5 +1,7 @@
 """Application errors of the portfolio module."""
 
+from app.portfolio.domain.imports import ImportFormat
+
 
 class ConcurrentChangeError(Exception):
     """Another command changed the same ledger first; nothing was saved."""
@@ -22,7 +24,18 @@ class DuplicateTransactionError(Exception):
 
 
 class UnrecognisedFormatError(Exception):
-    """No registered parser, or more than one, claims the uploaded file."""
+    """No registered parser, or more than one, claims the uploaded file. When none claims it,
+    `closest_format` is the format whose header the file comes nearest to and `missing_columns`
+    the columns of that format not found in the file's header; both empty when several do."""
+
+    def __init__(
+        self,
+        closest_format: ImportFormat | None = None,
+        missing_columns: tuple[str, ...] = (),
+    ) -> None:
+        super().__init__("The file is not in a supported broker export format.")
+        self.closest_format = closest_format
+        self.missing_columns = missing_columns
 
 
 class ImportNotFoundError(Exception):

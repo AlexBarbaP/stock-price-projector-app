@@ -52,7 +52,7 @@ class SqlPortfolioApi:
     async def record_sell(self, command: RecordSell) -> TransactionRecordedResult:
         async with self._session_factory() as session, session.begin():
             record = RecordTransaction(
-                SqlLedgerRepository(session),
+                SqlLedgerRepository(session, self._clock),
                 MarketdataSymbolCatalog(self._marketdata),
                 OutboxEventPublisher(session, "portfolio", self._on_commit),
                 self._clock,

@@ -1,8 +1,25 @@
 """Outbound port: one parser per broker export format."""
 
+from dataclasses import dataclass
 from typing import Protocol
 
 from app.portfolio.domain.imports import ImportFormat, ParseResult
+
+
+@dataclass(frozen=True, slots=True)
+class ColumnCheck:
+    """The header columns a format looks for to claim a file, as its export writes them, and
+    those of them the file's header does not have."""
+
+    looked_for: tuple[str, ...]
+    missing: tuple[str, ...]
+
+    @property
+    def found_share(self) -> float:
+        """How much of the format's header the file has, 0 to 1: ranks the formats only."""
+        if not self.looked_for:
+            return 0.0
+        return 1 - len(self.missing) / len(self.looked_for)
 
 
 class BrokerStatementParser(Protocol):
@@ -12,6 +29,11 @@ class BrokerStatementParser(Protocol):
     def detect(self, content: str) -> bool:
         """Whether the file is in this parser's format; never raises. `content` may start with a
         byte-order mark; both `detect` and `parse` tolerate it."""
+        ...
+
+    def check_columns(self, content: str) -> ColumnCheck:
+        """The columns this format looks for and those the file's header lacks (all of them
+        when the file has no readable header); never raises."""
         ...
 
     def parse(self, content: str) -> ParseResult:

@@ -64,7 +64,7 @@ class _Usage:
 async def _record(sessions: Sessions, catalog: _PausingCatalog) -> None:
     async with sessions() as session, session.begin():
         await RecordTransaction(
-            SqlLedgerRepository(session),
+            SqlLedgerRepository(session, NOW),
             catalog,
             OutboxEventPublisher(session, "portfolio"),
             NOW,

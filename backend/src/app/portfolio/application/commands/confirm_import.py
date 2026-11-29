@@ -117,7 +117,7 @@ class ConfirmImport:
         now = self._clock.now()
         imp = await live_import(self._imports, import_id, now)
         review = await self._reviewer(imp)
-        confirmability = imp.confirmability(now, review.matches)
+        confirmability = imp.confirmability(now, review.matches, review.statuses)
         if not confirmability.can_confirm:
             raise ImportNotConfirmableError(confirmability.reasons)
         planned, refusals = self._plan(imp, review)

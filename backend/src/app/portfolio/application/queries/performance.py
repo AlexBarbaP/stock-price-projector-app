@@ -71,6 +71,7 @@ def _row(point: PerformancePoint) -> PerformanceRow:
         net_invested=net_invested,
         difference=value - net_invested,
         difference_pct=_pct(value, net_invested),
+        carried_forward=point.carried_forward,
     )
 
 
@@ -119,7 +120,10 @@ class PortfolioPerformance:
         # on day one shows as missing that day (it is priced at its Latest price only when day
         # one is also the last day).
         closes, prices = await self._market_data(_traded(transactions), DateRange(first, end))
-        latest = {s: p.price.amount for s, p in prices.items()}
+        latest = {
+            s: DailyClose(p.as_of.astimezone(OWNER_ZONE).date(), p.price.amount)
+            for s, p in prices.items()
+        }
         return _view(performance_series(transactions, closes, latest, today), prices)
 
     async def _market_data(

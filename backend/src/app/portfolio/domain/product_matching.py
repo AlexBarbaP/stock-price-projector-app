@@ -53,6 +53,11 @@ class ProductMatch:
     reason: str | None
     """Why the Import can't be confirmed; None when matched."""
 
+    @property
+    def listing(self) -> Candidate | None:
+        """The matched Symbol among the candidates; None until the Product is matched."""
+        return next((c for c in self.candidates if c.symbol_id == self.symbol_id), None)
+
 
 def match_product(
     item: ImportProduct,

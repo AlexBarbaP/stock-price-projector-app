@@ -71,6 +71,9 @@ class TransactionTable(Base):
     fees: Mapped[Decimal] = mapped_column(Numeric(30, 2))
     source: Mapped[str] = mapped_column(Text)
     external_reference: Mapped[str | None] = mapped_column(Text)
+    recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """When the Transaction was recorded (Clock port); NULL for rows recorded before spec 14.
+    An edit keeps it."""
 
 
 class ImportTable(Base):

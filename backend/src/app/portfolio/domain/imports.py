@@ -5,6 +5,7 @@ It keeps what the parser made of the file (Parsed rows, Ignored rows, Row errors
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -27,6 +28,9 @@ NUL = "\x00"
 MAX_MAGNITUDE = Decimal(10) ** 12
 """A quantity, price or amount at or above this is refused: no real one comes near it, and a
 larger one could overflow the decimal context when rounded or multiplied (ADR 0004)."""
+
+NOTHING_NEW = "Nothing new to import."
+"""The reason an Import with no `new` row cannot be confirmed."""
 
 IMPORT_EXPIRY = timedelta(hours=24)
 """How long an unconfirmed Import lives (Import expiry)."""
@@ -209,13 +213,37 @@ class IgnoredRow:
 
 @dataclass(frozen=True, slots=True)
 class RowError:
-    """A row that could not be read. A reason may quote a cell; a NUL in it is shown as U+FFFD."""
+    """A row that could not be read. A reason may quote a cell; a NUL in it is shown as U+FFFD.
+    `raw` is the file line as found (`quote_lines` sets it), cut to `MAX_RAW_LENGTH`."""
 
     line: int
     reason: str
+    raw: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "reason", _without_nul(self.reason))
+        if self.raw is not None:
+            object.__setattr__(self, "raw", _without_nul(self.raw)[:MAX_RAW_LENGTH])
+
+
+_LINE_BREAK = re.compile(r"\r\n|\r|\n")
+
+MAX_RAW_LENGTH = 1000
+"""The most characters of an unreadable line an Import keeps; a line can be the whole file."""
+
+
+def quote_lines(result: ParseResult, content: str) -> ParseResult:
+    """The result with each Row error's `raw` set to its file line (a leading byte-order mark
+    dropped; a line ends at LF, CR LF or CR, as the parsers count them). A line past the end
+    of the file has none."""
+    if not result.errors:
+        return result
+    lines = _LINE_BREAK.split(content.removeprefix("\N{BYTE ORDER MARK}"))
+    errors = tuple(
+        RowError(e.line, e.reason, lines[e.line - 1] if e.line <= len(lines) else None)
+        for e in result.errors
+    )
+    return ParseResult(result.rows, result.ignored, errors)
 
 
 def _without_nul(reason: str) -> str:
@@ -272,6 +300,16 @@ class _WithReason(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class ProductCounts:
+    """A Product's Parsed rows in one Import: all of them, and how many are `new` or
+    `duplicate`."""
+
+    transactions: int
+    new: int
+    duplicate: int
+
+
+@dataclass(frozen=True, slots=True)
 class Confirmability:
     can_confirm: bool
     reasons: tuple[str, ...]
@@ -318,6 +356,18 @@ class Import:
                 seen.setdefault(item.product_key, item)
         return tuple(seen.values())
 
+    def product_counts(self, statuses: Sequence[RowStatus]) -> dict[str, ProductCounts]:
+        """Per Product key, its rows and their `new` and `duplicate` counts; `statuses` has one
+        entry per row. Rows without a product (an account fee) count for none."""
+        counts: dict[str, list[int]] = {}
+        for row, status in zip(self.rows, statuses, strict=True):
+            if row.product is None:
+                continue
+            key = ImportProduct(row.source, row.product).product_key
+            tally = counts.setdefault(key, [0, 0])
+            tally[0 if status is RowStatus.NEW else 1] += 1
+        return {key: ProductCounts(new + dup, new, dup) for key, (new, dup) in counts.items()}
+
     def references(self) -> tuple[tuple[TransactionSource, str], ...]:
         """(source, fingerprint) of every row: the external references confirm would store."""
         return tuple(dict.fromkeys((row.source, row.fingerprint) for row in self.rows))
@@ -335,14 +385,22 @@ class Import:
             seen.add(key)
         return tuple(statuses)
 
-    def confirmability(self, now: datetime, matches: Sequence[_WithReason]) -> Confirmability:
-        """Whether confirm is allowed, and the reasons when it is not."""
+    def confirmability(
+        self,
+        now: datetime,
+        matches: Sequence[_WithReason],
+        statuses: Sequence[RowStatus],
+    ) -> Confirmability:
+        """Whether confirm is allowed, and the reasons when it is not. `statuses` has one entry
+        per row; an Import with no `new` row has nothing to confirm."""
         self.ensure_live(now)
         reasons: list[str] = []
         if self.errors:
             reasons.append(f"{len(self.errors)} row(s) in the file could not be read.")
         reasons.extend(m.reason for m in matches if m.reason is not None)
         reasons.extend(_non_eur_reason(row) for row in self.rows if _has_non_eur_money(row))
+        if RowStatus.NEW not in statuses:
+            reasons.append(NOTHING_NEW)
         return Confirmability(not reasons, tuple(reasons))
 
 

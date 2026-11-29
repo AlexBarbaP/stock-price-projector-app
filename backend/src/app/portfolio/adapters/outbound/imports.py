@@ -94,7 +94,7 @@ class SqlImportRepository:
                 expires_at=imp.expires_at,
                 rows=[_row_out(r) for r in imp.rows],
                 ignored=[{"line": i.line, "reason": i.reason} for i in imp.ignored],
-                errors=[{"line": e.line, "reason": e.reason} for e in imp.errors],
+                errors=[{"line": e.line, "reason": e.reason, "raw": e.raw} for e in imp.errors],
             )
         )
         await self._session.flush()
@@ -110,7 +110,7 @@ class SqlImportRepository:
             format=ImportFormat(row.format),
             rows=tuple(_row_in(r) for r in row.rows),
             ignored=tuple(IgnoredRow(i["line"], i["reason"]) for i in row.ignored),
-            errors=tuple(RowError(e["line"], e["reason"]) for e in row.errors),
+            errors=tuple(RowError(e["line"], e["reason"], e.get("raw")) for e in row.errors),
             created_at=row.created_at,
             expires_at=row.expires_at,
         )

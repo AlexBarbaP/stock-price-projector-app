@@ -167,3 +167,31 @@ async def test_the_quoted_close_migration_is_additive_and_keeps_existing_closes(
     assert await _query(fresh_url, f"{columns} from marketdata.price_daily") == [
         ("2026-11-20", "40.1234")
     ]
+
+
+async def test_the_recorded_at_migration_is_additive_and_keeps_existing_transactions(
+    fresh_url: str,
+):
+    cfg = alembic_config("portfolio", fresh_url)
+    await asyncio.to_thread(run_migrations, fresh_url)
+    await asyncio.to_thread(command.downgrade, cfg, "0004")
+    engine = create_async_engine(fresh_url)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "insert into portfolio.transaction (id, ledger_key, type, trade_date, amount,"
+                " fees, source) values ('00000000-0000-7000-8000-000000000001',"
+                " '00000000-0000-0000-0000-000000000000', 'fee', '2026-11-20', 2.50, 0, 'manual')"
+            )
+        )
+    await engine.dispose()
+    columns = "select trade_date::text, amount::text"
+
+    await asyncio.to_thread(command.upgrade, cfg, "head")
+    upgraded = await _query(fresh_url, f"{columns}, recorded_at from portfolio.transaction")
+    await asyncio.to_thread(command.downgrade, cfg, "0004")
+
+    assert upgraded == [("2026-11-20", "2.50", None)]
+    assert await _query(fresh_url, f"{columns} from portfolio.transaction") == [
+        ("2026-11-20", "2.50")
+    ]

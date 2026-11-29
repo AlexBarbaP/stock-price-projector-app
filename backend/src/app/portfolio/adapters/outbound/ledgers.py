@@ -33,6 +33,7 @@ from app.portfolio.domain.transaction import (
     TransactionSource,
     TransactionType,
 )
+from app.shared_kernel.clock import Clock
 from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
 
@@ -68,8 +69,9 @@ class SqlLedgerRepository:
     """Loads a ledger's rows with its version in one query; saves the difference from what it
     loaded under an optimistic version check. One instance serves one transaction."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, clock: Clock) -> None:
         self._session = session
+        self._clock = clock
         self._loaded: dict[UUID, dict[UUID, Transaction]] = {}
         self._versions: dict[UUID, int] = {}
 
@@ -158,12 +160,13 @@ class SqlLedgerRepository:
     async def _write_differences(self, changed: dict[UUID, dict[UUID, Transaction]]) -> None:
         removed: list[UUID] = []
         added: list[dict[str, Any]] = []
+        recorded_at = self._clock.now()
         for key, current in changed.items():
             loaded = self._loaded[key]
             removed.extend(tx_id for tx_id in loaded if tx_id not in current)
             for tx_id, tx in current.items():
                 if tx_id not in loaded:
-                    added.append(_values(tx, key))
+                    added.append(_values(tx, key) | {"recorded_at": recorded_at})
                 elif loaded[tx_id] != tx:
                     await self._session.execute(
                         update(_TRANSACTIONS)
@@ -212,13 +215,14 @@ _INSERTED = (
     "fees",
     "source",
     "external_reference",
+    "recorded_at",
 )
 
 
 def _insert_rows() -> Any:
     """One INSERT whatever the row count: each column travels as one array parameter, unnested
     in order (`WITH ORDINALITY`), so `recorded_seq` follows the list. A multi-row VALUES insert
-    binds 11 parameters a row and breaks Postgres's 32,767-parameter limit above 2,978 rows."""
+    binds 12 parameters a row and breaks Postgres's 32,767-parameter limit above 2,730 rows."""
     arrays = [sql_cast(bindparam(name), ARRAY(_TRANSACTIONS.c[name].type)) for name in _INSERTED]
     rows = (
         func.unnest(*arrays)

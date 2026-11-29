@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
+from app.portfolio.application.ports.outbound.broker_statement_parser import ColumnCheck
 from app.portfolio.domain.imports import (
     MAX_MAGNITUDE,
     IgnoredRow,
@@ -146,6 +147,8 @@ class Layout:
     required: tuple[str, ...]
     claiming: tuple[str, ...]
     wrapped: tuple[str, ...]
+    shown: Mapping[str, str]
+    """Each claiming key as the English export writes its header."""
 
 
 class Header:
@@ -192,6 +195,18 @@ def detect_file(content: str, layout: Layout) -> bool:
     if not records:
         return False
     return all(key in Header(records[0][1], layout).index for key in layout.claiming)
+
+
+def check_columns(content: str, layout: Layout) -> ColumnCheck:
+    """The claiming columns of `layout` the file's first record lacks; all when unreadable."""
+    looked_for = tuple(layout.shown[key] for key in layout.claiming)
+    try:
+        records = read_records(content)
+    except csv.Error, ValueError:
+        return ColumnCheck(looked_for, looked_for)
+    found = Header(records[0][1], layout).index if records else {}
+    missing = tuple(layout.shown[key] for key in layout.claiming if key not in found)
+    return ColumnCheck(looked_for, missing)
 
 
 def parse_file(

@@ -28,6 +28,9 @@ class PerformancePointResponse(BaseModel):
     net_invested: Decimal
     difference: Decimal
     difference_pct: Decimal | None
+    carried_forward: bool
+    """True when the value uses a close carried forward from an earlier day for at least one
+    held Symbol (a weekend, a holiday, or today without a Latest price)."""
 
     @classmethod
     def of(cls, row: PerformanceRow) -> PerformancePointResponse:
@@ -37,6 +40,7 @@ class PerformancePointResponse(BaseModel):
             net_invested=row.net_invested,
             difference=row.difference,
             difference_pct=row.difference_pct,
+            carried_forward=row.carried_forward,
         )
 
 

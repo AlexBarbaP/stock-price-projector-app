@@ -23,6 +23,7 @@ const points = [
     net_invested: "900.00",
     difference: "100.00",
     difference_pct: "11.11",
+    carried_forward: false,
   },
   {
     date: "2026-01-02",
@@ -30,6 +31,7 @@ const points = [
     net_invested: "0.00",
     difference: "800.00",
     difference_pct: null,
+    carried_forward: false,
   },
 ];
 

@@ -1,6 +1,7 @@
 """SQLAlchemy `ImportedReferences` on the caller's session."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import cast
 
 from sqlalchemy import Table, Text, bindparam, func, select
@@ -20,11 +21,11 @@ class SqlImportedReferences:
 
     async def existing(
         self, references: Sequence[tuple[TransactionSource, str]]
-    ) -> frozenset[tuple[TransactionSource, str]]:
+    ) -> Mapping[tuple[TransactionSource, str], datetime | None]:
         """One query whatever the count: the pairs travel as two array parameters, joined
         unnested (an IN-list binds two parameters a pair and breaks Postgres's limit)."""
         if not references:
-            return frozenset()
+            return {}
         asked = (
             func.unnest(
                 sql_cast(bindparam("sources"), ARRAY(Text)),
@@ -35,7 +36,7 @@ class SqlImportedReferences:
         )
         t = _TRANSACTIONS.c
         rows = await self._session.execute(
-            select(t.source, t.external_reference).join(
+            select(t.source, t.external_reference, t.recorded_at).join(
                 asked,
                 (asked.c.source == t.source) & (asked.c.external_reference == t.external_reference),
             ),
@@ -44,4 +45,6 @@ class SqlImportedReferences:
                 "references": [ref for _, ref in references],
             },
         )
-        return frozenset((TransactionSource(source), ref) for source, ref in rows.all())
+        return {
+            (TransactionSource(source), ref): recorded_at for source, ref, recorded_at in rows.all()
+        }

@@ -3,9 +3,9 @@
 Five Symbols, so a per-ledger or per-row query would repeat past the detector's threshold.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -196,6 +196,69 @@ async def test_an_overlapping_import_flags_and_skips_the_rows_already_stored(
     assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.transaction") == 20
 
 
+async def test_each_product_counts_its_transactions_new_and_duplicate_with_its_listing(
+    client: AsyncClient, parser: SwappableParser
+):
+    first = await upload(client, parser, buys())
+    await client.post(f"{URL}/{first['id']}/confirm")
+
+    second = await upload(client, parser, [*buys(), *buys("later")])
+
+    product = second["products"][0]
+    assert (product["isin"], product["transaction_count"]) == (ISINS[0], 4)
+    assert (product["new_count"], product["duplicate_count"]) == (2, 2)
+    assert product["listing"] == {
+        "symbol_id": str(sid(1).value),
+        "ticker": "FAKE01.DE",
+        "name": "Fake World Fund",
+        "exchange": "XETR",
+        "exchange_name": "XETRA",
+        "currency": "EUR",
+    }
+    assert [p["transaction_count"] for p in second["products"]] == [4] * 5
+
+
+async def test_a_product_with_no_symbol_has_no_listing(
+    client: AsyncClient, parser: SwappableParser
+):
+    preview = await upload(client, parser, [trade(RowKind.BUY, "ZZTEST000053", "fp-x")])
+
+    [product] = preview["products"]
+    assert (product["state"], product["listing"]) == ("missing", None)
+    assert (product["transaction_count"], product["new_count"]) == (1, 1)
+
+
+async def test_a_duplicate_carries_the_amsterdam_date_its_transaction_was_imported_on(
+    client: AsyncClient, parser: SwappableParser, migrated_app: FastAPI
+):
+    # 23:30 UTC on 24 November is 25 November in Amsterdam.
+    migrated_app.state.clock = FixedClock(datetime(2026, 11, 24, 23, 30, tzinfo=UTC))
+    first = await upload(client, parser, buys()[:1])
+    await client.post(f"{URL}/{first['id']}/confirm")
+    migrated_app.state.clock = FixedClock(datetime(2026, 11, 27, 9, 0, tzinfo=UTC))
+
+    second = await upload(client, parser, [*buys()[:2], buys()[1]])
+
+    assert [(r["status"], r["imported_on"]) for r in second["rows"]] == [
+        ("duplicate", "2026-11-25"),
+        ("new", None),
+        ("duplicate", None),  # repeats a row of this file, not an imported one
+    ]
+
+
+async def test_a_duplicate_recorded_before_import_dates_were_kept_has_none(
+    client: AsyncClient, parser: SwappableParser, portfolio_engine: AsyncEngine
+):
+    first = await upload(client, parser, buys()[:1])
+    await client.post(f"{URL}/{first['id']}/confirm")
+    async with portfolio_engine.begin() as conn:
+        await conn.execute(text("UPDATE portfolio.transaction SET recorded_at = NULL"))
+
+    second = await upload(client, parser, buys()[:1])
+
+    assert [(r["status"], r["imported_on"]) for r in second["rows"]] == [("duplicate", None)]
+
+
 async def test_the_same_file_twice_adds_nothing_the_second_time(
     client: AsyncClient, parser: SwappableParser, portfolio_engine: AsyncEngine
 ):
@@ -205,6 +268,25 @@ async def test_the_same_file_twice_adds_nothing_the_second_time(
 
     assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.transaction") == 10
     assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.outbox") == 1
+
+
+async def test_an_import_with_nothing_new_cannot_be_confirmed(
+    client: AsyncClient, parser: SwappableParser, portfolio_engine: AsyncEngine
+):
+    first = await upload(client, parser, buys())
+    await client.post(f"{URL}/{first['id']}/confirm")
+
+    again = await upload(client, parser, buys())
+
+    assert again["counts"]["new"] == 0
+    assert again["can_confirm"] is False
+    assert again["reasons"] == ["Nothing new to import."]
+    r = await client.post(f"{URL}/{again['id']}/confirm")
+    assert r.status_code == 409, r.text
+    assert r.json()["type"] == "import-not-confirmable"
+    assert r.json()["reasons"] == ["Nothing new to import."]
+    assert await scalar(portfolio_engine, "SELECT count(*) FROM portfolio.outbox") == 1
+    assert (await client.get(f"{URL}/{again['id']}")).status_code == 200
 
 
 async def test_confirm_is_refused_with_the_reasons_while_rows_are_unreadable(
@@ -288,7 +370,7 @@ async def test_a_fault_after_rows_are_written_rolls_everything_back(
             confirm = ConfirmImport(
                 SqlImportRepository(session),
                 reviewer,
-                FaultAfterWrite(session),
+                FaultAfterWrite(session, state.clock),
                 MarketdataSymbolCatalog(state.marketdata_api),
                 OutboxEventPublisher(session, "portfolio", lambda: None),
                 FixedClock(state.clock.now()),
@@ -326,7 +408,7 @@ async def test_a_fault_after_the_event_and_the_import_delete_rolls_everything_ba
             confirm = ConfirmImport(
                 FaultAfterDelete(session),
                 reviewer,
-                SqlLedgerRepository(session),
+                SqlLedgerRepository(session, state.clock),
                 MarketdataSymbolCatalog(state.marketdata_api),
                 OutboxEventPublisher(session, "portfolio", lambda: None),
                 FixedClock(state.clock.now()),
@@ -346,8 +428,8 @@ class StaleReferences(SqlImportedReferences):
 
     async def existing(
         self, references: Sequence[tuple[TransactionSource, str]]
-    ) -> frozenset[tuple[TransactionSource, str]]:
-        return frozenset()
+    ) -> Mapping[tuple[TransactionSource, str], datetime | None]:
+        return {}
 
 
 async def test_a_racing_duplicate_answers_409_and_writes_nothing_more(
@@ -374,7 +456,7 @@ async def test_a_racing_duplicate_answers_409_and_writes_nothing_more(
         return ConfirmImport(
             SqlImportRepository(session),
             reviewer,
-            SqlLedgerRepository(session),
+            SqlLedgerRepository(session, state.clock),
             MarketdataSymbolCatalog(state.marketdata_api),
             OutboxEventPublisher(session, "portfolio", state.dispatcher.wake),
             state.clock,

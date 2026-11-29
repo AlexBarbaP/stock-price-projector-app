@@ -283,17 +283,18 @@ async def test_confirm_takes_the_lock_of_every_affected_symbol():
     assert r.lock.acquired == [SYMBOL_A.symbol_id, SYMBOL_B.symbol_id]
 
 
-async def test_an_import_whose_rows_are_all_duplicates_writes_and_publishes_nothing():
+async def test_an_import_whose_rows_are_all_duplicates_is_refused_and_publishes_nothing():
     r = Rig()
     await r.confirm((await r.upload(buy("fp-1"))).import_id)
     r.publisher.events.clear()
     again = await r.upload(buy("fp-1"))
 
-    result = await r.confirm(again.import_id)
+    with pytest.raises(ImportNotConfirmableError) as refused:
+        await r.confirm(again.import_id)
 
-    assert (result.written, result.skipped) == (0, 1)
+    assert refused.value.reasons == ("Nothing new to import.",)
     assert r.publisher.events == []
-    assert r.imports.count == 0
+    assert r.imports.count == 1
 
 
 async def test_rows_out_of_date_order_in_the_file_are_checked_as_a_whole():

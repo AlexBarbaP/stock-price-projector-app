@@ -80,6 +80,7 @@ async def test_create_answers_201_with_the_preview(client: AsyncClient):
         "source": "degiro_import",
         "line": 2,
         "status": "new",
+        "imported_on": None,
     }
 
 
@@ -99,9 +100,12 @@ async def test_row_errors_block_confirm_and_are_listed(client: AsyncClient):
 
     assert r.status_code == 201
     body = r.json()
-    assert body["errors"] == [{"line": 7, "reason": "Bad number."}]
+    assert body["errors"] == [{"line": 7, "reason": "Bad number.", "raw": None}]  # past the end
     assert body["can_confirm"] is False
-    assert len(body["reasons"]) == 1
+    assert body["reasons"] == [
+        "1 row(s) in the file could not be read.",
+        "Nothing new to import.",
+    ]
 
 
 async def test_cancel_deletes_the_import(client: AsyncClient, portfolio_engine: AsyncEngine):

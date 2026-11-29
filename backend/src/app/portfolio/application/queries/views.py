@@ -94,6 +94,8 @@ class PerformanceRow:
     net_invested: Decimal
     difference: Decimal
     difference_pct: Decimal | None
+    carried_forward: bool
+    """The value uses a close carried forward from an earlier day."""
 
 
 @dataclass(frozen=True, slots=True)

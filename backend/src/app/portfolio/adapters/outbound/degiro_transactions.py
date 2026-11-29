@@ -21,12 +21,14 @@ from app.portfolio.adapters.outbound.degiro_format import (
     Layout,
     RowOutcome,
     RowReader,
+    check_columns,
     detect_file,
     fingerprint_base,
     parse_date,
     parse_file,
     parse_number,
 )
+from app.portfolio.application.ports.outbound.broker_statement_parser import ColumnCheck
 from app.portfolio.domain.imports import (
     ImportFormat,
     ParsedProduct,
@@ -69,6 +71,14 @@ _LAYOUT = Layout(
     required=("date", "product", "isin", "exchange", "quantity", "price", "local_value", "fees"),
     claiming=("product", "isin", "quantity", "price", "local_value", "order_id"),
     wrapped=("product",),
+    shown={
+        "product": "Product",
+        "isin": "ISIN",
+        "quantity": "Quantity",
+        "price": "Price",
+        "local_value": "Local value",
+        "order_id": "Order ID",
+    },
 )
 
 _EXCHANGES = {
@@ -104,6 +114,9 @@ class DegiroTransactionsParser:
 
     def detect(self, content: str) -> bool:
         return detect_file(content, _LAYOUT)
+
+    def check_columns(self, content: str) -> ColumnCheck:
+        return check_columns(content, _LAYOUT)
 
     def parse(self, content: str) -> ParseResult:
         return parse_file(content, _LAYOUT, self._reader)

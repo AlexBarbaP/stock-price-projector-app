@@ -1586,6 +1586,10 @@ export type ParsedRowResponse = {
      * Fingerprint
      */
     fingerprint: string;
+    /**
+     * Imported On
+     */
+    imported_on: string | null;
     kind: RowKind;
     /**
      * Line
@@ -1615,6 +1619,10 @@ export type ParsedRowResponse = {
  * percentage of Net invested (2 dp; null when Net invested is zero or less).
  */
 export type PerformancePointResponse = {
+    /**
+     * Carried Forward
+     */
+    carried_forward: boolean;
     /**
      * Date
      */
@@ -2019,6 +2027,10 @@ export type ProductMatchResponse = {
      */
     currency: string;
     /**
+     * Duplicate Count
+     */
+    duplicate_count: number;
+    /**
      * Exchange Code
      */
     exchange_code: string;
@@ -2030,10 +2042,15 @@ export type ProductMatchResponse = {
      * Key
      */
     key: string;
+    listing: CandidateResponse | null;
     /**
      * Name
      */
     name: string;
+    /**
+     * New Count
+     */
+    new_count: number;
     /**
      * Reason
      */
@@ -2043,6 +2060,10 @@ export type ProductMatchResponse = {
      * Symbol Id
      */
     symbol_id: string | null;
+    /**
+     * Transaction Count
+     */
+    transaction_count: number;
 };
 
 /**
@@ -2279,6 +2300,10 @@ export type RowErrorResponse = {
      * Line
      */
     line: number;
+    /**
+     * Raw
+     */
+    raw: string | null;
     /**
      * Reason
      */
@@ -2809,6 +2834,39 @@ export type UnreadCountResponse = {
      * Count
      */
     count: number;
+};
+
+/**
+ * UnrecognisedFormatProblem
+ *
+ * No supported format claims the file; nothing was stored.
+ */
+export type UnrecognisedFormatProblem = {
+    closest_format: ImportFormat | null;
+    /**
+     * Detail
+     */
+    detail: string;
+    /**
+     * Instance
+     */
+    instance: string;
+    /**
+     * Missing Columns
+     */
+    missing_columns: Array<string>;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Type
+     */
+    type: string;
 };
 
 /**
@@ -3393,9 +3451,11 @@ export type CreateImportErrors = {
      */
     413: ProblemDetails;
     /**
-     * Invalid body or unrecognised format
+     * Response 422 Createimport
+     *
+     * Unrecognised format (with the missing columns), or an invalid body
      */
-    422: ProblemDetails;
+    422: UnrecognisedFormatProblem | ProblemDetails;
 };
 
 export type CreateImportError = CreateImportErrors[keyof CreateImportErrors];

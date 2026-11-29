@@ -48,8 +48,15 @@ from app.portfolio.application.import_review import ImportReviewer
 from app.portfolio.application.product_matcher import ProductMatcher
 from app.portfolio.application.suggest_listings import SuggestListings
 from app.portfolio.domain.errors import ImportExpiredError
-from app.portfolio.domain.imports import ImportFormat, ParsedRow, RowKind, RowStatus
+from app.portfolio.domain.imports import (
+    ImportFormat,
+    ParsedRow,
+    ProductCounts,
+    RowKind,
+    RowStatus,
+)
 from app.portfolio.domain.product_matching import (
+    Candidate,
     Listing,
     ListingSuggestion,
     MatchState,
@@ -121,9 +128,13 @@ class ParsedRowResponse(BaseModel):
     """The file line, from 1, header included."""
     status: RowStatus
     """`new` rows are written by confirm; `duplicate` rows are already stored and skipped."""
+    imported_on: date | None
+    """For a duplicate, the date (Europe/Amsterdam) its stored Transaction was imported; null
+    for a new row, a repeat of an earlier row of this file, or a Transaction recorded before
+    the app kept that date."""
 
     @classmethod
-    def of(cls, r: ParsedRow, status: RowStatus) -> ParsedRowResponse:
+    def of(cls, r: ParsedRow, status: RowStatus, imported_on: date | None) -> ParsedRowResponse:
         product = None
         if r.product is not None:
             p = r.product
@@ -147,6 +158,7 @@ class ParsedRowResponse(BaseModel):
             source=r.source,
             line=r.line,
             status=status,
+            imported_on=imported_on,
         )
 
 
@@ -158,6 +170,9 @@ class IgnoredRowResponse(BaseModel):
 class RowErrorResponse(BaseModel):
     line: int
     reason: str
+    raw: str | None
+    """The line as found in the file (at most 1,000 characters); null when the line is past
+    the end of the file."""
 
 
 class CandidateResponse(BaseModel):
@@ -167,6 +182,17 @@ class CandidateResponse(BaseModel):
     exchange: str
     exchange_name: str
     currency: str
+
+    @classmethod
+    def of(cls, c: Candidate) -> CandidateResponse:
+        return cls(
+            symbol_id=c.symbol_id.value,
+            ticker=c.ticker,
+            name=c.name,
+            exchange=c.exchange,
+            exchange_name=venue_name(c.exchange),
+            currency=c.currency.code,
+        )
 
 
 class ProductMatchResponse(BaseModel):
@@ -181,9 +207,17 @@ class ProductMatchResponse(BaseModel):
     candidates: list[CandidateResponse]
     """The tracked Symbols with the product's ISIN."""
     reason: str | None
+    listing: CandidateResponse | None
+    """The chosen listing: the candidate of the matched Symbol; null until matched."""
+    transaction_count: int
+    """The product's parsed rows in this import."""
+    new_count: int
+    """Of those, the rows confirm writes."""
+    duplicate_count: int
+    """Of those, the rows skipped as duplicates."""
 
     @classmethod
-    def of(cls, m: ProductMatch) -> ProductMatchResponse:
+    def of(cls, m: ProductMatch, counts: ProductCounts) -> ProductMatchResponse:
         p = m.item.product
         return cls(
             key=m.item.product_key,
@@ -193,18 +227,12 @@ class ProductMatchResponse(BaseModel):
             currency=p.currency.code,
             state=m.state,
             symbol_id=None if m.symbol_id is None else m.symbol_id.value,
-            candidates=[
-                CandidateResponse(
-                    symbol_id=c.symbol_id.value,
-                    ticker=c.ticker,
-                    name=c.name,
-                    exchange=c.exchange,
-                    exchange_name=venue_name(c.exchange),
-                    currency=c.currency.code,
-                )
-                for c in m.candidates
-            ],
+            candidates=[CandidateResponse.of(c) for c in m.candidates],
             reason=m.reason,
+            listing=None if m.listing is None else CandidateResponse.of(m.listing),
+            transaction_count=counts.transactions,
+            new_count=counts.new,
+            duplicate_count=counts.duplicate,
         )
 
 
@@ -286,12 +314,14 @@ class ImportPreviewResponse(BaseModel):
             id=p.import_id,
             format=p.format,
             rows=[
-                ParsedRowResponse.of(r, status)
-                for r, status in zip(p.rows, p.statuses, strict=True)
+                ParsedRowResponse.of(r, status, on)
+                for r, status, on in zip(p.rows, p.statuses, p.imported_on, strict=True)
             ],
             ignored=[IgnoredRowResponse(line=i.line, reason=i.reason) for i in p.ignored],
-            errors=[RowErrorResponse(line=e.line, reason=e.reason) for e in p.errors],
-            products=[ProductMatchResponse.of(m) for m in p.products],
+            errors=[RowErrorResponse(line=e.line, reason=e.reason, raw=e.raw) for e in p.errors],
+            products=[
+                ProductMatchResponse.of(m, p.product_counts[m.item.product_key]) for m in p.products
+            ],
             counts=ImportCounts(
                 rows=p.row_count,
                 new=p.new_count,
@@ -315,6 +345,16 @@ class ImportConfirmed(BaseModel):
     @classmethod
     def of(cls, r: ConfirmResult) -> ImportConfirmed:
         return cls(written=r.written, skipped=r.skipped)
+
+
+class UnrecognisedFormatProblem(ProblemDetails):
+    """No supported format claims the file; nothing was stored."""
+
+    closest_format: ImportFormat | None
+    """The format whose header the file comes nearest to; null when several formats claim it."""
+    missing_columns: list[str]
+    """That format's header columns not found in the file's header row, as its export writes
+    them; empty when several formats claim it."""
 
 
 class ImportNotConfirmableProblem(ProblemDetails):
@@ -380,7 +420,7 @@ def _confirm(request: Request, session: DbSession) -> ConfirmImport:
     return ConfirmImport(
         SqlImportRepository(session),
         _reviewer(request, session),
-        SqlLedgerRepository(session),
+        SqlLedgerRepository(session, request.app.state.clock),
         MarketdataSymbolCatalog(request.app.state.marketdata_api),
         OutboxEventPublisher(session, "portfolio", request.app.state.dispatcher.wake),
         request.app.state.clock,
@@ -399,6 +439,8 @@ def _refusal(e: Exception) -> ProblemError:
             422,
             "The file is not in a supported broker export format.",
             type="unrecognised-format",
+            closest_format=None if e.closest_format is None else e.closest_format.value,
+            missing_columns=list(e.missing_columns),
         )
     if isinstance(e, ImportExpiredError):
         return ProblemError(
@@ -448,7 +490,10 @@ _RESPONSES: dict[int | str, dict[str, object]] = {
     status_code=status.HTTP_201_CREATED,
     responses={
         413: {"model": ProblemDetails, "description": "The file is over 5 MB"},
-        422: {"model": ProblemDetails, "description": "Invalid body or unrecognised format"},
+        422: {
+            "model": UnrecognisedFormatProblem | ProblemDetails,
+            "description": "Unrecognised format (with the missing columns), or an invalid body",
+        },
     },
 )
 async def create_import(
