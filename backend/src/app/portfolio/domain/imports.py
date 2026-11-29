@@ -235,15 +235,25 @@ MAX_RAW_LENGTH = 1000
 def quote_lines(result: ParseResult, content: str) -> ParseResult:
     """The result with each Row error's `raw` set to its file line (a leading byte-order mark
     dropped; a line ends at LF, CR LF or CR, as the parsers count them). A line past the end
-    of the file has none."""
+    of the file has none. A `raw` a parser already set (masked) is kept."""
     if not result.errors:
         return result
-    lines = _LINE_BREAK.split(content.removeprefix("\N{BYTE ORDER MARK}"))
+    lines = file_lines(content)
     errors = tuple(
-        RowError(e.line, e.reason, lines[e.line - 1] if e.line <= len(lines) else None)
+        e if e.raw is not None else RowError(e.line, e.reason, line_at(lines, e.line))
         for e in result.errors
     )
     return ParseResult(result.rows, result.ignored, errors)
+
+
+def file_lines(content: str) -> list[str]:
+    """The lines of a file as the parsers count them (BOM dropped; LF, CR LF or CR)."""
+    return _LINE_BREAK.split(content.removeprefix("\N{BYTE ORDER MARK}"))
+
+
+def line_at(lines: list[str], line: int) -> str | None:
+    """The 1-based `line`, or None past the end of the file."""
+    return lines[line - 1] if 1 <= line <= len(lines) else None
 
 
 def _without_nul(reason: str) -> str:

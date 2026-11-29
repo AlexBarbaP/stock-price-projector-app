@@ -128,6 +128,8 @@ def _unrecognised(
     if not checks:
         return UnrecognisedFormatError()
     best = max(checks, key=lambda c: c[1].found_share)  # max keeps the first on a tie
+    if best[1].found_share == 0:
+        return UnrecognisedFormatError()  # nothing of any header: no closest format
     return UnrecognisedFormatError(best[0], best[1].missing)
 
 

@@ -35,6 +35,8 @@ from app.portfolio.domain.imports import (
     ParseResult,
     RowError,
     RowKind,
+    file_lines,
+    line_at,
     read_row,
 )
 from app.portfolio.domain.transaction import TransactionSource
@@ -231,7 +233,8 @@ class IbkrFlexParser:
             state.errors.append(RowError(max(state.last_line, 1), f"The file cannot be read: {e}"))
         if not state.seen_any and not state.errors:
             state.errors.append(RowError(1, "The file is empty."))
-        return ParseResult(tuple(state.rows), tuple(state.ignored), tuple(state.errors))
+        errors = _with_masked_raw(content, state.errors)
+        return ParseResult(tuple(state.rows), tuple(state.ignored), errors)
 
     def market_exchange(self, broker_code: str) -> str | None:
         return _EXCHANGES.get(broker_code.strip().upper())
@@ -246,6 +249,42 @@ def _rows(content: str) -> Iterator[tuple[int, list[str]]]:
         previous = reader.line_num
         if row:
             yield line, [cell.strip() for cell in row]
+
+
+ACCOUNT_MASK: Final = "****"
+"""What replaces a ClientAccountID (a broker account number) in an unreadable row's raw line."""
+
+
+def _with_masked_raw(content: str, errors: list[RowError]) -> tuple[RowError, ...]:
+    """Each Row error whose row has a ClientAccountID (found by the section header above it) with
+    its file line as `raw` and the number replaced by `ACCOUNT_MASK`, so it is never stored. The
+    other errors are left for `quote_lines`."""
+    if not errors:
+        return ()
+    lines = file_lines(content)
+    accounts = _accounts_by_line(content)
+    out: list[RowError] = []
+    for e in errors:
+        raw = line_at(lines, e.line)
+        account = accounts.get(e.line)
+        if raw is not None and account:
+            e = RowError(e.line, e.reason, raw.replace(account, ACCOUNT_MASK))
+        out.append(e)
+    return tuple(out)
+
+
+def _accounts_by_line(content: str) -> dict[int, str]:
+    accounts: dict[int, str] = {}
+    column: int | None = None
+    try:
+        for line, row in _rows(content):
+            if _is_header(row):
+                column = row.index("ClientAccountID") if "ClientAccountID" in row else None
+            elif column is not None and column < len(row):
+                accounts[line] = row[column]
+    except csv.Error, ValueError:
+        pass  # rows read before the fault keep their account
+    return accounts
 
 
 def _is_header(row: list[str]) -> bool:

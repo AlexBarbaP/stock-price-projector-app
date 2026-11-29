@@ -17,7 +17,7 @@ async def _refused(client: AsyncClient, content: str) -> dict[str, Any]:
     return body
 
 
-async def test_a_file_like_no_export_names_the_columns_of_the_first_format(
+async def test_a_file_like_no_export_names_no_closest_format(
     portfolio_engine: AsyncEngine, logged_in_client: AsyncClient
 ):
     async with portfolio_engine.begin() as conn:
@@ -25,15 +25,8 @@ async def test_a_file_like_no_export_names_the_columns_of_the_first_format(
 
     body = await _refused(logged_in_client, "Name,Amount\nFake,1\n")
 
-    assert body["closest_format"] == "degiro-transactions"
-    assert body["missing_columns"] == [
-        "Product",
-        "ISIN",
-        "Quantity",
-        "Price",
-        "Local value",
-        "Order ID",
-    ]
+    assert body["closest_format"] is None
+    assert body["missing_columns"] == []
 
 
 async def test_a_degiro_transactions_file_without_its_order_id_names_only_that_column(
@@ -61,10 +54,20 @@ async def test_an_ibkr_trades_file_without_buy_sell_names_that_column(
     assert (body["closest_format"], body["missing_columns"]) == ("ibkr-flex", ["Buy/Sell"])
 
 
-async def test_an_empty_file_names_the_columns_of_the_first_format(
+async def test_an_empty_file_has_no_closest_format(
     logged_in_client: AsyncClient,
 ):
     body = await _refused(logged_in_client, "")
 
-    assert body["closest_format"] == "degiro-transactions"
-    assert len(body["missing_columns"]) == 6
+    assert body["closest_format"] is None
+    assert body["missing_columns"] == []
+
+
+async def test_a_degiro_account_file_without_its_balance_names_that_column(
+    logged_in_client: AsyncClient,
+):
+    header = "Date,Time,Value date,Product,ISIN,Description,FX,Change,"
+
+    body = await _refused(logged_in_client, header + "\n")
+
+    assert (body["closest_format"], body["missing_columns"]) == ("degiro-account", ["Balance"])

@@ -270,3 +270,22 @@ async def test_an_edit_value_that_rounds_to_zero_is_a_validation_problem_on_its_
 
     assert r.status_code == 422
     assert [e["loc"] for e in r.json()["errors"]] == [["body", "quantity"]]
+
+
+async def test_an_edit_keeps_the_time_the_transaction_was_recorded(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    tx_id = await _create(client, BUY)
+    async with portfolio_engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE portfolio.transaction SET recorded_at = '2020-01-02T03:04:05+00'")
+        )
+
+    r = await client.put(f"{URL}/{tx_id}", json=BUY | {"quantity": "11"})
+
+    assert r.status_code == 200
+    async with portfolio_engine.connect() as conn:
+        recorded = (
+            await conn.execute(text("SELECT recorded_at::text FROM portfolio.transaction"))
+        ).scalar()
+    assert recorded == "2020-01-02 03:04:05+00"
