@@ -14,7 +14,8 @@ from app.portfolio.application.ports.outbound.latest_prices import LatestPrices,
 from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol, SymbolCatalog
 from app.portfolio.application.ports.outbound.transaction_read_model import TransactionReadModel
 from app.portfolio.application.queries.views import HoldingRow, HoldingsView, TransactionRow
-from app.portfolio.domain.ledger import AccountLedger, SymbolLedger
+from app.portfolio.domain.holding import Holding
+from app.portfolio.domain.ledger import AccountLedger, holding_of_rows
 from app.portfolio.domain.transaction import EUR, Transaction
 from app.portfolio.domain.valuation import HoldingValuation, LatestPrice, ValuedHolding
 from app.shared_kernel.money import Money
@@ -36,8 +37,9 @@ def _transaction(row: TransactionRow) -> Transaction:
     )
 
 
-def _ledgers(rows: Sequence[TransactionRow]) -> tuple[list[SymbolLedger], AccountLedger]:
-    """Rows in recording order, grouped into their ledgers (recording order kept)."""
+def _ledgers(rows: Sequence[TransactionRow]) -> tuple[list[Holding], AccountLedger]:
+    """Rows in recording order, grouped per Symbol and replayed into Holdings (recording order
+    kept); a sell the rows cannot cover sells what is held, so this never raises."""
     by_symbol: dict[SymbolId, list[Transaction]] = defaultdict(list)
     account: list[Transaction] = []
     for row in rows:
@@ -46,7 +48,7 @@ def _ledgers(rows: Sequence[TransactionRow]) -> tuple[list[SymbolLedger], Accoun
             account.append(tx)
         else:
             by_symbol[tx.symbol_id].append(tx)
-    return [SymbolLedger(s, txs) for s, txs in by_symbol.items()], AccountLedger(account)
+    return [holding_of_rows(s, txs) for s, txs in by_symbol.items()], AccountLedger(account)
 
 
 def _row(
@@ -85,15 +87,15 @@ class _Valuer:
         self._catalog = catalog
 
     async def _view(self, rows: Sequence[TransactionRow]) -> HoldingsView:
-        ledgers, account = _ledgers(rows)
-        symbol_ids = [ledger.symbol_id for ledger in ledgers]
+        holdings, account = _ledgers(rows)
+        symbol_ids = [holding.symbol_id for holding in holdings]
         prices: Mapping[SymbolId, MarketPrice] = {}
         summaries: Mapping[SymbolId, CatalogSymbol] = {}
         if symbol_ids:
             prices = await self._prices.latest(symbol_ids)
             summaries = await self._catalog.summaries(symbol_ids)
         valued = HoldingValuation.value(
-            [ledger.holding() for ledger in ledgers],
+            holdings,
             {s: LatestPrice(p.price, p.as_of) for s, p in prices.items()},
             account.fees_paid(),
         )
@@ -132,7 +134,8 @@ class GetHolding(_Valuer):
         """The Holding after the Transactions up to and including trade date `on` (all when
         `None`), without the Transaction `leaving_out` (the one an edit replaces): the shares an
         order dated `on` is checked against. Raises `HoldingNotFoundError` when no Transaction
-        is left."""
+        is left. A filtered replay never raises: a sell the remaining rows cannot cover sells what
+        is held (shares floor at zero), so an edit's hint stays defined."""
         rows = [
             r
             for r in await self._reader.ledger_rows(symbol_id)

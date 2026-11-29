@@ -79,9 +79,10 @@ async def _quote(engine: AsyncEngine, symbol_id: str, price: str, as_of: datetim
         )
 
 
-async def _post(client: AsyncClient, body: dict[str, Any]) -> None:
+async def _post(client: AsyncClient, body: dict[str, Any]) -> str:
     r = await client.post("/api/v1/transactions", json=body)
     assert r.status_code == 201, r.text
+    return r.json()["id"]
 
 
 def _trade(kind: str, day: str, quantity: str, price: str, fees: str, symbol_id: str = SYMBOL_ID):
@@ -241,6 +242,18 @@ async def test_one_holding_on_a_trade_date_counts_the_shares_held_then(client: A
 
     assert between.json()["shares"] == "20.000000"
     assert before_any.status_code == 404
+
+
+async def test_leaving_out_a_buy_the_same_day_sell_needs_is_200_with_zero_shares(
+    client: AsyncClient,
+):
+    buy_id = await _post(client, _trade("buy", "2026-01-05", "10", "100", "0"))
+    await _post(client, _trade("sell", "2026-01-05", "5", "100", "0"))
+
+    r = await client.get(f"{URL}/{SYMBOL_ID}", params={"on": "2026-01-05", "leaving_out": buy_id})
+
+    assert r.status_code == 200, r.text
+    assert r.json()["shares"] == "0.000000"
 
 
 async def test_a_symbol_without_transactions_is_404(client: AsyncClient):

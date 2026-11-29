@@ -36,8 +36,9 @@ class _Position:
     def average_cost(self) -> Decimal:
         return self.cost_basis / self.shares if self.shares else _ZERO
 
-    def apply(self, tx: Transaction) -> _Position:
-        """Grill Decision 1: fees of every kind go to fees paid only, never to the cost."""
+    def apply(self, tx: Transaction, *, lenient: bool = False) -> _Position:
+        """Grill Decision 1: fees of every kind go to fees paid only, never to the cost.
+        `lenient`: a sell beyond the shares held sells what is held instead of raising."""
         fees_paid = self.fees_paid + tx.fees.amount
         match tx.type:
             case TransactionType.BUY:
@@ -45,7 +46,9 @@ class _Position:
             case TransactionType.SELL:
                 quantity, price = _trade(tx)
                 if quantity > self.shares:
-                    raise NegativeHoldingError(tx.trade_date, self.shares, quantity)
+                    if not lenient:
+                        raise NegativeHoldingError(tx.trade_date, self.shares, quantity)
+                    quantity = self.shares
                 return self._sell(quantity, price, fees_paid)
             case TransactionType.DIVIDEND:
                 return replace(self, dividends=self.dividends + tx.amount.amount)
@@ -187,16 +190,7 @@ class SymbolLedger(_Ledger):
         return self._symbol_id
 
     def holding(self) -> Holding:
-        position = _replay(self._transactions)
-        return Holding(
-            symbol_id=self._symbol_id,
-            shares=position.shares,
-            average_cost=Money(position.average_cost, EUR),
-            cost_basis=Money(position.cost_basis, EUR),
-            realized_gain=Money(position.realized_gain, EUR),
-            dividends=Money(position.dividends, EUR),
-            fees_paid=Money(position.fees_paid, EUR),
-        )
+        return holding_of_rows(self._symbol_id, self._transactions)
 
     def _require_fits(self, tx: Transaction) -> None:
         if tx.symbol_id != self._symbol_id:
@@ -208,12 +202,29 @@ class SymbolLedger(_Ledger):
         _replay(transactions)
 
 
-def _replay(transactions: Sequence[Transaction]) -> _Position:
-    """Raises `NegativeHoldingError` at the first sell that takes shares below zero."""
+def _replay(transactions: Sequence[Transaction], *, lenient: bool = False) -> _Position:
+    """Raises `NegativeHoldingError` at the first sell that takes shares below zero (unless
+    `lenient`)."""
     position = _Position()
     for tx in replay_order(transactions):
-        position = position.apply(tx)
+        position = position.apply(tx, lenient=lenient)
     return position
+
+
+def holding_of_rows(symbol_id: SymbolId, transactions: Sequence[Transaction]) -> Holding:
+    """The Holding after an arbitrary subset of one Symbol's Transactions (a what-if read, not
+    an aggregate): a sell the subset cannot cover sells what is held, so shares never go below
+    zero and nothing raises."""
+    position = _replay(transactions, lenient=True)
+    return Holding(
+        symbol_id=symbol_id,
+        shares=position.shares,
+        average_cost=Money(position.average_cost, EUR),
+        cost_basis=Money(position.cost_basis, EUR),
+        realized_gain=Money(position.realized_gain, EUR),
+        dividends=Money(position.dividends, EUR),
+        fees_paid=Money(position.fees_paid, EUR),
+    )
 
 
 class AccountLedger(_Ledger):

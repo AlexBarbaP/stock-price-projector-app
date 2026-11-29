@@ -100,7 +100,9 @@ function usePreview(draft: Draft, editingId: string | undefined): Preview {
 
 /**
  * The shares held of the chosen Symbol on the trade date, from its Holding ("640"), without the
- * Transaction being edited: the holding the oversell refusal names. Nothing when none is held.
+ * Transaction being edited (sent only for a sell edit: its old shares are what the edit replaces,
+ * while an edited buy's own shares stay in the holding): the holding the oversell refusal names.
+ * Nothing when none is held.
  */
 function useHeldShares(
   symbolId: string,
@@ -338,7 +340,7 @@ export function TransactionFormSheet({
   const held = useHeldShares(
     draft.symbol_id,
     draft.trade_date,
-    mode === "edit" ? initialValues?.id : undefined,
+    mode === "edit" && draft.type === "sell" ? initialValues?.id : undefined,
   );
 
   const submit = () => {

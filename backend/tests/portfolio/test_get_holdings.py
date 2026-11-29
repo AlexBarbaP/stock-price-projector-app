@@ -215,3 +215,14 @@ async def test_get_holding_leaving_out_a_transaction_counts_without_it():
     )
 
     assert row.shares == Decimal("20")
+
+
+async def test_get_holding_leaving_out_a_buy_a_sale_needs_floors_shares_at_zero():
+    first = buy(D, "10", "100", "0")
+    reader = FixedReader(first, sell(D, "5", "100", "0"))
+
+    row = await GetHolding(reader, FakePrices({SYMBOL: "125"}), FakeCatalog(SYMBOL))(
+        SYMBOL, on=D, leaving_out=first.transaction_id
+    )
+
+    assert row.shares == Decimal("0")

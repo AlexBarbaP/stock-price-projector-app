@@ -104,7 +104,7 @@ export function ValuationControls({
     const amount = parseIntegerInput(value);
     if (amount !== null && amount >= 1) changeWindow({ amount, unit: window.unit });
   };
-  const fromAfterTo = from !== "" && to !== "" && from > to;
+  const fromAfterTo = from !== "" && to !== "" && dateParts(from) > dateParts(to);
   const pressed: PeriodSegment =
     customOpen || choice?.kind === "custom"
       ? "custom"
@@ -165,7 +165,7 @@ export function ValuationControls({
           />
           <PeriodHint window={window} suggested={suggested} choice={choice} onChoice={onChoice} />
           {customOpen && (
-            <div className="flex items-end gap-2">
+            <div className="flex items-start gap-2">
               <FormField
                 label="From"
                 type="date"
@@ -181,6 +181,7 @@ export function ValuationControls({
               />
               <Button
                 size="sm"
+                className="mt-[26px]"
                 disabled={from === "" || to === "" || fromAfterTo}
                 onClick={() => onChoice({ kind: "custom", from, to })}
               >
@@ -199,4 +200,10 @@ export function ValuationControls({
       {alert}
     </Card>
   );
+}
+
+/** A date input's value as [year, month, day] numbers: text order is wrong for years past 9999. */
+function dateParts(value: string): number {
+  const [year = 0, month = 0, day = 0] = value.split("-").map(Number);
+  return year * 10_000 + month * 100 + day;
 }

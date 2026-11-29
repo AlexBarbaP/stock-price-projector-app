@@ -240,6 +240,14 @@ describe("TransactionFormSheet, add", () => {
     await waitFor(() => expect(holdingQueries).toContain("?on=2026-03-01&leaving_out=tx-9"));
   });
 
+  it("asks for the shares held without leaving out an edited buy: its own shares count", async () => {
+    stubApi();
+    renderSheet({ mode: "edit", initialValues: { ...SELL_VALUES, id: "tx-9", type: "buy" } });
+
+    await waitFor(() => expect(holdingQueries).toContain("?on=2026-03-01"));
+    expect(holdingQueries.some((q) => q.includes("leaving_out"))).toBe(false);
+  });
+
   it("shows the amount the server previews in the read-only Amount field", async () => {
     stubApi();
     renderSheet();

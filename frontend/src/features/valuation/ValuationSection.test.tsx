@@ -276,6 +276,31 @@ describe("ValuationSection controls", () => {
     expect(screen.getByLabelText("From")).not.toBeInvalid();
   });
 
+  it("compares From and To as dates, not text: a six-digit year is after 2026", async () => {
+    stub();
+    open();
+    await loaded();
+    fireEvent.click(period("Custom"));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "100000-01-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-01" } });
+
+    expect(screen.getByLabelText("From")).toBeInvalid();
+    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+  });
+
+  it("keeps From, To and Apply on one top line when the From error shows", async () => {
+    stub();
+    open();
+    await loaded();
+    fireEvent.click(period("Custom"));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-20" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2024-01-02" } });
+
+    const row = screen.getByRole("button", { name: "Apply" }).parentElement;
+    expect(row).toHaveClass("items-start");
+    expect(row).not.toHaveClass("items-end");
+  });
+
   it("goes back from custom dates to the suggested period and closes From and To", async () => {
     const calls = stub();
     open();
