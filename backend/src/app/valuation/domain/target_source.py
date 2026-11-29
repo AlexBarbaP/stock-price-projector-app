@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import StrEnum
 
 from app.valuation.domain.consensus import ConsensusResult, ModelWeights
@@ -102,6 +103,13 @@ def _names(models: Sequence[ModelId]) -> str:
 
 
 _COUNT_WORDS = ("no", "one", "two", "three", "four")
+_PERCENT_STEP = Decimal("0.01")
+
+
+def _equal_within_rounding(weights: ModelWeights) -> bool:
+    """The non-zero weights differ by at most one percent step (33.34/33.33/33.33 is equal)."""
+    counted = [w for m in ModelId if (w := weights.of(m)) > 0]
+    return max(counted) - min(counted) <= _PERCENT_STEP
 
 
 def _consensus_summary(results: Sequence[ModelResult], weights: ModelWeights, period: str) -> str:
@@ -117,7 +125,7 @@ def _consensus_summary(results: Sequence[ModelResult], weights: ModelWeights, pe
         count = _COUNT_WORDS[len(few)]
         noun = "model has" if len(few) == 1 else "models have"
         return f"{count} {noun} too few data points in {period}"
-    parts = ["equal weights" if len({weights.of(m) for m in ModelId}) == 1 else "your weights"]
+    parts = ["equal weights" if _equal_within_rounding(weights) else "your weights"]
     if any(r.model is ModelId.MONTE_CARLO for r in weighted):
         parts.append("Monte Carlo not in the score")
     left_out = [m for m in ModelId if weights.of(m) == 0]

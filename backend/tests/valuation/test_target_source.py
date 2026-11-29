@@ -1,6 +1,7 @@
 """Target-source resolution (spec 08 Grill Decisions 13 and 14, plan shared contract)."""
 
 from dataclasses import replace
+from decimal import Decimal
 
 import pytest
 
@@ -227,6 +228,36 @@ def test_the_summary_without_a_problem_names_the_weighting() -> None:
     )
 
 
+def test_a_set_equal_within_the_percent_rounding_is_called_equal_weights() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL)
+    weights = ModelWeights(
+        {
+            ModelId.TREND_CHANNEL: Decimal("33.34"),
+            ModelId.MONTE_CARLO: 0,
+            ModelId.RECORD_HIGH: Decimal("33.33"),
+            ModelId.TECHNICAL: Decimal("33.33"),
+        }
+    )
+
+    assert _summary(results, Consensus(), weights) == (
+        "equal weights, Monte Carlo (GBM) left out by weight 0"
+    )
+
+
+def test_weights_further_apart_than_the_percent_rounding_are_your_weights() -> None:
+    results = (TREND, MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL)
+    weights = ModelWeights(
+        {
+            ModelId.TREND_CHANNEL: Decimal("33.35"),
+            ModelId.MONTE_CARLO: Decimal("33.33"),
+            ModelId.RECORD_HIGH: Decimal("33.33"),
+            ModelId.TECHNICAL: 0,
+        }
+    )
+
+    assert _summary(results, Consensus(), weights).startswith("your weights")
+
+
 def test_the_summary_names_models_left_out_by_weight_zero() -> None:
     results = (TREND, MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL)
     weights = ModelWeights({ModelId.MONTE_CARLO: 0, ModelId.TREND_CHANNEL: 3})
@@ -266,7 +297,7 @@ def test_a_model_with_weight_zero_and_too_few_data_points_is_not_counted() -> No
     weights = ModelWeights({ModelId.TREND_CHANNEL: 0})
 
     assert _summary(results, Consensus(), weights, "6M") == (
-        "your weights, Monte Carlo not in the score, Log-linear trend channel left out by weight 0"
+        "equal weights, Monte Carlo not in the score, Log-linear trend channel left out by weight 0"
     )
 
 
