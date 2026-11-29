@@ -25,6 +25,9 @@ function validate(
   if (identifier.trim() === "") errors.identifier = "Enter an e-mail or username.";
   if (minLength !== undefined && password.length < minLength) {
     errors.password = `Use at least ${minLength} characters.`;
+  } else if (password === "") {
+    // The minimum did not load: an empty field is still an error (the API judges the rest).
+    errors.password = "Enter a password.";
   }
   if (confirm === "") errors.confirm = "Confirm your password.";
   else if (password !== confirm) errors.confirm = "Passwords don't match.";

@@ -40,6 +40,30 @@ export function startStack(env = process.env) {
       stdio: "inherit",
     });
 
+  // One SQL statement in the stack's database (fake data only: the notifications seed has no API).
+  const sql = (statement) =>
+    execFileSync(
+      "docker",
+      [
+        "compose",
+        "--env-file",
+        envFile,
+        "exec",
+        "-T",
+        "db",
+        "psql",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "projector",
+        "-d",
+        "projector_shots",
+        "-c",
+        statement,
+      ],
+      { cwd: REPO_ROOT, stdio: "inherit" },
+    );
+
   const stop = () => {
     try {
       compose("down", "-v", "--remove-orphans");
@@ -56,5 +80,5 @@ export function startStack(env = process.env) {
     stop();
     throw error;
   }
-  return { baseUrl: `http://127.0.0.1:${webPort}`, stop };
+  return { baseUrl: `http://127.0.0.1:${webPort}`, stop, sql };
 }

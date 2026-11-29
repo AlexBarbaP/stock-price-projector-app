@@ -601,6 +601,54 @@ describe("Notifications screen", () => {
     expect(within(entry("Title n")).queryByRole("button", { name: "Copy reference" })).toBeNull();
   });
 
+  it("keeps the button as it was when the clipboard refuses", async () => {
+    const writeText = vi.fn(async () => {
+      throw new Error("denied");
+    });
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    stubApi({
+      items: [
+        item({ id: "e", message: "Stopped. Reference 01J9Z8K2QF.", reference: "01J9Z8K2QF" }),
+      ],
+    });
+    renderPage();
+    await screen.findByText("Title e");
+
+    fireEvent.click(within(entry("Title e")).getByRole("button", { name: "Copy reference" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(within(entry("Title e")).getByRole("button", { name: "Copy reference" })).toBeVisible();
+    expect(within(entry("Title e")).queryByRole("button", { name: "Copied" })).toBeNull();
+  });
+
+  it("stops the Copied timer when the row goes away", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    stubApi({
+      items: [
+        item({ id: "e", message: "Stopped. Reference 01J9Z8K2QF.", reference: "01J9Z8K2QF" }),
+      ],
+    });
+    const { unmount } = render(
+      <App router={createAppRouter(createMemoryHistory({ initialEntries: ["/notifications"] }))} />,
+    );
+    await screen.findByText("Title e");
+    const started = vi.spyOn(globalThis, "setTimeout");
+    const clear = vi.spyOn(globalThis, "clearTimeout");
+    fireEvent.click(within(entry("Title e")).getByRole("button", { name: "Copy reference" }));
+    await screen.findByRole("button", { name: "Copied" });
+    const resetIndex = started.mock.calls.findIndex(([, delay]) => delay === 2000);
+    const resetTimer = started.mock.results[resetIndex]?.value;
+    expect(resetIndex).toBeGreaterThanOrEqual(0);
+
+    unmount();
+
+    expect(clear).toHaveBeenCalledWith(resetTimer);
+    started.mockRestore();
+    clear.mockRestore();
+  });
+
   it("marks as read with a ghost button under the time", async () => {
     stubApi({ items: [item({ id: "u" })] });
     renderPage();

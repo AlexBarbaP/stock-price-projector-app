@@ -10,17 +10,23 @@ const outDir = path.resolve(
   outArg > 0 ? process.argv[outArg + 1] : path.resolve(import.meta.dirname, "../../screenshots"),
 );
 
-const stack = startStack();
-// An interrupted run must not leave the Compose project and its volume behind.
-for (const signal of ["SIGINT", "SIGTERM"]) {
+// An interrupted run must not leave the Compose project and its volume behind. The handlers go in
+// before `compose up`: Node runs them as soon as the (blocking) startup returns, so a signal that
+// arrived during it still tears the stack down. Exit 130 for SIGINT, 143 for SIGTERM (128 + signal).
+let stack;
+for (const [signal, code] of [
+  ["SIGINT", 130],
+  ["SIGTERM", 143],
+]) {
   process.on(signal, () => {
-    stack.stop();
-    process.exit(130);
+    stack?.stop();
+    process.exit(code);
   });
 }
+stack = startStack();
 let exitCode = 0;
 try {
-  const { written, failed } = await capture({ baseUrl: stack.baseUrl, outDir });
+  const { written, failed } = await capture({ baseUrl: stack.baseUrl, outDir, sql: stack.sql });
   console.log(`wrote ${written.length} screenshots to ${outDir}`);
   if (failed.length > 0) {
     console.error(`could not capture: ${failed.join(", ")}`);

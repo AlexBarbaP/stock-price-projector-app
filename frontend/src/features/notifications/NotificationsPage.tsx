@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Bell, Check, CheckCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { NotificationView } from "@/api/generated";
 import {
   getUnreadNotificationCountQueryKey,
@@ -72,15 +72,23 @@ function MessageText({ message, reference }: { message: string; reference: strin
 
 function CopyReference({ reference }: { reference: string }) {
   const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The "Copied" label must not fire a state update after the row is gone.
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <Button
       variant="link"
       size="sm"
       onClick={() => {
-        void navigator.clipboard.writeText(reference).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
-        });
+        // A refused clipboard (no permission, insecure context) leaves the label as it was.
+        navigator.clipboard.writeText(reference).then(
+          () => {
+            setCopied(true);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => setCopied(false), 2000);
+          },
+          () => {},
+        );
       }}
     >
       {copied ? "Copied" : "Copy reference"}

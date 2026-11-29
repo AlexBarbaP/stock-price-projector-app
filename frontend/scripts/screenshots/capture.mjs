@@ -37,7 +37,7 @@ const LOADING = [
 
 const slug = (text) => text.replace(/\W+/g, "-").toLowerCase();
 
-export async function capture({ baseUrl, outDir }) {
+export async function capture({ baseUrl, outDir, sql }) {
   mkdirSync(outDir, { recursive: true });
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -99,8 +99,17 @@ export async function capture({ baseUrl, outDir }) {
     await page.getByRole("button", { name: "Log in" }).click();
     await shot("auth-login-wrong");
     await page.getByLabel("Password").fill(PASSWORD);
+    // Hold the answer back so the form is caught submitting (busy button, disabled fields).
+    const login = "**/api/v1/auth/login";
+    await page.route(login, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await route.continue().catch(() => {});
+    });
     await page.getByRole("button", { name: "Log in" }).click();
-    await page.getByRole("button", { name: "Log out" }).waitFor();
+    await page.waitForTimeout(800);
+    await shot("auth-login-submitting", { settled: false });
+    await page.unroute(login);
+    await page.getByRole("button", { name: "Log out" }).waitFor({ timeout: 15000 });
   }
 
   async function addFund(query, name) {
@@ -447,8 +456,108 @@ export async function capture({ baseUrl, outDir }) {
     });
   }
 
+  // One fake notification per kind, severity and link screen; the first three are unread, one of
+  // them repeated, so the rows, the unread tint, the count and "mark all as read" all show.
+  const NOTIFICATIONS = [
+    [
+      "price_update_failed",
+      "error",
+      "Price update failed",
+      "Fake World Fund could not be updated. Reference 01J9Z8K2QF.",
+      "symbols",
+      null,
+      "10 minutes",
+      false,
+      3,
+      "01J9Z8K2QF",
+    ],
+    [
+      "valuation_label_changed",
+      "info",
+      "Valuation changed",
+      "Fake Growth Fund moved from On price to Underpriced.",
+      "symbols",
+      null,
+      "3 hours",
+      false,
+      1,
+      null,
+    ],
+    [
+      "limit_price_reached",
+      "warning",
+      "Limit price reached",
+      "Fake Steady Fund reached its limit price.",
+      "wallet",
+      null,
+      "1 day",
+      false,
+      1,
+      null,
+    ],
+    [
+      "plan_month_started",
+      "info",
+      "A new plan month started",
+      "The withdrawal plan moved to a new month.",
+      "withdrawal_plan",
+      null,
+      "2 days",
+      true,
+      1,
+      null,
+    ],
+    [
+      "provider_unavailable",
+      "warning",
+      "Market data provider unavailable",
+      "The market data provider did not answer.",
+      "market_data_settings",
+      null,
+      "9 days",
+      true,
+      1,
+      null,
+    ],
+    [
+      "event_dead_lettered",
+      "error",
+      "An event could not be handled",
+      "An internal event failed after retries. Reference 01J9Z8K3AB.",
+      "import",
+      null,
+      "20 days",
+      true,
+      1,
+      "01J9Z8K3AB",
+    ],
+    [
+      "unexpected_error",
+      "error",
+      "Unexpected error",
+      "Something went wrong. Reference 01J9Z8K4CD.",
+      "settings",
+      null,
+      "40 days",
+      true,
+      1,
+      "01J9Z8K4CD",
+    ],
+  ];
+  const quote = (value) => (value === null ? "NULL" : `'${String(value).replace(/'/g, "''")}'`);
+  function seedNotifications() {
+    const rows = NOTIFICATIONS.map(
+      ([kind, severity, title, message, screen, id, ago, read, occurrences, reference]) =>
+        `(gen_random_uuid(), ${quote(kind)}, ${quote(severity)}, ${quote(title)}, ${quote(message)}, ${quote(screen)}, ${quote(id)}, now() - interval '${ago}', ${read ? `now() - interval '${ago}' + interval '1 minute'` : "NULL"}, ${occurrences}, ${quote(reference)})`,
+    );
+    sql(
+      `INSERT INTO notifications.notification (id, kind, severity, title, message, link_screen, link_id, created_at, read_at, occurrences, reference) VALUES ${rows.join(", ")}`,
+    );
+  }
+
   async function notificationStates() {
     await step("notifications", async () => {
+      seedNotifications();
       await go("/");
       await shot("state-dashboard-with-notifications");
       await go("/notifications");
@@ -460,6 +569,8 @@ export async function capture({ baseUrl, outDir }) {
       if (await markAll.isEnabled().catch(() => false)) {
         await markAll.click();
         await shot("state-notifications-rows-all-read");
+        await page.getByRole("radio", { name: "All" }).click();
+        await shot("state-notifications-rows-all-read-list");
       } else {
         console.log("nothing unread: skipped state-notifications-rows-all-read");
       }

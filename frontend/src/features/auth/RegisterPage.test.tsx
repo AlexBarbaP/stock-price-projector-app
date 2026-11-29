@@ -110,6 +110,21 @@ describe("Register screen", () => {
     expect(posts).toHaveLength(0);
   });
 
+  it("flags an empty password even when the minimum length did not load", async () => {
+    const fetchMock = stubApi({ "GET /api/v1/auth/registration": () => json({ open: true }) });
+    renderAt("/register");
+    await screen.findByRole("heading", { name: "Create your account" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByText("Enter a password.")).toBeVisible();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+    const posts = fetchMock.mock.calls.filter(
+      ([input]) => input instanceof Request && input.method === "POST",
+    );
+    expect(posts).toHaveLength(0);
+  });
+
   it("flags every empty field when the empty form is sent", async () => {
     const fetchMock = stubApi({ "GET /api/v1/auth/registration": () => json(OPEN) });
     renderAt("/register");
