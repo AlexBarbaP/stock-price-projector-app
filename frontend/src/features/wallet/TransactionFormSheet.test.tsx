@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { TransactionFormSheet } from "./TransactionFormSheet";
 
@@ -51,6 +51,11 @@ let previews: Sent[] = [];
 /** When set, the Symbols come in two pages instead of one. */
 let pagedSymbols = false;
 
+const SYMBOLS = [
+  { id: "sym-1", name: "Example S&P 500 UCITS ETF (Acc)", ticker: "EXSP", isin: "XS0000FAKE01" },
+  { id: "sym-2", name: "Example Tech Sector UCITS ETF", ticker: "EXTC", isin: "XS0000FAKE02" },
+];
+
 function stubApi(answer?: (sent: Sent) => Response) {
   const sent: Sent[] = [];
   previews = [];
@@ -64,26 +69,29 @@ function stubApi(answer?: (sent: Sent) => Response) {
         if (pagedSymbols) {
           return url.searchParams.get("cursor") === "s2"
             ? json({
-                items: [{ id: "sym-101", name: "Symbol number 101", ticker: "S101" }],
+                items: [
+                  { id: "sym-101", name: "Symbol number 101", ticker: "S101", isin: "XS0101" },
+                ],
                 next_cursor: null,
               })
             : json({
-                items: [{ id: "sym-1", name: "Symbol one", ticker: "S1" }],
+                items: [{ id: "sym-1", name: "Symbol one", ticker: "S1", isin: "XS0001" }],
                 next_cursor: "s2",
               });
         }
-        return json({
-          items: [
-            { id: "sym-1", name: "Example S&P 500 UCITS ETF (Acc)", ticker: "EXSP" },
-            { id: "sym-2", name: "Example Tech Sector UCITS ETF", ticker: "EXTC" },
-          ],
-          next_cursor: null,
-        });
+        return json({ items: SYMBOLS, next_cursor: null });
+      }
+      if (request.method === "GET" && url.pathname === "/api/v1/holdings/sym-1") {
+        return json({ symbol_id: "sym-1", shares: "40.000000" });
+      }
+      if (request.method === "GET" && url.pathname.startsWith("/api/v1/holdings/")) {
+        return json(problem(404, "No transactions for this Symbol."), 404);
       }
       const text = await request.text();
       if (url.pathname === "/api/v1/transactions/preview") {
         const body = JSON.parse(text);
         previews.push({ method: "POST", path: url.pathname + url.search, body });
+        if (body.type === "sell" && body.quantity === "55") return json(negativeHolding, 422);
         return json({ amount: body.quantity === "40" ? "3200.00" : "1234.57" });
       }
       const entry = {
@@ -113,18 +121,55 @@ function renderSheet(props: Partial<React.ComponentProps<typeof TransactionFormS
 
 const field = (name: string) => screen.getByLabelText(name);
 const fill = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
-const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+const pickType = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
+const symbolSelect = (name: string | RegExp = /^Symbol/) => screen.getByRole("combobox", { name });
+async function chooseSymbol(option: string | RegExp) {
+  fireEvent.keyDown(symbolSelect(), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+const submit = (name = "Add transaction") => fireEvent.click(screen.getByRole("button", { name }));
 
 async function fillBuy() {
-  await screen.findByRole("option", { name: /Example Tech Sector/ });
   fill("Date", "2026-03-01");
-  fill("Symbol", "sym-1");
+  await chooseSymbol(/^Example S&P 500/);
   fill("Quantity", "40");
   fill("Price", "80,00");
   fill("Fees", "1,50");
 }
 
 describe("TransactionFormSheet, add", () => {
+  it("is the designed sheet: title, subtitle, type toggle, close and footer", async () => {
+    stubApi();
+    renderSheet();
+
+    const sheet = screen.getByRole("dialog", { name: "Add transaction" });
+    expect(sheet).toHaveAccessibleDescription("Choose the type first; the fields change with it.");
+    expect(within(sheet).getByRole("button", { name: "Close" })).toBeVisible();
+    expect(within(sheet).getByRole("button", { name: "Cancel" })).toBeVisible();
+    const types = within(sheet).getByRole("radiogroup", { name: "Transaction type" });
+    expect(
+      within(types)
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["Buy", "Sell", "Dividend", "Fee"]);
+    expect(within(types).getByRole("radio", { name: "Buy" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(symbolSelect("Symbol")).toHaveTextContent("Choose a symbol");
+    expect(field("Fees")).toHaveAccessibleDescription(expect.stringContaining("Optional."));
+  });
+
+  it("starts the date at today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 21, 12));
+    stubApi();
+    renderSheet();
+    vi.useRealTimers();
+
+    expect(field("Date")).toHaveValue("2026-11-21");
+  });
+
   it("posts a buy with the typed values and reports the saved Transaction", async () => {
     const sent = stubApi();
     const { onSaved, onClose } = renderSheet();
@@ -152,12 +197,42 @@ describe("TransactionFormSheet, add", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("shows the amount the server previews, read-only, as quantity and price change", async () => {
+  it("names each Symbol with its ISIN and says how many shares are held", async () => {
     stubApi();
     renderSheet();
+
+    await chooseSymbol("Example S&P 500 UCITS ETF (Acc) · XS0000FAKE01");
+
+    await waitFor(() =>
+      expect(symbolSelect("Symbol")).toHaveAccessibleDescription("You hold 40 shares."),
+    );
+    expect(symbolSelect("Symbol")).toHaveTextContent(
+      "Example S&P 500 UCITS ETF (Acc) · XS0000FAKE01",
+    );
+  });
+
+  it("says nothing about shares held for a Symbol with no transactions", async () => {
+    stubApi();
+    renderSheet();
+
+    await chooseSymbol(/^Example Tech Sector/);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(symbolSelect("Symbol")).not.toHaveAccessibleDescription();
+  });
+
+  it("shows the amount the server previews in the read-only Amount field", async () => {
+    stubApi();
+    renderSheet();
+    expect(field("Amount")).toHaveValue("—");
+    expect(field("Amount")).toBeDisabled();
+    expect(field("Amount")).toHaveAccessibleDescription(
+      expect.stringContaining("Calculated by the server from quantity and price."),
+    );
+
     await fillBuy();
 
-    await waitFor(() => expect(screen.getByTestId("preview-amount")).toHaveTextContent("3.200,00"));
+    await waitFor(() => expect(field("Amount")).toHaveValue("3.200,00"));
     expect(previews.at(-1)?.body).toEqual({
       type: "buy",
       trade_date: "2026-03-01",
@@ -166,22 +241,21 @@ describe("TransactionFormSheet, add", () => {
       price: "80.00",
       fees: "1.50",
     });
-    expect(screen.queryByLabelText("Amount")).toBeNull();
 
     fill("Quantity", "41");
-    await waitFor(() => expect(screen.getByTestId("preview-amount")).toHaveTextContent("1.234,57"));
+    await waitFor(() => expect(field("Amount")).toHaveValue("1.234,57"));
   });
 
   it("clears the shown amount as soon as an input changes, until the new preview arrives", async () => {
     stubApi();
     renderSheet();
     await fillBuy();
-    await waitFor(() => expect(screen.getByTestId("preview-amount")).toHaveTextContent("3.200,00"));
+    await waitFor(() => expect(field("Amount")).toHaveValue("3.200,00"));
 
     fill("Quantity", "41");
 
-    expect(screen.queryByTestId("preview-amount")).toBeNull();
-    await waitFor(() => expect(screen.getByTestId("preview-amount")).toHaveTextContent("1.234,57"));
+    expect(field("Amount")).toHaveValue("—");
+    await waitFor(() => expect(field("Amount")).toHaveValue("1.234,57"));
   });
 
   it("offers every Symbol, past the first page", async () => {
@@ -189,41 +263,90 @@ describe("TransactionFormSheet, add", () => {
     pagedSymbols = true;
     renderSheet();
 
-    expect(await screen.findByRole("option", { name: "Symbol number 101" })).toBeVisible();
-    expect(screen.getByRole("option", { name: "Symbol one" })).toBeVisible();
+    await waitFor(() => expect(fetchedSymbolPages()).toBe(2));
+    fireEvent.keyDown(symbolSelect(), { key: "Enter" });
+    expect(await screen.findByRole("option", { name: /Symbol number 101/ })).toBeVisible();
+    expect(screen.getByRole("option", { name: /Symbol one/ })).toBeVisible();
   });
 
   it("does not ask for a preview until the trade is filled in", async () => {
     stubApi();
     renderSheet();
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
     fill("Quantity", "40");
 
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(previews).toEqual([]);
-    expect(screen.queryByTestId("preview-amount")).toBeNull();
+    expect(field("Amount")).toHaveValue("—");
   });
 
   it("shows the fields of the chosen type", async () => {
     stubApi();
     renderSheet();
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
 
-    expect(screen.getByLabelText("Quantity")).toBeVisible();
-    expect(screen.getByLabelText("Fees")).toBeVisible();
-    expect(screen.queryByLabelText("Amount")).toBeNull();
+    expect(field("Quantity")).toBeVisible();
+    expect(field("Fees")).toBeVisible();
 
-    fill("Type", "dividend");
-    expect(screen.getByLabelText("Amount")).toBeVisible();
+    pickType("Dividend");
+    expect(field("Amount")).toBeEnabled();
+    expect(field("Amount")).toHaveAccessibleDescription(
+      expect.stringContaining("The dividend amount received, in euro."),
+    );
     expect(screen.queryByLabelText("Quantity")).toBeNull();
     expect(screen.queryByLabelText("Price")).toBeNull();
     expect(screen.queryByLabelText("Fees")).toBeNull();
 
-    fill("Type", "fee");
-    expect(screen.getByLabelText("Amount")).toBeVisible();
-    expect(screen.getByLabelText("Symbol (optional)")).toBeVisible();
+    pickType("Fee");
+    expect(field("Amount")).toBeVisible();
+    expect(symbolSelect("Symbol (optional)")).toHaveTextContent("None");
+  });
+
+  it("posts a dividend with its amount", async () => {
+    const sent = stubApi();
+    renderSheet();
+    pickType("Dividend");
+    fill("Date", "2026-03-01");
+    await chooseSymbol(/^Example Tech Sector/);
+    fill("Amount", "54,10");
+
+    submit();
+
+    await waitFor(() => expect(sent.length).toBe(1));
+    expect(sent[0]?.body).toEqual({
+      type: "dividend",
+      trade_date: "2026-03-01",
+      symbol_id: "sym-2",
+      amount: "54.10",
+    });
+  });
+
+  it("posts a fee without a Symbol", async () => {
+    const sent = stubApi();
+    renderSheet();
+    pickType("Fee");
+    fill("Date", "2026-03-01");
+    fill("Amount", "4,50");
+
+    submit();
+
+    await waitFor(() => expect(sent.length).toBe(1));
+    expect(sent[0]?.body).toEqual({
+      type: "fee",
+      trade_date: "2026-03-01",
+      symbol_id: null,
+      amount: "4.50",
+    });
   });
 });
+
+let symbolPages = 0;
+const fetchedSymbolPages = () => {
+  symbolPages = vi
+    .mocked(fetch)
+    .mock.calls.filter(([input]) =>
+      String(input instanceof Request ? input.url : input).includes("/api/v1/symbols"),
+    ).length;
+  return symbolPages;
+};
 
 const SELL_VALUES = {
   type: "sell",
@@ -241,15 +364,17 @@ describe("TransactionFormSheet, edit and prefill", () => {
       mode: "edit",
       initialValues: { ...SELL_VALUES, id: "tx-9", type: "buy" },
     });
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
 
-    expect(screen.getByRole("heading", { name: "Edit transaction" })).toBeVisible();
-    expect(field("Type")).toBeDisabled();
-    expect(field("Symbol")).toBeDisabled();
+    const sheet = screen.getByRole("dialog", { name: "Edit transaction" });
+    expect(sheet).toHaveAccessibleDescription(
+      "The type and symbol stay as recorded; change the rest.",
+    );
+    expect(screen.getByRole("radio", { name: "Buy" })).toBeDisabled();
+    expect(symbolSelect("Symbol")).toBeDisabled();
     expect(field("Quantity")).toHaveValue("40,000000");
 
     fill("Quantity", "35");
-    submit();
+    submit("Save changes");
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(sent).toEqual([
@@ -271,12 +396,14 @@ describe("TransactionFormSheet, edit and prefill", () => {
   it("prefills from initialValues and locks the type when lockedType is set", async () => {
     stubApi();
     renderSheet({ lockedType: "sell", initialValues: SELL_VALUES });
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
 
-    expect(field("Type")).toHaveValue("sell");
-    expect(field("Type")).toBeDisabled();
-    expect(field("Symbol")).toBeEnabled();
-    expect(field("Symbol")).toHaveValue("sym-1");
+    expect(screen.getByRole("dialog", { name: "Record sale" })).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Sell" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Sell" })).toBeDisabled();
+    expect(symbolSelect("Symbol")).toBeEnabled();
+    await waitFor(() =>
+      expect(symbolSelect("Symbol")).toHaveTextContent("Example S&P 500 UCITS ETF (Acc)"),
+    );
     expect(field("Date")).toHaveValue("2026-03-01");
     expect(field("Price")).toHaveValue("80,0000");
   });
@@ -284,9 +411,8 @@ describe("TransactionFormSheet, edit and prefill", () => {
   it("reads typed numbers by the Dutch rules: 1.500 is 1500, 61,23 has decimals", async () => {
     const sent = stubApi();
     renderSheet();
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
     fill("Date", "2026-03-01");
-    fill("Symbol", "sym-1");
+    await chooseSymbol(/^Example S&P 500/);
     fill("Quantity", "1.500");
     fill("Price", "61,23");
     fill("Fees", "1.234,50");
@@ -306,9 +432,8 @@ describe("TransactionFormSheet, edit and prefill", () => {
   it("sends a fractional quantity typed with a dot as a decimal: 0.125 is not 125", async () => {
     const sent = stubApi();
     renderSheet();
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
     fill("Date", "2026-03-01");
-    fill("Symbol", "sym-1");
+    await chooseSymbol(/^Example S&P 500/);
     fill("Quantity", "0.125");
     fill("Price", "80,00");
     submit();
@@ -323,7 +448,6 @@ describe("TransactionFormSheet, edit and prefill", () => {
       lockedType: "sell",
       initialValues: { ...SELL_VALUES, quantity: "1500.5", price: "61.23", fees: "1.50" },
     });
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
 
     expect(field("Quantity")).toHaveValue("1500,5");
     expect(field("Price")).toHaveValue("61,23");
@@ -338,9 +462,8 @@ describe("TransactionFormSheet, edit and prefill", () => {
       initialValues: SELL_VALUES,
       onSubmit,
     });
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
 
-    submit();
+    submit("Record sale");
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onSubmit).toHaveBeenCalledWith({
@@ -357,21 +480,24 @@ describe("TransactionFormSheet, edit and prefill", () => {
 });
 
 describe("TransactionFormSheet, refusals", () => {
-  it("builds the oversell sentence from the structured negative-holding fields", async () => {
+  it("puts a refused save's oversell under Quantity in D05's words", async () => {
     stubApi(() => json(negativeHolding, 422));
-    const { onClose } = renderSheet({ lockedType: "sell", initialValues: SELL_VALUES });
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
+    const { onClose } = renderSheet({
+      lockedType: "sell",
+      initialValues: { ...SELL_VALUES, quantity: "54" },
+    });
 
-    fill("Quantity", "55");
-    submit();
+    submit("Record sale");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "You hold 40 shares on 1 mrt 2026; you can't sell 55.",
+    await waitFor(() =>
+      expect(field("Quantity")).toHaveAccessibleDescription(
+        "You hold 40 shares; you can't sell 55.",
+      ),
     );
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("puts a field problem next to its field", async () => {
+  it("puts a field problem next to its field in plain words", async () => {
     stubApi(() =>
       json(
         fieldProblem(["body", "buy", "quantity"], "Input should be greater than 0", "greater_than"),
@@ -385,10 +511,30 @@ describe("TransactionFormSheet, refusals", () => {
 
     const quantity = field("Quantity");
     await waitFor(() =>
-      expect(quantity).toHaveAccessibleDescription("Input should be greater than 0"),
+      expect(quantity).toHaveAccessibleDescription("Enter a quantity greater than 0."),
     );
     expect(quantity).toBeInvalid();
     expect(field("Price")).toBeValid();
+    expect(screen.queryByText(/Input should be/)).toBeNull();
+  });
+
+  it("enables the button again once a refused field changes", async () => {
+    stubApi(() =>
+      json(
+        fieldProblem(["body", "buy", "quantity"], "Input should be greater than 0", "greater_than"),
+        422,
+      ),
+    );
+    renderSheet();
+    await fillBuy();
+    submit();
+    await waitFor(() => expect(field("Quantity")).toBeInvalid());
+    expect(screen.getByRole("button", { name: "Add transaction" })).toBeDisabled();
+
+    fill("Quantity", "30");
+
+    expect(field("Quantity")).toBeValid();
+    expect(screen.getByRole("button", { name: "Add transaction" })).toBeEnabled();
   });
 
   it("shows a problem for the whole body as a form-level alert", async () => {
@@ -422,12 +568,13 @@ describe("TransactionFormSheet, refusals", () => {
       throw negativeHolding;
     });
     renderSheet({ lockedType: "sell", initialValues: SELL_VALUES, onSubmit });
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
 
-    submit();
+    submit("Record sale");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "You hold 40 shares on 1 mrt 2026; you can't sell 55.",
+    await waitFor(() =>
+      expect(field("Quantity")).toHaveAccessibleDescription(
+        "You hold 40 shares; you can't sell 55.",
+      ),
     );
   });
 });
@@ -452,27 +599,73 @@ describe("TransactionFormSheet, after saving", () => {
   });
 });
 
-describe("TransactionFormSheet, focus", () => {
-  it("focuses Type when adding", async () => {
+describe("TransactionFormSheet, focus and closing", () => {
+  it("focuses the chosen type when adding", async () => {
     stubApi();
     renderSheet();
-    expect(field("Type")).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Buy" })).toHaveFocus());
   });
 
   it("focuses Date when the type is locked", async () => {
     stubApi();
     renderSheet({ lockedType: "sell", initialValues: SELL_VALUES });
-    expect(field("Date")).toHaveFocus();
+    await waitFor(() => expect(field("Date")).toHaveFocus());
   });
 
-  it("keeps Tab inside the sheet", async () => {
+  it("closes from the close button and from Cancel", async () => {
+    stubApi();
+    const { onClose } = renderSheet();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("TransactionFormSheet, plain field errors (behaviour fixes)", () => {
+  const button = () => screen.getByRole("button", { name: "Add transaction" });
+
+  it("shows plain field errors for an empty form and keeps Add transaction disabled", async () => {
+    const sent = stubApi();
+    renderSheet();
+
+    fireEvent.click(button());
+
+    expect(await screen.findByLabelText("Quantity")).toHaveAccessibleDescription(
+      "Enter a quantity greater than 0.",
+    );
+    expect(field("Quantity")).toBeInvalid();
+    expect(field("Price")).toHaveAccessibleDescription(
+      expect.stringContaining("Enter a price greater than 0."),
+    );
+    expect(button()).toBeDisabled();
+    expect(sent).toEqual([]);
+  });
+
+  it("marks the Symbol select invalid with its own error", async () => {
     stubApi();
     renderSheet();
-    await screen.findByRole("option", { name: /Example Tech Sector/ });
-    screen.getByRole("button", { name: "Save" }).focus();
-    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
-    expect(field("Type")).toHaveFocus();
-    fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
-    expect(screen.getByRole("button", { name: "Save" })).toHaveFocus();
+
+    fireEvent.click(button());
+
+    const symbol = await screen.findByRole("combobox", { name: "Symbol" });
+    expect(symbol).toHaveAttribute("aria-invalid", "true");
+    expect(symbol).toHaveAccessibleDescription("Choose a symbol.");
+  });
+
+  it("refuses an oversell under Quantity before saving, from the preview", async () => {
+    const sent = stubApi();
+    renderSheet({ lockedType: "sell", initialValues: { ...SELL_VALUES, quantity: "55" } });
+
+    await waitFor(() =>
+      expect(field("Quantity")).toHaveAccessibleDescription(
+        "You hold 40 shares; you can't sell 55.",
+      ),
+    );
+    expect(field("Quantity")).toBeInvalid();
+    expect(field("Amount")).toHaveValue("—");
+    expect(screen.getByRole("button", { name: "Record sale" })).toBeDisabled();
+    expect(sent).toEqual([]);
   });
 });

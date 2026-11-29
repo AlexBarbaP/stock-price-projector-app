@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   getWithdrawalSettingsOptions,
   getWithdrawalSettingsQueryKey,
@@ -16,7 +16,7 @@ import type {
   WithdrawalSettingsResponse,
   WithdrawalYearResponse,
 } from "@/api/generated";
-import { FormField } from "@/components/FormField";
+import { Field, FormField } from "@/components/FormField";
 import { LABEL_TEXT, ValuationLabelBadge } from "@/components/ValuationLabelBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,7 +91,6 @@ function WithdrawalForm({
   settings: WithdrawalSettingsResponse;
 }) {
   const queryClient = useQueryClient();
-  const dividendsLabel = useId();
   const prefilled = data.target === null && data.previous_target !== null;
   const initialTarget = amountText(data.target ?? data.previous_target);
   const [target, setTarget] = useState(initialTarget);
@@ -212,26 +211,25 @@ function WithdrawalForm({
 
       <Fieldset legend="Yearly target" className="gap-4">
         <div className="grid grid-cols-12 items-start gap-4">
-          <div className="col-span-3 flex flex-col gap-1.5">
-            <label htmlFor="withdrawal-year" className="text-[13px] leading-[18px] font-medium">
-              Year
-            </label>
-            <Select
-              value={String(year)}
-              onValueChange={(value) => onYear(parseIntegerInput(value) ?? year)}
-            >
-              <SelectTrigger id="withdrawal-year">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {years.map((y) => (
-                  <SelectItem key={y} value={String(y)}>
-                    {y}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <Field label="Year" className="col-span-3">
+            {(control) => (
+              <Select
+                value={String(year)}
+                onValueChange={(value) => onYear(parseIntegerInput(value) ?? year)}
+              >
+                <SelectTrigger {...control}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {years.map((y) => (
+                    <SelectItem key={y} value={String(y)}>
+                      {y}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
           <div className="col-span-4">
             <FormField
               label="Yearly target"
@@ -252,23 +250,17 @@ function WithdrawalForm({
             />
           </div>
         </div>
-        <div className="flex flex-col gap-1.5">
-          <span id={dividendsLabel} className="text-[13px] leading-[18px] font-medium">
-            Dividends count toward the target
-          </span>
-          <div className="flex items-center gap-2">
-            <Switch
-              aria-labelledby={dividendsLabel}
-              aria-describedby={`${dividendsLabel}-help`}
-              checked={dividends}
-              onCheckedChange={setDividends}
-            />
-            <span className="text-small">{dividends ? "On" : "Off"}</span>
-          </div>
-          <p id={`${dividendsLabel}-help`} className="text-xs text-muted-foreground">
-            Dividends received this year count as withdrawn, so the plan sells less.
-          </p>
-        </div>
+        <Field
+          label="Dividends count toward the target"
+          hint="Dividends received this year count as withdrawn, so the plan sells less."
+        >
+          {(control) => (
+            <div className="flex items-center gap-2">
+              <Switch {...control} checked={dividends} onCheckedChange={setDividends} />
+              <span className="text-small">{dividends ? "On" : "Off"}</span>
+            </div>
+          )}
+        </Field>
       </Fieldset>
 
       <Divider />

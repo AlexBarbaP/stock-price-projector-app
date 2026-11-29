@@ -1,41 +1,46 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarDays } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   editTransaction,
   previewTransaction,
   recordTransaction,
-  type NegativeHoldingProblem,
-  type ProblemDetails,
-  type RecordTransactionData,
   type TransactionResponse,
   type TransactionType,
-  type ValidationProblem,
 } from "@/api/generated";
-import { FormField } from "@/components/FormField";
+import { getHoldingOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { Field, FormField } from "@/components/FormField";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { parseDecimalInput, showDecimalInput } from "@/lib/decimal";
-import { formatMoney } from "@/lib/format";
-import { problemMessages } from "@/lib/problem";
-import { useFocusTrap } from "@/lib/useFocusTrap";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { todayInput } from "@/lib/dateInput";
+import { showDecimalInput } from "@/lib/decimal";
+import { formatAmount, formatShares } from "@/lib/format";
 import { refreshLedgerViews } from "./ledgerViews";
-import { oversellMessage } from "./refusals";
+import {
+  draftErrors,
+  isTrade,
+  oversellOf,
+  refusalMessages,
+  toBody,
+  type Draft,
+  type FieldErrors,
+  type FieldName,
+  type Refusal,
+  type TransactionBody,
+} from "./transactionForm";
 import { TYPE_LABELS } from "./transactions";
 import { useAllSymbols } from "./useAllSymbols";
 
-type Refusal = NegativeHoldingProblem | ValidationProblem | ProblemDetails;
-
-/** The form-level message and the per-field messages of a refused save. */
-function refusalMessages(error: Refusal | null): { fields: Record<string, string>; form?: string } {
-  if (error && "type" in error && error.type === "negative-holding" && "held" in error) {
-    // D05's sentence, built from the structured fields (never the server's detail text).
-    return { fields: {}, form: oversellMessage(error) };
-  }
-  const { fields, form } = problemMessages(error);
-  const { body, ...rest } = fields;
-  return { fields: rest, form: form ?? body };
-}
-
-export type TransactionBody = RecordTransactionData["body"];
+export type { TransactionBody } from "./transactionForm";
 
 /** What the form starts with, as the API's strings. Edit mode needs `id`. */
 export type TransactionFormValues = {
@@ -49,122 +54,176 @@ export type TransactionFormValues = {
   amount?: string | null;
 };
 
-type Draft = {
-  type: TransactionType;
-  trade_date: string;
-  symbol_id: string;
-  quantity: string;
-  price: string;
-  fees: string;
-  amount: string;
-};
-
-const selectClass =
-  "h-9 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50";
-
-/** Dutch number rules (shared with Settings): "1.500" is 1500, "61,23" is 61.23. Text that is not
- * a number goes on as typed so the server refuses it; the server also rounds. */
-const decimal = (value: string) => parseDecimalInput(value) ?? value.trim();
-
-function toBody(d: Draft): TransactionBody {
-  const base = { trade_date: d.trade_date };
-  switch (d.type) {
-    case "buy":
-    case "sell":
-      return {
-        ...base,
-        type: d.type,
-        symbol_id: d.symbol_id,
-        quantity: decimal(d.quantity),
-        price: decimal(d.price),
-        fees: decimal(d.fees) || "0",
-      };
-    case "dividend":
-      return { ...base, type: "dividend", symbol_id: d.symbol_id, amount: decimal(d.amount) };
-    case "fee":
-      return {
-        ...base,
-        type: "fee",
-        symbol_id: d.symbol_id || null,
-        amount: decimal(d.amount),
-      };
-  }
-}
-
-function SelectField({
-  label,
-  options,
-  placeholder,
-  error,
-  ...props
-}: {
-  label: string;
-  options: string[][];
-  placeholder?: string;
-  error?: string;
-} & React.ComponentProps<"select">) {
-  const id = useId();
-  const errorId = `${id}-error`;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <select
-        id={id}
-        className={selectClass}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        {...props}
-      >
-        {placeholder !== undefined && <option value="">{placeholder}</option>}
-        {options.map(([value, text]) => (
-          <option key={value} value={value}>
-            {text}
-          </option>
-        ))}
-      </select>
-      {error && (
-        <p id={errorId} className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
+const TYPE_OPTIONS = (Object.keys(TYPE_LABELS) as TransactionType[]).map((value) => ({
+  value,
+  label: TYPE_LABELS[value],
+}));
+/** Radix Select needs a non-empty value for the Fee form's "no Symbol" choice. */
+const NO_SYMBOL = "none";
+const DASH = "—";
 const PREVIEW_DELAY_MS = 300;
 
-/** The amount the server would store for a buy or sell, asked for as the values change.
- * Nothing is computed here; a refused preview shows no amount (the save shows the refusal). */
-function usePreviewAmount(draft: Draft, editingId: string | undefined): string | null {
-  const [answer, setAnswer] = useState<{ key: string; amount: string | null }>({
-    key: "",
-    amount: null,
-  });
-  const { type, trade_date, symbol_id, quantity, price, fees } = draft;
-  const ready = (type === "buy" || type === "sell") && trade_date && symbol_id && quantity && price;
+type Preview = { amount: string | null; oversell: string | null };
+const NO_PREVIEW: Preview = { amount: null, oversell: null };
+
+/** The server's answer for a buy or sell, asked for as the values change: the amount it would
+ * store, or its oversell refusal. Nothing is computed here. */
+function usePreview(draft: Draft, editingId: string | undefined): Preview {
+  const [answer, setAnswer] = useState<{ key: string } & Preview>({ key: "", ...NO_PREVIEW });
+  const ready =
+    isTrade(draft.type) && Object.keys(draftErrors(draft)).length === 0 && draft.symbol_id !== "";
   // The answer belongs to the values it was asked for: while they change it no longer shows.
-  const key = JSON.stringify([type, trade_date, symbol_id, quantity, price, fees, editingId]);
+  const body = ready ? toBody(draft) : null;
+  const key = JSON.stringify([body, editingId]);
   useEffect(() => {
-    if (!ready) return;
+    if (!body) return;
     let current = true;
     const timer = setTimeout(async () => {
-      const body = toBody({ type, trade_date, symbol_id, quantity, price, fees, amount: "" });
       const reply = await previewTransaction({
         body,
         query: editingId ? { transaction_id: editingId } : undefined,
       }).catch(() => undefined);
-      if (current) setAnswer({ key, amount: reply?.data?.amount ?? null });
+      if (!current) return;
+      const oversell = oversellOf((reply?.error as Refusal | undefined) ?? null);
+      setAnswer({ key, amount: reply?.data?.amount ?? null, oversell });
     }, PREVIEW_DELAY_MS);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [ready, key, type, trade_date, symbol_id, quantity, price, fees, editingId]);
-  return ready && answer.key === key ? answer.amount : null;
+    // `key` stands for `body` and `editingId`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return ready && answer.key === key ? answer : NO_PREVIEW;
 }
 
+/** "You hold 640 shares." for the chosen Symbol, from its Holding; nothing when none is held. */
+function useHeldHelp(symbolId: string): string | undefined {
+  const holding = useQuery({
+    ...getHoldingOptions({ path: { symbol_id: symbolId } }),
+    enabled: symbolId !== "",
+    retry: false,
+  });
+  if (symbolId === "" || !holding.data) return undefined;
+  const shares = formatShares(holding.data.shares);
+  return `You hold ${shares} ${shares === "1" ? "share" : "shares"}.`;
+}
+
+type Wording = { title: string; subtitle: string; submit: string };
+
+function wordingOf(mode: "add" | "edit", lockedType: TransactionType | undefined): Wording {
+  if (mode === "edit") {
+    // Undrawn (W15): the edit sheet.
+    return {
+      title: "Edit transaction",
+      subtitle: "The type and symbol stay as recorded; change the rest.",
+      submit: "Save changes",
+    };
+  }
+  if (lockedType) {
+    return {
+      title: "Record sale",
+      subtitle: "Change what differs from your broker's fill.",
+      submit: "Record sale",
+    };
+  }
+  return {
+    title: "Add transaction",
+    subtitle: "Choose the type first; the fields change with it.",
+    submit: "Add transaction",
+  };
+}
+
+const startDraft = (
+  mode: "add" | "edit",
+  lockedType: TransactionType | undefined,
+  v: TransactionFormValues | undefined,
+): Draft => ({
+  type: lockedType ?? v?.type ?? "buy",
+  trade_date: v?.trade_date ?? (mode === "add" ? todayInput() : ""),
+  symbol_id: v?.symbol_id ?? "",
+  quantity: showDecimalInput(v?.quantity ?? ""),
+  price: showDecimalInput(v?.price ?? ""),
+  fees: showDecimalInput(v?.fees ?? ""),
+  amount: showDecimalInput(v?.amount ?? ""),
+});
+
+/** Which errors show: a field's own once it was left, all of them once a save was tried. */
+function useShownErrors(draft: Draft) {
+  const [attempted, setAttempted] = useState(false);
+  const [left, setLeft] = useState<FieldName[]>([]);
+  const errors = draftErrors(draft);
+  const shown: FieldErrors = Object.fromEntries(
+    Object.entries(errors).filter(([name]) => attempted || left.includes(name as FieldName)),
+  );
+  const leave = (name: FieldName) =>
+    setLeft((names) => (names.includes(name) ? names : [...names, name]));
+  return { errors, shown, attempt: () => setAttempted(true), leave };
+}
+
+function SymbolField({
+  draft,
+  disabled,
+  error,
+  help,
+  onChange,
+}: {
+  draft: Draft;
+  disabled: boolean;
+  error?: string;
+  help?: string;
+  onChange: (symbolId: string) => void;
+}) {
+  const symbols = useAllSymbols();
+  const fee = draft.type === "fee";
+  return (
+    <Field label={fee ? "Symbol (optional)" : "Symbol"} hint={help} error={error}>
+      {(control) => (
+        <Select
+          value={draft.symbol_id}
+          disabled={disabled}
+          onValueChange={(value) => onChange(value === NO_SYMBOL ? "" : value)}
+        >
+          <SelectTrigger {...control}>
+            <SelectValue placeholder={fee ? "None" : "Choose a symbol"} />
+          </SelectTrigger>
+          <SelectContent>
+            {fee && <SelectItem value={NO_SYMBOL}>None</SelectItem>}
+            {symbols.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {`${s.name} · ${s.isin}`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </Field>
+  );
+}
+
+const euro = (field: ReturnType<typeof bindField>) => ({
+  ...field,
+  prefix: "€",
+  numeric: true,
+  inputMode: "decimal" as const,
+});
+
+function bindField(
+  draft: Draft,
+  name: FieldName,
+  errors: FieldErrors,
+  set: (patch: Partial<Draft>) => void,
+  leave: (name: FieldName) => void,
+) {
+  return {
+    value: draft[name],
+    error: errors[name],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ [name]: e.target.value }),
+    onBlur: () => leave(name),
+  };
+}
+
+/** D05 Add transaction sheet (also edit and Record sale): the type first, then its fields. */
 export function TransactionFormSheet({
   mode,
   lockedType,
@@ -182,43 +241,26 @@ export function TransactionFormSheet({
   onSubmit?: (body: TransactionBody) => Promise<unknown> | unknown;
   onClose: () => void;
 }) {
-  const titleId = useId();
-  const { ref: sheet, onKeyDown } = useFocusTrap(onClose);
   const queryClient = useQueryClient();
-  const symbols = useAllSymbols();
-  const [draft, setDraft] = useState<Draft>({
-    type: lockedType ?? initialValues?.type ?? "buy",
-    trade_date: initialValues?.trade_date ?? "",
-    symbol_id: initialValues?.symbol_id ?? "",
-    quantity: showDecimalInput(initialValues?.quantity ?? ""),
-    price: showDecimalInput(initialValues?.price ?? ""),
-    fees: showDecimalInput(initialValues?.fees ?? ""),
-    amount: showDecimalInput(initialValues?.amount ?? ""),
-  });
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
-  // `field` is the API's field name, which the refusals are keyed by.
-  const bind = (name: keyof Draft, field: string) => ({
-    value: draft[name],
-    error: errors[field],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-      set({ [name]: e.target.value }),
-  });
+  const body = useRef<HTMLFormElement>(null);
+  const [draft, setDraft] = useState<Draft>(() => startDraft(mode, lockedType, initialValues));
+  const { errors, shown, attempt, leave } = useShownErrors(draft);
 
   const save = useMutation<TransactionResponse | undefined, Refusal, TransactionBody>({
-    mutationFn: async (body) => {
+    mutationFn: async (sent) => {
       if (onSubmit) {
-        await onSubmit(body);
+        await onSubmit(sent);
         return undefined;
       }
       if (mode === "edit" && initialValues?.id) {
         const { data } = await editTransaction({
           path: { transaction_id: initialValues.id },
-          body,
+          body: sent,
           throwOnError: true,
         });
         return data;
       }
-      const { data } = await recordTransaction({ body, throwOnError: true });
+      const { data } = await recordTransaction({ body: sent, throwOnError: true });
       return data;
     },
     onSuccess: async (saved) => {
@@ -227,72 +269,132 @@ export function TransactionFormSheet({
       onClose();
     },
   });
-  const previewAmount = usePreviewAmount(draft, mode === "edit" ? initialValues?.id : undefined);
-  const { fields: errors, form: formError } = refusalMessages(save.error);
+  const set = (patch: Partial<Draft>) => {
+    if (save.isError) save.reset();
+    setDraft((d) => ({ ...d, ...patch }));
+  };
+  const preview = usePreview(draft, mode === "edit" ? initialValues?.id : undefined);
+  const refused = refusalMessages(save.error);
+  const fieldErrors: FieldErrors = {
+    ...refused.fields,
+    ...shown,
+    ...(preview.oversell ? { quantity: preview.oversell } : {}),
+  };
+  const blocked = Object.keys(fieldErrors).length > 0;
+  const heldHelp = useHeldHelp(draft.symbol_id);
 
-  const trade = draft.type === "buy" || draft.type === "sell";
+  const submit = () => {
+    attempt();
+    if (Object.keys(errors).length > 0 || preview.oversell) return;
+    save.mutate(toBody(draft));
+  };
+  const bind = (name: FieldName) => bindField(draft, name, fieldErrors, set, leave);
+  const wording = wordingOf(mode, lockedType);
+  const typeLocked = mode === "edit" || !!lockedType;
+
   return (
-    <div
-      ref={sheet}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-50 flex justify-end bg-overlay"
-      onKeyDown={onKeyDown}
-    >
-      <form
-        className="flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto border-l bg-card p-6 shadow-lg"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate(toBody(draft));
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        title={wording.title}
+        subtitle={wording.subtitle}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const first = typeLocked
+            ? body.current?.querySelector<HTMLElement>("input")
+            : body.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
+          first?.focus();
         }}
-      >
-        <h2 id={titleId} className="text-lg font-semibold">
-          {mode === "add" ? "Add transaction" : "Edit transaction"}
-        </h2>
-        {formError && (
-          <p role="alert" className="text-sm text-destructive">
-            {formError}
-          </p>
-        )}
-        <SelectField
-          label="Type"
-          disabled={mode === "edit" || !!lockedType}
-          options={Object.entries(TYPE_LABELS)}
-          {...bind("type", "type")}
-        />
-        <FormField label="Date" type="date" {...bind("trade_date", "trade_date")} />
-        <SelectField
-          label={draft.type === "fee" ? "Symbol (optional)" : "Symbol"}
-          disabled={mode === "edit"}
-          placeholder={draft.type === "fee" ? "None" : "Choose a Symbol"}
-          options={symbols.map((s) => [s.id, s.name])}
-          {...bind("symbol_id", "symbol_id")}
-        />
-        {trade && (
+        footer={
           <>
-            <FormField label="Quantity" inputMode="decimal" {...bind("quantity", "quantity")} />
-            <FormField label="Price" inputMode="decimal" {...bind("price", "price")} />
-            <FormField label="Fees" inputMode="decimal" {...bind("fees", "fees")} />
-            {previewAmount !== null && (
-              <p className="flex justify-between text-sm">
-                <span className="font-medium">Amount</span>
-                <output data-testid="preview-amount">{formatMoney(previewAmount)}</output>
-              </p>
-            )}
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={save.isPending || blocked} onClick={submit}>
+              {wording.submit}
+            </Button>
           </>
-        )}
-        {!trade && <FormField label="Amount" inputMode="decimal" {...bind("amount", "amount")} />}
-        <div className="mt-auto flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={save.isPending}>
-            Save
-          </Button>
-        </div>
-      </form>
+        }
+      >
+        <form
+          ref={body}
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          {refused.form && <Alert tone="error">{refused.form}</Alert>}
+          <TypeField value={draft.type} disabled={typeLocked} onChange={(type) => set({ type })} />
+          <FormField
+            label="Date"
+            type="date"
+            prefix={<CalendarDays aria-hidden="true" className="size-4" />}
+            {...bind("trade_date")}
+          />
+          <SymbolField
+            draft={draft}
+            disabled={mode === "edit"}
+            error={fieldErrors.symbol_id}
+            help={heldHelp}
+            onChange={(symbol_id) => {
+              leave("symbol_id");
+              set({ symbol_id });
+            }}
+          />
+          {isTrade(draft.type) ? (
+            <div className="grid grid-cols-2 items-start gap-4">
+              <FormField
+                label="Quantity"
+                numeric
+                inputMode="decimal"
+                placeholder="0"
+                {...bind("quantity")}
+              />
+              <FormField label="Price" placeholder="0,00" {...euro(bind("price"))} />
+              <FormField label="Fees" hint="Optional." {...euro(bind("fees"))} />
+              <FormField
+                label="Amount"
+                prefix="€"
+                numeric
+                disabled
+                hint="Calculated by the server from quantity and price."
+                value={preview.amount === null ? DASH : formatAmount(preview.amount)}
+              />
+            </div>
+          ) : (
+            <FormField label="Amount" hint={amountHelp(draft.type)} {...euro(bind("amount"))} />
+          )}
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** The dividend help is D05's; the fee help is undrawn (W15). */
+const amountHelp = (type: TransactionType): ReactNode =>
+  type === "dividend" ? "The dividend amount received, in euro." : "The fee charged, in euro.";
+
+function TypeField({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: TransactionType;
+  disabled: boolean;
+  onChange: (type: TransactionType) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[13px] leading-[18px] font-medium">Type</span>
+      <SegmentedControl
+        aria-label="Transaction type"
+        options={TYPE_OPTIONS}
+        value={value}
+        disabled={disabled}
+        onValueChange={onChange}
+        className="flex w-full [&>*]:flex-1"
+      />
     </div>
   );
 }

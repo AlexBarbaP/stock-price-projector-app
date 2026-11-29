@@ -61,9 +61,12 @@ function stubApi(onSale?: (body: unknown) => Response | Promise<Response>) {
         return json(planBody);
       }
       if (key === "POST /api/v1/withdrawal/sales" && onSale) return onSale(await request.json());
+      // The sell sheet asks for its amount and the shares held.
+      if (key === "POST /api/v1/transactions/preview") return json({ amount: "1962.00" });
+      if (key.startsWith("GET /api/v1/holdings/")) return json({ shares: "120.000000" });
       if (key === "GET /api/v1/symbols")
         return json({
-          items: [{ id: "sym-1", ticker: "EXSP", name: "Example S&P 500" }],
+          items: [{ id: "sym-1", ticker: "EXSP", name: "Example S&P 500", isin: "XS0000FAKE01" }],
           next_cursor: null,
         });
       throw new Error(`unexpected request ${key}`);
@@ -257,10 +260,14 @@ describe("Dashboard plan tiles", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Record sale of Example S&P 500" }));
     const sheet = await screen.findByRole("dialog");
-    await within(sheet).findByRole("option", { name: "Example S&P 500" });
+    await waitFor(() =>
+      expect(within(sheet).getByRole("combobox", { name: "Symbol" })).toHaveTextContent(
+        "Example S&P 500",
+      ),
+    );
     expect(within(sheet).getByLabelText("Quantity")).toHaveValue("20");
     fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-20" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Record sale" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(planCalls).toBe(2));

@@ -12,7 +12,7 @@ import type {
   ValuationSettingsBody,
   ValuationSettingsResponse,
 } from "@/api/generated";
-import { FormField } from "@/components/FormField";
+import { Field, FormField } from "@/components/FormField";
 import { ThresholdsGauge } from "@/components/ValuationGauge";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -355,30 +355,26 @@ function ValuationForm({
             </Table>
           </div>
           <div className="col-span-5 flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="default-model" className="text-[13px] leading-[18px] font-medium">
-                Default model
-              </label>
-              <Select
-                value={form.model}
-                disabled={form.consensus}
-                onValueChange={(value) => setForm((f) => ({ ...f, model: value as ModelId }))}
-              >
-                <SelectTrigger id="default-model" aria-describedby="default-model-help">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MODELS.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {MODEL_NAME[m]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p id="default-model-help" className="text-xs text-muted-foreground">
-                Used only when Default model is selected.
-              </p>
-            </div>
+            <Field label="Default model" hint="Used only when Default model is selected.">
+              {(control) => (
+                <Select
+                  value={form.model}
+                  disabled={form.consensus}
+                  onValueChange={(value) => setForm((f) => ({ ...f, model: value as ModelId }))}
+                >
+                  <SelectTrigger {...control}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MODELS.map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {MODEL_NAME[m]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </Field>
             <Alert tone="info">
               Weights set the share of each model in the consensus target prices. Monte Carlo gives
               targets but no score, so its share of the score is always 0 and the others are

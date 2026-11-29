@@ -1,5 +1,5 @@
-import { AlertCircle } from "lucide-react";
 import type { ReactNode } from "react";
+import { FieldError as SharedFieldError } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -133,8 +133,7 @@ export const NUMBER_MESSAGE = "Enter a number, like 1,5.";
 
 /** A field error inside a table cell (bundle.css .ep-error): the alert icon and the message. */
 export const FieldError = ({ id, children }: { id: string; children: ReactNode }) => (
-  <p id={id} className="mt-1 flex items-start justify-end gap-1.5 text-xs text-status-error-text">
-    <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
+  <SharedFieldError id={id} className="mt-1 justify-end">
     {children}
-  </p>
+  </SharedFieldError>
 );

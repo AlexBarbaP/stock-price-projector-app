@@ -7,13 +7,7 @@ import {
 } from "@/api/generated";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
 import type { TransactionBody } from "@/features/wallet/TransactionFormSheet";
-
-/** Today as the date input's value (the owner's local day); the owner corrects it to the fill. */
-export function todayInput(): string {
-  const d = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-}
+import { todayInput } from "@/lib/dateInput";
 
 /** The yearly snapshot is written by an event handler after the sale commits; look again about once a second. */
 export const SNAPSHOT_POLL_MS = 1000;

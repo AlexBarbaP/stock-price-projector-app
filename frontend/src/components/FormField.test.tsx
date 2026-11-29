@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { FormField } from "./FormField";
+import { Field, FormField } from "./FormField";
 
 describe("FormField", () => {
   it("labels the input above it in 13px medium text", () => {
@@ -36,6 +36,30 @@ describe("FormField", () => {
     expect(screen.getByRole("textbox", { name: "Yearly target" })).toHaveAccessibleDescription(
       "Enter € 0,00 or more.",
     );
+  });
+
+  it("labels any control through Field and marks it invalid with its error", () => {
+    render(
+      <Field label="Symbol" error="Choose a symbol.">
+        {(control) => <button type="button" {...control} />}
+      </Field>,
+    );
+
+    const control = screen.getByRole("button", { name: "Symbol" });
+    expect(control).toHaveAttribute("aria-invalid", "true");
+    expect(control).toHaveAccessibleDescription("Choose a symbol.");
+  });
+
+  it("describes any control in Field with its help line", () => {
+    render(
+      <Field label="Dividends count toward the target" hint="Dividends count as withdrawn.">
+        {(control) => <button type="button" role="switch" aria-checked="false" {...control} />}
+      </Field>,
+    );
+
+    expect(
+      screen.getByRole("switch", { name: "Dividends count toward the target" }),
+    ).toHaveAccessibleDescription("Dividends count as withdrawn.");
   });
 
   it("passes a prefix and number alignment to the input", () => {
