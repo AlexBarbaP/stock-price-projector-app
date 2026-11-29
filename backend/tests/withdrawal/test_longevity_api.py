@@ -98,6 +98,24 @@ async def test_longevity_sends_value_percentiles_end_years_and_assumptions(
     assert body["inflation_adjusted"] is False
 
 
+async def test_longevity_names_the_first_year_the_median_value_reaches_zero(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    marketdata: FakeMarketdata,
+) -> None:
+    marketdata.flat(A, "50")
+    assert (await put(YEAR.format(2026), json={"target": "12000"})).is_success
+
+    runs_out = (await logged_in_client.get(LONGEVITY)).json()
+    lasting = (await logged_in_client.get(LONGEVITY, params={"target": "600"})).json()
+
+    # EUR 2,000 is left in 2030; the first year the median is EUR 0 is 2031.
+    assert runs_out["median_zero_year"] == 2031
+    assert lasting["median_zero_year"] is None
+
+
 async def test_a_lifetime_beyond_the_horizon_ends_in_the_horizon_year(
     logged_in_client: AsyncClient,
     put: Put,

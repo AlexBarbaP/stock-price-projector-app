@@ -111,6 +111,9 @@ class LongevityResponse(BaseModel):
     percentiles: list[ValuePercentilesResponse] = []
     """Value percentiles: per year from the current one, the 10th, 50th and 90th percentile of
     the projected value after that many years of withdrawals; empty without a simulation."""
+    median_zero_year: int | None = None
+    """The first year in `percentiles` whose median value is zero (the table stops there);
+    null when the median never reaches zero."""
     holdings_value: Decimal | None = None
     """Assumption: the holdings value the paths start from, EUR; 0 with no holdings, null without
     a projection."""
@@ -123,6 +126,7 @@ class LongevityResponse(BaseModel):
 
     @classmethod
     def of(cls, p: LongevityProjection) -> LongevityResponse:
+        percentiles = _percentiles(p)
         return cls(
             status=p.status,
             target=None if p.target is None else round_money(p.target.amount),
@@ -136,7 +140,8 @@ class LongevityResponse(BaseModel):
             last_price_date=p.last_price_date,
             drift_annual=p.drift_annual,
             volatility_annual=p.volatility_annual,
-            percentiles=_percentiles(p),
+            percentiles=percentiles,
+            median_zero_year=next((v.year for v in percentiles if v.p50 == 0), None),
             holdings_value=None
             if p.holdings_value is None
             else round_money(p.holdings_value.amount),

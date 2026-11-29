@@ -2182,6 +2182,17 @@
               }
             ]
           },
+          "median_zero_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Zero Year"
+          },
           "monthly_withdrawal": {
             "anyOf": [
               {

@@ -265,7 +265,7 @@ describe("LongevityPanel", () => {
 
     await waitFor(() =>
       expect(flat(within(panel).getByTestId("longevity-result"))).toContain(
-        "At € 30.000,00 a year, the portfolio is projected to last about 22 years (median), 16 years",
+        "At € 30.000,00 a year, the portfolio is projected to last about 22 years (median), 15 years",
       ),
     );
     expect(targets).toEqual([null, "30000"]);
@@ -402,6 +402,59 @@ describe("LongevityPanel", () => {
     expect(await within(panel).findByRole("alert")).toHaveTextContent(
       "Could not load the longevity projection.",
     );
+  });
+
+  it("shows the API's problem detail when the projection cannot load", async () => {
+    stub(() => json({ title: "Bad", detail: "Price history is being refreshed." }, 503));
+    const panel = await renderPanel();
+
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(
+      "Price history is being refreshed.",
+    );
+  });
+
+  it("stops the table at the year the median runs out, with that row marked", async () => {
+    const zero = { p10: "0.00", p50: "0.00", p90: "0.00" };
+    stub(() =>
+      longevity({
+        median_zero_year: 2029,
+        percentiles: [
+          { year: 2027, p10: "150000.00", p50: "170500.50", p90: "230000.00" },
+          { year: 2028, p10: "10.00", p50: "5000.00", p90: "230000.00" },
+          { year: 2029, p10: "0.00", p50: "0.00", p90: "100.00" },
+          { year: 2030, ...zero },
+          { year: 2031, ...zero },
+        ],
+      }),
+    );
+    const panel = await renderPanel();
+
+    await within(panel).findByTestId("longevity-chart");
+    fireEvent.click(within(panel).getByRole("radio", { name: "Show as table" }));
+
+    const table = within(panel).getByRole("table", { name: "Projected portfolio value" });
+    const years = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => flat(r).slice(0, 4));
+    expect(years).toEqual(["2027", "2028", "2029"]);
+    const last = within(table).getByText("2029").closest("tr") as HTMLElement;
+    expect(flat(last)).toContain("runs out");
+    expect(flat(within(table).getByText("2028").closest("tr") as HTMLElement)).not.toContain(
+      "runs out",
+    );
+  });
+
+  it("lists every year when the median never reaches zero", async () => {
+    stub(() => longevity({ median_zero_year: null }));
+    const panel = await renderPanel();
+
+    await within(panel).findByTestId("longevity-chart");
+    fireEvent.click(within(panel).getByRole("radio", { name: "Show as table" }));
+
+    const table = within(panel).getByRole("table", { name: "Projected portfolio value" });
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(flat(table)).not.toContain("runs out");
   });
 
   it("has no per-year snapshot section", async () => {

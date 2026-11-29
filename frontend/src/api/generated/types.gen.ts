@@ -1266,6 +1266,10 @@ export type LongevityResponse = {
     last_price_date: string | null;
     median: ProjectedLifetimeResponse | null;
     /**
+     * Median Zero Year
+     */
+    median_zero_year?: number | null;
+    /**
      * Monthly Withdrawal
      */
     monthly_withdrawal?: string | null;

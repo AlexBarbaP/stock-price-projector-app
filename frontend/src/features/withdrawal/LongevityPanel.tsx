@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/table";
 import { parseDecimalInput } from "@/lib/decimal";
 import { formatAmount, formatInteger, formatMoney, formatYearOf } from "@/lib/format";
+import { problemDetailOr } from "@/lib/problem";
 import { cn } from "@/lib/utils";
 import type { ChartSeries } from "./LongevityChart";
 import { SETTINGS_LINK } from "./PlanBits";
@@ -112,7 +113,10 @@ function LegendChip({
   );
 }
 
+/** The table stops at the year the median runs out (the API names it), that row marked. */
 function PercentilesTable({ data }: { data: LongevityResponse }) {
+  const end = data.median_zero_year ?? null;
+  const rows = (data.percentiles ?? []).filter((p) => end === null || p.year <= end);
   return (
     <Table aria-label="Projected portfolio value">
       <TableHeader>
@@ -124,9 +128,12 @@ function PercentilesTable({ data }: { data: LongevityResponse }) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {(data.percentiles ?? []).map((p) => (
+        {rows.map((p) => (
           <TableRow key={p.year}>
-            <TableCell>{p.year}</TableCell>
+            <TableCell>
+              {p.year}
+              {p.year === end && <span className="ml-2 text-muted-foreground">runs out</span>}
+            </TableCell>
             <TableCell align="right">{formatMoney(p.p10)}</TableCell>
             <TableCell align="right">{formatMoney(p.p50)}</TableCell>
             <TableCell align="right">{formatMoney(p.p90)}</TableCell>
@@ -292,7 +299,11 @@ export function LongevityPanel() {
           <Skeleton className="h-56 w-full" />
         </div>
       )}
-      {longevity.isError && <Alert tone="error">Could not load the longevity projection.</Alert>}
+      {longevity.isError && (
+        <Alert tone="error">
+          {problemDetailOr(longevity.error, "Could not load the longevity projection.")}
+        </Alert>
+      )}
       {data && <Result data={data} view={view} />}
       {data && (
         <WhatIf
