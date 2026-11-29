@@ -183,6 +183,10 @@ export type BaselineYearResponse = {
  */
 export type Box3EstimateLineResponse = {
     /**
+     * Isin
+     */
+    isin: string | null;
+    /**
      * Name
      */
     name: string | null;
@@ -217,14 +221,19 @@ export type Box3EstimateLineResponse = {
  *
  * The Box 3 estimate for a year, in EUR (2 dp). Always an estimate, never an assessment.
  *
- * Without rates for the year (`no_tax_reason` `no_rates`) or with a held Symbol's price
- * missing (`price_missing`), the value and its lines are given but the tax figures are null.
+ * With 1 January not reached (`date_not_reached`), without rates for the year (`no_rates`) or
+ * with a held Symbol's price missing (`price_missing`), the tax figures are null (and with
+ * 1 January not reached there are no lines and the value is 0).
  */
 export type Box3EstimateResponse = {
     /**
      * Base
      */
     base: string | null;
+    /**
+     * Deemed Return Amount
+     */
+    deemed_return_amount: string | null;
     /**
      * First Year
      */
@@ -255,6 +264,10 @@ export type Box3EstimateResponse = {
      * Value Date
      */
     value_date: string;
+    /**
+     * Value Date Reached
+     */
+    value_date_reached: boolean;
     /**
      * Value On 1 January
      */
@@ -303,6 +316,10 @@ export type Box3RatesListResponse = {
      * Items
      */
     items: Array<Box3RatesResponse>;
+    /**
+     * Years Without Rates
+     */
+    years_without_rates: Array<number>;
 };
 
 /**
@@ -1365,9 +1382,9 @@ export type NegativeHoldingProblem = {
 /**
  * NoTaxReason
  *
- * Why the estimate shows no tax. No rates wins when both apply.
+ * Why the estimate shows no tax. 1 January not reached wins, then no rates.
  */
-export type NoTaxReason = 'no_rates' | 'price_missing';
+export type NoTaxReason = 'date_not_reached' | 'no_rates' | 'price_missing';
 
 /**
  * NotNeededEtfResponse
@@ -3162,6 +3179,40 @@ export type ListBox3RatesResponses = {
 };
 
 export type ListBox3RatesResponse = ListBox3RatesResponses[keyof ListBox3RatesResponses];
+
+export type DeleteBox3RatesData = {
+    body?: never;
+    path: {
+        /**
+         * Year
+         */
+        year: number;
+    };
+    query?: never;
+    url: '/api/v1/box3/rates/{year}';
+};
+
+export type DeleteBox3RatesErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteBox3RatesError = DeleteBox3RatesErrors[keyof DeleteBox3RatesErrors];
+
+export type DeleteBox3RatesResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteBox3RatesResponse = DeleteBox3RatesResponses[keyof DeleteBox3RatesResponses];
 
 export type PutBox3RatesData = {
     body: Box3RatesBody;

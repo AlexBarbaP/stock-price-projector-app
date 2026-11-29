@@ -68,12 +68,17 @@ async def test_repository_saves_replaces_and_lists_by_year(engine: AsyncEngine) 
         assert got == rates(2025, "0.37")
         assert got.owners_allocation == Decimal("0.5")
         assert await reader.get(2023) is None
+    async with sessions.begin() as session:
+        await SqlBox3RatesRepository(session).delete(2025)
+        await SqlBox3RatesRepository(session).delete(1999)  # nothing there: no error
+    async with sessions() as session:
+        assert [r.year for r in await SqlBox3RatesReader(session).list_all()] == [2024]
 
 
 async def test_list_is_empty_when_nothing_entered(client: AsyncClient) -> None:
     response = await client.get("/api/v1/box3/rates")
     assert response.status_code == 200
-    assert response.json() == {"items": []}
+    assert response.json() == {"items": [], "years_without_rates": [2026, 2027]}
 
 
 async def test_create_replace_and_list_ordered_by_year(client: AsyncClient) -> None:
@@ -87,7 +92,7 @@ async def test_create_replace_and_list_ordered_by_year(client: AsyncClient) -> N
         "fiscal_partner": False,
         "owners_allocation": "1.000000",
     }
-    assert (await client.get("/api/v1/box3/rates")).json() == {"items": [created.json()]}
+    assert (await client.get("/api/v1/box3/rates")).json()["items"] == [created.json()]
     assert (await client.put("/api/v1/box3/rates/2025", json=BODY)).status_code == 200
     replaced = await client.put(
         "/api/v1/box3/rates/2026", json={**BODY, "rate": "0.30", "fiscal_partner": True}
@@ -113,7 +118,7 @@ async def _refused(client: AsyncClient, year: int, body: Mapping[str, object], f
     assert response.status_code == 422, response.text
     assert response.headers["content-type"].startswith("application/problem+json")
     assert field in [e["loc"][-1] for e in response.json()["errors"]]
-    assert (await client.get("/api/v1/box3/rates")).json() == {"items": []}
+    assert (await client.get("/api/v1/box3/rates")).json()["items"] == []
 
 
 @pytest.mark.parametrize("field", ["deemed_return", "rate"])
@@ -156,3 +161,41 @@ async def test_endpoints_need_a_session(migrated_app: FastAPI) -> None:
     ) as anonymous:
         assert (await anonymous.get("/api/v1/box3/rates")).status_code == 401
         assert (await anonymous.put("/api/v1/box3/rates/2026", json=BODY)).status_code == 401
+        assert (await anonymous.delete("/api/v1/box3/rates/2026")).status_code == 401
+
+
+async def test_years_without_rates_are_this_year_and_next_year_when_not_entered(
+    client: AsyncClient,
+) -> None:
+    assert (await client.put("/api/v1/box3/rates/2026", json=BODY)).status_code == 200
+    assert (await client.put("/api/v1/box3/rates/2024", json=BODY)).status_code == 200
+
+    listed = (await client.get("/api/v1/box3/rates")).json()
+
+    assert listed["years_without_rates"] == [2027]
+
+    assert (await client.put("/api/v1/box3/rates/2027", json=BODY)).status_code == 200
+    assert (await client.get("/api/v1/box3/rates")).json()["years_without_rates"] == []
+
+
+async def test_deleting_a_years_rates_removes_only_that_year(client: AsyncClient) -> None:
+    for year in (2025, 2026):
+        assert (await client.put(f"/api/v1/box3/rates/{year}", json=BODY)).status_code == 200
+
+    deleted = await client.delete("/api/v1/box3/rates/2026")
+
+    assert deleted.status_code == 204
+    listed = (await client.get("/api/v1/box3/rates")).json()
+    assert [i["year"] for i in listed["items"]] == [2025]
+    assert listed["years_without_rates"] == [2026, 2027]
+
+
+async def test_deleting_a_year_without_rates_is_a_no_op(client: AsyncClient) -> None:
+    assert (await client.delete("/api/v1/box3/rates/2026")).status_code == 204
+
+
+async def test_the_estimate_of_a_deleted_year_has_no_rates(client: AsyncClient) -> None:
+    assert (await client.put("/api/v1/box3/rates/2026", json=BODY)).status_code == 200
+    assert (await client.delete("/api/v1/box3/rates/2026")).status_code == 204
+
+    assert (await client.get("/api/v1/box3/estimates/2026")).json()["rates"] is None

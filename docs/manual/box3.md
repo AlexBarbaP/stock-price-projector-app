@@ -51,8 +51,9 @@ The view reloads after you add, edit or delete a transaction, after an import is
 
 ## Endpoints
 
-- `GET /api/v1/box3/rates` returns `items`, one per year that has rates, ordered by year.
+- `GET /api/v1/box3/rates` returns `items`, one per year that has rates, ordered by year, and `years_without_rates`: this year and next year when you have entered no rates for them (the "No rates set" rows). A year with rates is not listed there.
 - `PUT /api/v1/box3/rates/{year}` creates the year's rates or replaces them. It returns the saved rates.
+- `DELETE /api/v1/box3/rates/{year}` removes that year's rates and answers 204. It is idempotent: a year with no rates also answers 204. After a delete the year appears in `years_without_rates` (if it is this year or next) and its estimate says `no_rates`. The API screens that use it (a delete action in Settings, next-year rows) arrive with later design tasks; until then the Taxation section does not offer it.
 
 ## Fields
 
@@ -95,10 +96,15 @@ What your Box 3 tax would be for a year. Always an estimate, never an assessment
 | `year`, `is_estimate`, `value_date` | The year, `true` (always present, never `false`), and 1 January of that year. |
 | `first_year` | The year of your earliest holding movement (first buy or sell). Null when there is none. |
 | `value_on_1_january` | The value in EUR. |
-| `lines` | One per Symbol held: `symbol_id`, `name`, `ticker`, `shares`, `price`, `price_date`, `value`. `name` and `ticker` are null for a Symbol Market Data does not know. Price, date and value are null when no price was found. |
+| `lines` | One per Symbol held: `symbol_id`, `isin`, `name`, `ticker`, `shares`, `price`, `price_date`, `value`. `isin` is the Symbol's ISIN. `name` and `ticker` are null for a Symbol Market Data does not know. Price, date and value are null when no price was found. |
 | `rates` | The rates used, or null. |
-| `household_allowance`, `base`, `household_tax`, `owners_share` | The tax figures; all null when `no_tax_reason` is set. |
-| `no_tax_reason` | Why there is no tax: `no_rates` (no rates entered for the year) or `price_missing` (a held Symbol has no price). Null when tax is given. If both apply, `no_rates` is given. |
+| `household_allowance`, `base`, `deemed_return_amount`, `household_tax`, `owners_share` | The tax figures; all null when `no_tax_reason` is set. `deemed_return_amount` is the base times the deemed return, before the rate; `household_tax` is that amount times the rate (worked from the unrounded amount, so the tax is rounded once). |
+| `value_date_reached` | `true` once 1 January of the year has arrived (today is on or after it), `false` while it is still ahead. |
+| `no_tax_reason` | Why there is no tax: `date_not_reached` (1 January is still ahead), `no_rates` (no rates entered for the year) or `price_missing` (a held Symbol has no price). Null when tax is given. `date_not_reached` wins over the others; if only the other two apply, `no_rates` is given. |
+
+## When 1 January is not reached
+
+Next year is a valid year, so asking for it is not an error. While 1 January of the year is still ahead, the response has `value_date_reached: false`, `no_tax_reason: date_not_reached`, no `lines`, a `value_on_1_january` of 0.00 (it means "no value yet", not "worth nothing") and no tax figures. The year's `rates` are still returned if you have entered them. No holdings or prices are read. Show the value as unavailable, not as 0. The Box 3 view does not handle this state yet; it is updated in a later design task.
 
 ## When a price is missing
 

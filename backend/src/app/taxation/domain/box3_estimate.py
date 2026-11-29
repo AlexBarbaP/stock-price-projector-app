@@ -82,6 +82,7 @@ class Box3Estimate:
 
     household_allowance: Money
     base: Money
+    deemed_return_amount: Money
     household_tax: Money
     owners_share: Money
 
@@ -91,17 +92,20 @@ def box3_estimate(value: Money, rates: Box3Rates) -> Box3Estimate:
 
     - household allowance = allowance per person x 2 with a Fiscal partner, x 1 without;
     - Box 3 base = max(0, value on 1 January - household allowance);
-    - household tax = base x deemed return x rate;
+    - deemed return amount = base x deemed return;
+    - household tax = deemed return amount x rate;
     - owner's share = base x Owner's allocation x deemed return x rate.
     """
     persons = 2 if rates.fiscal_partner else 1
     allowance = rates.allowance_per_person.amount * persons
     base = max(_ZERO, value.amount - allowance)
-    household_tax = base * rates.deemed_return * rates.rate
+    deemed_return_amount = base * rates.deemed_return
+    household_tax = deemed_return_amount * rates.rate
     owners_share = base * rates.owners_allocation * rates.deemed_return * rates.rate
     return Box3Estimate(
         household_allowance=Money(allowance, EUR),
         base=Money(base, EUR),
+        deemed_return_amount=Money(deemed_return_amount, EUR),
         household_tax=Money(household_tax, EUR),
         owners_share=Money(owners_share, EUR),
     )

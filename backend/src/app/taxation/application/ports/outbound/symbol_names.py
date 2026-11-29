@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.isin import ISIN
 from app.shared_kernel.symbol_id import SymbolId
 
 
@@ -13,6 +14,7 @@ class SymbolLabel:
     name: str
     ticker: str
     currency: Currency
+    isin: ISIN
 
 
 class SymbolNames(Protocol):

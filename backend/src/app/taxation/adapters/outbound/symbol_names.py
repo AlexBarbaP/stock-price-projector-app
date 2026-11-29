@@ -15,7 +15,10 @@ class MarketdataSymbolNames:
         summaries = await self._marketdata.symbol_summaries(symbol_ids)
         return {
             symbol_id: SymbolLabel(
-                name=summary.name, ticker=summary.ticker, currency=summary.currency
+                name=summary.name,
+                ticker=summary.ticker,
+                currency=summary.currency,
+                isin=summary.isin,
             )
             for symbol_id, summary in summaries.items()
         }

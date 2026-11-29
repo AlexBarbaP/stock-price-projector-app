@@ -11,6 +11,10 @@ class Box3RatesRepository(Protocol):
         """Create the year's rates, or replace them."""
         ...
 
+    async def delete(self, year: int) -> None:
+        """Remove the year's rates; nothing happens when there are none."""
+        ...
+
 
 class Box3RatesReader(Protocol):
     async def get(self, year: int) -> Box3Rates | None:

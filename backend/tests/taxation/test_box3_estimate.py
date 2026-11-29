@@ -12,6 +12,7 @@ import pytest
 from app.platform.clock import FixedClock
 from app.shared_kernel import DateRange, Money, SymbolId
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.isin import ISIN
 from app.taxation.application.ports.outbound.symbol_names import SymbolLabel
 from app.taxation.application.queries.box3_estimate import EstimateBox3, NoTaxReason
 from app.taxation.domain.box3_estimate import DatedClose
@@ -60,8 +61,18 @@ class FakeSharesHeld:
 
 
 LABELS = {
-    VWCE: SymbolLabel(name="Vanguard FTSE All-World", ticker="VWCE", currency=Currency("EUR")),
-    AGGH: SymbolLabel(name="iShares Global Agg Bond", ticker="AGGH", currency=Currency("EUR")),
+    VWCE: SymbolLabel(
+        name="Vanguard FTSE All-World",
+        ticker="VWCE",
+        currency=Currency("EUR"),
+        isin=ISIN("ZZTEST001002"),
+    ),
+    AGGH: SymbolLabel(
+        name="iShares Global Agg Bond",
+        ticker="AGGH",
+        currency=Currency("EUR"),
+        isin=ISIN("ZZTEST002000"),
+    ),
 }
 
 
@@ -273,3 +284,73 @@ async def test_lines_are_rounded_on_their_own_so_they_can_differ_from_the_total_
 
     assert [line.value for line in result.lines] == [eur("0.00"), eur("0.00")]
     assert result.value_on_1_january == eur("0.01")
+
+
+async def test_each_line_carries_its_symbols_isin():
+    query, _, _ = estimate_box3(SHARES, CLOSES, rates())
+
+    result = await query(2026)
+
+    assert {line.symbol_id: line.isin for line in result.lines} == {
+        VWCE: ISIN("ZZTEST001002"),
+        AGGH: ISIN("ZZTEST002000"),
+    }
+
+
+async def test_a_symbol_unknown_to_market_data_has_no_isin():
+    query, _, _ = estimate_box3({VWCE: Decimal("1")}, {}, rates(), names=FakeSymbolNames({}))
+
+    [line] = (await query(2026)).lines
+
+    assert line.isin is None
+
+
+async def test_the_deemed_return_amount_is_the_base_times_the_deemed_return():
+    query, _, _ = estimate_box3(SHARES, CLOSES, rates())
+
+    result = await query(2026)
+
+    assert result.deemed_return_amount == eur("7574.16")  # 125,400 x 0.0604
+
+
+async def test_the_deemed_return_amount_is_household_wide_with_a_partner():
+    query, _, _ = estimate_box3(SHARES, CLOSES, rates(partner=True, allocation="0.5"))
+
+    assert (await query(2026)).deemed_return_amount == eur("4131.36")  # 68,400 x 0.0604
+
+
+async def test_there_is_no_deemed_return_amount_without_a_tax_figure():
+    query, _, _ = estimate_box3(SHARES, CLOSES, rates(2025))
+
+    assert (await query(2026)).deemed_return_amount is None
+
+
+async def test_a_1_january_not_reached_gives_that_state_not_an_error():
+    query, held, prices = estimate_box3(SHARES, CLOSES, rates(2027))
+
+    result = await query(2027)
+
+    assert result.value_date_reached is False
+    assert result.no_tax_reason is NoTaxReason.DATE_NOT_REACHED
+    assert result.lines == ()
+    assert result.value_on_1_january == eur("0.00")
+    assert result.rates == rates(2027)
+    assert result.base is None
+    assert result.household_tax is None
+    assert result.deemed_return_amount is None
+    assert held.asked == []
+    assert prices.calls == []
+
+
+async def test_a_1_january_already_reached_is_flagged_reached():
+    query, _, _ = estimate_box3(SHARES, CLOSES, rates())
+
+    assert (await query(2026)).value_date_reached is True
+
+
+async def test_today_being_1_january_counts_as_reached():
+    held, prices = FakeSharesHeld(SHARES), FakeClosePrices(CLOSES)
+    new_year = FixedClock(datetime(2027, 1, 1, 9, 0, tzinfo=UTC))
+    query = EstimateBox3(held, FakeRates(rates(2027)), prices, FakeSymbolNames(LABELS), new_year)
+
+    assert (await query(2027)).value_date_reached is True

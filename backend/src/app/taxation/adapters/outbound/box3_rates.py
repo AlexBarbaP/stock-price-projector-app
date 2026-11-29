@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +39,9 @@ class SqlBox3RatesRepository:
             .values(year=rates.year, **values)
             .on_conflict_do_update(index_elements=[Row.year], set_=values)
         )
+
+    async def delete(self, year: int) -> None:
+        await self._session.execute(delete(Row).where(Row.year == year))
 
 
 class SqlBox3RatesReader:

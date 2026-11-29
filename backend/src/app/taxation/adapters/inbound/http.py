@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
 
 from app.platform.database import DbSession
@@ -18,6 +18,7 @@ from app.taxation.adapters.outbound.box3_rates import SqlBox3RatesReader, SqlBox
 from app.taxation.adapters.outbound.close_prices import MarketdataClosePrices
 from app.taxation.adapters.outbound.holding_movements import SqlSharesHeldReader
 from app.taxation.adapters.outbound.symbol_names import MarketdataSymbolNames
+from app.taxation.application.commands.delete_box3_rates import DeleteBox3Rates
 from app.taxation.application.commands.save_box3_rates import SaveBox3Rates
 from app.taxation.application.queries.box3_estimate import (
     Box3EstimateLine,
@@ -81,21 +82,32 @@ class Box3RatesListResponse(BaseModel):
     """Every year with rates, ordered by year: one bounded result, at most one row per year."""
 
     items: list[Box3RatesResponse]
+    years_without_rates: list[int]
+    """This year and next year, ascending, when no rates are entered for them (the "No rates
+    set" rows)."""
 
 
 def _save(session: DbSession, request: Request) -> SaveBox3Rates:
     return SaveBox3Rates(SqlBox3RatesRepository(session), request.app.state.clock)
 
 
-def _list(session: DbSession) -> ListBox3Rates:
-    return ListBox3Rates(SqlBox3RatesReader(session))
+def _list(session: DbSession, request: Request) -> ListBox3Rates:
+    return ListBox3Rates(SqlBox3RatesReader(session), request.app.state.clock)
+
+
+def _delete(session: DbSession) -> DeleteBox3Rates:
+    return DeleteBox3Rates(SqlBox3RatesRepository(session))
 
 
 @router.get("/rates")
 async def list_box3_rates(
     query: Annotated[ListBox3Rates, Depends(_list)],
 ) -> Box3RatesListResponse:
-    return Box3RatesListResponse(items=[Box3RatesResponse.of(r) for r in await query()])
+    listed = await query()
+    return Box3RatesListResponse(
+        items=[Box3RatesResponse.of(r) for r in listed.items],
+        years_without_rates=list(listed.years_without_rates),
+    )
 
 
 @router.put(
@@ -122,6 +134,15 @@ async def put_box3_rates(
     return Box3RatesResponse.of(rates)
 
 
+@router.delete("/rates/{year}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_box3_rates(
+    year: int,
+    command: Annotated[DeleteBox3Rates, Depends(_delete)],
+) -> None:
+    """Remove the rates of `year`. A year without rates is a no-op."""
+    await command(year)
+
+
 def _refused(exc: InvalidBox3RatesError) -> ProblemError:
     where = "path" if exc.field == "year" else "body"
     return ProblemError(
@@ -146,6 +167,8 @@ class Box3EstimateLineResponse(BaseModel):
     name: str | None
     """The Symbol's name; null when Market Data does not know it."""
     ticker: str | None
+    isin: str | None
+    """The Symbol's ISIN; null when Market Data does not know it."""
     shares: Decimal
     price: Decimal | None
     """The last adjusted close on or before 1 January."""
@@ -158,6 +181,7 @@ class Box3EstimateLineResponse(BaseModel):
             symbol_id=line.symbol_id.value,
             name=line.name,
             ticker=line.ticker,
+            isin=None if line.isin is None else str(line.isin),
             shares=line.shares,
             price=line.price,
             price_date=line.price_date,
@@ -168,8 +192,9 @@ class Box3EstimateLineResponse(BaseModel):
 class Box3EstimateResponse(BaseModel):
     """The Box 3 estimate for a year, in EUR (2 dp). Always an estimate, never an assessment.
 
-    Without rates for the year (`no_tax_reason` `no_rates`) or with a held Symbol's price
-    missing (`price_missing`), the value and its lines are given but the tax figures are null.
+    With 1 January not reached (`date_not_reached`), without rates for the year (`no_rates`) or
+    with a held Symbol's price missing (`price_missing`), the tax figures are null (and with
+    1 January not reached there are no lines and the value is 0).
     """
 
     year: int
@@ -178,11 +203,16 @@ class Box3EstimateResponse(BaseModel):
     is_estimate: Literal[True]
     value_date: date
     """1 January of `year`: holdings from trades dated before it, last close on or before it."""
+    value_date_reached: bool
+    """False while 1 January is still ahead: no lines, value 0 and `no_tax_reason`
+    `date_not_reached`; the year's rates are still given."""
     value_on_1_january: Decimal
     lines: list[Box3EstimateLineResponse]
     rates: Box3RatesResponse | None
     household_allowance: Decimal | None
     base: Decimal | None
+    deemed_return_amount: Decimal | None
+    """Base times the deemed return, euro; null when there is no tax figure."""
     household_tax: Decimal | None
     owners_share: Decimal | None
     no_tax_reason: NoTaxReason | None
@@ -197,11 +227,13 @@ class Box3EstimateResponse(BaseModel):
             is_estimate=True,
             first_year=view.first_year,
             value_date=view.value_date,
+            value_date_reached=view.value_date_reached,
             value_on_1_january=view.value_on_1_january.amount,
             lines=[Box3EstimateLineResponse.of(line) for line in view.lines],
             rates=None if view.rates is None else Box3RatesResponse.of(view.rates),
             household_allowance=amount(view.household_allowance),
             base=amount(view.base),
+            deemed_return_amount=amount(view.deemed_return_amount),
             household_tax=amount(view.household_tax),
             owners_share=amount(view.owners_share),
             no_tax_reason=view.no_tax_reason,

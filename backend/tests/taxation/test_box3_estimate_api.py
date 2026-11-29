@@ -199,6 +199,7 @@ async def test_a_filled_estimate(
                 "symbol_id": str(VWCE),
                 "name": "Vanguard FTSE All-World",
                 "ticker": "VWCE",
+                "isin": "ZZTEST001002",
                 "shares": "1000.000000",
                 "price": "120.0000",
                 "price_date": "2025-12-31",
@@ -208,6 +209,7 @@ async def test_a_filled_estimate(
                 "symbol_id": str(AGGH),
                 "name": "iShares Global Agg Bond",
                 "ticker": "AGGH",
+                "isin": "ZZTEST002000",
                 "shares": "500.000000",
                 "price": "124.8000",
                 "price_date": "2025-12-31",
@@ -224,9 +226,11 @@ async def test_a_filled_estimate(
         },
         "household_allowance": "57000.00",
         "base": "125400.00",
+        "deemed_return_amount": "7574.16",
         "household_tax": "2726.70",
         "owners_share": "2726.70",
         "no_tax_reason": None,
+        "value_date_reached": True,
     }
     assert marketdata.series_calls == 1
     assert marketdata.summary_calls == 1
@@ -263,6 +267,7 @@ async def test_a_held_symbol_without_a_close_says_price_missing(
             "symbol_id": str(VWCE),
             "name": None,
             "ticker": None,
+            "isin": None,
             "shares": "10.000000",
             "price": None,
             "price_date": None,
@@ -341,6 +346,24 @@ async def test_a_symbol_quoted_in_another_currency_is_refused(
     assert body["symbol_id"] == str(VWCE)
     assert body["currency"] == "USD"
     assert body["detail"] == "VWCE is quoted in USD; the app handles EUR only."
+
+
+async def test_next_year_says_1_january_is_not_reached_instead_of_failing(
+    client: AsyncClient, engine: AsyncEngine
+):
+    await feed(engine, recorded(1, snapshot(1, symbol=VWCE, quantity="10")))
+    assert (await client.put("/api/v1/box3/rates/2027", json=RATES)).status_code == 200
+
+    body = await _estimate(client, 2027)
+
+    assert body["value_date_reached"] is False
+    assert body["no_tax_reason"] == "date_not_reached"
+    assert body["value_date"] == "2027-01-01"
+    assert body["lines"] == []
+    assert body["value_on_1_january"] == "0.00"
+    assert body["rates"] is not None
+    assert body["household_tax"] is None
+    assert body["deemed_return_amount"] is None
 
 
 @pytest.mark.parametrize("year", [1999, 2028])
