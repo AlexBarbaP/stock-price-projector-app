@@ -28,7 +28,8 @@ describe("Toast", () => {
     act(() => {
       showToast({ tone: "success", title: "Settings saved" });
     });
-    expect(await screen.findByText("Settings saved")).toBeVisible();
+    // sonner mounts a toast hidden and reveals it on the next frame; wait for that, not just the text.
+    await waitFor(() => expect(screen.getByText("Settings saved")).toBeVisible());
 
     act(() => {
       vi.advanceTimersByTime(4_000);

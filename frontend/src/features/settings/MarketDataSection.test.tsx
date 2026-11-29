@@ -68,7 +68,8 @@ describe("Market data section", () => {
     fireEvent.change(screen.getByLabelText("Daily price update"), { target: { value: "07:45" } });
     save();
 
-    expect(await screen.findByText("Settings saved")).toBeVisible();
+    // sonner mounts a toast hidden and reveals it on the next frame; wait for that, not just the text.
+    await waitFor(() => expect(screen.getByText("Settings saved")).toBeVisible());
     expect(screen.getByText("Market data settings are in effect.")).toBeVisible();
     expect(sent).toEqual({ min_quote_interval_minutes: 30, job_time: "07:45" });
   });

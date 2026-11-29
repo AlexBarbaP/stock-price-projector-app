@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import {
   getSuggestedPeriodOptions,
@@ -390,7 +390,8 @@ describe("Valuation settings section", () => {
     await screen.findByLabelText("Underpriced below");
     fireEvent.click(saveButton());
 
-    expect(await screen.findByText("Settings saved")).toBeVisible();
+    // sonner mounts a toast hidden and reveals it on the next frame; wait for that, not just the text.
+    await waitFor(() => expect(screen.getByText("Settings saved")).toBeVisible());
     expect(await saved()).toBeVisible();
   });
 
