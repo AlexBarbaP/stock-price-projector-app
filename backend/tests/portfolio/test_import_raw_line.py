@@ -179,3 +179,45 @@ def test_an_ordinary_value_in_a_reason_is_not_masked():
     [error] = IbkrFlexParser().parse(f"{NO_ACCOUNT_TRADES}\n{row}\n").errors
 
     assert error.reason == "Unknown Buy/Sell value: HOLD."
+
+
+@pytest.mark.parametrize("value", ["1", "EUR", "20260310"])
+def test_a_value_in_the_account_column_that_is_no_account_leaves_other_rows_readable(value: str):
+    swapped = BAD_TRADE.replace(f'"{ACCOUNT}"', f'"{value}"', 1)
+    short = BAD_TRADE.removesuffix(',"EUR"')
+
+    errors = IbkrFlexParser().parse(f"{TRADES}\n{swapped}\n{short}\n").errors
+
+    [short_error] = [e for e in errors if e.line == 3]
+    assert short_error.reason == "Expected 14 cells, got 13."
+    assert short_error.raw == short.replace(f'"{ACCOUNT}"', '"****"')
+
+
+@pytest.mark.parametrize(
+    ("around", "masked"),
+    [
+        ("ref:ACCOUNT-A7", "ref:****"),
+        ("x ACCOUNT-A7, 20260310", "x ****, 20260310"),
+        ("(ACCOUNT-A7).", "(****)."),
+        ("ACCOUNT-A7.5", "ACCOUNT-A7.5"),
+        ("XACCOUNT-A7", "XACCOUNT-A7"),
+    ],
+)
+def test_a_named_account_is_masked_as_a_whole_token_next_to_digits_and_punctuation(
+    around: str, masked: str
+):
+    named = GOOD_TRADE.replace(f'"{ACCOUNT}"', '"ACCOUNT-A7"')
+    misaligned = f'"x","{around}","EUR"'
+
+    [error] = IbkrFlexParser().parse(f"{TRADES}\n{named}\n{misaligned}\n").errors
+
+    assert error.raw == f'"x","{masked}","EUR"'
+
+
+def test_a_named_account_with_pattern_characters_is_masked_as_written():
+    named = GOOD_TRADE.replace(f'"{ACCOUNT}"', '"ACC+UNT(1)"')
+    misaligned = '"x","ACC+UNT(1)","EUR"'
+
+    [error] = IbkrFlexParser().parse(f"{TRADES}\n{named}\n{misaligned}\n").errors
+
+    assert error.raw == '"x","****","EUR"'

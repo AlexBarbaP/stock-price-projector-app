@@ -265,7 +265,7 @@ def _with_masked_raw(
     content: str, errors: list[RowError], accounts: set[str]
 ) -> tuple[RowError, ...]:
     """Every Row error with its file line as `raw`; in `raw` and in the reason each account value
-    of the file (whole values, longest first) and anything shaped like an IBKR account number is
+    of the file (as whole tokens, longest first) and anything shaped like an IBKR account number is
     replaced by `ACCOUNT_MASK`, so no account number is stored or returned."""
     if not errors:
         return ()
@@ -282,10 +282,26 @@ def _with_masked_raw(
     return tuple(out)
 
 
+_MIN_ACCOUNT_LENGTH: Final = 5
+"""A ClientAccountID cell shorter than this, or without a letter, is not taken for an account: on
+a swapped-cells row it holds a TransactionID, a quantity or a code, and masking it everywhere
+would garble the reasons and lines the owner reads."""
+
+
 def _masked(raw: str, accounts: list[str]) -> str:
     for account in accounts:
-        raw = raw.replace(account, ACCOUNT_MASK)
+        raw = _whole_token(account).sub(ACCOUNT_MASK, raw)
     return _IBKR_ACCOUNT.sub(ACCOUNT_MASK, raw)
+
+
+def _whole_token(value: str) -> re.Pattern[str]:
+    """`value` only where no letter, digit, `_` or `-` touches it; a `.` counts as a boundary
+    unless it joins word characters (as in `78.1234`)."""
+    return re.compile(rf"(?<![\w-])(?<!\w\.){re.escape(value)}(?![\w-])(?!\.\w)")
+
+
+def _looks_like_account(value: str) -> bool:
+    return len(value) >= _MIN_ACCOUNT_LENGTH and any(c.isalpha() for c in value)
 
 
 class _Accounts:
@@ -307,7 +323,7 @@ class _Accounts:
             self._header = None
 
     def _add(self, value: str) -> None:
-        if value:
+        if _looks_like_account(value):
             self.values.add(value)
 
 
