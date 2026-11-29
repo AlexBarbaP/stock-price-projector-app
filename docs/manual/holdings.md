@@ -8,7 +8,8 @@ What you hold now, what it cost and what it is worth. Holdings are worked out fr
 - `GET /api/v1/holdings/{symbol_id}` returns one row. Two optional query parameters answer a what-if question:
   - `on` (a trade date) counts only Transactions up to and including that date.
   - `leaving_out` (a Transaction ID) leaves that Transaction out, as an edit replaces it.
-  - A filtered replay never errors: a sell the remaining Transactions cannot cover sells what is held, so `shares` floors at 0. Only `shares` is meaningful for such a filtered row; do not read the cost or gain fields from it. `404` still applies when no Transaction is left.
+  - Without `on` or `leaving_out`, both endpoints are strict: a stored ledger that is inconsistent (a sell beyond the shares held) fails loudly with `500` instead of being floored.
+  - A read with `on` or `leaving_out` is a what-if and never errors: a sell the remaining Transactions cannot cover sells what is held, so `shares` floors at 0. Only `shares` is meaningful for such a filtered row; do not read the cost or gain fields from it. `404` still applies when no Transaction is left.
 
 ## A row
 

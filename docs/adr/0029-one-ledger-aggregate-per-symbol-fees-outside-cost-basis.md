@@ -24,5 +24,6 @@ A no-op edit (every value equal to the stored one) changes nothing: no version b
 - Whole-sequence validation costs a replay per command, which is fine for one owner's Symbol history.
 - An edit or delete in the past is refused if it would leave any later date negative.
 - Holdings are derived, never stored; later tickets build projections for reads.
+- Note (2026-11-29, task 14-34): reads are strict. A stored ledger that would take shares below zero fails loudly (500), never floored. Only a what-if read (`on` or `leaving_out`) floors uncovered sells at 0, through `what_if_holding`, a pure function outside the aggregate; only `shares` is meaningful there.
 - Gains and cost basis exclude fees, so a later tax or performance view must add Fees paid itself if it wants net figures.
 - Changing the cost method or the same-date order needs a new ADR.
