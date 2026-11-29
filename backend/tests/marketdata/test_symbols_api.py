@@ -197,6 +197,37 @@ async def test_the_list_is_sorted_by_name_ignoring_case_across_pages(
     assert seen == ["alpha Fund", "Beta Fund", "Growth Fund", "steady fund", "World Fund"]
 
 
+async def test_symbols_with_equal_names_are_not_skipped_or_repeated_across_a_page_boundary(
+    symbols_client: AsyncClient, migrated_app: FastAPI
+):
+    items = [
+        listing(isin=FAKE_ISIN, exchange="XETR", ticker=f"T{n}.DE", name="Same Fund")
+        for n in range(3)
+    ]
+    migrated_app.dependency_overrides[get_market_data_provider] = lambda: FakeMarketDataProvider(
+        *items
+    )
+    for item in items:
+        body = {"isin": FAKE_ISIN, "exchange": item.exchange, "ticker": item.ticker}
+        await symbols_client.post("/api/v1/symbols", json=body)
+
+    seen: list[str] = []
+    cursor: str | None = None
+    for _ in range(len(items) + 2):  # a cursor that does not advance fails, not hangs
+        params: dict[str, str | int] = {"limit": 1}
+        if cursor:
+            params["cursor"] = cursor
+        page = (await symbols_client.get("/api/v1/symbols", params=params)).json()
+        seen += [s["ticker"] for s in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    else:
+        pytest.fail("the cursor never ended")
+
+    assert sorted(seen) == ["T0.DE", "T1.DE", "T2.DE"]
+
+
 async def test_a_symbol_added_with_a_first_trading_date_hint_shows_it_while_pending(
     symbols_client: AsyncClient, migrated_app: FastAPI
 ):
@@ -230,6 +261,7 @@ def _cursor(raw: str) -> str:
         _cursor('{"n": "a", "i": 123}'),
         _cursor('{"n": "a", "i": ["x"]}'),
         _cursor('{"n": "a\\u0000b", "i": "018f0000-0000-7000-8000-000000000000"}'),
+        _cursor('{"n": "a\\ud800b", "i": "018f0000-0000-7000-8000-000000000000"}'),
         _cursor("[1, 2]"),
         _cursor("{not json"),
         _cursor('{"n": 5, "i": "018f0000-0000-7000-8000-000000000000"}'),

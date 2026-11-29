@@ -23,7 +23,7 @@ from app.valuation.application.errors import (
 from app.valuation.application.ports.outbound.price_series_source import SymbolSeries
 from app.valuation.application.project_symbol import ProjectSymbol, SuggestPeriod
 from app.valuation.application.results import AccuracyStatus, AccuracyView, Projection, TargetsView
-from app.valuation.domain.accuracy import Measured
+from app.valuation.domain.accuracy import Measured, NotEnoughHistory
 from app.valuation.domain.accuracy_check import check_accuracy
 from app.valuation.domain.analysis_period import AnalysisPeriod, PeriodPreset
 from app.valuation.domain.consensus import ModelWeights
@@ -764,3 +764,21 @@ async def test_cached_accuracy_comes_back_equal(monkeypatch: pytest.MonkeyPatch)
 
     assert runners.ran == []
     assert again == first
+
+
+async def test_the_accuracy_view_carries_the_applied_minimum_sample_count() -> None:
+    cache = FakeCache()
+    use_case, _ = _project(series=_wobbly_year(), cache=cache)
+    await use_case.execute(SYMBOL, MAX, SellWindow.months(1))
+    for key, result in cache.stored.items():
+        if key.model is ModelId.TREND_CHANNEL:
+            cache.stored[key] = replace(
+                result, accuracy=Measured(0.5, 0.01, 0.02, 30, min_samples=12)
+            )
+        elif key.model is ModelId.RECORD_HIGH:
+            cache.stored[key] = replace(result, accuracy=NotEnoughHistory(4, min_samples=9))
+
+    projection = await use_case.execute(SYMBOL, MAX, SellWindow.months(1))
+
+    assert _accuracy_of(projection, ModelId.TREND_CHANNEL).min_samples == 12
+    assert _accuracy_of(projection, ModelId.RECORD_HIGH).min_samples == 9

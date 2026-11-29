@@ -8,7 +8,6 @@ series) and records whether each call ran on a thread with a running event loop.
 
 import asyncio
 import threading
-import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
@@ -25,8 +24,8 @@ from tests.daily_chain.test_precompute_cache import SETTINGS, settings_document
 from tests.daily_chain.test_whole_chain import NOV_25, WED_EVENING, Whole
 from tests.support.daily_chain import WED, DailyChain
 
-SLOW_MODEL_SECONDS = 0.15
-REQUEST_BOUND_SECONDS = 0.1
+HELD_MODEL_TIMEOUT_SECONDS = 10.0
+OVERLAPPING_REQUESTS = 5
 
 
 def _on_loop() -> bool:
@@ -125,12 +124,16 @@ async def test_a_settings_rerun_runs_no_model_on_the_event_loop(
 
 
 class SlowModels:
-    """The trend channel model sleeps first (a stand-in for a long projection); counts the calls
-    in flight, so a test knows a request overlapped model work."""
+    """The trend channel model is held until `release()` (a stand-in for a long projection);
+    counts the calls in flight, so a test knows a request overlapped model work. A model held
+    while the event loop is blocked can only time out, so `timed_out` proves a blocked loop
+    without any wall-clock bound that load could trip."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.in_flight = 0
         self.calls = 0
+        self.timed_out = False
+        self._released = threading.Event()
         self._lock = threading.Lock()
         for module in (project_symbol, window_valuations):
             self._slow(monkeypatch, module)
@@ -147,7 +150,9 @@ class SlowModels:
                     self.in_flight += 1
                     self.calls += 1
                 try:
-                    time.sleep(SLOW_MODEL_SECONDS)
+                    if not self._released.wait(HELD_MODEL_TIMEOUT_SECONDS):
+                        self.timed_out = True
+                        self._released.set()  # later calls pass at once: a regression fails fast
                     return fast(*args)
                 finally:
                     with self._lock:
@@ -157,6 +162,9 @@ class SlowModels:
 
         monkeypatch.setattr(module, "model_runners", slowed)
 
+    def release(self) -> None:
+        self._released.set()
+
 
 async def test_a_request_during_a_long_precompute_is_not_delayed(
     chain: ChainUnderTest, monkeypatch: pytest.MonkeyPatch
@@ -164,7 +172,6 @@ async def test_a_request_during_a_long_precompute_is_not_delayed(
     ids = await chain.symbols(1)
     await chain.wednesday()
     slow = SlowModels(monkeypatch)
-    latencies: list[float] = []
     overlapped = 0
 
     async with AsyncClient(
@@ -173,13 +180,13 @@ async def test_a_request_during_a_long_precompute_is_not_delayed(
         recalculation = asyncio.create_task(chain.publish(chain.event(WED, ids)))
         while not recalculation.done():
             busy = slow.in_flight > 0
-            started = time.perf_counter()
             assert (await client.get("/health/live")).status_code == 200
-            latencies.append(time.perf_counter() - started)
             overlapped += busy
+            if overlapped >= OVERLAPPING_REQUESTS:
+                slow.release()
             await asyncio.sleep(0.01)
         await recalculation
 
     assert slow.calls >= 1 + 6  # the label, then each sell-window preset
-    assert overlapped >= 5
-    assert max(latencies) < REQUEST_BOUND_SECONDS
+    assert overlapped >= OVERLAPPING_REQUESTS
+    assert not slow.timed_out

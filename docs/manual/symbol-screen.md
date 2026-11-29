@@ -21,6 +21,8 @@ When the provider is unavailable or returns an error, the screen keeps working o
 
 A newly added Symbol has no history yet. While its history is being downloaded (state Pending or Backfilling) the screen shows a blue notice "Loading full price history..." ("Prices back to the fund's first trading day are loading in the background. The chart fills in when they are ready; you can leave this page.") and, in place of the chart, a **Price history** card: disabled Range and View controls, a grey placeholder chart with the box "Loading full price history..." and "Daily closes from <first trading date> to today" (without the date when the provider gave none yet). The valuation area below stays visible meanwhile. The screen checks every 3 seconds; when the history is complete the card is replaced by the valuation area by itself, and you need not reload.
 
+The first trading date is a hint from the market data provider. It is kept when a download fails, but the screen shows it only while the Symbol is Pending or Backfilling.
+
 If the download failed you see "The price history could not be loaded." It is retried when the app starts (see [Symbols](symbols.md): "Price history and backfill"). If the prices cannot be read you see the error message instead of the valuation.
 
 ## Price and targets

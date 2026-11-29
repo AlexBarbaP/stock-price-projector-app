@@ -3,10 +3,13 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from app.identity.domain.account import PasswordPolicy
+
 
 @dataclass(frozen=True)
 class RegistrationStatus:
     open: bool
+    password_min_length: int = PasswordPolicy.MIN_LENGTH
 
 
 class RegistrationStatusReader(Protocol):

@@ -18,7 +18,7 @@ from app.valuation.domain.accuracy import DEFAULT_MIN_SAMPLES
 from app.valuation.domain.analysis_period import PeriodPreset, PeriodSuggestionRule
 from app.valuation.domain.consensus import ModelWeights
 from app.valuation.domain.model_result import ModelId
-from app.valuation.domain.sell_window import SellWindow
+from app.valuation.domain.sell_window import DAYS_PER_MONTH, DAYS_PER_YEAR, SellWindow
 from app.valuation.domain.target_source import TargetSource
 from app.valuation.domain.valuation import LabelThresholds, ValuationLabel
 from app.valuation.domain.valuation_settings import ModelParameters, ValuationSettings
@@ -200,6 +200,43 @@ class WeightShareView:
     score: Decimal
 
 
+_WHOLE_TOLERANCE = 1e-9
+
+
+def _close(value: float) -> bool:
+    return value >= 1 and abs(value - round(value)) < _WHOLE_TOLERANCE
+
+
+def _plural(count: int, unit: str) -> str:
+    return f"{count} {unit}" if count == 1 else f"{count} {unit}s"
+
+
+def _window_words(max_days: float) -> str:
+    """A step's upper bound in whole years, else whole months, else days."""
+    if _close(years := max_days / DAYS_PER_YEAR):
+        return _plural(round(years), "year")
+    if _close(months := max_days / DAYS_PER_MONTH):
+        return _plural(round(months), "month")
+    return f"{max_days:g} days"
+
+
+@dataclass(frozen=True, slots=True)
+class PeriodRuleLabelsView:
+    """The Period step labels: one per step of the period rule, in order, and the longer step
+    ("Up to 1 month", "Longer than 2 years")."""
+
+    steps: tuple[str, ...]
+    longer: str
+
+    @classmethod
+    def of(cls, rule: PeriodSuggestionRule) -> PeriodRuleLabelsView:
+        words = [_window_words(max_days) for max_days, _ in rule.steps]
+        return cls(
+            steps=tuple(f"Up to {w}" for w in words),
+            longer=f"Longer than {words[-1]}" if words else "Any window",
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class ValuationSettingsView:
     """The stored valuation settings as a query returns them (the defaults at version 0)."""
@@ -214,6 +251,7 @@ class ValuationSettingsView:
     weight_shares: Mapping[ModelId, WeightShareView]
     weight_share_total: WeightShareView
     """The Target shares and the Score shares summed before rounding."""
+    period_rule_labels: PeriodRuleLabelsView
 
     @classmethod
     def of(cls, settings: ValuationSettings) -> ValuationSettingsView:
@@ -237,4 +275,5 @@ class ValuationSettingsView:
                 ratio_4dp(math.fsum(weights.target_share(m) for m in ModelId)),
                 ratio_4dp(math.fsum(weights.score_share(m) for m in ModelId)),
             ),
+            period_rule_labels=PeriodRuleLabelsView.of(settings.period_rule),
         )

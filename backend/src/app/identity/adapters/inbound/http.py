@@ -36,7 +36,6 @@ from app.identity.application.queries.current_account import GetCurrentAccount
 from app.identity.application.queries.registration_status import GetRegistrationStatus
 from app.identity.domain.account import (
     InvalidIdentifierError,
-    PasswordPolicy,
     PasswordPolicyError,
 )
 from app.platform.database import DbSession
@@ -178,8 +177,9 @@ def _get_registration_status(session: DbSession) -> GetRegistrationStatus:
 async def get_registration_status(
     query: Annotated[GetRegistrationStatus, Depends(_get_registration_status)],
 ) -> RegistrationStatusResponse:
+    result = await query()
     return RegistrationStatusResponse(
-        open=(await query()).open, password_min_length=PasswordPolicy.MIN_LENGTH
+        open=result.open, password_min_length=result.password_min_length
     )
 
 

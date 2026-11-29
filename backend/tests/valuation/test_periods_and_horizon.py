@@ -56,6 +56,15 @@ def test_period_text_is_canonical() -> None:
     assert str(custom) == "2015-03-02..2020-06-30"
 
 
+def test_period_display_uses_the_apps_date_format_for_a_custom_range() -> None:
+    custom = AnalysisPeriod.custom(DateRange(date(2015, 3, 2), date(2020, 11, 30)))
+
+    assert custom.display() == "2 mrt 2015 to 30 nov 2020"
+    may_oct = AnalysisPeriod.custom(DateRange(date(2015, 5, 2), date(2020, 10, 30)))
+    assert may_oct.display() == "2 mei 2015 to 30 okt 2020"
+    assert AnalysisPeriod.of(PeriodPreset.SIX_MONTHS).display() == "6M"
+
+
 @pytest.mark.parametrize(
     ("window", "suggested"),
     [

@@ -69,7 +69,6 @@ from app.valuation.domain.target_source import (
     DefaultModel,
     NoticeKind,
     TargetSourceResult,
-    explain_target_source,
     resolve_target_source,
 )
 from app.valuation.domain.valuation import LabelThresholds, TargetPrices
@@ -103,9 +102,14 @@ def _accuracy_view(accuracy: AccuracyResult | None) -> AccuracyView | None:
                 median_error=ratio_4dp(accuracy.median_error),
                 median_abs_error=ratio_4dp(accuracy.median_abs_error),
                 samples=accuracy.samples,
+                min_samples=accuracy.min_samples,
             )
         case NotEnoughHistory():
-            return AccuracyView(AccuracyStatus.NOT_ENOUGH_HISTORY, samples=accuracy.samples)
+            return AccuracyView(
+                AccuracyStatus.NOT_ENOUGH_HISTORY,
+                samples=accuracy.samples,
+                min_samples=accuracy.min_samples,
+            )
         case NotApplicable():
             return AccuracyView(AccuracyStatus.NOT_APPLICABLE, reason=accuracy.reason)
 
@@ -354,9 +358,13 @@ def _compute(
     fresh = _run(request, series, in_period, horizon, missed)
     live = tuple(hits.get(model) or fresh[model] for model in ModelId)
     agreed = consensus(live, settings.weights)
-    source = resolve_target_source(live, agreed, settings.target_source, settings.thresholds)
-    source = replace(
-        source, summary=explain_target_source(live, source, settings.weights, str(request.period))
+    source = resolve_target_source(
+        live,
+        agreed,
+        settings.target_source,
+        settings.thresholds,
+        settings.weights,
+        request.period.display(),
     )
     source_accuracy: AccuracyResult | None = None
     if request.include_accuracy:

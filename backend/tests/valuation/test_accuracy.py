@@ -141,7 +141,9 @@ def test_one_spike_inside_every_window_reaches_the_high(spike: bool, hit_rate: f
 
     result = score_accuracy(series, plan, targets, min_samples=1)
 
-    assert result == Measured(hit_rate=hit_rate, median_error=0.0, median_abs_error=0.0, samples=2)
+    assert result == Measured(
+        hit_rate=hit_rate, median_error=0.0, median_abs_error=0.0, samples=2, min_samples=1
+    )
 
 
 def test_a_date_without_a_target_is_dropped_from_the_sample() -> None:
@@ -182,7 +184,7 @@ def test_accuracy_stays_within_its_bounds(
         assert result.samples <= len(series)
         assert result.median_abs_error >= abs(result.median_error)
     else:
-        assert result == NotEnoughHistory(samples=0)
+        assert result == NotEnoughHistory(samples=0, min_samples=1)
 
 
 @given(_scored(), st.floats(1.0, 1_000.0))
@@ -290,3 +292,16 @@ def test_the_consensus_leaves_out_zero_weights_and_dates_no_model_covers() -> No
 def test_the_consensus_of_no_models_has_no_targets() -> None:
     with pytest.raises(InvalidValueError, match="at least one model"):
         consensus_historical_targets({}, ModelWeights())
+
+
+def test_the_applied_minimum_sample_count_travels_with_the_result() -> None:
+    series = _rising()
+    plan = evaluation_plan(series, MAX, ONE_WEEK, hard_floor=1)
+
+    short = score_accuracy(series, plan, _rising_targets(), min_samples=5)
+    measured = score_accuracy(series, plan, _rising_targets(), min_samples=2)
+
+    assert isinstance(short, NotEnoughHistory)
+    assert short.min_samples == 5
+    assert isinstance(measured, Measured)
+    assert measured.min_samples == 2

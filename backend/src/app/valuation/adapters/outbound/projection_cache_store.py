@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.shared_kernel.symbol_id import SymbolId
 from app.valuation.adapters.outbound.tables import ProjectionCacheRow
 from app.valuation.domain.accuracy import (
+    DEFAULT_MIN_SAMPLES,
     AccuracyResult,
     Measured,
     NotApplicable,
@@ -39,9 +40,14 @@ def _accuracy_payload(accuracy: AccuracyResult | None) -> dict[str, Any] | None:
                 "median_error": accuracy.median_error,
                 "median_abs_error": accuracy.median_abs_error,
                 "samples": accuracy.samples,
+                "min_samples": accuracy.min_samples,
             }
         case NotEnoughHistory():
-            return {"status": "not_enough_history", "samples": accuracy.samples}
+            return {
+                "status": "not_enough_history",
+                "samples": accuracy.samples,
+                "min_samples": accuracy.min_samples,
+            }
         case NotApplicable():
             return {"status": "not_applicable", "reason": accuracy.reason}
 
@@ -56,9 +62,10 @@ def _accuracy(payload: dict[str, Any] | None) -> AccuracyResult | None:
             median_error=payload["median_error"],
             median_abs_error=payload["median_abs_error"],
             samples=payload["samples"],
+            min_samples=payload.get("min_samples", DEFAULT_MIN_SAMPLES),
         )
     if status == "not_enough_history":
-        return NotEnoughHistory(payload["samples"])
+        return NotEnoughHistory(payload["samples"], payload.get("min_samples", DEFAULT_MIN_SAMPLES))
     return NotApplicable(payload["reason"])
 
 

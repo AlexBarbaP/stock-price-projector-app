@@ -67,10 +67,25 @@ class AnalysisPeriod:
     def length_days(self, first_date: date, last_date: date) -> int:
         return self.resolve(first_date, last_date).days
 
+    def display(self) -> str:
+        """The period for a sentence: a preset as its code, a custom range as the app's
+        `formatDate` shows it (nl-NL short months: "2 mrt 2015 to 30 nov 2020"); `str` stays
+        the canonical text."""
+        if self.custom_range is None:
+            return str(self.preset)
+        return f"{_display_date(self.custom_range.start)} to {_display_date(self.custom_range.end)}"
+
     def __str__(self) -> str:
         if self.custom_range is not None:
             return f"{self.custom_range.start.isoformat()}..{self.custom_range.end.isoformat()}"
         return str(self.preset)
+
+
+_MONTHS = ("jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec")
+
+
+def _display_date(day: date) -> str:
+    return f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
 
 
 @dataclass(frozen=True, slots=True)

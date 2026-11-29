@@ -56,9 +56,9 @@ class TargetSourceResult:
     targets: TargetPrices | None
     score: int | None
     label: ValuationLabel | None
+    summary: str
+    """Where the targets and score come from, in a sentence."""
     notices: tuple[TargetSourceNotice, ...] = ()
-    summary: str = ""
-    """Where the targets and score come from, in a sentence (see `explain_target_source`)."""
 
 
 def resolve_target_source(
@@ -66,7 +66,11 @@ def resolve_target_source(
     consensus: ConsensusResult,
     source: TargetSource,
     thresholds: LabelThresholds,
+    weights: ModelWeights,
+    period: str,
 ) -> TargetSourceResult:
+    """The targets, score and label from the chosen source, with the sentence that explains it;
+    `period` is the analysis period as shown in that sentence."""
     targets, raw_score = consensus.targets, consensus.score
     notices: list[TargetSourceNotice] = []
     if isinstance(source, DefaultModel):
@@ -87,6 +91,7 @@ def resolve_target_source(
         targets=targets,
         score=score,
         label=None if score is None else thresholds.classify(score),
+        summary=_explain(results, source, notices, weights, period),
         notices=tuple(notices),
     )
 
@@ -121,19 +126,19 @@ def _consensus_summary(results: Sequence[ModelResult], weights: ModelWeights, pe
     return ", ".join(parts)
 
 
-def explain_target_source(
+def _explain(
     results: Sequence[ModelResult],
-    resolved: TargetSourceResult,
+    source: TargetSource,
+    notices: Sequence[TargetSourceNotice],
     weights: ModelWeights,
     period: str,
 ) -> str:
     """One sentence on the source of the targets and score, in the design's wording: why a
     default model fell back to the consensus, which models give no targets, how many have too
     few data points in `period`, or else the weighting."""
-    source = resolved.source
     if isinstance(source, DefaultModel):
         name = source.model_id.display_name
-        kinds = {n.kind for n in resolved.notices}
+        kinds = {n.kind for n in notices}
         if NoticeKind.TARGETS_FROM_CONSENSUS in kinds:
             return f"your default model, {name}, gives no value for this window"
         if kinds:

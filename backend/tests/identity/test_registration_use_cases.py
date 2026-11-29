@@ -7,7 +7,12 @@ import pytest
 from app.identity.application.commands.register_account import RegisterAccount
 from app.identity.application.errors import RegistrationClosedError
 from app.identity.application.queries.registration_status import GetRegistrationStatus
-from app.identity.domain.account import Identifier, InvalidIdentifierError, PasswordPolicyError
+from app.identity.domain.account import (
+    Identifier,
+    InvalidIdentifierError,
+    PasswordPolicy,
+    PasswordPolicyError,
+)
 from app.platform.clock import FixedClock
 from app.platform.ids import SequentialIdGenerator
 from tests.identity.fakes import FakeHasher, InMemoryAccounts
@@ -35,6 +40,14 @@ async def test_registration_is_open_until_an_account_exists(
     await register("owner@example.com", PASSWORD)
 
     assert (await status()).open is False
+
+
+async def test_registration_status_carries_the_minimum_password_length(
+    accounts: InMemoryAccounts,
+):
+    assert (
+        await GetRegistrationStatus(accounts)()
+    ).password_min_length == PasswordPolicy.MIN_LENGTH
 
 
 async def test_register_creates_the_account_with_a_hash_only(

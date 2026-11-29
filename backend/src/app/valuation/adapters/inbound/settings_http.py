@@ -29,7 +29,6 @@ from app.valuation.domain.models.monte_carlo import MAX_PATHS, MIN_PATHS, MonteC
 from app.valuation.domain.models.record_high import RecordHighParams
 from app.valuation.domain.models.technical import MIN_INDICATOR_LENGTH, TechnicalParams
 from app.valuation.domain.models.trend_channel import TrendChannelParams
-from app.valuation.domain.sell_window import DAYS_PER_MONTH, DAYS_PER_YEAR
 from app.valuation.domain.target_source import Consensus, DefaultModel
 from app.valuation.domain.valuation import LabelThresholds
 from app.valuation.domain.valuation_settings import (
@@ -40,8 +39,6 @@ from app.valuation.domain.valuation_settings import (
 
 # Needs a session: mounted on `api_v1`, which carries `require_session`.
 router = APIRouter(prefix="/valuation/settings", tags=["valuation"])
-
-_WHOLE_TOLERANCE = 1e-9
 
 type Weight = Annotated[Decimal, Field(ge=0, le=MAX_WEIGHT, decimal_places=2)]
 type MinPoints = Annotated[int, Field(ge=1)]
@@ -191,31 +188,6 @@ class ValuationSettingsResponse(_SettingsFields):
     """Each step of `period_rule` in words ("Up to 1 month", "Longer than 2 years")."""
 
 
-def _close(value: float) -> bool:
-    return value >= 1 and abs(value - round(value)) < _WHOLE_TOLERANCE
-
-
-def _plural(count: int, unit: str) -> str:
-    return f"{count} {unit}" if count == 1 else f"{count} {unit}s"
-
-
-def _window_words(max_days: float) -> str:
-    """A step's upper bound in whole years, else whole months, else days."""
-    if _close(years := max_days / DAYS_PER_YEAR):
-        return _plural(round(years), "year")
-    if _close(months := max_days / DAYS_PER_MONTH):
-        return _plural(round(months), "month")
-    return f"{max_days:g} days"
-
-
-def _period_rule_labels(rule: PeriodSuggestionRule) -> PeriodRuleLabelsBody:
-    words = [_window_words(max_days) for max_days, _ in rule.steps]
-    return PeriodRuleLabelsBody(
-        steps=[f"Up to {w}" for w in words],
-        longer=f"Longer than {words[-1]}" if words else "Any window",
-    )
-
-
 def _document(settings: ValuationSettingsView) -> ValuationSettingsResponse:
     source = settings.target_source
     tech = settings.parameters.technical
@@ -254,7 +226,10 @@ def _document(settings: ValuationSettingsView) -> ValuationSettingsResponse:
             targets=settings.weight_share_total.targets,
             score=settings.weight_share_total.score,
         ),
-        period_rule_labels=_period_rule_labels(rule),
+        period_rule_labels=PeriodRuleLabelsBody(
+            steps=list(settings.period_rule_labels.steps),
+            longer=settings.period_rule_labels.longer,
+        ),
     )
 
 

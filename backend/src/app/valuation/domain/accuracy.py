@@ -147,6 +147,8 @@ class Measured:
     median_error: float
     median_abs_error: float
     samples: int
+    min_samples: int = DEFAULT_MIN_SAMPLES
+    """The minimum sample count that was applied when scoring."""
 
     def __post_init__(self) -> None:
         if self.samples < 1:
@@ -164,6 +166,8 @@ class NotEnoughHistory:
     """Fewer evaluation dates with targets than the minimum sample count."""
 
     samples: int
+    min_samples: int = DEFAULT_MIN_SAMPLES
+    """The minimum sample count that was applied when scoring."""
 
     def __post_init__(self) -> None:
         if self.samples < 0:
@@ -228,7 +232,7 @@ def score_accuracy(
         raise InvalidValueError("fair targets must be above 0 (or NaN for no target)")
     samples = int(np.count_nonzero(usable))
     if samples < min_samples:
-        return NotEnoughHistory(samples)
+        return NotEnoughHistory(samples, min_samples)
     closes = series.closes
     window_end = plan.window_end_index[usable]
     window_high = _range_max(closes, plan.indices[usable] + 1, window_end)
@@ -239,4 +243,5 @@ def score_accuracy(
         median_error=float(np.median(errors)),
         median_abs_error=float(np.median(np.abs(errors))),
         samples=samples,
+        min_samples=min_samples,
     )

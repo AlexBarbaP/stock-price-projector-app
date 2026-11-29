@@ -59,7 +59,14 @@ def value_window(
             for model, run in model_runners(settings).items()
         )
     agreed = consensus(results, settings.weights)
-    resolved = resolve_target_source(results, agreed, settings.target_source, settings.thresholds)
+    resolved = resolve_target_source(
+        results,
+        agreed,
+        settings.target_source,
+        settings.thresholds,
+        settings.weights,
+        period.display(),
+    )
     targets: TargetPrices | None = resolved.targets
     return WindowValuation(
         symbol_id=symbol_id,

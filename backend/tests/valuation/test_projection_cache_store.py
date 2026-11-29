@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import date
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -10,8 +11,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.shared_kernel.symbol_id import SymbolId
-from app.valuation.adapters.outbound.projection_cache_store import SqlProjectionCache
-from app.valuation.domain.accuracy import Measured, NotApplicable, NotEnoughHistory
+from app.valuation.adapters.outbound.projection_cache_store import SqlProjectionCache, from_payload
+from app.valuation.domain.accuracy import (
+    DEFAULT_MIN_SAMPLES,
+    Measured,
+    NotApplicable,
+    NotEnoughHistory,
+)
 from app.valuation.domain.model_result import ModelId, ModelResult, ModelWarning
 from app.valuation.domain.projection_cache import ModelCacheKey
 from app.valuation.domain.valuation import TargetPrices
@@ -69,18 +75,44 @@ async def test_each_accuracy_result_round_trips_with_its_model_result(
 ) -> None:
     cache = SqlProjectionCache(session)
     entries = {
-        KEY: replace(RESULT, accuracy=Measured(0.625, -0.0312, 0.05, 240)),
+        KEY: replace(RESULT, accuracy=Measured(0.625, -0.0312, 0.05, 240, min_samples=12)),
         replace(KEY, model=ModelId.TECHNICAL): replace(
             NO_VALUE, accuracy=NotApplicable("No targets for windows over 3 months")
         ),
         replace(KEY, model=ModelId.RECORD_HIGH): ModelResult(
-            ModelId.RECORD_HIGH, TargetPrices(1.0, 2.0, 3.0), accuracy=NotEnoughHistory(7)
+            ModelId.RECORD_HIGH,
+            TargetPrices(1.0, 2.0, 3.0),
+            accuracy=NotEnoughHistory(7, min_samples=9),
         ),
     }
 
     await cache.put_many(entries)
 
     assert await cache.get_many(list(entries)) == {k.model: r for k, r in entries.items()}
+
+
+def test_an_old_cached_payload_without_min_samples_reads_the_default() -> None:
+    base: dict[str, Any] = {
+        "targets": None,
+        "score": None,
+        "no_value_reason": "n/a",
+        "warnings": [],
+    }
+    measured: dict[str, Any] = {
+        "status": "measured",
+        "hit_rate": 0.5,
+        "median_error": 0.0,
+        "median_abs_error": 0.1,
+        "samples": 30,
+    }
+    short: dict[str, Any] = {"status": "not_enough_history", "samples": 3}
+
+    for accuracy, expected in (
+        (measured, Measured(0.5, 0.0, 0.1, 30, min_samples=DEFAULT_MIN_SAMPLES)),
+        (short, NotEnoughHistory(3, min_samples=DEFAULT_MIN_SAMPLES)),
+    ):
+        payload: dict[str, Any] = {**base, "touch_probability": None, "accuracy": accuracy}
+        assert from_payload(ModelId.MONTE_CARLO, payload).accuracy == expected
 
 
 async def test_a_different_hash_or_date_misses_and_a_repeat_put_keeps_the_first(

@@ -11,7 +11,6 @@ from app.valuation.domain.target_source import (
     DefaultModel,
     NoticeKind,
     TargetSourceNotice,
-    explain_target_source,
     resolve_target_source,
 )
 from app.valuation.domain.valuation import LabelThresholds, TargetPrices, ValuationLabel
@@ -31,7 +30,7 @@ def test_consensus_source_takes_targets_and_rounded_score_with_its_label() -> No
     results = (TREND, MONTE_CARLO, RECORD_HIGH, TECHNICAL)
     agreed = consensus(results, ModelWeights())
 
-    resolved = resolve_target_source(results, agreed, Consensus(), THRESHOLDS)
+    resolved = resolve_target_source(results, agreed, Consensus(), THRESHOLDS, ModelWeights(), "3Y")
 
     assert resolved.source == Consensus()
     assert resolved.targets == agreed.targets
@@ -44,7 +43,9 @@ def test_default_technical_without_targets_takes_consensus_targets_and_keeps_its
     results = (TREND, MONTE_CARLO, TECHNICAL_LONG_WINDOW)
     agreed = consensus(results, ModelWeights())
 
-    resolved = resolve_target_source(results, agreed, DefaultModel(ModelId.TECHNICAL), THRESHOLDS)
+    resolved = resolve_target_source(
+        results, agreed, DefaultModel(ModelId.TECHNICAL), THRESHOLDS, ModelWeights(), "3Y"
+    )
 
     assert resolved.targets == agreed.targets
     assert resolved.score == -10
@@ -58,7 +59,9 @@ def test_default_monte_carlo_keeps_its_targets_and_takes_the_consensus_score() -
     results = (TREND, MONTE_CARLO, TECHNICAL)
     agreed = consensus(results, ModelWeights())
 
-    resolved = resolve_target_source(results, agreed, DefaultModel(ModelId.MONTE_CARLO), THRESHOLDS)
+    resolved = resolve_target_source(
+        results, agreed, DefaultModel(ModelId.MONTE_CARLO), THRESHOLDS, ModelWeights(), "3Y"
+    )
 
     assert resolved.targets == MONTE_CARLO.targets
     assert resolved.score == 20
@@ -72,7 +75,7 @@ def test_default_model_with_targets_and_score_needs_no_notice() -> None:
     agreed = consensus(results, ModelWeights())
 
     resolved = resolve_target_source(
-        results, agreed, DefaultModel(ModelId.TREND_CHANNEL), THRESHOLDS
+        results, agreed, DefaultModel(ModelId.TREND_CHANNEL), THRESHOLDS, ModelWeights(), "3Y"
     )
 
     assert resolved.targets == TREND.targets
@@ -85,7 +88,9 @@ def test_default_model_missing_from_the_results_falls_back_on_both() -> None:
     results = (TREND,)
     agreed = consensus(results, ModelWeights())
 
-    resolved = resolve_target_source(results, agreed, DefaultModel(ModelId.RECORD_HIGH), THRESHOLDS)
+    resolved = resolve_target_source(
+        results, agreed, DefaultModel(ModelId.RECORD_HIGH), THRESHOLDS, ModelWeights(), "3Y"
+    )
 
     assert resolved.targets == TREND.targets
     assert resolved.score == 50
@@ -98,7 +103,9 @@ def test_default_model_missing_from_the_results_falls_back_on_both() -> None:
 def test_consensus_without_a_value_gives_no_targets_score_or_label() -> None:
     agreed = ConsensusResult(targets=None, score=None, models_used=())
 
-    resolved = resolve_target_source((RECORD_HIGH,), agreed, Consensus(), THRESHOLDS)
+    resolved = resolve_target_source(
+        (RECORD_HIGH,), agreed, Consensus(), THRESHOLDS, ModelWeights(), "3Y"
+    )
 
     assert resolved.targets is None
     assert resolved.score is None
@@ -118,7 +125,7 @@ def test_score_is_rounded_half_even_before_the_label(
 ) -> None:
     agreed = ConsensusResult(targets=None, score=raw, models_used=(ModelId.TREND_CHANNEL,))
 
-    resolved = resolve_target_source((), agreed, Consensus(), THRESHOLDS)
+    resolved = resolve_target_source((), agreed, Consensus(), THRESHOLDS, ModelWeights(), "3Y")
 
     assert resolved.score == score
     assert resolved.label is label
@@ -135,7 +142,9 @@ def test_default_monte_carlo_takes_the_consensus_score_even_if_it_carries_one() 
     results = (TREND, scored, TECHNICAL)
     agreed = consensus(results, ModelWeights())
 
-    resolved = resolve_target_source(results, agreed, DefaultModel(ModelId.MONTE_CARLO), THRESHOLDS)
+    resolved = resolve_target_source(
+        results, agreed, DefaultModel(ModelId.MONTE_CARLO), THRESHOLDS, ModelWeights(), "3Y"
+    )
 
     assert resolved.score == 20
     assert resolved.notices == (
@@ -149,8 +158,8 @@ def _summary(
     weights: ModelWeights,
     period: str = "3Y",
 ) -> str:
-    resolved = resolve_target_source(results, consensus(results, weights), source, THRESHOLDS)
-    return explain_target_source(results, resolved, weights, period)
+    agreed = consensus(results, weights)
+    return resolve_target_source(results, agreed, source, THRESHOLDS, weights, period).summary
 
 
 def _few(model: ModelResult) -> ModelResult:
@@ -249,4 +258,22 @@ def test_the_summary_of_a_default_monte_carlo_says_the_score_comes_from_the_cons
 
     assert _summary(results, DefaultModel(ModelId.MONTE_CARLO), ModelWeights()) == (
         "your default model, Monte Carlo (GBM), gives no score; the score comes from the consensus"
+    )
+
+
+def test_a_model_with_weight_zero_and_too_few_data_points_is_not_counted() -> None:
+    results = (_few(TREND), MONTE_CARLO, RECORD_HIGH_OK, TECHNICAL)
+    weights = ModelWeights({ModelId.TREND_CHANNEL: 0})
+
+    assert _summary(results, Consensus(), weights, "6M") == (
+        "your weights, Monte Carlo not in the score, Log-linear trend channel left out by weight 0"
+    )
+
+
+def test_only_the_weighted_models_with_too_few_data_points_are_counted() -> None:
+    results = (_few(TREND), MONTE_CARLO, _few(RECORD_HIGH_OK), TECHNICAL)
+    weights = ModelWeights({ModelId.TREND_CHANNEL: 0})
+
+    assert _summary(results, Consensus(), weights, "6M") == (
+        "one model has too few data points in 6M"
     )

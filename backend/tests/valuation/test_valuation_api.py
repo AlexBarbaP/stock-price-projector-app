@@ -395,6 +395,22 @@ async def test_the_consensus_summary_says_how_the_targets_are_weighted(
     assert r.json()["target_source"]["summary"] == "equal weights, Monte Carlo not in the score"
 
 
+async def test_the_summary_names_a_custom_period_in_the_apps_date_format(
+    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
+):
+    await symbols_client.post("/api/v1/valuation/settings/reset")
+    symbol_id = await symbol_with_prices(symbols_client, marketdata_engine)
+
+    r = await symbols_client.get(
+        PROJECTION.format(symbol_id),
+        params={"window": 1, "window_unit": "months", "from": "2025-03-02", "to": "2025-10-30"},
+    )
+
+    assert r.json()["target_source"]["summary"].endswith(
+        "too few data points in 2 mrt 2025 to 30 okt 2025"
+    )
+
+
 async def test_the_summary_says_why_a_default_model_fell_back(
     symbols_client: AsyncClient, marketdata_engine: AsyncEngine
 ):

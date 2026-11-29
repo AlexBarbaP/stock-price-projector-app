@@ -29,6 +29,7 @@ def decode_cursor(cursor: str) -> SymbolCursor:
         name, symbol_id = fields.get("n"), fields.get("i")
         if not isinstance(name, str) or not isinstance(symbol_id, str) or "\x00" in name:
             raise InvalidCursorError
+        name.encode("utf-8")  # a lone UTF-16 surrogate raises here, not in the database driver
         return SymbolCursor(name, SymbolId(UUID(symbol_id)))
     except (binascii.Error, ValueError, KeyError, TypeError) as e:
         raise InvalidCursorError from e
