@@ -259,6 +259,61 @@ describe("Withdrawal settings section", () => {
     expect(screen.queryByText("Withdrawal settings are in effect.")).toBeNull();
   });
 
+  it("says the scaling was saved when only the yearly target was refused", async () => {
+    renderSection({
+      putYear: () =>
+        json(
+          {
+            type: "about:blank",
+            title: "Validation failed",
+            status: 422,
+            errors: [{ loc: ["body", "target"], msg: "Too large" }],
+          },
+          422,
+          "application/problem+json",
+        ),
+    });
+    fireEvent.change(await target(), { target: { value: "99.000" } });
+    fireEvent.change(screen.getByLabelText("Multiplier when overpriced"), {
+      target: { value: "2" },
+    });
+    save();
+
+    expect(await screen.findByText("Too large")).toBeVisible();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Not everything was saved");
+    expect(alert).toHaveTextContent(
+      "The valuation scaling was saved; the yearly target was not. Fix the field below and save again.",
+    );
+    expect(screen.queryByText("Withdrawal settings are in effect.")).toBeNull();
+  });
+
+  it("says the yearly target was saved when only the scaling was refused", async () => {
+    renderSection({
+      putSettings: () =>
+        json(
+          {
+            type: "about:blank",
+            title: "Validation failed",
+            status: 422,
+            errors: [{ loc: ["body", "scaling", "on_price"], msg: "Must be 3 or less" }],
+          },
+          422,
+          "application/problem+json",
+        ),
+    });
+    fireEvent.change(await target(), { target: { value: "25.000" } });
+    fireEvent.change(screen.getByLabelText("Multiplier when on price"), {
+      target: { value: "9" },
+    });
+    save();
+
+    expect(await screen.findByText("Must be 3 or less")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The yearly target was saved; the valuation scaling was not.",
+    );
+  });
+
   it("resets the scaling to the defaults from the API", async () => {
     const { calls } = renderSection();
     fireEvent.change(await screen.findByLabelText("Multiplier when overpriced"), {

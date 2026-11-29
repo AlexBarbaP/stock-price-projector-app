@@ -105,6 +105,8 @@ function WithdrawalForm({
   );
   const [refused, setRefused] = useState<Record<string, string>>({});
   const [edited, setEdited] = useState<string[]>([]);
+  /** Undrawn (W15): which of the two saves went through when the other was refused. */
+  const [savedPart, setSavedPart] = useState<string>();
   const saveYear = useMutation(putWithdrawalYearMutation());
   const saveScaling = useMutation(putWithdrawalSettingsMutation());
   const reset = useMutation({
@@ -114,6 +116,7 @@ function WithdrawalForm({
       setStored(response);
       setMultipliers(shownMultipliers(response));
       setRefused({});
+      setSavedPart(undefined);
       await invalidateOperations(queryClient, PLAN_QUERIES);
       showSettingsSaved("Withdrawal");
     },
@@ -155,6 +158,7 @@ function WithdrawalForm({
       else scaling[l] = value;
     }
     setRefused(local);
+    setSavedPart(undefined);
     if (Object.keys(local).length > 0 || amount === null) return;
     setEdited([]);
     saveYear.reset();
@@ -191,12 +195,20 @@ function WithdrawalForm({
     if (results.some((r) => r.status === "fulfilled")) {
       await invalidateOperations(queryClient, PLAN_QUERIES);
     }
+    const [yearResult, scalingResult] = results;
+    if (yearChanged && scalingChanged && yearResult.status !== scalingResult.status) {
+      setSavedPart(
+        yearResult.status === "fulfilled"
+          ? "The yearly target was saved; the valuation scaling was not."
+          : "The valuation scaling was saved; the yearly target was not.",
+      );
+    }
     if (results.every((r) => r.status === "fulfilled")) showSettingsSaved("Withdrawal");
   }
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-6">
-      <NothingSaved fields={fieldErrors} message={message || undefined} />
+      <NothingSaved fields={fieldErrors} message={message || undefined} saved={savedPart} />
 
       <Fieldset legend="Yearly target" className="gap-4">
         <div className="grid grid-cols-12 items-start gap-4">
