@@ -3,7 +3,8 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { formatMoney, formatPercent, toPercent } from "@/lib/format";
 import { toPlainNumber } from "@/lib/plainNumber";
-import { isZeroAmount, openMonthsText } from "./text";
+import { isZero } from "@/lib/tone";
+import { openMonthsText } from "./text";
 
 const HATCH =
   "border border-input bg-[repeating-linear-gradient(135deg,var(--chart-zoom)_0_3px,transparent_3px_6px)]";
@@ -38,9 +39,7 @@ const ofTarget = (fraction: string | null | undefined) =>
     : `${formatPercent(toPercent(fraction), 0)} of target`;
 
 function stillPlannedSub(summary: PlanSummary, openMonths: number[]) {
-  return isZeroAmount(summary.still_planned ?? "0")
-    ? "at today's labels"
-    : openMonthsText(openMonths);
+  return isZero(summary.still_planned ?? "0") ? "at today's labels" : openMonthsText(openMonths);
 }
 
 /**

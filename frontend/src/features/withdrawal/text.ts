@@ -87,9 +87,6 @@ export function lifetimeText(lifetime: ProjectedLifetimeResponse, horizonMonths:
     : `${formatYears(lifetime.years)} years`;
 }
 
-/** An API amount that is zero ("0.00"); amounts here are never negative, so not zero is above 0. */
-export const isZeroAmount = (amount: string) => !/[1-9]/.test(amount);
-
 /** The days of a month's recorded sales: "on 3 nov", "(3 and 21 nov)"; "" with none. */
 export function recordedDaysText(recorded: RecordedSaleResponse[]): string {
   if (recorded.length === 0) return "";

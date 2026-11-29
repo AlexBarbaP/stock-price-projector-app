@@ -30,8 +30,9 @@ import {
   formatShares,
   formatShortDate,
 } from "@/lib/format";
+import { isZero } from "@/lib/tone";
 import { cn } from "@/lib/utils";
-import { NOTHING_TO_SELL_CLAUSE, SKIP_TEXT, isZeroAmount, monthLongName, monthName } from "./text";
+import { NOTHING_TO_SELL_CLAUSE, SKIP_TEXT, monthLongName, monthName } from "./text";
 
 export type SymbolInfo = { name: string; isin: string | null };
 export type SymbolOf = (symbolId: string) => SymbolInfo;
@@ -278,6 +279,25 @@ function LabelCell({ month, rows }: { month: PlanMonthResponse; rows: number }) 
   );
 }
 
+/** The current month's withdrawn amount: its sales "recorded" and its counted dividends. */
+function RecordedLines({ month }: { month: PlanMonthResponse }) {
+  if (month.withdrawn_sales == null || month.withdrawn_dividends == null) {
+    return isZero(month.withdrawn) ? null : (
+      <span className={SUB}>{formatMoney(month.withdrawn)} recorded</span>
+    );
+  }
+  return (
+    <>
+      {!isZero(month.withdrawn_sales) && (
+        <span className={SUB}>{formatMoney(month.withdrawn_sales)} recorded</span>
+      )}
+      {!isZero(month.withdrawn_dividends) && (
+        <span className={SUB}>{formatMoney(month.withdrawn_dividends)} dividends</span>
+      )}
+    </>
+  );
+}
+
 function AmountCell({ month, rows }: { month: PlanMonthResponse; rows: number }) {
   const past = month.kind === "past";
   const shown = past ? month.withdrawn : (month.amount ?? "0");
@@ -286,15 +306,13 @@ function AmountCell({ month, rows }: { month: PlanMonthResponse; rows: number })
     <TableCell rowSpan={rows} align="right" className="pt-3 align-top">
       <b className="tnum block font-semibold">{formatMoney(shown)}</b>
       {past && <span className={SUB}>withdrawn</span>}
-      {month.kind === "current" && !isZeroAmount(month.withdrawn) && (
-        <span className={SUB}>{formatMoney(month.withdrawn)} recorded</span>
-      )}
+      {month.kind === "current" && <RecordedLines month={month} />}
       {month.kind === "current" && hasSales && month.still_to_sell != null && (
         <span className="block text-small font-medium">
           ≈ {formatMoney(month.still_to_sell)} to sell
         </span>
       )}
-      {hasSales && month.not_covered != null && !isZeroAmount(month.not_covered) && (
+      {hasSales && month.not_covered != null && !isZero(month.not_covered) && (
         <>
           <span className={SUB}>{formatMoney(month.not_covered)} not covered</span>
           <span className={SUB}>(whole shares)</span>
@@ -324,17 +342,17 @@ function saleLines({
     key: `rec-${r.transaction_id}`,
     cells: <RecordedCells sale={r} symbol={symbolOf(r.symbol_id)} />,
   }));
-  const shortfall =
-    month.kind === "future" &&
-    previous?.nothing_to_sell != null &&
-    month.carried_in != null &&
-    !isZeroAmount(month.carried_in);
-  if (shortfall) {
+  // A carried-in amount is explained on the current month (story 105) and on a future month
+  // after a month with nothing to sell; a future month's own "why nothing" gives way to it.
+  const carried = month.carried_in != null && !isZero(month.carried_in);
+  const futureShortfall = carried && month.kind === "future" && previous?.nothing_to_sell != null;
+  if (previous && carried && (current || futureShortfall)) {
     lines.push({
       key: "shortfall",
       cells: <ShortfallCells month={month} previous={previous.month} />,
     });
-  } else if (month.nothing_to_sell) {
+  }
+  if (month.nothing_to_sell && !futureShortfall) {
     lines.push({ key: "nothing", cells: <NothingCells month={month} symbolOf={symbolOf} /> });
   }
   month.sales.forEach((s, i) => {
@@ -352,7 +370,7 @@ function saleLines({
       ),
     });
   });
-  if (!shortfall) {
+  if (!futureShortfall) {
     for (const k of month.skipped) {
       lines.push({
         key: `skip-${k.symbol_id}`,

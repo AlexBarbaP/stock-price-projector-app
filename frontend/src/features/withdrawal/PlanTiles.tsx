@@ -21,14 +21,12 @@ import {
   toPercent,
 } from "@/lib/format";
 import { toPlainNumber } from "@/lib/plainNumber";
+import { isZero } from "@/lib/tone";
 import { NothingToSell, SETTINGS_LINK } from "./PlanBits";
 import { sheetValues, useRecordSale } from "./useRecordSale";
 
 /** Both plan tiles read the same query, so one request serves them. */
 const usePlan = () => useSuspenseQuery(getWithdrawalPlanOptions()).data;
-
-/** A decimal string with no non-zero digit. */
-const isZero = (amount: string) => !/[1-9]/.test(amount);
 
 /** D02 loading: the title row with the year, then the shapes of the figure, bar and two lines. */
 export function YearlyProgressSkeleton() {

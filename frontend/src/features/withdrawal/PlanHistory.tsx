@@ -73,7 +73,7 @@ function pricesSentence(item: PlanHistoryItem, symbolOf: SymbolOf): Sentence {
   if (d.suggestion_unchanged) return { title, rest: "· no change to the suggestion." };
   if (d.limit_prices.length === 0) return { title, rest: "· plan recalculated." };
   const prices = d.limit_prices.map(
-    (p) => `${formatMoney(p.limit_price)} (${symbolOf(p.symbol_id).name})`,
+    (p) => `${formatPrice(p.limit_price)} (${symbolOf(p.symbol_id).name})`,
   );
   return {
     title,

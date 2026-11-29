@@ -3,9 +3,10 @@ import type { PlanMonthResponse, PlanResponse, ScalingBodyOutput } from "@/api/g
 import { Card } from "@/components/ui/card";
 import { LABEL_TEXT, ValuationLabelBadge } from "@/components/ValuationLabelBadge";
 import { formatMoney, formatMultiplier, formatScore, formatShortDate } from "@/lib/format";
+import { isZero } from "@/lib/tone";
 import { cn } from "@/lib/utils";
 import { SETTINGS_LINK } from "./PlanBits";
-import { isZeroAmount, monthLongName, monthName, openMonthsText, recordedDaysText } from "./text";
+import { monthLongName, monthName, openMonthsText, recordedDaysText } from "./text";
 
 function Row({
   term,
@@ -47,10 +48,22 @@ function MultipliersHelp({ scaling }: { scaling: ScalingBodyOutput | undefined }
   );
 }
 
-/** "− recorded on 3 nov", or "− withdrawn" when only dividends count this month. */
-function recordedTerm(month: PlanMonthResponse) {
+/**
+ * What the month already took off its amount: "− recorded on 3 nov" (the sales) and "− dividends"
+ * (the counted dividends), each only above 0. A snapshot without the split shows one line.
+ */
+function withdrawnParts(month: PlanMonthResponse): { term: string; amount: string }[] {
   const days = recordedDaysText(month.recorded ?? []);
-  return days ? `− recorded ${days}` : "− withdrawn";
+  const sales = days ? `− recorded ${days}` : "− sales";
+  if (month.withdrawn_sales == null || month.withdrawn_dividends == null) {
+    return isZero(month.withdrawn)
+      ? []
+      : [{ term: days ? sales : "− withdrawn", amount: month.withdrawn }];
+  }
+  return [
+    { term: sales, amount: month.withdrawn_sales },
+    { term: "− dividends", amount: month.withdrawn_dividends },
+  ].filter((part) => !isZero(part.amount));
 }
 
 /**
@@ -87,6 +100,12 @@ export function WhyAmount({
             value={formatMoney(month.still_to_withdraw_at_start)}
           />
         )}
+        {month.carried_in != null && !isZero(month.carried_in) && (
+          <Row
+            term={`incl. carried in from ${monthLongName(month.month - 1)}`}
+            value={formatMoney(month.carried_in)}
+          />
+        )}
         {month.months_left != null && (
           <Row term={`÷ months left (${monthsLeftText(plan)})`} value={`÷ ${month.months_left}`} />
         )}
@@ -102,9 +121,10 @@ export function WhyAmount({
         {!nothing && month.amount !== null && (
           <Row term={`${name} amount`} value={formatMoney(month.amount)} strong rule />
         )}
-        {!nothing && !isZeroAmount(month.withdrawn) && (
-          <Row term={recordedTerm(month)} value={`−${formatMoney(month.withdrawn)}`} />
-        )}
+        {!nothing &&
+          withdrawnParts(month).map((part) => (
+            <Row key={part.term} term={part.term} value={`−${formatMoney(part.amount)}`} />
+          ))}
         <Row
           term="Still to sell this month"
           value={nothing ? formatMoney(stillToSell) : `≈ ${formatMoney(stillToSell)}`}

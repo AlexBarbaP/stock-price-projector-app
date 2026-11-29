@@ -507,6 +507,39 @@ describe("Why this month's amount", () => {
     );
   });
 
+  it("explains what the current month carried in from the month before", async () => {
+    stubApi(withCurrent({ carried_in: "512.30" }));
+    renderPlan();
+
+    const card = await screen.findByRole("region", { name: "Why November's amount" });
+    expect(value(card, "Still to withdraw on 1 nov")).toBe("€ 12.517,76");
+    expect(value(card, "incl. carried in from October")).toBe("€ 512,30");
+  });
+
+  it("has no carried-in line when nothing was carried in", async () => {
+    stubApi(plan());
+    renderPlan();
+    const card = await screen.findByRole("region", { name: "Why November's amount" });
+    expect(within(card).queryByText(/carried in/)).toBeNull();
+  });
+
+  it("takes the month's sales and its counted dividends off separately", async () => {
+    stubApi(
+      withCurrent({
+        withdrawn: "2767.76",
+        withdrawn_sales: "2717.76",
+        withdrawn_dividends: "50.00",
+        still_to_sell: "1926.40",
+      }),
+    );
+    renderPlan();
+
+    const card = await screen.findByRole("region", { name: "Why November's amount" });
+    expect(value(card, "− recorded on 3 nov")).toBe("−€ 2.717,76");
+    expect(value(card, "− dividends")).toBe("−€ 50,00");
+    expect(value(card, "Still to sell this month")).toBe("≈ € 1.926,40");
+  });
+
   it("names every recorded sale day of the month", async () => {
     stubApi(
       withCurrent({
@@ -723,6 +756,37 @@ describe("Month by month", () => {
     expect(within(table).getByText("XS0000FAKE03 · sold 3 nov")).toBeVisible();
   });
 
+  it("explains a shortfall carried into the current month", async () => {
+    stubApi(withCurrent({ carried_in: "512.30" }));
+    renderPlan();
+    const table = await tableOf();
+
+    const shortfall = await waitFor(() => rowWith(table, "Shortfall spread into November"));
+    expect(shortfall).toHaveAttribute("aria-current", "date");
+    expect(flat(shortfall)).toContain(
+      "October's unsold € 512,30 moves into November's base. If an ETF is On price or Overpriced in November",
+    );
+    // The month's planned sale stays.
+    expect(rowWith(table, "XS0000FAKE01")).toHaveAttribute("aria-current", "date");
+  });
+
+  it("splits the current month's recorded amount into sales and dividends", async () => {
+    stubApi(
+      withCurrent({
+        withdrawn: "2767.76",
+        withdrawn_sales: "2717.76",
+        withdrawn_dividends: "50.00",
+        still_to_sell: "1926.40",
+      }),
+    );
+    renderPlan();
+    const table = await tableOf();
+    const recorded = await waitFor(() => rowWith(table, "Example Health Care"));
+    expect(cells(recorded)[2]).toBe(
+      "€ 4.694,16€ 2.717,76 recorded€ 50,00 dividends≈ € 1.926,40 to sell€ 8,40 not covered(whole shares)",
+    );
+  });
+
   it("spreads an unsold month into the next one", async () => {
     const base = nothingToSell();
     base.months[11] = {
@@ -800,7 +864,7 @@ describe("Plan history", () => {
         detail: detail({
           limit_prices: [
             { symbol_id: "sym-1", limit_price: "98.40" },
-            { symbol_id: "sym-2", limit_price: "61.20" },
+            { symbol_id: "sym-2", limit_price: "61.2051" },
           ],
         }),
       }),
@@ -840,7 +904,7 @@ describe("Plan history", () => {
     const items = await within(history).findAllByRole("listitem");
     await waitFor(() => expect(flat(items[0])).toContain("Example S&P 500"));
     expect(items.map(flat)).toEqual([
-      "21 novPrices updated · plan recalculated. November limit prices € 98,40 (Example S&P 500) and € 61,20 (Example Bond ETF). View snapshot",
+      "21 novPrices updated · plan recalculated. November limit prices € 98,40 (Example S&P 500) and € 61,2051 (Example Bond ETF). View snapshot",
       "20 novPrices updated · no change to the suggestion.",
       "3 novSale recorded: 24 × Example Health Care @ € 113,49 · plan recalculated, € 1.976,40 left for November. View snapshot",
       "1 novYearly target changed to € 24.000,00 (was € 22.000,00) · plan recalculated. View snapshot",
