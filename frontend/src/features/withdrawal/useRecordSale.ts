@@ -95,6 +95,7 @@ export function useRecordSale() {
       "listWithdrawalBaseline",
       "getWithdrawalLongevity",
       "listWithdrawalLifetimeSnapshots",
+      "listHoldings",
     ]);
     pollSnapshots(before);
   }

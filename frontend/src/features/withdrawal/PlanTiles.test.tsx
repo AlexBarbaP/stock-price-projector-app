@@ -14,8 +14,8 @@ const currentMonth = (over: Record<string, unknown> = {}) => ({
   month: 11,
   kind: "current",
   withdrawn: "500.00",
-  amount: "2000.00",
-  still_to_sell: "1500.00",
+  amount: "2468.00",
+  still_to_sell: "1968.00",
   planned_proceeds: "1968.00",
   sales: [sale],
   skipped: [],
@@ -113,7 +113,7 @@ describe("Dashboard plan tiles", () => {
       "href",
       "/withdrawal-plan",
     );
-    expect(await month.findByText("≈ € 2.000,00")).toBeVisible();
+    expect(await month.findByText("≈ € 1.968,00")).toBeVisible();
     expect(month.getByText("Suggested amount")).toBeVisible();
     expect(await month.findByText("Sell 20 shares of Example S&P 500")).toBeVisible();
     expect(month.getByText("€ 98,40")).toBeVisible();
@@ -145,6 +145,19 @@ describe("Dashboard plan tiles", () => {
     expect(await screen.findByText("Sell 1 share of Example S&P 500")).toBeVisible();
   });
 
+  it("shows what is still to sell this month, not the month's amount, once part is withdrawn", async () => {
+    planBody = plan(
+      currentMonth({ withdrawn: "500.00", amount: "2468.00", still_to_sell: "1968.00" }),
+    );
+    stubApi();
+    renderDashboard();
+
+    const month = within(await screen.findByRole("region", { name: /^This month's plan/ }));
+    const figure = await month.findByText("≈ € 1.968,00");
+    expect(figure.previousElementSibling).toHaveTextContent("Suggested amount");
+    expect(month.queryByText("≈ € 2.468,00")).toBeNull();
+  });
+
   it("marks the suggested amount stale when the plan's prices are", async () => {
     planBody = plan(currentMonth(), { prices_as_of: "2026-11-20T17:35:00Z", prices_stale: true });
     stubApi();
@@ -159,7 +172,7 @@ describe("Dashboard plan tiles", () => {
     stubApi();
     renderDashboard();
 
-    await screen.findByText("≈ € 2.000,00");
+    await screen.findByText("≈ € 1.968,00");
     expect(screen.queryByText(/^Stale: prices from/)).toBeNull();
   });
 

@@ -176,13 +176,48 @@ describe("Dashboard", () => {
 
     const alert = await screen.findByText("Market data unavailable");
     expect(alert.closest("[data-slot=alert]")).toHaveTextContent(
-      "Values, labels and this month's plan use prices from 20 nov, 18:35. They update when the provider is back.",
+      "Values and labels use prices from 20 nov, 18:35. They update when the provider is back.",
     );
     expect(
       await screen.findByText(
         "Based on closes up to 18 nov. For a 1-month sell window (1Y analysis period).",
       ),
     ).toBeVisible();
+  });
+
+  const staleRefresh = () => [{ symbol_id: "sym-1", latest_price: null, stale: true }];
+  const planWith = (prices_stale: boolean) => ({
+    status: "ok",
+    year: 2026,
+    plan_month: "2026-11",
+    prices_as_of: "2026-11-20T17:35:00Z",
+    prices_stale,
+    months: [],
+  });
+
+  it("names the plan in the warning only when the plan's own prices are stale", async () => {
+    renderDashboard({
+      "POST /api/v1/symbols/quotes/refresh": staleRefresh,
+      "GET /api/v1/withdrawal/plan": () => planWith(true),
+    });
+
+    const alert = await screen.findByText("Market data unavailable");
+    await waitFor(() =>
+      expect(alert.closest("[data-slot=alert]")).toHaveTextContent(
+        "Values, labels and this month's plan use prices from 20 nov, 18:35.",
+      ),
+    );
+  });
+
+  it("does not say the plan uses old prices when the plan's prices are fresh", async () => {
+    renderDashboard({
+      "POST /api/v1/symbols/quotes/refresh": staleRefresh,
+      "GET /api/v1/withdrawal/plan": () => planWith(false),
+    });
+
+    const alert = await screen.findByText("Market data unavailable");
+    await screen.findByText("1 ETF");
+    expect(alert.closest("[data-slot=alert]")).not.toHaveTextContent(/plan/);
   });
 
   it("clears the grid's busy mark once every tile has loaded", async () => {

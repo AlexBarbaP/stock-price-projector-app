@@ -202,7 +202,7 @@ export function MonthPlanTile() {
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="text-caption text-muted-foreground">Suggested amount</span>
             <span className="tnum text-xl font-semibold">
-              {month.amount !== null ? `≈ ${formatMoney(month.amount)}` : "—"}
+              {month.still_to_sell !== null ? `≈ ${formatMoney(month.still_to_sell)}` : "—"}
             </span>
             {plan.prices_stale && plan.prices_as_of && (
               <DataAgeBadge asOf={plan.prices_as_of} stale />

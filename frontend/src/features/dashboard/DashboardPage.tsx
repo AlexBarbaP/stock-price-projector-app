@@ -10,7 +10,10 @@ import {
 import { QueryErrorResetBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus, Search, Upload, Wallet } from "lucide-react";
-import { listHoldingsOptions } from "@/api/generated/@tanstack/react-query.gen";
+import {
+  getWithdrawalPlanOptions,
+  listHoldingsOptions,
+} from "@/api/generated/@tanstack/react-query.gen";
 import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert } from "@/components/ui/alert";
@@ -170,6 +173,8 @@ function useFreshness() {
 export function DashboardPage() {
   const tiles = [...dashboardTiles].sort((a, b) => a.order - b.order);
   const { holdings, freshness } = useFreshness();
+  // The plan keeps its own stale rule (prices_stale); the alert names it only when it is stale.
+  const planStale = useQuery(getWithdrawalPlanOptions()).data?.prices_stale === true;
   const [loadingTiles, setLoadingTiles] = useState(0);
   const onLoading = useCallback((delta: 1 | -1) => setLoadingTiles((n) => n + delta), []);
   const firstRun = holdings !== undefined && holdings.rows.length === 0;
@@ -191,8 +196,8 @@ export function DashboardPage() {
         <div className="flex flex-col gap-6">
           {freshness.stale && freshness.pricesAsOf && (
             <Alert tone="warning" title="Market data unavailable">
-              Values, labels and this month&apos;s plan use prices from{" "}
-              {formatDateTime(freshness.pricesAsOf)}. They update when the provider is back.
+              {planStale ? "Values, labels and this month's plan" : "Values and labels"} use prices
+              from {formatDateTime(freshness.pricesAsOf)}. They update when the provider is back.
             </Alert>
           )}
           <div
