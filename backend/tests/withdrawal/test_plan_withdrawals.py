@@ -16,7 +16,6 @@ from app.withdrawal.domain.plan import (
     PlanInputs,
     PlanMonth,
     PlanMonthKind,
-    SkippedEtf,
     SkipReason,
     WithdrawnInMonth,
     plan_withdrawals,
@@ -66,6 +65,10 @@ def common(
         thresholds=LabelThresholds(),
         scaling=scaling or ValuationScaling(),
     )
+
+
+def _skips(month: PlanMonth) -> list[tuple[SymbolId, SkipReason]]:
+    return [(k.symbol_id, k.reason) for k in month.skipped]
 
 
 def sales_of(month: PlanMonth) -> list[tuple[SymbolId, Decimal, Money]]:
@@ -207,7 +210,7 @@ def test_e4_ordering_exhausted_holding_limit_rounding_and_underpriced_skip() -> 
     assert dec.amount == eur("1000.00")
     assert sales_of(dec) == [(A, Decimal(10), eur("61.23")), (B, Decimal(9), eur("41.99"))]
     assert [s.amount for s in dec.sales] == [eur("612.30"), eur("377.91")]
-    assert dec.skipped == (SkippedEtf(C, SkipReason.UNDERPRICED),)
+    assert _skips(dec) == [(C, SkipReason.UNDERPRICED)]
     assert dec.planned_proceeds == eur("990.21")
     assert dec.shortfall == eur("9.79")
     assert plan.projected_year_end == eur("11990.21")
@@ -331,10 +334,10 @@ def test_etfs_without_a_score_or_limit_price_are_skipped_with_their_reason() -> 
     )
 
     dec = plan.months[11]
-    assert set(dec.skipped) == {
-        SkippedEtf(A, SkipReason.NO_LIMIT_PRICE),
-        SkippedEtf(B, SkipReason.NO_VALUATION),
-        SkippedEtf(C, SkipReason.NO_LIMIT_PRICE),
+    assert set(_skips(dec)) == {
+        (A, SkipReason.NO_LIMIT_PRICE),
+        (B, SkipReason.NO_VALUATION),
+        (C, SkipReason.NO_LIMIT_PRICE),
     }
     assert dec.nothing_to_sell is NothingToSellReason.NO_ELIGIBLE_ETF
 
@@ -343,7 +346,7 @@ def test_fractional_shares_count_only_their_whole_shares() -> None:
     plan = plan_withdrawals(inputs_with(holding(A, shares="0.75"), holding(B, shares="2.5")))
 
     dec = plan.months[11]
-    assert dec.skipped == (SkippedEtf(A, SkipReason.NO_SHARES),)
+    assert _skips(dec) == [(A, SkipReason.NO_SHARES)]
     assert sales_of(dec) == [(B, Decimal(2), eur("10.00"))]
 
 
@@ -368,7 +371,7 @@ def test_later_months_use_the_holdings_left_after_earlier_months() -> None:
 
     nov, dec = plan.months[10:]
     assert sales_of(nov) == [(A, Decimal(30), eur("10.00")), (B, Decimal(45), eur("10.00"))]
-    assert dec.skipped == (SkippedEtf(A, SkipReason.NO_SHARES),)
+    assert _skips(dec) == [(A, SkipReason.NO_SHARES)]
     assert sales_of(dec) == [(B, Decimal(25), eur("10.00"))]
 
 

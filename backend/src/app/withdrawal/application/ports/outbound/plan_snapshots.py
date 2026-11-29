@@ -30,8 +30,9 @@ class PlanSnapshotRepository(Protocol):
         waits, then reads the first one's committed snapshot."""
         ...
 
-    async def latest_fingerprint(self, year: int) -> str | None:
-        """The inputs fingerprint of the year's latest snapshot, or None without one."""
+    async def latest(self, year: int) -> PlanSnapshot | None:
+        """The year's latest snapshot with all its months (its fingerprint and the earlier plan
+        the next one continues from), or None without one."""
         ...
 
     async def latest_plan_date(self, year: int) -> date | None:
@@ -39,6 +40,10 @@ class PlanSnapshotRepository(Protocol):
         ...
 
     async def add(self, snapshot: PlanSnapshot) -> None: ...
+
+    async def refresh_prices_as_of(self, snapshot_id: UUID, prices_as_of: datetime) -> None:
+        """Move a snapshot's Plan prices as of to newer prices that left its plan unchanged."""
+        ...
 
 
 class PlanSnapshotReader(Protocol):

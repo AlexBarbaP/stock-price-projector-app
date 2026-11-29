@@ -127,6 +127,8 @@ async def test_cash_flows_of_the_worked_example(client: AsyncClient, api: Portfo
     assert flows[-1].type is TransactionType.SELL
     assert flows[-1].symbol_id == SYMBOL
     assert flows[-1].quantity == Decimal("5.000000")
+    assert flows[-1].price == Decimal("130")
+    assert flows[0].price == Decimal("100")
     # Net invested is the sum of the signed net amounts: 1,002 + 1,202 - 649.
     assert -sum((f.net_amount for f in flows), Decimal(0)) == Decimal("1555.00")
 

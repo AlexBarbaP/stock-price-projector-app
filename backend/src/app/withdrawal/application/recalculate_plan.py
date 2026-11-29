@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Iterable, Sequence
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -92,6 +92,12 @@ def _plan_holdings(
             )
         )
     return tuple(holdings)
+
+
+def _prices_as_of(held: Sequence[HeldEtf]) -> datetime | None:
+    """Plan prices as of: the oldest Latest price among the held ETFs with a price."""
+    stamps = [h.price_as_of for h in held if h.shares > 0 and h.price_as_of is not None]
+    return min(stamps, default=None)
 
 
 def _text(value: Decimal | Money | None) -> str | None:
@@ -177,24 +183,38 @@ class RecalculatePlan:
         withdrawal_year = await self._years.get(today.year)  # once, after the lock
         if withdrawal_year is None:
             return None
-        inputs = await self._inputs(today, withdrawal_year)
+        held = await self._portfolio.held_etfs()
+        inputs = await self._inputs(today, withdrawal_year, held)
         fingerprint = inputs_fingerprint(inputs)
-        if fingerprint == await self._snapshots.latest_fingerprint(today.year):
+        previous = await self._snapshots.latest(today.year)
+        prices_as_of = _prices_as_of(held)
+        if previous is not None and fingerprint == previous.inputs_fingerprint:
+            await self._confirm_prices(previous, prices_as_of)
             return None
         snapshot = PlanSnapshot(
             snapshot_id=self._ids.new_id(),
             created_at=self._clock.now(),
             trigger=trigger,
             inputs_fingerprint=fingerprint,
-            plan=plan_withdrawals(inputs),
+            plan=plan_withdrawals(inputs, None if previous is None else previous.plan),
+            prices_as_of=prices_as_of,
         )
         await self._snapshots.add(snapshot)
         await self._events.publish(PlanRecalculated.of(snapshot, self._ids.new_id()))
         return snapshot.snapshot_id
 
-    async def _inputs(self, today: date, withdrawal_year: WithdrawalYear) -> PlanInputs:
+    async def _confirm_prices(self, latest: PlanSnapshot, prices_as_of: datetime | None) -> None:
+        """Equal inputs: the latest plan holds at these prices too, so newer prices move its Plan
+        prices as of forward (a close equal to the last one must not read as stale)."""
+        if prices_as_of is None:
+            return
+        if latest.prices_as_of is None or prices_as_of > latest.prices_as_of:
+            await self._snapshots.refresh_prices_as_of(latest.snapshot_id, prices_as_of)
+
+    async def _inputs(
+        self, today: date, withdrawal_year: WithdrawalYear, held: Sequence[HeldEtf]
+    ) -> PlanInputs:
         settings = await self._settings.get()
-        held = await self._portfolio.held_etfs()
         withdrawals = await self._portfolio.withdrawals(DateRange(date(today.year, 1, 1), today))
         valuations = await self._valuations.one_month([h.symbol_id for h in held if h.shares > 0])
         return PlanInputs(

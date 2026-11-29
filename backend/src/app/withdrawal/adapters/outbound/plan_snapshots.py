@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, insert, select, tuple_
+from sqlalchemy import func, insert, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -13,6 +13,7 @@ from app.shared_kernel.money import Money
 from app.shared_kernel.symbol_id import SymbolId
 from app.withdrawal.adapters.outbound.tables import (
     PlanMonthRow,
+    PlanNotNeededRow,
     PlanSaleRow,
     PlanSkipRow,
     PlanSnapshotRow,
@@ -21,6 +22,7 @@ from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapsho
 from app.withdrawal.domain.plan import (
     EUR,
     NothingToSellReason,
+    NotNeededEtf,
     Plan,
     PlanMonth,
     PlanMonthKind,
@@ -34,6 +36,18 @@ from app.withdrawal.domain.portfolio_label import ValuationLabel
 
 def _money(amount: Decimal | None) -> Money | None:
     return None if amount is None else Money(amount, EUR)
+
+
+def _amount(money: Money | None) -> Decimal | None:
+    return None if money is None else money.amount
+
+
+def _label(value: str | None) -> ValuationLabel | None:
+    return None if value is None else ValuationLabel(value)
+
+
+def _label_value(label: ValuationLabel | None) -> str | None:
+    return None if label is None else label.value
 
 
 def _snapshot_values(s: PlanSnapshot) -> dict[str, Any]:
@@ -52,6 +66,7 @@ def _snapshot_values(s: PlanSnapshot) -> dict[str, Any]:
         "withdrawn_so_far": plan.withdrawn_so_far.amount,
         "projected_year_end": plan.projected_year_end.amount,
         "shortfall": plan.shortfall.amount,
+        "prices_as_of": s.prices_as_of,
     }
 
 
@@ -61,10 +76,38 @@ def _month_values(snapshot_id: UUID, m: PlanMonth) -> dict[str, Any]:
         "month": m.month,
         "kind": m.kind.value,
         "withdrawn": m.withdrawn.amount,
-        "amount": None if m.amount is None else m.amount.amount,
-        "still_to_sell": None if m.still_to_sell is None else m.still_to_sell.amount,
+        "amount": _amount(m.amount),
+        "still_to_sell": _amount(m.still_to_sell),
         "nothing_to_sell": None if m.nothing_to_sell is None else m.nothing_to_sell.value,
+        "withdrawn_dividends": _amount(m.withdrawn_dividends),
+        "portfolio_label": _label_value(m.portfolio_label),
+        "multiplier": m.multiplier,
+        "base_amount": _amount(m.base_amount),
+        "still_to_withdraw_at_start": _amount(m.still_to_withdraw_at_start),
+        "carried_in": _amount(m.carried_in),
+        "opening_amount": _amount(m.opening_amount),
     }
+
+
+def _sale(row: PlanSaleRow) -> SuggestedSale:
+    return SuggestedSale(
+        SymbolId(row.symbol_id),
+        row.shares,
+        Money(row.limit_price, EUR),
+        _label(row.label),
+        row.score,
+        row.previous_shares,
+    )
+
+
+def _not_needed(row: PlanMonthRow) -> tuple[NotNeededEtf, ...] | None:
+    """None for a past month and for a planned month stored before spec 14 (no Base amount)."""
+    if row.kind == PlanMonthKind.PAST.value or row.base_amount is None:
+        return None
+    return tuple(
+        NotNeededEtf(SymbolId(n.symbol_id), ValuationLabel(n.label), n.score)
+        for n in row.not_needed
+    )
 
 
 def _month(row: PlanMonthRow) -> PlanMonth:
@@ -74,14 +117,22 @@ def _month(row: PlanMonthRow) -> PlanMonth:
         withdrawn=Money(row.withdrawn, EUR),
         amount=_money(row.amount),
         still_to_sell=_money(row.still_to_sell),
-        sales=tuple(
-            SuggestedSale(SymbolId(s.symbol_id), s.shares, Money(s.limit_price, EUR))
-            for s in row.sales
+        sales=tuple(_sale(s) for s in row.sales),
+        skipped=tuple(
+            SkippedEtf(SymbolId(s.symbol_id), SkipReason(s.reason), _label(s.label), s.score)
+            for s in row.skips
         ),
-        skipped=tuple(SkippedEtf(SymbolId(s.symbol_id), SkipReason(s.reason)) for s in row.skips),
         nothing_to_sell=None
         if row.nothing_to_sell is None
         else NothingToSellReason(row.nothing_to_sell),
+        withdrawn_dividends=_money(row.withdrawn_dividends),
+        portfolio_label=_label(row.portfolio_label),
+        multiplier=row.multiplier,
+        base_amount=_money(row.base_amount),
+        still_to_withdraw_at_start=_money(row.still_to_withdraw_at_start),
+        carried_in=_money(row.carried_in),
+        not_needed=_not_needed(row),
+        opening_amount=_money(row.opening_amount),
     )
 
 
@@ -90,14 +141,17 @@ def _snapshot(row: PlanSnapshotRow) -> PlanSnapshot:
         today=row.plan_date,
         target=Money(row.target, EUR),
         portfolio_score=row.portfolio_score,
-        portfolio_label=None
-        if row.portfolio_label is None
-        else ValuationLabel(row.portfolio_label),
+        portfolio_label=_label(row.portfolio_label),
         multiplier=row.multiplier,
         months=tuple(_month(m) for m in row.months),
     )
     return PlanSnapshot(
-        row.id, row.created_at, PlanTrigger(row.trigger), row.inputs_fingerprint, plan
+        row.id,
+        row.created_at,
+        PlanTrigger(row.trigger),
+        row.inputs_fingerprint,
+        plan,
+        row.prices_as_of,
     )
 
 
@@ -122,10 +176,6 @@ class SqlPlanSnapshotRepository:
         # Two-key form: the first key names withdrawal plans, the second is the year.
         await self._session.execute(select(func.pg_advisory_xact_lock(_PLAN_LOCK_KEY, year)))
 
-    async def latest_fingerprint(self, year: int) -> str | None:
-        query = _latest_first(year).with_only_columns(PlanSnapshotRow.inputs_fingerprint).limit(1)
-        return (await self._session.execute(query)).scalar_one_or_none()
-
     async def latest_plan_date(self, year: int) -> date | None:
         query = _latest_first(year).with_only_columns(PlanSnapshotRow.plan_date).limit(1)
         return (await self._session.execute(query)).scalar_one_or_none()
@@ -141,6 +191,9 @@ class SqlPlanSnapshotRepository:
                 "symbol_id": s.symbol_id.value,
                 "shares": s.shares,
                 "limit_price": s.limit_price.amount,
+                "label": _label_value(s.label),
+                "score": s.score,
+                "previous_shares": s.previous_shares,
             }
             for m in months
             for i, s in enumerate(m.sales)
@@ -152,9 +205,23 @@ class SqlPlanSnapshotRepository:
                 "position": i,
                 "symbol_id": k.symbol_id.value,
                 "reason": k.reason.value,
+                "label": _label_value(k.label),
+                "score": k.score,
             }
             for m in months
             for i, k in enumerate(m.skipped)
+        ]
+        not_needed = [
+            {
+                "snapshot_id": sid,
+                "month": m.month,
+                "position": i,
+                "symbol_id": n.symbol_id.value,
+                "label": n.label.value,
+                "score": n.score,
+            }
+            for m in months
+            for i, n in enumerate(m.not_needed or ())
         ]
         await self._session.execute(insert(PlanSnapshotRow).values(_snapshot_values(snapshot)))
         await self._session.execute(
@@ -164,6 +231,15 @@ class SqlPlanSnapshotRepository:
             await self._session.execute(insert(PlanSaleRow).values(sales))
         if skips:
             await self._session.execute(insert(PlanSkipRow).values(skips))
+        if not_needed:
+            await self._session.execute(insert(PlanNotNeededRow).values(not_needed))
+
+    async def refresh_prices_as_of(self, snapshot_id: UUID, prices_as_of: datetime) -> None:
+        await self._session.execute(
+            update(PlanSnapshotRow)
+            .where(PlanSnapshotRow.id == snapshot_id)
+            .values(prices_as_of=prices_as_of)
+        )
 
     async def latest(self, year: int) -> PlanSnapshot | None:
         query = (
@@ -172,6 +248,7 @@ class SqlPlanSnapshotRepository:
             .options(
                 selectinload(PlanSnapshotRow.months).selectinload(PlanMonthRow.sales),
                 selectinload(PlanSnapshotRow.months).selectinload(PlanMonthRow.skips),
+                selectinload(PlanSnapshotRow.months).selectinload(PlanMonthRow.not_needed),
             )
         )
         row = (await self._session.execute(query)).scalar_one_or_none()

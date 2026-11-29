@@ -28,6 +28,7 @@ from app.portfolio.application.api import (
 )
 from app.ports.events import DomainEvent
 from app.shared_kernel.currency import Currency
+from app.shared_kernel.date_range import DateRange
 from app.valuation.application.api import SellWindow, ValuationSettingsChanged
 from tests.withdrawal.fakes import (
     OCTOBER_15,
@@ -77,12 +78,12 @@ async def test_e3_overpriced_plan_through_the_api(
     assert Decimal(body["multiplier"]) == Decimal("1.5")
     summary = {k: Decimal(v) for k, v in body["summary"].items()}
     assert summary.pop("progress") == Decimal("0.7500")
-    assert summary == {
+    assert {k: summary[k] for k in ("target", "withdrawn_so_far", "projected_year_end")} == {
         "target": Decimal(12000),
         "withdrawn_so_far": Decimal(9000),
         "projected_year_end": Decimal(12000),
-        "shortfall": Decimal(0),
     }
+    assert summary["shortfall"] == Decimal(0)
     months = body["months"]
     assert [m["month"] for m in months] == list(range(1, 13))
     assert [m["kind"] for m in months[8:11]] == ["past", "current", "future"]
@@ -97,7 +98,11 @@ async def test_e3_overpriced_plan_through_the_api(
     assert _sales(december) == [(str(A.value), Decimal(8), Decimal(50))]
     # One read for the recalculation, one for the Lifetime snapshot its PlanRecalculated refreshes.
     assert portfolio.holdings_calls == 2
-    assert len(portfolio.cash_flow_periods) == 1
+    # The recalculation's withdrawals, then the GET's Recorded sales of the whole year.
+    assert portfolio.cash_flow_periods == [
+        DateRange(date(2026, 1, 1), date(2026, 10, 15)),
+        DateRange(date(2026, 1, 1), date(2026, 12, 31)),
+    ]
     assert valuations.calls == [((A,), SellWindow.months(1))]
 
 
@@ -140,7 +145,9 @@ async def test_e4_ordering_exhausted_holdings_limit_rounding_and_underpriced_ski
         Decimal("612.30"),
         Decimal("377.91"),
     ]
-    assert december["skipped"] == [{"symbol_id": str(C.value), "reason": "underpriced"}]
+    assert [(k["symbol_id"], k["reason"]) for k in december["skipped"]] == [
+        (str(C.value), "underpriced")
+    ]
     assert Decimal(december["planned_proceeds"]) == Decimal("990.21")
     assert Decimal(body["summary"]["projected_year_end"]) == Decimal("11990.21")
     assert Decimal(body["summary"]["shortfall"]) == Decimal("9.79")
@@ -299,7 +306,9 @@ async def test_a_high_target_outside_euro_gives_no_limit_price(
     october = (await logged_in_client.get(PLAN)).json()["months"][9]
 
     assert october["sales"] == []
-    assert october["skipped"] == [{"symbol_id": str(A.value), "reason": "no-limit-price"}]
+    assert [(k["symbol_id"], k["reason"]) for k in october["skipped"]] == [
+        (str(A.value), "no-limit-price")
+    ]
 
 
 async def test_months_follow_the_amsterdam_date(

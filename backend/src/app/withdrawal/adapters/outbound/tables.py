@@ -68,6 +68,8 @@ class PlanSnapshotRow(Base):
     withdrawn_so_far: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     projected_year_end: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     shortfall: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    prices_as_of: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    """Null for a snapshot stored before spec 14 or without a priced holding."""
 
     months: Mapped[list[PlanMonthRow]] = relationship("PlanMonthRow", order_by="PlanMonthRow.month")
 
@@ -84,9 +86,20 @@ class PlanMonthRow(Base):
     amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     still_to_sell: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     nothing_to_sell: Mapped[str | None] = mapped_column(String(30))
+    # Spec 14: null in a snapshot stored before it.
+    withdrawn_dividends: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    portfolio_label: Mapped[str | None] = mapped_column(String(20))
+    multiplier: Mapped[Decimal | None] = mapped_column(Numeric(4, 2))
+    base_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    still_to_withdraw_at_start: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    carried_in: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    opening_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
 
     sales: Mapped[list[PlanSaleRow]] = relationship("PlanSaleRow", order_by="PlanSaleRow.position")
     skips: Mapped[list[PlanSkipRow]] = relationship("PlanSkipRow", order_by="PlanSkipRow.position")
+    not_needed: Mapped[list[PlanNotNeededRow]] = relationship(
+        "PlanNotNeededRow", order_by="PlanNotNeededRow.position"
+    )
 
 
 def _month_key(table: str) -> ForeignKeyConstraint:
@@ -110,6 +123,9 @@ class PlanSaleRow(Base):
     symbol_id: Mapped[UUID] = mapped_column()
     shares: Mapped[Decimal] = mapped_column(Numeric(18, 6))
     limit_price: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    label: Mapped[str | None] = mapped_column(String(20))
+    score: Mapped[int | None] = mapped_column(SmallInteger)
+    previous_shares: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
 
 
 class PlanSkipRow(Base):
@@ -123,6 +139,22 @@ class PlanSkipRow(Base):
     position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
     symbol_id: Mapped[UUID] = mapped_column()
     reason: Mapped[str] = mapped_column(String(20))
+    label: Mapped[str | None] = mapped_column(String(20))
+    score: Mapped[int | None] = mapped_column(SmallInteger)
+
+
+class PlanNotNeededRow(Base):
+    """A Not needed ETF with its label and score, in the month's sale order (spec 14)."""
+
+    __tablename__ = "plan_not_needed"
+    __table_args__ = (_month_key("plan_not_needed"),)
+
+    snapshot_id: Mapped[UUID] = mapped_column(primary_key=True)
+    month: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    symbol_id: Mapped[UUID] = mapped_column()
+    label: Mapped[str] = mapped_column(String(20))
+    score: Mapped[int] = mapped_column(SmallInteger)
 
 
 class LifetimeSnapshotRow(Base):

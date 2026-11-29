@@ -3,12 +3,28 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
 from app.shared_kernel.errors import InvalidValueError
 from app.withdrawal.domain.plan import Plan, SuggestedSale
+
+_SATURDAY = 5
+
+
+def _last_trading_day_before(day: date) -> date:
+    """The latest weekday before `day` (public holidays are not modelled)."""
+    previous = day - timedelta(days=1)
+    while previous.weekday() >= _SATURDAY:
+        previous -= timedelta(days=1)
+    return previous
+
+
+def prices_stale(prices_day: date, today: date) -> bool:
+    """Stale plan prices: the Plan prices as of (its Amsterdam date) is before the last Trading
+    day before today, so at least one Trading day's close is missing."""
+    return prices_day < _last_trading_day_before(today)
 
 
 class PlanTrigger(StrEnum):
@@ -40,12 +56,17 @@ class PlanSnapshot:
     trigger: PlanTrigger
     inputs_fingerprint: str
     plan: Plan
+    prices_as_of: datetime | None = None
+    """Plan prices as of: the oldest Latest price among the held ETFs when the plan was made;
+    None when none had a price or the snapshot was stored before spec 14."""
 
     def __post_init__(self) -> None:
         if self.created_at.utcoffset() is None:
             raise InvalidValueError("a snapshot's created_at is timezone-aware")
         if not self.inputs_fingerprint:
             raise InvalidValueError("a snapshot has an inputs fingerprint")
+        if self.prices_as_of is not None and self.prices_as_of.utcoffset() is None:
+            raise InvalidValueError("a snapshot's prices_as_of is timezone-aware")
 
     @property
     def year(self) -> int:

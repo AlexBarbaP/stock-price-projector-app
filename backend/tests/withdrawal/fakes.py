@@ -54,7 +54,9 @@ EUR = Currency("EUR")
 _ZERO = Decimal(0)
 
 
-def holding(symbol_id: SymbolId, shares: str, value: str | None) -> HoldingRow:
+def holding(
+    symbol_id: SymbolId, shares: str, value: str | None, price_as_of: datetime | None = None
+) -> HoldingRow:
     return HoldingRow(
         symbol_id=symbol_id,
         name="Fake ETF",
@@ -69,20 +71,30 @@ def holding(symbol_id: SymbolId, shares: str, value: str | None) -> HoldingRow:
         dividends=_ZERO,
         fees_paid=_ZERO,
         price=None,
-        price_as_of=None,
+        price_as_of=price_as_of,
         data_age=None,
     )
 
 
-def cash_flow(day: date, kind: TransactionType, net: str, symbol_id: SymbolId) -> CashFlow:
+def cash_flow(
+    day: date,
+    kind: TransactionType,
+    net: str,
+    symbol_id: SymbolId,
+    *,
+    quantity: str | None = None,
+    price: str | None = None,
+    fees: str = "0",
+) -> CashFlow:
     return CashFlow(
         transaction_id=uuid4(),
         trade_date=day,
         type=kind,
         symbol_id=symbol_id,
-        quantity=None,
-        gross_amount=abs(Decimal(net)),
-        fees=_ZERO,
+        quantity=None if quantity is None else Decimal(quantity),
+        price=None if price is None else Decimal(price),
+        gross_amount=abs(Decimal(net)) + Decimal(fees),
+        fees=Decimal(fees),
         net_amount=Decimal(net),
     )
 
@@ -115,7 +127,15 @@ class FakePortfolio:
             raise self.sell_error
         self.sells.append(command)
         net = command.quantity * command.price - command.fees
-        flow = cash_flow(command.trade_date, TransactionType.SELL, str(net), command.symbol_id)
+        flow = cash_flow(
+            command.trade_date,
+            TransactionType.SELL,
+            str(net),
+            command.symbol_id,
+            quantity=str(command.quantity),
+            price=str(command.price),
+            fees=str(command.fees),
+        )
         self.flows.append(flow)
         return TransactionRecordedResult(flow.transaction_id)
 

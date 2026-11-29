@@ -30,6 +30,7 @@ def _cash_flow(row: TransactionRow) -> CashFlow:
         type=row.type,
         symbol_id=row.symbol_id,
         quantity=row.quantity,
+        price=row.price,
         gross_amount=row.amount,
         fees=row.fees,
         net_amount=_net(row),

@@ -80,6 +80,8 @@ class CashFlow:
     type: TransactionType
     symbol_id: SymbolId | None
     quantity: Decimal | None
+    price: Decimal | None
+    """Per share, euro (4 dp), of a buy or sell; None for a dividend or fee."""
     gross_amount: Decimal
     fees: Decimal
     net_amount: Decimal

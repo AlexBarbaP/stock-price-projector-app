@@ -1370,6 +1370,23 @@ export type NegativeHoldingProblem = {
 export type NoTaxReason = 'no_rates' | 'price_missing';
 
 /**
+ * NotNeededEtfResponse
+ *
+ * An eligible ETF the ETFs before it made unnecessary this month.
+ */
+export type NotNeededEtfResponse = {
+    label: ValuationLabel;
+    /**
+     * Score
+     */
+    score: number;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+};
+
+/**
  * NothingToSellReason
  *
  * Why a current or future Plan month suggests no sale.
@@ -1714,23 +1731,56 @@ export type PlanMonthKind = 'past' | 'current' | 'future';
 /**
  * PlanMonthResponse
  *
- * A past month shows only `withdrawn`; the current and later months the plan for it.
+ * A past month shows what was withdrawn and keeps the label, multiplier and base amount of
+ * the plan it was last planned in; the current and later months the plan for it. The stored
+ * fields marked "null on a past month" (`still_to_withdraw_at_start`, `carried_in`,
+ * `not_needed`) are also null for a plan stored before them; the derived `months_left` and
+ * `not_covered` are not.
  */
 export type PlanMonthResponse = {
     /**
      * Amount
      */
     amount: string | null;
+    /**
+     * Base Amount
+     */
+    base_amount?: string | null;
+    /**
+     * Carried In
+     */
+    carried_in?: string | null;
     kind: PlanMonthKind;
     /**
      * Month
      */
     month: number;
+    /**
+     * Months Left
+     */
+    months_left?: number | null;
+    /**
+     * Multiplier
+     */
+    multiplier?: string | null;
+    /**
+     * Not Covered
+     */
+    not_covered?: string | null;
+    /**
+     * Not Needed
+     */
+    not_needed?: Array<NotNeededEtfResponse> | null;
     nothing_to_sell: NothingToSellReason | null;
     /**
      * Planned Proceeds
      */
     planned_proceeds: string;
+    portfolio_label?: ValuationLabel | null;
+    /**
+     * Recorded
+     */
+    recorded?: Array<RecordedSaleResponse>;
     /**
      * Sales
      */
@@ -1744,9 +1794,21 @@ export type PlanMonthResponse = {
      */
     still_to_sell: string | null;
     /**
+     * Still To Withdraw At Start
+     */
+    still_to_withdraw_at_start?: string | null;
+    /**
      * Withdrawn
      */
     withdrawn: string;
+    /**
+     * Withdrawn Dividends
+     */
+    withdrawn_dividends?: string | null;
+    /**
+     * Withdrawn Sales
+     */
+    withdrawn_sales?: string | null;
 };
 
 /**
@@ -1777,6 +1839,14 @@ export type PlanResponse = {
      */
     portfolio_score?: number | null;
     /**
+     * Prices As Of
+     */
+    prices_as_of?: string | null;
+    /**
+     * Prices Stale
+     */
+    prices_stale?: boolean | null;
+    /**
      * Snapshot Id
      */
     snapshot_id?: string | null;
@@ -1799,9 +1869,33 @@ export type PlanResponse = {
  */
 export type PlanSummary = {
     /**
+     * Dividends Included
+     */
+    dividends_included?: string | null;
+    /**
+     * Past Months
+     */
+    past_months?: number;
+    /**
+     * Past Withdrawn Dividends
+     */
+    past_withdrawn_dividends?: string | null;
+    /**
+     * Past Withdrawn Sales
+     */
+    past_withdrawn_sales?: string | null;
+    /**
+     * Planned Progress
+     */
+    planned_progress?: string | null;
+    /**
      * Progress
      */
     progress: string | null;
+    /**
+     * Projected Progress
+     */
+    projected_progress?: string | null;
     /**
      * Projected Year End
      */
@@ -1810,6 +1904,10 @@ export type PlanSummary = {
      * Shortfall
      */
     shortfall: string;
+    /**
+     * Still Planned
+     */
+    still_planned?: string;
     /**
      * Target
      */
@@ -2053,6 +2151,14 @@ export type RecordSaleResponse = {
      */
     portfolio_score?: number | null;
     /**
+     * Prices As Of
+     */
+    prices_as_of?: string | null;
+    /**
+     * Prices Stale
+     */
+    prices_stale?: boolean | null;
+    /**
      * Snapshot Id
      */
     snapshot_id?: string | null;
@@ -2066,6 +2172,38 @@ export type RecordSaleResponse = {
      * Year
      */
     year: number;
+};
+
+/**
+ * RecordedSaleResponse
+ *
+ * A sell recorded in the portfolio in this month (EUR).
+ */
+export type RecordedSaleResponse = {
+    /**
+     * Fill Price
+     */
+    fill_price: string;
+    /**
+     * Net Proceeds
+     */
+    net_proceeds: string;
+    /**
+     * Shares
+     */
+    shares: string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+    /**
+     * Trade Date
+     */
+    trade_date: string;
+    /**
+     * Transaction Id
+     */
+    transaction_id: string;
 };
 
 /**
@@ -2225,7 +2363,12 @@ export type SkipReason = 'underpriced' | 'no-valuation' | 'no-limit-price' | 'no
  * SkippedEtfResponse
  */
 export type SkippedEtfResponse = {
+    label?: ValuationLabel | null;
     reason: SkipReason;
+    /**
+     * Score
+     */
+    score?: number | null;
     /**
      * Symbol Id
      */
@@ -2247,10 +2390,19 @@ export type SuggestedSaleResponse = {
      * Amount
      */
     amount: string;
+    label?: ValuationLabel | null;
     /**
      * Limit Price
      */
     limit_price: string;
+    /**
+     * Previous Shares
+     */
+    previous_shares?: string | null;
+    /**
+     * Score
+     */
+    score?: number | null;
     /**
      * Shares
      */
@@ -4668,6 +4820,56 @@ export type PutWithdrawalSettingsResponses = {
 };
 
 export type PutWithdrawalSettingsResponse = PutWithdrawalSettingsResponses[keyof PutWithdrawalSettingsResponses];
+
+export type GetDefaultWithdrawalSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/withdrawal/settings/defaults';
+};
+
+export type GetDefaultWithdrawalSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetDefaultWithdrawalSettingsError = GetDefaultWithdrawalSettingsErrors[keyof GetDefaultWithdrawalSettingsErrors];
+
+export type GetDefaultWithdrawalSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: WithdrawalSettingsBodyOutput;
+};
+
+export type GetDefaultWithdrawalSettingsResponse = GetDefaultWithdrawalSettingsResponses[keyof GetDefaultWithdrawalSettingsResponses];
+
+export type ResetWithdrawalSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/withdrawal/settings/reset';
+};
+
+export type ResetWithdrawalSettingsErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type ResetWithdrawalSettingsError = ResetWithdrawalSettingsErrors[keyof ResetWithdrawalSettingsErrors];
+
+export type ResetWithdrawalSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: WithdrawalSettingsBodyOutput;
+};
+
+export type ResetWithdrawalSettingsResponse = ResetWithdrawalSettingsResponses[keyof ResetWithdrawalSettingsResponses];
 
 export type GetWithdrawalYearData = {
     body?: never;

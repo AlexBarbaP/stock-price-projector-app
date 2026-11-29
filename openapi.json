@@ -2382,6 +2382,30 @@
         "title": "NoTaxReason",
         "type": "string"
       },
+      "NotNeededEtfResponse": {
+        "description": "An eligible ETF the ETFs before it made unnecessary this month.",
+        "properties": {
+          "label": {
+            "$ref": "#/components/schemas/ValuationLabel"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "label",
+          "score"
+        ],
+        "title": "NotNeededEtfResponse",
+        "type": "object"
+      },
       "NothingToSellReason": {
         "description": "Why a current or future Plan month suggests no sale.",
         "enum": [
@@ -2981,7 +3005,7 @@
         "type": "string"
       },
       "PlanMonthResponse": {
-        "description": "A past month shows only `withdrawn`; the current and later months the plan for it.",
+        "description": "A past month shows what was withdrawn and keeps the label, multiplier and base amount of\nthe plan it was last planned in; the current and later months the plan for it. The stored\nfields marked \"null on a past month\" (`still_to_withdraw_at_start`, `carried_in`,\n`not_needed`) are also null for a plan stored before them; the derived `months_left` and\n`not_covered` are not.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -2994,12 +3018,81 @@
             ],
             "title": "Amount"
           },
+          "base_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Amount"
+          },
+          "carried_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carried In"
+          },
           "kind": {
             "$ref": "#/components/schemas/PlanMonthKind"
           },
           "month": {
             "title": "Month",
             "type": "integer"
+          },
+          "months_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months Left"
+          },
+          "multiplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multiplier"
+          },
+          "not_covered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Covered"
+          },
+          "not_needed": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NotNeededEtfResponse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Needed"
           },
           "nothing_to_sell": {
             "anyOf": [
@@ -3014,6 +3107,24 @@
           "planned_proceeds": {
             "title": "Planned Proceeds",
             "type": "string"
+          },
+          "portfolio_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recorded": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RecordedSaleResponse"
+            },
+            "title": "Recorded",
+            "type": "array"
           },
           "sales": {
             "items": {
@@ -3040,9 +3151,42 @@
             ],
             "title": "Still To Sell"
           },
+          "still_to_withdraw_at_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still To Withdraw At Start"
+          },
           "withdrawn": {
             "title": "Withdrawn",
             "type": "string"
+          },
+          "withdrawn_dividends": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn Dividends"
+          },
+          "withdrawn_sales": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn Sales"
           }
         },
         "required": [
@@ -3125,6 +3269,29 @@
             ],
             "title": "Portfolio Score"
           },
+          "prices_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prices As Of"
+          },
+          "prices_stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prices Stale"
+          },
           "snapshot_id": {
             "anyOf": [
               {
@@ -3180,6 +3347,55 @@
       "PlanSummary": {
         "description": "EUR, 2 dp.",
         "properties": {
+          "dividends_included": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dividends Included"
+          },
+          "past_months": {
+            "default": 0,
+            "title": "Past Months",
+            "type": "integer"
+          },
+          "past_withdrawn_dividends": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Past Withdrawn Dividends"
+          },
+          "past_withdrawn_sales": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Past Withdrawn Sales"
+          },
+          "planned_progress": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Progress"
+          },
           "progress": {
             "anyOf": [
               {
@@ -3191,12 +3407,28 @@
             ],
             "title": "Progress"
           },
+          "projected_progress": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Progress"
+          },
           "projected_year_end": {
             "title": "Projected Year End",
             "type": "string"
           },
           "shortfall": {
             "title": "Shortfall",
+            "type": "string"
+          },
+          "still_planned": {
+            "default": "0",
+            "title": "Still Planned",
             "type": "string"
           },
           "target": {
@@ -3643,6 +3875,29 @@
             ],
             "title": "Portfolio Score"
           },
+          "prices_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prices As Of"
+          },
+          "prices_stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prices Stale"
+          },
           "snapshot_id": {
             "anyOf": [
               {
@@ -3693,6 +3948,48 @@
           "year"
         ],
         "title": "RecordSaleResponse",
+        "type": "object"
+      },
+      "RecordedSaleResponse": {
+        "description": "A sell recorded in the portfolio in this month (EUR).",
+        "properties": {
+          "fill_price": {
+            "title": "Fill Price",
+            "type": "string"
+          },
+          "net_proceeds": {
+            "title": "Net Proceeds",
+            "type": "string"
+          },
+          "shares": {
+            "title": "Shares",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "transaction_id": {
+            "format": "uuid",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "symbol_id",
+          "trade_date",
+          "shares",
+          "fill_price",
+          "net_proceeds"
+        ],
+        "title": "RecordedSaleResponse",
         "type": "object"
       },
       "RegisterAccountRequest": {
@@ -3949,8 +4246,29 @@
       },
       "SkippedEtfResponse": {
         "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "$ref": "#/components/schemas/SkipReason"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           },
           "symbol_id": {
             "format": "uuid",
@@ -3983,9 +4301,41 @@
             "title": "Amount",
             "type": "string"
           },
+          "label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "limit_price": {
             "title": "Limit Price",
             "type": "string"
+          },
+          "previous_shares": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Shares"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
           },
           "shares": {
             "title": "Shares",
@@ -8301,6 +8651,70 @@
           }
         },
         "summary": "Put Withdrawal Settings",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/settings/defaults": {
+      "get": {
+        "description": "The Scaling defaults the reset restores.",
+        "operationId": "getDefaultWithdrawalSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalSettingsBody-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Get Default Withdrawal Settings",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/settings/reset": {
+      "post": {
+        "description": "Restore the Scaling defaults; the plan recalculates soon after, from the\n`ValuationScalingSet` event (trigger `scaling-changed`). Already at the defaults: nothing\nchanges.",
+        "operationId": "resetWithdrawalSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalSettingsBody-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Reset Withdrawal Settings",
         "tags": [
           "withdrawal"
         ]

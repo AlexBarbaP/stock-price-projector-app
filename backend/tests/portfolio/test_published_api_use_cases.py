@@ -113,6 +113,7 @@ async def test_a_cash_flow_carries_the_transaction_fields():
         type=TransactionType.BUY,
         symbol_id=SYMBOL,
         quantity=Decimal("10"),
+        price=Decimal("100"),
         gross_amount=Decimal("1000.00"),
         fees=Decimal("2.00"),
         net_amount=Decimal("-1002.00"),
