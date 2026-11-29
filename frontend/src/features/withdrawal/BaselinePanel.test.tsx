@@ -278,6 +278,20 @@ describe("BaselinePanel", () => {
     expect(within(card).getByText(/not investment advice/i)).toBeVisible();
   });
 
+  it("shows a single dash in the Total of a year with no comparison, as the years table does", async () => {
+    stub([noComparison()]);
+    renderPanel();
+
+    const card = await panel();
+    const table = await within(card).findByRole("table", { name: "2023 by ETF" });
+    const total = within(table).getByRole("row", { name: /total/i });
+    expect(
+      within(total)
+        .getAllByRole("cell")
+        .map((c) => flat(c)),
+    ).toEqual(["", "—", "—"]);
+  });
+
   it("keeps the per-ETF block of each year in four columns that fit the card", async () => {
     stub([year()]);
     renderPanel();
@@ -288,7 +302,12 @@ describe("BaselinePanel", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((h) => flat(h)),
-    ).toEqual(["ETF", "Priceactual · baseline", "Proceedsactual · baseline", "Difference"]);
+    ).toEqual([
+      "ETF",
+      "Avg sale priceactual · baseline",
+      "Proceedsactual · baseline",
+      "Difference",
+    ]);
     const row = within(table).getByText("Example S&P 500").closest("tr")!;
     expect(flat(row)).toBe(
       "Example S&P 500€ 98,50 · € 96,06€ 3.940,00 · € 3.840,00+€ 100,00 +2,6%",

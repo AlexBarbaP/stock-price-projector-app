@@ -231,7 +231,7 @@ function YearBlock({ year, names }: { year: BaselineYearResponse; names: Names }
           <TableRow>
             <TableHead>ETF</TableHead>
             <TableHead align="right">
-              Price
+              Avg sale price
               <br />
               actual · baseline
             </TableHead>
@@ -255,11 +255,17 @@ function YearBlock({ year, names }: { year: BaselineYearResponse; names: Names }
             </TableHead>
             <TableCell />
             <TableCell align="right">
-              {orDash(t.actual_proceeds, formatMoney)}
-              {" · "}
-              <span className="text-muted-foreground">
-                {orDash(t.baseline_proceeds, formatMoney)}
-              </span>
+              {hasComparison(year) ? (
+                <>
+                  {orDash(t.actual_proceeds, formatMoney)}
+                  {" · "}
+                  <span className="text-muted-foreground">
+                    {orDash(t.baseline_proceeds, formatMoney)}
+                  </span>
+                </>
+              ) : (
+                DASH
+              )}
             </TableCell>
             <DifferenceCell difference={t.difference} percent={t.difference_percent} />
           </TableRow>

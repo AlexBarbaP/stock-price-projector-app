@@ -108,6 +108,7 @@ describe("useRecordSale, onRecorded", () => {
 
 describe("useRecordSale, the plan refresh", () => {
   it("asks for no lifetime snapshots, which nothing on the page shows any more", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval"] });
     const fetched: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -135,7 +136,12 @@ describe("useRecordSale, the plan refresh", () => {
       } as never),
     );
 
+    // The old code looked for the new snapshot once a second for up to ten seconds.
+    await act(() => vi.advanceTimersByTimeAsync(12_000));
+
+    expect(fetched.filter((request) => request.includes("lifetime-snapshots"))).toEqual([]);
     expect(fetched).toEqual(["POST /api/v1/withdrawal/sales"]);
+    vi.useRealTimers();
     unmount();
   });
 });
