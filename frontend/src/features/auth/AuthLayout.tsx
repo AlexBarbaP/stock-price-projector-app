@@ -12,7 +12,7 @@ export function AuthLayout({ children, ...form }: ComponentProps<"form">) {
         <Wordmark />
         <form
           noValidate
-          className="flex w-[400px] max-w-full flex-col gap-5 rounded-xl border border-border bg-card p-8 shadow-sm"
+          className="flex w-auth-panel-width max-w-full flex-col gap-5 rounded-xl border border-border bg-card p-8 shadow-sm"
           {...form}
         >
           {children}

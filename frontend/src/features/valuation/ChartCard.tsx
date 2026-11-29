@@ -63,7 +63,7 @@ function Legend({
       aria-label="Models shown in the chart"
       className="flex flex-wrap items-center gap-2"
     >
-      <span className="inline-flex h-7 items-center gap-1.5 px-2 text-[13px]">
+      <span className="inline-flex h-7 items-center gap-1.5 px-2 text-small">
         <span aria-hidden="true" className="h-0.5 w-3.5 bg-chart-price" />
         Price
       </span>
@@ -78,7 +78,7 @@ function Legend({
             disabled={noTargets}
             onClick={() => onToggle(m.model)}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-[13px] disabled:cursor-not-allowed",
+              "inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2 text-small disabled:cursor-not-allowed",
               on ? "bg-card text-foreground" : "bg-muted text-muted-foreground",
             )}
           >
@@ -95,7 +95,7 @@ function Legend({
           </button>
         );
       })}
-      <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-target-source px-2 text-[13px] font-semibold">
+      <span className="inline-flex h-7 items-center gap-1.5 rounded-md border border-target-source px-2 text-small font-semibold">
         <span
           aria-hidden="true"
           className="h-2.5 w-3.5 rounded-[2px] border-2 border-current"

@@ -129,7 +129,7 @@ function SuggestionBox({ suggestion }: { suggestion: RecordSaleContext["suggesti
   return (
     <div
       data-testid="suggestion"
-      className="flex flex-col gap-2 rounded-md bg-muted p-3 text-[13px]"
+      className="flex flex-col gap-2 rounded-md bg-muted p-3 text-small"
     >
       <p>
         <span className="text-muted-foreground">Suggested:</span> sell{" "}
@@ -509,7 +509,7 @@ function TypeField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-[13px] leading-[18px] font-medium">Type</span>
+      <span className="text-small leading-[18px] font-medium">Type</span>
       <SegmentedControl
         aria-label="Transaction type"
         options={TYPE_OPTIONS}

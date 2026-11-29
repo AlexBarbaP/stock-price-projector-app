@@ -55,7 +55,7 @@ export function KpiTile({
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 text-small font-medium text-muted-foreground">
         <Heading id={labelId} className="flex items-center gap-2 font-medium">
           {labelIcon}
           {label}

@@ -1,6 +1,16 @@
 import { ESLint } from "eslint";
 import fixture from "./fixtures/raw-palette.fixture.tsx?raw";
 
+const sources = import.meta.glob(["../features/**/*.{ts,tsx}", "../routes/**/*.{ts,tsx}"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+
+/** A directive that switches no-restricted-syntax off (named, or a blanket disable with no rule list). */
+const DISABLES_THE_BAN =
+  /eslint-disable(?:-next-line|-line)?[ \t]*(?:\*\/|$)|eslint-disable(?:-next-line|-line)?[^\n]*no-restricted-syntax|eslint\s+no-restricted-syntax\s*:\s*(?:off|0)/m;
+
 const RULE = "no-restricted-syntax";
 const FEATURE_PATH = "src/features/demo/Fixture.tsx";
 
@@ -32,6 +42,14 @@ describe("raw-palette ban in feature and route code", () => {
     ["hsl()", 18],
     ["a palette class in JSX className", 20],
     ["a hex colour in a style prop", 20],
+    ["an inset-shadow palette class", 22],
+    ["a drop-shadow palette class", 23],
+    ["a class split over a concatenation (prefix and colour)", 24],
+    ["a class split over a concatenation (colour and shade)", 25],
+    ["a colour and shade after a template expression", 26],
+    ["named CSS colours in a style prop", 27],
+    ["a raw 13px size beside the text-small token", 28],
+    ["a raw 14px size beside the text-body token", 29],
   ])("reports %s", async (_form, line) => {
     const messages = await lintAs(FEATURE_PATH, fixture);
     const hit = messages.find((m) => m.line === line);
@@ -41,12 +59,12 @@ describe("raw-palette ban in feature and route code", () => {
   it("parses the fixture cleanly and reports every planted violation once", async () => {
     const all = await lintAll(FEATURE_PATH, fixture);
     expect(all.filter((m) => m.fatal)).toEqual([]);
-    // Line 12 holds a token class and a raw one; line 20 holds two violations.
-    expect(all.filter((m) => m.ruleId === RULE)).toHaveLength(17);
+    // Line 12 holds a token class and a raw one; lines 20 and 27 hold two violations each.
+    expect(all.filter((m) => m.ruleId === RULE)).toHaveLength(26);
   });
 
   it("applies to route code too", async () => {
-    expect(await lintAs("src/routes/Demo.tsx", fixture)).toHaveLength(17);
+    expect(await lintAs("src/routes/Demo.tsx", fixture)).toHaveLength(26);
   });
 
   it("does not report shared components, the lib or tests", async () => {
@@ -71,6 +89,29 @@ describe("raw-palette ban in feature and route code", () => {
       'export const d = "#section-title #main-content";',
     ].join("\n");
     expect(await lintAs(FEATURE_PATH, tokens)).toEqual([]);
+  });
+
+  it("recognises a directive that disables the ban", () => {
+    for (const comment of [
+      "// eslint-disable-next-line no-restricted-syntax",
+      "// eslint-disable-line react-hooks/exhaustive-deps, no-restricted-syntax",
+      "/* eslint-disable no-restricted-syntax */",
+      "/* eslint-disable */",
+      "// eslint-disable-next-line",
+      "/* eslint no-restricted-syntax: off */",
+    ]) {
+      expect(DISABLES_THE_BAN.test(comment), comment).toBe(true);
+    }
+    expect(DISABLES_THE_BAN.test("// eslint-disable-next-line react-hooks/exhaustive-deps")).toBe(
+      false,
+    );
+  });
+
+  it("finds no directive that disables the ban in feature or route code", () => {
+    const names = Object.keys(sources);
+    expect(names.length).toBeGreaterThan(50);
+    const offenders = names.filter((name) => DISABLES_THE_BAN.test(sources[name] ?? ""));
+    expect(offenders).toEqual([]);
   });
 
   it("keeps the fixture out of the normal lint run", async () => {

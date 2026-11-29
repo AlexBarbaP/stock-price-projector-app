@@ -103,7 +103,7 @@ describe("Table", () => {
     render(<Holdings />);
 
     const cell = screen.getByRole("cell", { name: "€ 12.410,37" });
-    expect(cell).toHaveClass("h-10", "text-right");
+    expect(cell).toHaveClass("h-table-row-height", "text-right");
     expect(screen.getByRole("columnheader", { name: "Value" })).toHaveClass("text-right");
   });
 

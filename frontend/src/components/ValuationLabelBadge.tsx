@@ -66,7 +66,7 @@ export function ValuationLabelBadge({
       data-label={label}
       data-solid={solid ? "true" : undefined}
       className={cn(
-        "tnum inline-flex h-6 w-fit shrink-0 items-center gap-1.5 rounded-sm px-2 text-[13px] font-medium whitespace-nowrap",
+        "tnum inline-flex h-6 w-fit shrink-0 items-center gap-1.5 rounded-sm px-2 text-small font-medium whitespace-nowrap",
         solid ? style.solid : style.subtle,
         className,
       )}

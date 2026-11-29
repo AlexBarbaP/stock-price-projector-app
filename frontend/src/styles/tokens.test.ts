@@ -82,6 +82,24 @@ describe("design tokens in index.css", () => {
     }
   });
 
+  it("has every size token as a Tailwind spacing theme value", () => {
+    for (const token of tokens.size.tokens) {
+      expect(cssValue(`--spacing-${token.name}`), `--spacing-${token.name}`).toBe(
+        normal(token.value as string),
+      );
+    }
+  });
+
+  it("derives the Tailwind spacing scale from the 4px space token", () => {
+    // p-N is calc(var(--spacing) * N): every design space-N token must equal N steps of it.
+    const step = Number.parseFloat(cssValue("--spacing"));
+    expect(cssValue("--spacing")).toBe(normal(tokens.spacing.tokens[0]?.value as string));
+    for (const token of tokens.spacing.tokens) {
+      const steps = Number(token.name.replace("space-", ""));
+      expect(step * steps, token.name).toBe(Number.parseFloat(token.value as string));
+    }
+  });
+
   it("has the type scale and font families", () => {
     const styles = tokens.type.groups.flatMap((g) => g.styles);
     expect(styles.map((s) => s.name)).toEqual(

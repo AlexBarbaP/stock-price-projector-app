@@ -29,7 +29,7 @@ export function Box3Rates({ data }: { data: Box3EstimateResponse }) {
       <CardHeader
         actions={
           <Button variant="link" size="sm" asChild>
-            <Link {...SETTINGS} className="text-[13px]">
+            <Link {...SETTINGS} className="text-small">
               {rates ? `Edit rates for ${year} in Settings` : `Add rates for ${year} in Settings`}
             </Link>
           </Button>

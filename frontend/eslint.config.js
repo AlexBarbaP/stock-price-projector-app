@@ -8,20 +8,42 @@ const USE_PARSERS =
   "Parse typed numbers with parseDecimalInput (@/lib/decimal) or parseIntegerInput (@/lib/integer); chart values from API strings go through toPlainNumber (@/lib/plainNumber).";
 
 const PALETTE_MESSAGE =
-  "Use a design token (bg-primary, text-gain, bg-status-warning-subtle, text-model-monte-carlo, ...; docs/designs/source/design-system/tokens.json), not a raw Tailwind palette class or a colour literal. For a chart, read the token with cssToken from @/lib/tokens.";
+  "Use a design token (bg-primary, text-gain, bg-status-warning-subtle, text-model-monte-carlo, ...; docs/designs/source/design-system/tokens.json), not a raw Tailwind palette class or a colour literal. For a chart, read the token with cssToken from @/lib/tokens. Font sizes with a token use it (text-small for 13px, text-body for 14px).";
 
 // A Tailwind colour utility on a palette colour (bg-red-500, hover:text-amber-900, to-zinc-50, bg-black/40).
 const PALETTE_CLASS =
-  "(^|[\\s:!(])-?(bg|text|border|border-[xytblrse]|ring|ring-offset|fill|stroke|from|via|to|outline|divide|decoration|shadow|accent|caret|placeholder)-((slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}|white|black)(?![\\w-])";
+  "(^|[\\s:!(])-?(bg|text|border|border-[xytblrse]|ring|ring-offset|fill|stroke|from|via|to|outline|divide|decoration|shadow|inset-shadow|drop-shadow|inset-ring|accent|caret|placeholder)-((slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}|white|black)(?![\\w-])";
 // #rgb, #rgba, #rrggbb and #rrggbbaa (not an HTML anchor such as #main-content or an entity such as &#x27;).
+// A class split over a string concatenation or a template: "bg-" + "red-500", "bg-red-" + "500", `${x} red-500`.
+const PALETTE_FRAGMENT =
+  "^(\\s*(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}(?![\\w-])|.*(^|[\\s:!(])-?(bg|text|border|ring|fill|stroke|from|via|to|outline|divide|decoration|shadow|inset-shadow|drop-shadow|accent|caret|placeholder)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-$)";
+// A CSS colour name as the value of a colour style property: style={{ color: "red" }}.
+const NAMED_COLOURS =
+  "^(aliceblue|aqua|beige|black|blue|brown|coral|crimson|cyan|fuchsia|gold|gray|grey|green|indigo|ivory|khaki|lavender|lime|magenta|maroon|navy|olive|orange|orchid|pink|plum|purple|red|salmon|silver|tan|teal|tomato|turquoise|violet|white|yellow|[a-z]*(blue|green|red|gray|grey|pink|orange))$";
+const COLOUR_PROPERTY =
+  "^(color|background|backgroundColor|borderColor|borderTopColor|borderBottomColor|borderLeftColor|borderRightColor|outlineColor|fill|stroke|stopColor|caretColor|accentColor|textDecorationColor)$";
+// A raw font size where the type scale has a token: text-[13px] is text-small, text-[14px] is text-body.
+const RAW_TYPE_SIZE = "(^|[\\s:!(])text-\\[(13|14)px\\](?![\\w-])";
 const HEX_COLOUR = "(^|[^\\w&])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\\w-])";
 const COLOUR_FUNCTION = "(^|[^\\w])(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|hwb)\\(";
 
 /** Raw palette classes and colour literals are banned in feature and route code (spec 14). */
-const paletteSelectors = [PALETTE_CLASS, HEX_COLOUR, COLOUR_FUNCTION].flatMap((pattern) => [
-  { selector: `Literal[value=/${pattern}/]`, message: PALETTE_MESSAGE },
-  { selector: `TemplateElement[value.raw=/${pattern}/]`, message: PALETTE_MESSAGE },
-]);
+const paletteSelectors = [PALETTE_CLASS, HEX_COLOUR, COLOUR_FUNCTION, RAW_TYPE_SIZE]
+  .flatMap((pattern) => [
+    { selector: `Literal[value=/${pattern}/]`, message: PALETTE_MESSAGE },
+    { selector: `TemplateElement[value.raw=/${pattern}/]`, message: PALETTE_MESSAGE },
+  ])
+  .concat([
+    {
+      selector: `BinaryExpression[operator='+'] > Literal[value=/${PALETTE_FRAGMENT}/]`,
+      message: PALETTE_MESSAGE,
+    },
+    { selector: `TemplateElement[value.raw=/${PALETTE_FRAGMENT}/]`, message: PALETTE_MESSAGE },
+    {
+      selector: `Property[key.name=/${COLOUR_PROPERTY}/] > Literal[value=/${NAMED_COLOURS}/i]`,
+      message: PALETTE_MESSAGE,
+    },
+  ]);
 
 export default tseslint.config(
   {

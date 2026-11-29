@@ -28,11 +28,13 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   return (
-    <header className={cn("mb-6 flex min-h-16 items-end justify-between gap-4", className)}>
+    <header
+      className={cn("mb-6 flex min-h-header-height items-end justify-between gap-4", className)}
+    >
       <div className="flex min-w-0 flex-col">
         {breadcrumb && breadcrumb.length > 0 && (
           <nav aria-label="Breadcrumb" className="mb-1">
-            <ol className="flex gap-1.5 text-[13px] text-muted-foreground">
+            <ol className="flex gap-1.5 text-small text-muted-foreground">
               {breadcrumb.map((crumb, i) => {
                 const current = i === breadcrumb.length - 1;
                 return (
@@ -54,7 +56,7 @@ export function PageHeader({
           <h1 className="text-page-title">{title}</h1>
         )}
         {meta && (
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-small text-muted-foreground">
             {meta}
           </div>
         )}

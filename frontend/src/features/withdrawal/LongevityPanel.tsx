@@ -102,7 +102,7 @@ function LegendChip({
       aria-pressed={pressed}
       onClick={onToggle}
       className={cn(
-        "flex h-7 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-[13px] text-foreground",
+        "flex h-7 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-small text-foreground",
         !pressed && "text-muted-foreground opacity-60",
       )}
     >
@@ -220,7 +220,7 @@ function Result({ data, view }: { data: LongevityResponse; view: View }) {
   const hasPercentiles = (data.percentiles ?? []).length > 0;
   return (
     <>
-      <p data-testid="longevity-result" className="text-[14px]">
+      <p data-testid="longevity-result" className="text-body">
         At {formatMoney(data.target ?? "0")} a year, the portfolio is projected to last about{" "}
         <b>{wholeLifetimeText(data.median, horizon)}</b> (median),{" "}
         <b>{wholeLifetimeText(data.pessimistic, horizon)}</b> (pessimistic,{" "}

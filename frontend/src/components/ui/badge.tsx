@@ -23,7 +23,7 @@ const badgeVariants = cva(
       /** chip: the 28px count pill of a card head (bundle.css .chip). */
       size: {
         default: "h-[22px] rounded-sm px-2 text-xs [&_svg]:size-3",
-        chip: "h-7 rounded-full px-3 text-[13px] [&_b]:font-semibold [&_svg]:size-3.5",
+        chip: "h-7 rounded-full px-3 text-small [&_b]:font-semibold [&_svg]:size-3.5",
       },
     },
     defaultVariants: { variant: "outline", size: "default" },

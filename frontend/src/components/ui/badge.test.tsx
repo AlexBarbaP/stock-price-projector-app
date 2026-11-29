@@ -51,6 +51,6 @@ describe("Badge", () => {
       </Badge>,
     );
 
-    expect(screen.getByText("41 new")).toHaveClass("h-7", "rounded-full", "text-[13px]", "tnum");
+    expect(screen.getByText("41 new")).toHaveClass("h-7", "rounded-full", "text-small", "tnum");
   });
 });

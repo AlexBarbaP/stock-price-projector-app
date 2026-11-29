@@ -39,7 +39,7 @@ function SheetContent({
         // Without a subtitle there is no description to point at.
         {...(subtitle === undefined ? { "aria-describedby": undefined } : {})}
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex w-(--sheet-width) max-w-full flex-col bg-popover text-popover-foreground shadow-lg",
+          "fixed inset-y-0 right-0 z-50 flex w-sheet-width max-w-full flex-col bg-popover text-popover-foreground shadow-lg",
           className,
         )}
         {...props}

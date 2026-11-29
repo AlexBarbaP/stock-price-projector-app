@@ -51,7 +51,7 @@ function ConfirmDialog({
         <AlertDialogPrimitive.Content
           data-slot="confirm-dialog"
           {...focus}
-          className="fixed top-1/2 left-1/2 z-50 flex w-(--dialog-width) max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl bg-popover p-6 text-popover-foreground shadow-lg"
+          className="fixed top-1/2 left-1/2 z-50 flex w-dialog-width max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl bg-popover p-6 text-popover-foreground shadow-lg"
         >
           <div className="flex flex-col gap-1.5">
             <AlertDialogPrimitive.Title className="text-section-title">

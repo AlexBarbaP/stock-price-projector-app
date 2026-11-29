@@ -192,7 +192,11 @@ function TableCell({
   return (
     <td
       data-slot="table-cell"
-      className={cn("h-10 border-b border-border px-3 whitespace-nowrap", ALIGN[align], className)}
+      className={cn(
+        "h-table-row-height border-b border-border px-3 whitespace-nowrap",
+        ALIGN[align],
+        className,
+      )}
       {...props}
     />
   );

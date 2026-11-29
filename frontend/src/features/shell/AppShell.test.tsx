@@ -114,7 +114,7 @@ describe("navigation", () => {
     const main = screen.getByRole("main");
     expect(main).not.toHaveClass("gap-6");
     expect(screen.getByRole("banner")).toHaveClass("mb-6");
-    expect(nav).toHaveClass("w-(--sidebar-width)");
+    expect(nav).toHaveClass("w-sidebar-width");
     expect(nav).not.toHaveClass("w-60");
   });
 
@@ -168,7 +168,7 @@ describe("navigation", () => {
     renderAt("/");
 
     const main = await screen.findByRole("main");
-    expect(main.className).toContain("max-w-[1440px]");
+    expect(main.className).toContain("max-w-content-max");
     expect(main.className).toContain("px-8");
     expect(main.className).toContain("pt-6");
     expect(main.className).toContain("pb-8");
@@ -180,7 +180,7 @@ describe("navigation", () => {
 
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(nav.className).toContain("bg-sidebar");
-    expect(nav.className).toContain("w-(--sidebar-width)");
+    expect(nav.className).toContain("w-sidebar-width");
     expect(nav.className).toContain("border-sidebar-border");
   });
 

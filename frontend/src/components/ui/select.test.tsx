@@ -30,7 +30,7 @@ describe("Select", () => {
 
     const trigger = screen.getByRole("combobox", { name: "Default model" });
     expect(trigger).toHaveTextContent("Log-linear trend channel");
-    expect(trigger).toHaveClass("border-input", "h-9");
+    expect(trigger).toHaveClass("border-input", "h-control-height");
   });
 
   it("opens from the keyboard, lists the options and marks the chosen one", () => {

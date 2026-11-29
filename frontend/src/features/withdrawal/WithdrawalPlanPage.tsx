@@ -93,7 +93,7 @@ function OutcomesHeading() {
       <h2 id="outcomes-heading" className="text-section-title">
         Plan outcomes
       </h2>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-small text-muted-foreground">
         Is the approach working, and how long will the money last?
       </p>
     </div>

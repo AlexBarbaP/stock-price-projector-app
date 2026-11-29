@@ -1,27 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
+import { init, setOption } from "@/test/echartsMock";
 
-const setOption = vi.fn();
-const init = vi.fn(() => ({
-  setOption,
-  on: vi.fn(),
-  off: vi.fn(),
-  getOption: vi.fn(),
-  resize: vi.fn(),
-  dispose: vi.fn(),
-}));
-vi.mock("echarts/core", () => ({ init, use: vi.fn(), registerTheme: vi.fn() }));
-vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {}, CustomChart: {} }));
-vi.mock("echarts/components", () => ({
-  DataZoomComponent: {},
-  GridComponent: {},
-  LegendComponent: {},
-  MarkAreaComponent: {},
-  MarkLineComponent: {},
-  MarkPointComponent: {},
-  TooltipComponent: {},
-}));
-vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
+vi.mock("echarts/core", async () => (await import("@/test/echartsMock")).echartsCore);
+vi.mock("echarts/charts", async () => (await import("@/test/echartsMock")).echartsCharts);
+vi.mock("echarts/components", async () => (await import("@/test/echartsMock")).echartsComponents);
+vi.mock("echarts/renderers", async () => (await import("@/test/echartsMock")).echartsRenderers);
 
 const { default: PerformanceChart } = await import("./PerformanceChart");
 

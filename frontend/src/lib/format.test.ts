@@ -123,6 +123,8 @@ describe("formatRate", () => {
     ["0.36", "36,00%"],
     ["1", "100,00%"],
     ["0.060450", "6,045%"],
+    ["-0.0604", "\u22126,04%"],
+    ["-0.5", "\u221250,00%"],
   ])("shows the fraction %s as %s, never fewer than two decimals", (value, shown) => {
     expect(formatRate(value)).toBe(shown);
   });
@@ -160,6 +162,8 @@ describe("formatFraction", () => {
     ["0.5", "50%"],
     ["0.060450", "6,045%"],
     ["0.123456", "12,3456%"],
+    ["-0.0604", "\u22126,04%"],
+    ["-1", "\u2212100%"],
   ])("shows %s exactly as %s", (value, shown) => {
     expect(formatFraction(value)).toBe(shown);
   });

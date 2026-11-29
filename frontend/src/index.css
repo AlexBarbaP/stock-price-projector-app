@@ -204,6 +204,18 @@
   --color-unread: var(--unread);
   --color-skeleton: var(--skeleton);
   --color-overlay: var(--overlay);
+
+  /* Spacing: the scale is the 4px step (--space-1); size tokens are named steps (w-sidebar-width, h-control-height, max-w-content-max). */
+  --spacing: var(--space-1);
+  --spacing-sidebar-width: var(--sidebar-width);
+  --spacing-content-max: var(--content-max);
+  --spacing-header-height: var(--header-height);
+  --spacing-control-height: var(--control-height);
+  --spacing-control-height-sm: var(--control-height-sm);
+  --spacing-table-row-height: var(--table-row-height);
+  --spacing-sheet-width: var(--sheet-width);
+  --spacing-dialog-width: var(--dialog-width);
+  --spacing-auth-panel-width: var(--auth-panel-width);
 }
 
 /* Literal values (not inline) so the utilities read the variables Tailwind emits. */

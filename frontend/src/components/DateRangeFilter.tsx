@@ -55,7 +55,7 @@ export function DateRangeFilter({
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "tnum flex h-9 w-full items-center gap-2 rounded-md border border-input bg-card px-3 text-left text-sm whitespace-nowrap shadow-xs focus-visible:outline-offset-1",
+          "tnum flex h-control-height w-full items-center gap-2 rounded-md border border-input bg-card px-3 text-left text-sm whitespace-nowrap shadow-xs focus-visible:outline-offset-1",
           !from && !to ? "text-muted-foreground" : "text-foreground",
         )}
       >

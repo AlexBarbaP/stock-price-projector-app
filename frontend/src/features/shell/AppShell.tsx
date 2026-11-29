@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { LogOutButton } from "@/features/auth/LogOutButton";
 import { UnreadBadge } from "@/features/notifications/UnreadBadge";
 import { isCurrent, navItems, searchSymbolsItem, type NavItem } from "./nav";
-import { navRow } from "./navRow";
+import { navRow } from "@/components/navRow";
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
@@ -36,7 +36,7 @@ export function AppShell() {
     <div className="flex min-h-screen bg-background">
       <nav
         aria-label="Main"
-        className="sticky top-0 flex h-screen w-(--sidebar-width) shrink-0 flex-col gap-1 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground"
+        className="sticky top-0 flex h-screen w-sidebar-width shrink-0 flex-col gap-1 border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground"
       >
         <Wordmark className="px-3 pt-1 pb-4" />
         <ul className="flex flex-col gap-0.5">
@@ -54,7 +54,7 @@ export function AppShell() {
           <NavLink item={searchSymbolsItem} pathname={pathname} />
           {session && (
             <p
-              className="truncate px-3 py-1 text-[13px] text-muted-foreground"
+              className="truncate px-3 py-1 text-small text-muted-foreground"
               title={session.identifier}
             >
               {session.identifier}
@@ -63,7 +63,7 @@ export function AppShell() {
           <LogOutButton />
         </div>
       </nav>
-      <main className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col px-8 pt-6 pb-8">
+      <main className="mx-auto flex w-full min-w-0 max-w-content-max flex-col px-8 pt-6 pb-8">
         <Outlet />
       </main>
     </div>

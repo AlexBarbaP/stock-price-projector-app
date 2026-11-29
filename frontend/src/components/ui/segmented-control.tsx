@@ -55,7 +55,7 @@ function SegmentedControl<T extends string>({
             data-suggested={isSuggested ? "true" : undefined}
             aria-describedby={isSuggested ? hintId : undefined}
             className={cn(
-              "tnum relative h-7 min-w-10 rounded-sm px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50",
+              "tnum relative h-7 min-w-10 rounded-sm px-3 text-small font-medium text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50",
               "data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs data-[state=on]:outline data-[state=on]:outline-border",
             )}
           >

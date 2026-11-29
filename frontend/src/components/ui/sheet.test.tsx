@@ -36,7 +36,7 @@ describe("Sheet", () => {
     const sheet = screen.getByRole("dialog", { name: "Record sale" });
     expect(sheet).toHaveAccessibleDescription("December 2026 · VWRL");
     expect(within(sheet).getByRole("textbox", { name: "Shares" })).toBeVisible();
-    expect(sheet).toHaveClass("w-(--sheet-width)");
+    expect(sheet).toHaveClass("w-sheet-width");
   });
 
   it("has a footer with the actions", () => {

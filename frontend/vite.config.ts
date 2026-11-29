@@ -4,6 +4,10 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { configDefaults } from "vitest/config";
 
+// A fixed zone that is not UTC and not Amsterdam, so a date helper that reads the machine zone
+// (instead of Europe/Amsterdam) fails here even on a UTC laptop or CI runner.
+process.env.TZ = "America/Los_Angeles";
+
 export default defineConfig(({ mode }) => {
   // API_PORT comes from the repo-root .env (same file the backend uses).
   const env = loadEnv(mode, path.resolve(import.meta.dirname, ".."), "");

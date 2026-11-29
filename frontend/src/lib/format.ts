@@ -211,6 +211,7 @@ export function formatRelative(iso: string, now: Date = new Date()): string {
 /** Presentation only: moves the decimal point on the text, so no float rounding. */
 export function shift(value: string, places: number): string {
   const trimmed = value.trim();
+  if (trimmed.startsWith("-")) return `-${shift(trimmed.slice(1), places)}`;
   if (!/^\d*\.?\d*$/.test(trimmed) || trimmed === "" || trimmed === ".") return trimmed;
   const [whole = "", fraction = ""] = trimmed.split(".");
   let digits: string;
@@ -231,7 +232,7 @@ export function shift(value: string, places: number): string {
 export const toPercent = (fraction: string) => shift(fraction, 2);
 
 /** Display only: a fraction the API sent ("0.060450") shown exactly as a percentage ("6,045%"). */
-export const formatFraction = (value: string) => `${toPercent(value).replace(".", ",")}%`;
+export const formatFraction = (value: string) => `${minus(toPercent(value)).replace(".", ",")}%`;
 
 const ratioFormats = new Map<string, Intl.NumberFormat>();
 const ratioFormat = (signDisplay: "negative" | "exceptZero", decimals: number) => {
@@ -269,7 +270,7 @@ export const formatMultiplier = (value: string) => numberFormat(2).format(Number
 
 /** Display only: a fraction ("0.36") as a rate with at least two decimals, "36,00%"; extra digits are kept ("6,045%"). */
 export const formatRate = (value: string) => {
-  const [whole = "0", fraction = ""] = toPercent(value).split(".");
+  const [whole = "0", fraction = ""] = minus(toPercent(value)).split(".");
   return `${whole},${fraction.padEnd(2, "0")}%`;
 };
 

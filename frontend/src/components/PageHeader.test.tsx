@@ -15,7 +15,7 @@ describe("PageHeader", () => {
     render(<PageHeader title="Wallet" actions={<Button>Record sale</Button>} />);
 
     const header = screen.getByRole("banner");
-    expect(header).toHaveClass("min-h-16", "items-end", "justify-between");
+    expect(header).toHaveClass("min-h-header-height", "items-end", "justify-between");
     expect(within(header).getByRole("button", { name: "Record sale" })).toBeVisible();
   });
 
@@ -33,7 +33,7 @@ describe("PageHeader", () => {
     );
 
     const meta = screen.getByText("IE00B3RBWM25").parentElement;
-    expect(meta).toHaveClass("text-[13px]", "text-muted-foreground");
+    expect(meta).toHaveClass("text-small", "text-muted-foreground");
     expect(within(meta as HTMLElement).getByText("Euronext Amsterdam · VWRL")).toBeVisible();
   });
 

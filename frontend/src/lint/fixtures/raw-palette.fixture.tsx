@@ -19,3 +19,11 @@ noop("hsl(210 40% 98%)");
 export const Violating = () => (
   <div className="rounded-md bg-gray-100 p-2" style={{ color: "#123456" }} />
 );
+noop("inset-shadow-red-500");
+noop("drop-shadow-sky-600/50");
+noop("bg-" + "red-500");
+noop("text-amber-" + "900");
+noop(`${state} red-500`);
+export const NamedColour = () => <div style={{ color: "red", background: "navy" }} />;
+noop("text-[13px] font-medium");
+noop("hover:text-[14px]");

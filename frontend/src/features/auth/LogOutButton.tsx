@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { logOutMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { LogOut } from "lucide-react";
-import { navRow } from "@/features/shell/navRow";
+import { navRow } from "@/components/navRow";
 import { ENDS_SESSION } from "./session";
 
 /** Ends the session, forgets cached data and goes to Login. */

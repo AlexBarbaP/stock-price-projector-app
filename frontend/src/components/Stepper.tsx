@@ -68,7 +68,7 @@ export function Stepper({
             data-state={step.state}
             aria-current={step.state === "current" ? "step" : undefined}
             className={cn(
-              "flex items-center gap-2 text-[13px] font-medium text-muted-foreground",
+              "flex items-center gap-2 text-small font-medium text-muted-foreground",
               !last && "flex-1",
               (step.state === "done" || step.state === "current") && "text-foreground",
               step.state === "current" && "font-semibold",

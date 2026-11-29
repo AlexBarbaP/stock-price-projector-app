@@ -97,7 +97,7 @@ export function TransactionFilters({
         onChange={({ from, to }) => onChange({ from, to })}
       />
       {isFiltered(search) && (
-        <Button variant="link" className="ml-1 text-[13px]" onClick={onClear}>
+        <Button variant="link" className="ml-1 text-small" onClick={onClear}>
           Clear filters
         </Button>
       )}

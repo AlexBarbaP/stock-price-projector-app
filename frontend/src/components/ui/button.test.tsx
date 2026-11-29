@@ -39,8 +39,8 @@ describe("Button", () => {
   });
 
   it.each([
-    ["default", "h-9"],
-    ["sm", "h-8"],
+    ["default", "h-control-height"],
+    ["sm", "h-control-height-sm"],
     ["icon", "size-8"],
   ] as const)("has the %s size", (size, height) => {
     render(

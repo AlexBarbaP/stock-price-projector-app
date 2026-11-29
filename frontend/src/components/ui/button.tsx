@@ -17,8 +17,8 @@ const buttonVariants = cva(
         link: "h-auto bg-transparent p-0 text-primary underline underline-offset-2",
       },
       size: {
-        default: "h-9 px-4",
-        sm: "h-8 px-3 text-[13px]",
+        default: "h-control-height px-4",
+        sm: "h-control-height-sm px-3 text-small",
         icon: "size-8 p-0",
       },
     },

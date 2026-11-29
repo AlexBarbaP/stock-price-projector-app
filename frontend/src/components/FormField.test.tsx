@@ -7,7 +7,7 @@ describe("FormField", () => {
 
     const input = screen.getByRole("textbox", { name: "Shares" });
     expect(input).toBeVisible();
-    expect(screen.getByText("Shares")).toHaveClass("text-[13px]", "font-medium");
+    expect(screen.getByText("Shares")).toHaveClass("text-small", "font-medium");
   });
 
   it("describes the input with its help line", () => {

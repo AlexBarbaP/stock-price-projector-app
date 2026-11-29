@@ -48,7 +48,7 @@ export function DashboardCard({
         className={cn(
           "flex justify-between gap-2",
           variant === "label"
-            ? "items-center text-[13px] font-medium text-muted-foreground"
+            ? "items-center text-small font-medium text-muted-foreground"
             : "items-baseline",
         )}
       >
