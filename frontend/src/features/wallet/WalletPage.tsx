@@ -17,7 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table } from "@/components/ui/table";
 import { HoldingsTable } from "./HoldingsTable";
-import { PerformanceSection } from "./PerformanceSection";
+import { PerformanceSection, PerformanceSkeleton } from "./PerformanceSection";
 import { TransactionFormSheet, type TransactionFormValues } from "./TransactionFormSheet";
 import { TransactionsSection, useTransactionList } from "./TransactionsSection";
 import { isFiltered, type SearchUpdater, type TransactionSearch } from "./transactions";
@@ -178,14 +178,7 @@ function WalletLoading() {
   );
   return (
     <>
-      <section
-        aria-label="Performance loading"
-        aria-busy="true"
-        className="flex h-44 flex-col gap-3.5 rounded-lg border border-border bg-card p-5"
-      >
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="w-full flex-1" />
-      </section>
+      <PerformanceSkeleton />
       {card("Holdings loading", "w-[90px]", [34, 92, 96, 90, 88])}
       {card("Transactions loading", "w-[120px]", [94, 90, 96, 88, 92, 95, 89, 93])}
     </>
@@ -237,7 +230,7 @@ export function WalletPage({
         {view === "empty" && <EmptyWallet onAdd={add} />}
         {view === "data" && (
           <>
-            <PerformanceSection onAdd={add} holdings={holdings.data} refreshed={refreshed} />
+            <PerformanceSection holdings={holdings.data} refreshed={refreshed} />
             <HoldingsSection holdings={holdings.data} refreshed={refreshed} />
             <TransactionsSection
               search={search}

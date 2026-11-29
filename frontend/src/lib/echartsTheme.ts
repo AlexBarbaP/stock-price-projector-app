@@ -5,6 +5,7 @@ import {
   LegendComponent,
   MarkAreaComponent,
   MarkLineComponent,
+  MarkPointComponent,
   TooltipComponent,
 } from "echarts/components";
 import { registerTheme, use as registerEcharts } from "echarts/core";
@@ -24,6 +25,7 @@ registerEcharts([
   DataZoomComponent,
   MarkAreaComponent,
   MarkLineComponent,
+  MarkPointComponent,
   SVGRenderer,
 ]);
 

@@ -10,6 +10,7 @@ vi.mock("echarts/components", () => ({
   DataZoomComponent: {},
   MarkAreaComponent: {},
   MarkLineComponent: {},
+  MarkPointComponent: {},
 }));
 vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
 

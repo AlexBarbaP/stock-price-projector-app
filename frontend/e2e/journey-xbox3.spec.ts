@@ -60,9 +60,9 @@ test("box 3 journey: buy last year, enter rates, read the estimate, edit, see it
   await page.goto("/wallet");
   await page.getByRole("link", { name: "Box 3 estimate" }).click();
   await expect(page.getByRole("heading", { name: "Box 3 estimate", level: 1 })).toBeVisible();
-  const calculation = page.getByRole("region", { name: /Calculation/ });
-  await expect(calculation).toContainText(/Value on 1 January\s*€?\s*1\.000,00/);
-  await expect(calculation).toContainText(/Estimated tax\s*€?\s*10,80/);
+  const calculation = page.getByRole("region", { name: "Calculation" });
+  await expect(calculation).toContainText(/Value on 1 jan \d{4}[\s\S]*€\s*1\.000,00/);
+  await expect(calculation).toContainText(/Estimated tax \d{4}[\s\S]*€\s*10,80/);
 
   // Edit the buy to 20 shares: value 2.000,00, base 1.500,00, tax 32,40.
   await page.goto("/wallet");
@@ -74,8 +74,8 @@ test("box 3 journey: buy last year, enter rates, read the estimate, edit, see it
   await edit.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("link", { name: "Box 3 estimate" }).click();
-  await expect(calculation).toContainText(/Value on 1 January\s*€?\s*2\.000,00/);
-  await expect(calculation).toContainText(/Estimated tax\s*€?\s*32,40/);
+  await expect(calculation).toContainText(/Value on 1 jan \d{4}[\s\S]*€\s*2\.000,00/);
+  await expect(calculation).toContainText(/Estimated tax \d{4}[\s\S]*€\s*32,40/);
 
   // Clean up so the Wallet journey's holdings stay as it expects on a rerun.
   await page.goto("/wallet");

@@ -12,6 +12,10 @@ type KpiTileProps = {
   sub?: ReactNode;
   /** The value's place shows a skeleton of the same shape. */
   loading?: boolean;
+  /** "figure" is a plain 24px figure without the card (a figures row inside another card). */
+  variant?: "card" | "figure";
+  /** A mark before the label (a legend swatch). */
+  labelIcon?: ReactNode;
   /** Under the figures: a Progress bar or one action. */
   children?: ReactNode;
   /** The label's heading level: 2 under a page h1 (Dashboard), 3 inside a section. */
@@ -31,6 +35,8 @@ export function KpiTile({
   loading = false,
   children,
   headingLevel = 2,
+  variant = "card",
+  labelIcon,
   className,
 }: KpiTileProps) {
   const labelId = useId();
@@ -41,17 +47,31 @@ export function KpiTile({
       aria-busy={loading ? "true" : undefined}
       data-slot="kpi-tile"
       className={cn(
-        "flex flex-col gap-2 rounded-lg border border-border bg-card p-5 text-card-foreground shadow-sm",
+        "flex flex-col gap-2",
+        variant === "card" &&
+          "rounded-lg border border-border bg-card p-5 text-card-foreground shadow-sm",
         className,
       )}
     >
       <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted-foreground">
-        <Heading id={labelId} className="font-medium">
+        <Heading id={labelId} className="flex items-center gap-2 font-medium">
+          {labelIcon}
           {label}
         </Heading>
         {labelSlot}
       </div>
-      {loading ? <Skeleton className="h-[30px] w-40" /> : <p className="tnum text-kpi">{value}</p>}
+      {loading ? (
+        <Skeleton className="h-[30px] w-40" />
+      ) : (
+        <p
+          className={cn(
+            "tnum",
+            variant === "card" ? "text-kpi" : "text-[24px] leading-8 font-semibold",
+          )}
+        >
+          {value}
+        </p>
+      )}
       {sub && !loading && (
         <div className="tnum flex flex-wrap gap-3 text-small text-muted-foreground">{sub}</div>
       )}

@@ -7,8 +7,12 @@ import { createAppRouter } from "@/router";
 import { refreshLedgerViews } from "./ledgerViews";
 
 vi.mock("./PerformanceChart", () => ({
-  default: ({ points }: { points: { date: string }[] }) => (
-    <div data-testid="chart" data-dates={points.map((p) => p.date).join(",")} />
+  default: ({ points, period }: { points: { date: string }[]; period: string }) => (
+    <div
+      data-testid="chart"
+      data-period={period}
+      data-dates={points.map((p) => p.date).join(",")}
+    />
   ),
 }));
 
@@ -21,6 +25,8 @@ const points = Array.from({ length: 45 }, (_, i) => ({
   net_invested: "1000.00",
   difference: `${i}.50`,
   difference_pct: `${i}.05`,
+  // Day 5 and day 12 use a carried-forward close; the last day is a real one.
+  carried_forward: i === 5 || i === 12,
 }));
 
 const performance = (over: Record<string, unknown> = {}) => ({
@@ -66,7 +72,7 @@ const holdings = {
   incomplete: false,
 };
 
-function stubApi(perf: unknown | Response, refreshed: unknown[] = [], held: unknown = holdings) {
+function stubApi(perf: unknown, refreshed: unknown[] = [], held: unknown = holdings) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -86,7 +92,8 @@ function stubApi(perf: unknown | Response, refreshed: unknown[] = [], held: unkn
         });
       if (key === "GET /api/v1/transactions") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/holdings") return json(held);
-      if (key === "GET /api/v1/performance") return perf instanceof Response ? perf : json(perf);
+      if (key === "GET /api/v1/performance")
+        return perf instanceof Response ? perf : json(await perf);
       throw new Error(`unexpected request ${key}`);
     }),
   );
@@ -98,34 +105,133 @@ function renderWallet() {
   render(<App router={router} />);
 }
 
+const nbsp = (text: string | null) => (text ?? "").replace(/\u00a0/g, " ");
+
 describe("Wallet performance section", () => {
-  it("gives the chart the whole series and the table the same points, paged on the client", async () => {
+  it("is a card with its title, the date range and the three figures from the last day", async () => {
+    stubApi(performance());
+    renderWallet();
+
+    const card = await screen.findByRole("region", { name: "Performance" });
+    expect(within(card).getByRole("heading", { level: 2, name: "Performance" })).toBeVisible();
+    expect(
+      within(card).getByText("Daily, 1 jan 2026 to 14 feb 2026. Net invested is buys minus sales."),
+    ).toBeVisible();
+    const value = within(card).getByRole("region", { name: "Portfolio value" });
+    expect(nbsp(value.textContent)).toContain("€ 1.044,50");
+    expect(value).toHaveTextContent("on 14 feb 2026");
+    const net = within(card).getByRole("region", { name: "Net invested" });
+    expect(nbsp(net.textContent)).toContain("€ 1.000,00");
+    expect(net).toHaveTextContent("Buys minus sales, fees included");
+    const gap = within(card).getByRole("region", { name: "Difference" });
+    expect(nbsp(gap.textContent)).toContain("+€ 44,50");
+    expect(gap).toHaveTextContent("+44,05% on net invested");
+    expect(within(gap).getByText(/\+€ 44,50/)).toHaveClass("text-gain");
+  });
+
+  it("colours a negative Difference as a loss and says nothing about a percentage the API leaves out", async () => {
+    const last = { ...points[44], difference: "-12.30", difference_pct: null };
+    stubApi(performance({ points: [...points.slice(0, 44), last] }));
+    renderWallet();
+
+    const gap = await screen.findByRole("region", { name: "Difference" });
+    expect(within(gap).getByText(/−€ 12,30/)).toHaveClass("text-loss");
+    expect(gap).not.toHaveTextContent("on net invested");
+  });
+
+  it("gives the chart the whole series and the period the buttons pick", async () => {
     stubApi(performance());
     renderWallet();
 
     const chart = await screen.findByTestId("chart");
-    const chartDates = (chart.getAttribute("data-dates") ?? "").split(",");
-    expect(chartDates).toEqual(points.map((p) => p.date));
+    expect((chart.getAttribute("data-dates") ?? "").split(",")).toEqual(points.map((p) => p.date));
+    expect(chart).toHaveAttribute("data-period", "max");
+    const period = screen.getByRole("radiogroup", { name: "Period" });
+    expect(
+      within(period)
+        .getAllByRole("radio")
+        .map((r) => r.textContent),
+    ).toEqual(["6M", "1Y", "3Y", "Max"]);
+    expect(within(period).getByRole("radio", { name: "Max" })).toBeChecked();
+    fireEvent.click(within(period).getByRole("radio", { name: "1Y" }));
+    expect(screen.getByTestId("chart")).toHaveAttribute("data-period", "1Y");
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Table view" }));
-    const table = screen.getByRole("table", { name: /performance/i });
+  it("switches between the chart and the table with a ghost button that names the other view", async () => {
+    stubApi(performance());
+    renderWallet();
+
+    const toggle = await screen.findByRole("button", { name: "Show as table" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(toggle).toHaveAttribute("data-variant", "ghost");
+    fireEvent.click(toggle);
+
+    expect(screen.queryByTestId("chart")).toBeNull();
+    expect(screen.getByRole("button", { name: "Show as chart" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    // The figures and the period stay in the table view.
+    expect(screen.getByRole("region", { name: "Net invested" })).toBeVisible();
+    expect(screen.getByRole("radiogroup", { name: "Period" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Show as chart" }));
+    expect(screen.getByTestId("chart")).toBeVisible();
+  });
+
+  it("lists the days newest first, ten at a time with Load more, marks carried-forward closes and shows API values", async () => {
+    stubApi(performance());
+    renderWallet();
+    fireEvent.click(await screen.findByRole("button", { name: "Show as table" }));
+
+    const table = screen.getByRole("table", {
+      name: /Portfolio value and net invested per day in euro, newest first/,
+    });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Date", "Portfolio value", "Net invested"]);
     const bodyRows = () => within(table).getAllByRole("row").slice(1);
-    expect(bodyRows()).toHaveLength(30);
-    // Newest first, API values as sent.
-    expect(within(bodyRows()[0]).getByText("€ 1.044,50")).toBeVisible();
-    expect(within(bodyRows()[0]).getAllByText("€ 1.000,00")[0]).toBeVisible();
+    expect(bodyRows()).toHaveLength(10);
+    expect(within(bodyRows()[0]!).getByText("14 feb 2026")).toBeVisible();
+    expect(within(bodyRows()[0]!).getByText("€ 1.044,50")).toBeVisible();
+    expect(within(table).queryByText("carried forward")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect(bodyRows()).toHaveLength(20);
+    // 14 feb is day index 44; index 12 (13 jan) is the 33rd newest, so it is not listed yet.
+    expect(within(table).queryByText("carried forward")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(bodyRows()).toHaveLength(45);
-    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    expect(within(table).getAllByText("carried forward")).toHaveLength(2);
+    // Day index 12 (13 jan) and 5 (6 jan) are the 33rd and the 40th newest.
+    expect(within(bodyRows()[32]!).getByText("carried forward")).toBeVisible();
+    expect(within(bodyRows()[39]!).getByText("carried forward")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
     expect(bodyRows().map((r) => r.querySelectorAll("td").length)).toEqual(Array(45).fill(3));
+  });
+
+  it("sorts by Date, newest first until the header is pressed", async () => {
+    stubApi(performance());
+    renderWallet();
+    fireEvent.click(await screen.findByRole("button", { name: "Show as table" }));
+
+    const perf = screen.getByRole("table", { name: /newest first/ });
+    const head = within(perf).getByRole("columnheader", { name: "Date" });
+    expect(head).toHaveAttribute("aria-sort", "descending");
+    fireEvent.click(within(head).getByRole("button", { name: /Date/ }));
+    expect(head).toHaveAttribute("aria-sort", "ascending");
+    const table = screen.getByRole("table", { name: /oldest first/ });
+    expect(within(within(table).getAllByRole("row")[1]!).getByText("1 jan 2026")).toBeVisible();
   });
 
   it("shows the stale badge and names Symbols with missing prices", async () => {
     stubApi(performance({ missing_prices: ["sym-9"] }));
     renderWallet();
     await screen.findByTestId("chart");
-    expect(screen.getByText(/Prices as of/)).toBeVisible();
+    expect(screen.getAllByText(/Prices as of/)[0]).toBeVisible();
     expect(await screen.findByText(/No price for Example Bond ETF/)).toBeVisible();
   });
 
@@ -133,7 +239,7 @@ describe("Wallet performance section", () => {
     stubApi(performance({ data_age_seconds: 200_000 }));
     renderWallet();
     await screen.findByTestId("chart");
-    await waitFor(() => expect(screen.getByText(/Prices as of/)).toBeVisible());
+    await waitFor(() => expect(screen.getAllByText(/Prices as of/)[0]).toBeVisible());
     expect(screen.queryByText(/^Stale: prices from/)).toBeNull();
   });
 
@@ -151,8 +257,20 @@ describe("Wallet performance section", () => {
     });
     renderWallet();
     await screen.findByTestId("chart");
-    await waitFor(() => expect(screen.getByText(/Prices as of/)).toBeVisible());
+    await waitFor(() => expect(screen.getAllByText(/Prices as of/)[0]).toBeVisible());
     expect(screen.queryByText(/^Stale: prices from/)).toBeNull();
+  });
+
+  it("shows the missing-price note as a warning alert inside the card", async () => {
+    stubApi(performance({ missing_prices: ["sym-9"] }));
+    renderWallet();
+    const note = (await screen.findByText(/No price for Example Bond ETF/)).closest(
+      "[data-slot=alert]",
+    );
+    expect(note).toHaveAttribute("data-tone", "warning");
+    expect(
+      within(screen.getByRole("region", { name: "Performance" })).getByText(/No price for/),
+    ).toBeVisible();
   });
 
   it("uses 'it' for one Symbol without a price and 'they' for several", async () => {
@@ -176,18 +294,33 @@ describe("Wallet performance section", () => {
     );
   });
 
-  it("shows the empty state with links to add a transaction and to Import", async () => {
+  it("shows a short note instead of the chart when the API has no points for a wallet that has holdings", async () => {
     stubApi(performance({ points: [], latest_price_date: null, prices_as_of: null }));
     renderWallet();
-    expect(await screen.findByText("No transactions yet")).toBeVisible();
+
+    const card = await screen.findByRole("region", { name: "Performance" });
+    expect(within(card).getByText("Nothing to chart yet")).toBeVisible();
     expect(screen.queryByTestId("chart")).toBeNull();
-    expect(
-      within(screen.getByRole("region", { name: "Performance" })).getByRole("link", {
-        name: "Import",
-      }),
-    ).toHaveAttribute("href", "/import");
-    fireEvent.click(screen.getByRole("button", { name: "Add a transaction" }));
-    expect(await screen.findByRole("dialog")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Show as table" })).toBeNull();
+  });
+
+  it("shows the card's skeleton in its final shape while the series loads", async () => {
+    stubApi(new Promise<never>(() => {}) as never);
+    renderWallet();
+
+    await screen.findByText("Example Bond ETF");
+    const loading = await screen.findByRole("region", { name: "Performance loading" });
+    expect(loading).toHaveAttribute("aria-busy", "true");
+    expect(within(loading).getByRole("heading", { name: "Performance" })).toBeVisible();
+    expect(screen.queryByText("Loading performance…")).toBeNull();
+  });
+
+  it("says in the card that the series could not load", async () => {
+    stubApi(json({}, 500));
+    renderWallet();
+
+    const card = await screen.findByRole("region", { name: "Performance" });
+    expect(await within(card).findByText("Could not load performance.")).toBeVisible();
   });
 
   it("is refetched by a ledger change", async () => {

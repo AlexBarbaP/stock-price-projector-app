@@ -271,7 +271,7 @@ export async function capture({ baseUrl, outDir }) {
     });
     await step("wallet-performance-table", async () => {
       await go("/wallet");
-      await page.getByRole("button", { name: "Table view" }).first().click();
+      await page.getByRole("button", { name: "Show as table" }).first().click();
       await shot("state-wallet-performance-table");
     });
   }
@@ -293,6 +293,9 @@ export async function capture({ baseUrl, outDir }) {
       }
       await go("/box3");
       await shot("state-box3-with-rates");
+      // Next year: 1 January is still ahead and there are no rates (the design's Box3-missing).
+      await go("/box3?year=" + (new Date().getFullYear() + 1));
+      await shot("state-box3-year-ahead");
       await go("/settings?section=taxation");
       await shot("state-settings-taxation-with-rates");
     });

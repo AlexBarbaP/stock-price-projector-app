@@ -60,4 +60,24 @@ describe("KpiTile", () => {
     expect(tile).toHaveAttribute("aria-busy", "true");
     expect(tile.querySelector("[data-slot='skeleton']")).not.toBeNull();
   });
+
+  it("is a plain figure on its section's own surface, with a mark before its label, when variant is figure", () => {
+    render(
+      <KpiTile
+        variant="figure"
+        label="Net invested"
+        labelIcon={<svg data-testid="mark" />}
+        value="€ 84.664,65"
+        sub="Buys minus sales, fees included"
+        headingLevel={3}
+      />,
+    );
+
+    const tile = screen.getByRole("region", { name: "Net invested" });
+    expect(tile).not.toHaveClass("border", "shadow-sm", "bg-card");
+    expect(within(tile).getByTestId("mark")).toBeVisible();
+    expect(screen.getByText("€ 84.664,65")).toHaveClass("text-[24px]", "tnum");
+    expect(screen.getByText("€ 84.664,65")).not.toHaveClass("text-kpi");
+    expect(within(tile).getByText("Buys minus sales, fees included")).toBeVisible();
+  });
 });
