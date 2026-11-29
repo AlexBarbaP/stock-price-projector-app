@@ -12,6 +12,7 @@ from app.portfolio.application.ports.outbound.latest_prices import MarketPrice
 from app.portfolio.application.ports.outbound.symbol_catalog import CatalogSymbol
 from app.portfolio.application.queries.holdings import GetHolding, GetHoldings
 from app.portfolio.application.queries.views import TransactionFilters, TransactionRow
+from app.portfolio.domain.errors import NegativeHoldingError
 from app.portfolio.domain.transaction import Transaction
 from app.shared_kernel import DateRange, SymbolId
 from tests.portfolio.builders import OTHER_SYMBOL, SYMBOL, buy, eur, fee, sell
@@ -224,5 +225,32 @@ async def test_get_holding_leaving_out_a_buy_a_sale_needs_floors_shares_at_zero(
     row = await GetHolding(reader, FakePrices({SYMBOL: "125"}), FakeCatalog(SYMBOL))(
         SYMBOL, on=D, leaving_out=first.transaction_id
     )
+
+    assert row.shares == Decimal("0")
+
+
+def _oversold() -> list[Transaction]:
+    """A stored ledger the aggregate would refuse (a manual DB edit): sells 10 of 5 held."""
+    return [buy(D, "5", "100", "0"), sell(date(2026, 1, 6), "10", "100", "0")]
+
+
+async def test_the_unfiltered_holdings_fail_loudly_on_an_oversold_stored_ledger():
+    get = GetHoldings(FixedReader(*_oversold()), FakePrices({SYMBOL: "125"}), FakeCatalog(SYMBOL))
+
+    with pytest.raises(NegativeHoldingError):
+        await get()
+
+
+async def test_an_unfiltered_get_holding_fails_loudly_on_an_oversold_stored_ledger():
+    get = GetHolding(FixedReader(*_oversold()), FakePrices({SYMBOL: "125"}), FakeCatalog(SYMBOL))
+
+    with pytest.raises(NegativeHoldingError):
+        await get(SYMBOL)
+
+
+async def test_a_filtered_get_holding_floors_an_oversold_stored_ledger_at_zero():
+    get = GetHolding(FixedReader(*_oversold()), FakePrices({SYMBOL: "125"}), FakeCatalog(SYMBOL))
+
+    row = await get(SYMBOL, on=date(2026, 1, 6))
 
     assert row.shares == Decimal("0")

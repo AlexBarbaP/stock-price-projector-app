@@ -2,7 +2,7 @@
 
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -322,3 +322,36 @@ async def test_holdings_need_a_session(migrated_app: FastAPI):
     ) as anonymous:
         assert (await anonymous.get(URL)).status_code == 401
         assert (await anonymous.get(f"{URL}/{SYMBOL_ID}")).status_code == 401
+
+
+async def _insert_oversold(engine: AsyncEngine) -> None:
+    """Buy 5 then sell 10, straight into the table: the aggregate would refuse it."""
+    async with engine.begin() as conn:
+        for kind, day, quantity in (("buy", "2026-01-05", 5), ("sell", "2026-01-06", 10)):
+            await conn.execute(
+                text(
+                    "INSERT INTO portfolio.transaction (id, ledger_key, type, trade_date,"
+                    " symbol_id, quantity, price, amount, fees, source)"
+                    " VALUES (gen_random_uuid(), :s, :k, :d, :s, :q, 100, :a, 0, 'manual')"
+                ),
+                {
+                    "s": SYMBOL.value,
+                    "k": kind,
+                    "d": date.fromisoformat(day),
+                    "q": quantity,
+                    "a": quantity * 100,
+                },
+            )
+
+
+async def test_an_oversold_stored_ledger_fails_the_list_but_not_the_what_if_read(
+    client: AsyncClient, portfolio_engine: AsyncEngine
+):
+    await _insert_oversold(portfolio_engine)
+
+    listed = await client.get(URL)
+    what_if = await client.get(f"{URL}/{SYMBOL_ID}", params={"on": "2026-01-06"})
+
+    assert listed.status_code == 500
+    assert what_if.status_code == 200, what_if.text
+    assert what_if.json()["shares"] == "0.000000"

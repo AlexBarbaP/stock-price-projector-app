@@ -6658,7 +6658,7 @@
     },
     "/api/v1/holdings/{symbol_id}": {
       "get": {
-        "description": "One Symbol's Holding at its Latest price, with data age. `on` counts only Transactions\nup to that trade date (the shares a new order on that date is checked against);\n`leaving_out` leaves one Transaction out (the one an edit replaces).",
+        "description": "One Symbol's Holding at its Latest price, with data age. `on` counts only Transactions\nup to that trade date (the shares a new order on that date is checked against);\n`leaving_out` leaves one Transaction out (the one an edit replaces). A filtered row is a\nwhat-if: only `shares` is meaningful (floored at zero when a sale is no longer covered);\nits cost, gain, value and fee fields describe no real position.",
         "operationId": "getHolding",
         "parameters": [
           {
