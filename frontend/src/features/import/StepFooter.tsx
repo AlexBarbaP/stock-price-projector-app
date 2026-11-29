@@ -1,5 +1,5 @@
 import { AlertCircle, Info } from "lucide-react";
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, useId, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -19,29 +19,41 @@ export function StepFooter({
   action: ReactNode;
 }) {
   const Icon = blocking ? AlertCircle : Info;
+  const whyId = useId();
+  const reason = why && (
+    <p
+      id={whyId}
+      className={cn(
+        "flex max-w-[640px] items-start gap-2 text-small",
+        blocking ? "text-status-error-text" : "text-muted-foreground",
+      )}
+    >
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <span>{why}</span>
+    </p>
+  );
+  const described =
+    why && isValidElement<{ "aria-describedby"?: string }>(action)
+      ? cloneElement(action, { "aria-describedby": whyId })
+      : action;
   return (
     <div className="flex items-center justify-between gap-4 border-t border-border px-5 py-4">
-      <div>
-        {onBack && (
+      {onBack ? (
+        <>
           <Button variant="outline" onClick={onBack}>
             Back
           </Button>
-        )}
-      </div>
-      <div className="flex items-center gap-4">
-        {why && (
-          <p
-            className={cn(
-              "flex max-w-[640px] items-start gap-2 text-small",
-              blocking ? "text-status-error-text" : "text-muted-foreground",
-            )}
-          >
-            <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>{why}</span>
-          </p>
-        )}
-        {action}
-      </div>
+          <div className="flex items-center gap-4">
+            {reason}
+            {described}
+          </div>
+        </>
+      ) : (
+        <>
+          {reason ?? <div />}
+          {described}
+        </>
+      )}
     </div>
   );
 }

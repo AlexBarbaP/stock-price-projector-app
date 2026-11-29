@@ -1161,6 +1161,34 @@ describe("Behaviour fixes", () => {
     expect(screen.queryByRole("button", { name: /finish|confirm import/i })).toBeNull();
   });
 
+  it("draws the nothing-new Duplicates step as designed: current step, muted reason, no subtitle", async () => {
+    const allDuplicates = preview({
+      rows: [row({ status: "duplicate", imported_on: "2026-09-20" })],
+      counts: { rows: 1, new: 0, duplicate: 1, ignored: 0, errors: 0, lines: 1 },
+      can_confirm: false,
+      reasons: ["Nothing new to import."],
+      blockers: [{ step: "duplicates", reason: "Nothing new to import.", product_key: null }],
+    });
+    stubApi({ [IMPORTS]: () => json(allDuplicates, 201) });
+    renderImport();
+    await upload();
+    for (const name of ["Preview", "Match products to symbols", "Duplicates"]) {
+      fireEvent.click(await screen.findByRole("button", { name: /^continue/i }));
+      await screen.findByRole("heading", { level: 2, name });
+    }
+    const current = document.querySelector('[aria-current="step"]');
+    expect(current).toHaveTextContent("Duplicates");
+    expect(current).not.toHaveTextContent("Nothing new");
+    expect(screen.queryByText("Nothing new")).toBeNull();
+    const why = screen.getByText("Confirm is disabled: there is nothing new to add.");
+    expect(why.closest("p")).toHaveClass("text-muted-foreground");
+    expect(why.closest("p")).not.toHaveClass("text-status-error-text");
+    expect(screen.getByRole("button", { name: /^continue/i })).toHaveAccessibleDescription(
+      "Confirm is disabled: there is nothing new to add.",
+    );
+    expect(screen.queryByText(/rows that match a transaction you imported earlier/i)).toBeNull();
+  });
+
   it("shows each blocking reason on the Match step once", async () => {
     const ambiguous = product({
       key: "IE00FAKE0002:AEX",

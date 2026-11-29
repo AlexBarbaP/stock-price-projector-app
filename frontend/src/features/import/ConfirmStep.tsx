@@ -129,7 +129,7 @@ export function ConfirmStep({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div>
-          <p className="text-[18px] leading-7 font-semibold">
+          <p className="text-section-title">
             {`${plural(counts.new, "new transaction", "new transactions")} will be added.`}
           </p>
           <p className="text-[16px] leading-6 text-muted-foreground">

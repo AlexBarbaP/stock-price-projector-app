@@ -41,8 +41,11 @@ function Meta({ parts }: { parts: string[] }) {
 function blockedCount(preview: ImportPreviewResponse, step: number): string | null {
   if (blockersAt(preview, step).length === 0) return null;
   if (step === 1) return `${preview.counts.errors} unreadable`;
-  if (step === 2) return `${blockersAt(preview, 2).length} to resolve`;
-  return "Nothing new";
+  if (step === 2) {
+    const { unresolved } = preview.match_counts;
+    return `${unresolved > 0 ? unresolved : blockersAt(preview, 2).length} to resolve`;
+  }
+  return null;
 }
 
 function stepperSteps(
@@ -179,7 +182,7 @@ export function ImportPage() {
       <StepFooter
         onBack={current > 0 ? () => setStep(current - 1) : undefined}
         why={why}
-        blocking={!ok}
+        blocking={!ok && current !== 3}
         action={continueTo(current + 1, `Continue to ${next.toLowerCase()}`, ok)}
       />
     );

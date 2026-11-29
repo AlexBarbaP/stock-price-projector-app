@@ -79,10 +79,12 @@ export function DuplicatesStep({
         }
       >
         <CardTitle id="duplicates-heading">Duplicates</CardTitle>
-        <CardDescription>
-          Rows that match a transaction you imported earlier are skipped, so nothing is counted
-          twice.
-        </CardDescription>
+        {!nothingNew && (
+          <CardDescription>
+            Rows that match a transaction you imported earlier are skipped, so nothing is counted
+            twice.
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">{body}</CardContent>
       {footer}

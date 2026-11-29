@@ -152,11 +152,11 @@ export function UploadStep({
 
   return (
     <div className="grid grid-cols-12 gap-4">
-      <Card aria-labelledby="upload-heading" className="col-span-12 lg:col-span-8">
+      <Card aria-labelledby="upload-heading" className="col-span-12 flex flex-col lg:col-span-8">
         <CardHeader>
           <CardTitle id="upload-heading">Upload a file</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-1 flex-col gap-4">
           {failed && <UploadError error={error} file={file} />}
           <div
             onDragOver={(e) => {

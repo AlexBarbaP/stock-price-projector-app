@@ -125,27 +125,29 @@ function ProductState({
     const listing = product.listing;
     return (
       <div className="flex flex-col gap-3">
-        <Line
-          badge={
-            <Badge variant="success">
-              <Check aria-hidden="true" />
-              Matched
-            </Badge>
-          }
-        >
-          {listing && (
-            <>
-              <b className="font-semibold">{listing.exchange_name}</b>{" "}
-              <span className="font-mono">{listing.ticker}</span>
-              {` · ${product.currency}`}
-            </>
-          )}
-          {addedNow && (
-            <Badge variant="info" className="ml-2">
-              Symbol added just now
-            </Badge>
-          )}
-        </Line>
+        {!several && (
+          <Line
+            badge={
+              <Badge variant="success">
+                <Check aria-hidden="true" />
+                Matched
+              </Badge>
+            }
+          >
+            {listing && (
+              <>
+                <b className="font-semibold">{listing.exchange_name}</b>{" "}
+                <span className="font-mono">{listing.ticker}</span>
+                {` · ${product.currency}`}
+              </>
+            )}
+            {addedNow && (
+              <Badge variant="info" className="ml-2">
+                Symbol added just now
+              </Badge>
+            )}
+          </Line>
+        )}
         {several && (
           <>
             <Line badge={<Badge variant="success">Listing chosen</Badge>}>
