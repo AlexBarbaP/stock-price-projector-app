@@ -160,6 +160,22 @@ function YearsTable({ years, planYear }: { years: BaselineYearResponse[]; planYe
 const ROW_HEAD =
   "h-10 min-w-36 bg-transparent text-small font-medium whitespace-normal text-foreground";
 
+/** "+€ 100,00 +2,6%": the difference and its percent in one cell, so the table fits its card. */
+function DifferenceCell({
+  difference,
+  percent,
+}: {
+  difference: string | null;
+  percent: string | null;
+}) {
+  return (
+    <TableCell align="right" className={signTone(difference)}>
+      {orDash(difference, formatSignedMoney)}
+      {percent !== null && ` ${formatSignedPercent(percent)}`}
+    </TableCell>
+  );
+}
+
 function SymbolRow({ item, names }: { item: SymbolBaselineResponse; names: Names }) {
   return (
     <TableRow>
@@ -171,16 +187,19 @@ function SymbolRow({ item, names }: { item: SymbolBaselineResponse; names: Names
           </div>
         )}
       </TableHead>
-      <TableCell align="right">{formatMoney(item.actual_average_price)}</TableCell>
-      <TableCell align="right">{orDash(item.baseline_average_price, formatMoney)}</TableCell>
-      <TableCell align="right">{formatMoney(item.actual_proceeds)}</TableCell>
-      <TableCell align="right">{orDash(item.baseline_proceeds, formatMoney)}</TableCell>
-      <TableCell align="right" className={signTone(item.difference)}>
-        {orDash(item.difference, formatSignedMoney)}
+      <TableCell align="right">
+        {formatMoney(item.actual_average_price)}
+        {" · "}
+        <span className="text-muted-foreground">
+          {orDash(item.baseline_average_price, formatMoney)}
+        </span>
       </TableCell>
-      <TableCell align="right" className={signTone(item.difference_percent)}>
-        {orDash(item.difference_percent, formatSignedPercent)}
+      <TableCell align="right">
+        {formatMoney(item.actual_proceeds)}
+        {" · "}
+        <span className="text-muted-foreground">{orDash(item.baseline_proceeds, formatMoney)}</span>
       </TableCell>
+      <DifferenceCell difference={item.difference} percent={item.difference_percent} />
     </TableRow>
   );
 }
@@ -211,12 +230,17 @@ function YearBlock({ year, names }: { year: BaselineYearResponse; names: Names }
         <TableHeader>
           <TableRow>
             <TableHead>ETF</TableHead>
-            <TableHead align="right">Actual price</TableHead>
-            <TableHead align="right">Baseline price</TableHead>
-            <TableHead align="right">Actual proceeds</TableHead>
-            <TableHead align="right">Baseline proceeds</TableHead>
+            <TableHead align="right">
+              Price
+              <br />
+              actual · baseline
+            </TableHead>
+            <TableHead align="right">
+              Proceeds
+              <br />
+              actual · baseline
+            </TableHead>
             <TableHead align="right">Difference</TableHead>
-            <TableHead align="right">Difference %</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -230,15 +254,14 @@ function YearBlock({ year, names }: { year: BaselineYearResponse; names: Names }
               Total
             </TableHead>
             <TableCell />
-            <TableCell />
-            <TableCell align="right">{orDash(t.actual_proceeds, formatMoney)}</TableCell>
-            <TableCell align="right">{orDash(t.baseline_proceeds, formatMoney)}</TableCell>
-            <TableCell align="right" className={signTone(t.difference)}>
-              {orDash(t.difference, formatSignedMoney)}
+            <TableCell align="right">
+              {orDash(t.actual_proceeds, formatMoney)}
+              {" · "}
+              <span className="text-muted-foreground">
+                {orDash(t.baseline_proceeds, formatMoney)}
+              </span>
             </TableCell>
-            <TableCell align="right" className={signTone(t.difference_percent)}>
-              {orDash(t.difference_percent, formatSignedPercent)}
-            </TableCell>
+            <DifferenceCell difference={t.difference} percent={t.difference_percent} />
           </TableRow>
         </TableFooter>
       </Table>

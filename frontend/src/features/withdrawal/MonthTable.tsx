@@ -177,7 +177,7 @@ function SkippedCells({ skip, symbol }: { skip: SkippedEtfResponse; symbol: Symb
       <TableCell align="right" className={MUTED_DASH}>
         —
       </TableCell>
-      <TableCell colSpan={2}>
+      <TableCell colSpan={2} className="pr-5 whitespace-normal">
         <span className="text-small text-muted-foreground">Skipped — {SKIP_TEXT[skip.reason]}</span>
       </TableCell>
     </>
@@ -547,9 +547,9 @@ export function MonthTable({
           </caption>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[120px]">Month</TableHead>
-              <TableHead className="w-[150px]">Portfolio label · scaling</TableHead>
-              <TableHead align="right" className="w-[130px]">
+              <TableHead className="w-[104px]">Month</TableHead>
+              <TableHead className="w-[136px]">Portfolio label · scaling</TableHead>
+              <TableHead align="right" className="w-[120px]">
                 Suggested amount
               </TableHead>
               <TableHead>Sale</TableHead>

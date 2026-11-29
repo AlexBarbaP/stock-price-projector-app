@@ -499,6 +499,59 @@ describe("Why this month's amount", () => {
     expect(within(card).queryByText(/carried in/)).toBeNull();
   });
 
+  it("shows the shortfall row and the Why nothing card together when nothing is sold after a carry-in", async () => {
+    const base = nothingToSell();
+    base.months[10] = { ...base.months[10], carried_in: "512.30" } as (typeof base.months)[number];
+    stubApi(base);
+    renderPlan();
+
+    const card = await screen.findByRole("region", { name: "Why nothing in November" });
+    expect(value(card, "incl. carried in from October")).toBe("€ 512,30");
+    const table = await screen.findByRole("table", {
+      name: "Withdrawal plan per month for the rest of 2026",
+    });
+    const shortfall = await waitFor(() => {
+      const row = within(table)
+        .getAllByRole("row")
+        .find((r) => within(r).queryAllByText("Shortfall spread into November").length > 0);
+      expect(row).toBeDefined();
+      return row as HTMLElement;
+    });
+    expect(flat(shortfall)).toContain("October's unsold € 512,30 moves into November's base");
+  });
+
+  it("calls the month's recorded amount '− sales' when the split is there but no sale day is", async () => {
+    stubApi(
+      withCurrent({
+        withdrawn: "2717.76",
+        withdrawn_sales: "2717.76",
+        withdrawn_dividends: "0.00",
+        recorded: [],
+      }),
+    );
+    renderPlan();
+
+    const card = await screen.findByRole("region", { name: "Why November's amount" });
+    expect(value(card, "− sales")).toBe("−€ 2.717,76");
+    expect(within(card).queryByText("− dividends")).toBeNull();
+  });
+
+  it("calls it '− withdrawn' for a snapshot without the sales and dividends split", async () => {
+    stubApi(
+      withCurrent({
+        withdrawn: "2717.76",
+        withdrawn_sales: null,
+        withdrawn_dividends: null,
+        recorded: [],
+      }),
+    );
+    renderPlan();
+
+    const card = await screen.findByRole("region", { name: "Why November's amount" });
+    expect(value(card, "− withdrawn")).toBe("−€ 2.717,76");
+    expect(within(card).queryByText("− sales")).toBeNull();
+  });
+
   it("takes the month's sales and its counted dividends off separately", async () => {
     stubApi(
       withCurrent({
@@ -624,6 +677,9 @@ describe("Month by month", () => {
       "—",
       "Skipped — underpriced",
     ]);
+    // The status wraps and keeps the card's padding instead of running into the edge.
+    const status = within(skipped).getByText("Skipped — underpriced").closest("td")!;
+    expect(status).toHaveClass("whitespace-normal", "pr-5");
   });
 
   it("shows a later month with its own label, the amount not covered and quieter buttons", async () => {

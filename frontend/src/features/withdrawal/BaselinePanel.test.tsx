@@ -278,20 +278,24 @@ describe("BaselinePanel", () => {
     expect(within(card).getByText(/not investment advice/i)).toBeVisible();
   });
 
-  it("keeps the per-ETF block of each year, with prices at two decimals", async () => {
+  it("keeps the per-ETF block of each year in four columns that fit the card", async () => {
     stub([year()]);
     renderPanel();
 
     const card = await panel();
     const table = await within(card).findByRole("table", { name: "2025 by ETF" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => flat(h)),
+    ).toEqual(["ETF", "Priceactual · baseline", "Proceedsactual · baseline", "Difference"]);
     const row = within(table).getByText("Example S&P 500").closest("tr")!;
-    expect(within(row).getByText("€ 98,50")).toBeVisible();
-    expect(within(row).getByText("€ 96,06")).toBeVisible();
-    expect(within(row).getByText("€ 3.940,00")).toBeVisible();
-    expect(within(row).getByText("+€ 100,00")).toBeVisible();
-    expect(within(row).getByText("+2,6%")).toBeVisible();
+    expect(flat(row)).toBe(
+      "Example S&P 500€ 98,50 · € 96,06€ 3.940,00 · € 3.840,00+€ 100,00 +2,6%",
+    );
+    expect(within(row).getByText("+€ 100,00 +2,6%")).toHaveClass("text-gain");
     const total = within(table).getByRole("row", { name: /total/i });
-    expect(within(total).getByText("€ 3.940,00")).toBeVisible();
+    expect(flat(total)).toBe("Total€ 3.940,00 · € 3.840,00+€ 100,00 +2,6%");
   });
 
   it("marks months without a close and an ETF without closes, and says the totals leave it out", async () => {
@@ -322,7 +326,7 @@ describe("BaselinePanel", () => {
     const cells = within(bond)
       .getAllByRole("cell")
       .map((c) => flat(c));
-    expect(cells).toEqual(["€ 98,50", "—", "€ 500,00", "—", "—", "—"]);
+    expect(cells).toEqual(["€ 98,50 · —", "€ 500,00 · —", "—"]);
   });
 
   it("shows the designed empty state with both segments off when no year has sales", async () => {
