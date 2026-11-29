@@ -281,15 +281,13 @@ class InMemoryPriceReader:
 
     async def oldest_as_of(self) -> datetime | None:
         self.oldest_reads += 1
-        ids = {i for i, _ in self._prices.rows} | set(self._quotes.rows)
-        found = await self.readings(sorted(ids, key=lambda i: i.value))
-        self.reads -= 1
-        self.read_ids.pop()
-        stamps = [
-            r.as_of
-            for r in (newest(x.quote, x.close, EUR) for x in found.values())
-            if r is not None
-        ]
+        stamps: list[datetime] = []
+        for symbol_id in {i for i, _ in self._prices.rows} | set(self._quotes.rows):
+            days = [d for (sid, d) in self._prices.rows if sid == symbol_id]
+            close = PriceBar(max(days), self._prices.rows[(symbol_id, max(days))]) if days else None
+            latest = newest(self._quotes.rows.get(symbol_id), close, EUR)
+            if latest is not None:
+                stamps.append(latest.as_of)
         return min(stamps, default=None)
 
     async def readings(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, PriceReading]:

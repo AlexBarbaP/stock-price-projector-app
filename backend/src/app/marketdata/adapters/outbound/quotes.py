@@ -8,12 +8,13 @@ from sqlalchemy import Time, delete, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.marketdata.adapters.outbound.tables import PriceDailyRow, QuoteRow
+from app.marketdata.adapters.outbound.tables import PriceDailyRow, QuoteRow, SymbolRow
 from app.marketdata.application.ports.outbound.price_reader import PriceReading
 from app.marketdata.domain.latest_price import SESSION_CLOSE
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
 from app.marketdata.domain.symbol import EUR
+from app.marketdata.domain.trading_calendar import AMSTERDAM
 from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_price
 from app.shared_kernel.symbol_id import SymbolId
@@ -125,9 +126,14 @@ class SqlPriceReader:
             .group_by(PriceDailyRow.symbol_id)
             .subquery()
         )
-        closed_at = func.timezone("Europe/Amsterdam", closes.c.day + literal(SESSION_CLOSE, Time))
+        closed_at = func.timezone(AMSTERDAM.key, closes.c.day + literal(SESSION_CLOSE, Time))
         newest_as_of = func.greatest(QuoteRow.as_of, closed_at)
+        both = closes.outerjoin(QuoteRow, QuoteRow.symbol_id == closes.c.symbol_id, full=True)
+        # Only registered Symbols count: a stray price row must not make the list look stale.
         stmt = select(func.min(newest_as_of)).select_from(
-            closes.outerjoin(QuoteRow, QuoteRow.symbol_id == closes.c.symbol_id, full=True)
+            both.join(
+                SymbolRow,
+                SymbolRow.id == func.coalesce(closes.c.symbol_id, QuoteRow.symbol_id),
+            )
         )
         return (await self._session.execute(stmt)).scalar_one()
