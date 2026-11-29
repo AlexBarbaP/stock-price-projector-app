@@ -56,7 +56,16 @@ async def test_projection_uses_the_stored_k() -> None:
 
 async def test_projection_uses_the_stored_weights() -> None:
     baseline, _ = _project(ValuationSettings())
-    settings = ValuationSettings(weights=ModelWeights({ModelId.TREND_CHANNEL: 0.0}))
+    settings = ValuationSettings(
+        weights=ModelWeights(
+            {
+                ModelId.TREND_CHANNEL: 0,
+                ModelId.MONTE_CARLO: 33.34,
+                ModelId.RECORD_HIGH: 33.33,
+                ModelId.TECHNICAL: 33.33,
+            }
+        )
+    )
     use_case, _ = _project(settings)
 
     default = await baseline.execute(SYMBOL, MAX, ONE_WEEK)

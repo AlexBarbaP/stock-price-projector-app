@@ -10,7 +10,7 @@ from typing import TypedDict, Unpack
 
 from app.shared_kernel.errors import InvalidValueError
 from app.valuation.domain.analysis_period import PeriodSuggestionRule
-from app.valuation.domain.consensus import ModelWeights
+from app.valuation.domain.consensus import TOTAL_WEIGHT, ModelWeights
 from app.valuation.domain.model_result import ModelId
 from app.valuation.domain.models import DEFAULT_MIN_POINTS, HARD_FLOORS
 from app.valuation.domain.models.monte_carlo import MAX_PATHS, MIN_PATHS, MonteCarloParams
@@ -99,6 +99,11 @@ class ValuationSettings:
         object.__setattr__(self, "min_points", MappingProxyType(dict(self.min_points)))
         if self.settings_version < 0:
             raise InvalidValueError("settings version must be >= 0")
+        if self.weights.total != TOTAL_WEIGHT:
+            raise InvalidSettingsError(
+                f"Weights must total {TOTAL_WEIGHT}%; they total {self.weights.total:.2f}%",
+                ("weights",),
+            )
         if not any(self.weights.of(m) > 0 for m in ModelId if m is not ModelId.MONTE_CARLO):
             raise InvalidSettingsError(
                 "at least one model other than Monte Carlo needs a weight > 0", ("weights",)

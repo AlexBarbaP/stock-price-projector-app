@@ -3197,7 +3197,7 @@ export type ValuationSettingsBody = {
      */
     settings_version?: number | null;
     thresholds: ThresholdsBody;
-    weights: WeightsBody;
+    weights: WeightsBodyInput;
 };
 
 /**
@@ -3216,7 +3216,11 @@ export type ValuationSettingsResponse = {
     thresholds: ThresholdsBody;
     weight_share_total: WeightShareBody;
     weight_shares: WeightSharesBody;
-    weights: WeightsBody;
+    /**
+     * Weight Total
+     */
+    weight_total: string;
+    weights: WeightsBodyOutput;
 };
 
 /**
@@ -3267,7 +3271,9 @@ export type WarningResponse = {
     text: string;
 };
 
-export type Weight = number;
+export type WeightInput = number | string;
+
+export type WeightOutput = string;
 
 /**
  * WeightShareBody
@@ -3298,13 +3304,27 @@ export type WeightSharesBody = {
 /**
  * WeightsBody
  *
- * Weight of each model in the consensus, 0 to 1000; 0 leaves a model out.
+ * Weight of each model in the consensus in percent, 0 to 100 with 2 decimals; the four total
+ * 100. 0 leaves a model out.
  */
-export type WeightsBody = {
-    monte_carlo: Weight;
-    record_high: Weight;
-    technical: Weight;
-    trend_channel: Weight;
+export type WeightsBodyInput = {
+    monte_carlo: WeightInput;
+    record_high: WeightInput;
+    technical: WeightInput;
+    trend_channel: WeightInput;
+};
+
+/**
+ * WeightsBody
+ *
+ * Weight of each model in the consensus in percent, 0 to 100 with 2 decimals; the four total
+ * 100. 0 leaves a model out.
+ */
+export type WeightsBodyOutput = {
+    monte_carlo: WeightOutput;
+    record_high: WeightOutput;
+    technical: WeightOutput;
+    trend_channel: WeightOutput;
 };
 
 /**

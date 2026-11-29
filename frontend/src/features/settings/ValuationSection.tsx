@@ -79,7 +79,7 @@ type Form = {
 function toForm(s: ValuationSettingsResponse): Form {
   const numbers: Record<string, string> = {};
   for (const m of MODELS) {
-    numbers[`weights.${m}`] = formatNumber(s.weights[m]);
+    numbers[`weights.${m}`] = formatNumber(toPlainNumber(s.weights[m]));
     numbers[`min_points.${m}`] = formatNumber(s.min_points[m]);
   }
   numbers["thresholds.lower"] = formatScore(s.thresholds.lower);
@@ -121,9 +121,17 @@ function toBody(
   };
   const perModel = (prefix: string) =>
     Object.fromEntries(MODELS.map((m) => [m, n(`${prefix}.${m}`)])) as Record<ModelId, number>;
+  /** A weight goes as the decimal text typed, never through a number (stored exactly as entered). */
+  const weights = Object.fromEntries(
+    MODELS.map((m) => {
+      const text = parseDecimalInput(form.numbers[`weights.${m}`] ?? "");
+      if (text === null) refused.push(`weights.${m}`);
+      return [m, text ?? "0"];
+    }),
+  ) as Record<ModelId, string>;
   const body: ValuationSettingsBody = {
     default_model: form.consensus ? null : form.model,
-    weights: perModel("weights"),
+    weights,
     thresholds: { lower: n("thresholds.lower"), upper: n("thresholds.upper") },
     parameters: {
       trend_channel_k: n("parameters.trend_channel_k"),
@@ -146,6 +154,19 @@ function toBody(
   };
   return refused.length > 0 ? { refused } : { body };
 }
+
+/** The weights typed, in hundredths of a percent; null while a field is not a number. */
+function typedWeightCents(form: Form): number | null {
+  let total = 0;
+  for (const m of MODELS) {
+    const text = parseDecimalInput(form.numbers[`weights.${m}`] ?? "");
+    if (text === null) return null;
+    total += Math.round(toPlainNumber(text) * 100);
+  }
+  return total;
+}
+
+const WEIGHTS_TOTAL_CENTS = 10_000;
 
 /** Human labels for errors with no field of their own in the form. */
 const DOCUMENT_LABELS: Record<string, string> = {
@@ -257,6 +278,12 @@ function ValuationForm({
   const shares = settings.weight_shares;
   const periodLabels = settings.period_rule_labels;
   const pending = save.isPending || reset.isPending;
+  /** Form validation only: the live sum of the typed weights enables Save; the saved total is the API's. */
+  const typedCents = typedWeightCents(form);
+  const weightsEdited = MODELS.some((m) => edited.includes(`weights.${m}`));
+  const weightsOff = typedCents !== null && weightsEdited && typedCents !== WEIGHTS_TOTAL_CENTS;
+  const weightTotal =
+    typedCents !== null && weightsEdited ? typedCents / 100 : toPlainNumber(settings.weight_total);
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-6">
@@ -287,12 +314,12 @@ function ValuationForm({
           />
         </RadioGroup>
         <div className="grid grid-cols-12 items-start gap-4">
-          <div className="col-span-7">
+          <div className="col-span-8">
             <Table title="Consensus weights">
               <TableHeader>
                 <TableRow>
                   <TableHead>Model</TableHead>
-                  <TableHead align="right" className="w-[120px]">
+                  <TableHead align="right" className="w-[130px]">
                     Weight
                   </TableHead>
                   <TableHead align="right" className="w-[110px]">
@@ -316,16 +343,21 @@ function ValuationForm({
                         </span>
                       </TableCell>
                       <TableCell align="right" className="h-auto py-1.5 whitespace-normal">
-                        <Input
-                          aria-label={`Weight for ${MODEL_NAME[m]}`}
-                          aria-invalid={error ? true : undefined}
-                          aria-describedby={error ? `${key}-error` : undefined}
-                          inputMode="decimal"
-                          numeric
-                          className="ml-auto h-[30px] w-20"
-                          value={form.numbers[key] ?? ""}
-                          onChange={(e) => setNumber(key, e.target.value)}
-                        />
+                        <span className="inline-flex items-center gap-1.5">
+                          <Input
+                            aria-label={`Weight for ${MODEL_NAME[m]}`}
+                            aria-invalid={error ? true : undefined}
+                            aria-describedby={error ? `${key}-error` : undefined}
+                            inputMode="decimal"
+                            numeric
+                            className="h-[30px] w-20"
+                            value={form.numbers[key] ?? ""}
+                            onChange={(e) => setNumber(key, e.target.value)}
+                          />
+                          <span aria-hidden="true" className="ml-1.5 text-muted-foreground">
+                            %
+                          </span>
+                        </span>
                         {error && <FieldError id={`${key}-error`}>{error}</FieldError>}
                       </TableCell>
                       <TableCell align="right">{formatRatio(shares[m].targets)}</TableCell>
@@ -343,7 +375,7 @@ function ValuationForm({
               <TableFooter>
                 <TableRow>
                   <TableCell>Total</TableCell>
-                  <TableCell />
+                  <TableCell align="right">{formatNumber(weightTotal)}%</TableCell>
                   <TableCell align="right">
                     {formatRatio(settings.weight_share_total.targets)}
                   </TableCell>
@@ -351,10 +383,17 @@ function ValuationForm({
                     {formatRatio(settings.weight_share_total.score)}
                   </TableCell>
                 </TableRow>
+                {weightsOff && (
+                  <TableRow>
+                    <TableCell colSpan={4} align="right" className="h-auto py-1.5">
+                      <FieldError id="weights-total-error">Weights must total 100%</FieldError>
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableFooter>
             </Table>
           </div>
-          <div className="col-span-5 flex flex-col gap-3">
+          <div className="col-span-4 flex flex-col gap-3">
             <Field label="Default model" hint="Used only when Default model is selected.">
               {(control) => (
                 <Select
@@ -506,7 +545,7 @@ function ValuationForm({
       </Fieldset>
 
       <ActionRow>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || weightsOff}>
           {save.isPending ? "Saving…" : "Save valuation settings"}
         </Button>
         <Button type="button" variant="ghost" disabled={pending} onClick={() => reset.mutate({})}>

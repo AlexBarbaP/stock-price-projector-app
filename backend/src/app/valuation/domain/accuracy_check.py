@@ -73,7 +73,7 @@ def consensus_historical_targets(
     """
     if not per_model:
         raise InvalidValueError("a consensus needs at least one model's historical targets")
-    counted = [(weights.of(model), targets) for model, targets in per_model.items()]
+    counted = [(float(weights.of(model)), targets) for model, targets in per_model.items()]
     counted = [(weight, targets) for weight, targets in counted if weight > 0]
     length = len(next(iter(per_model.values())))
     if any(len(targets) != length for targets in per_model.values()):

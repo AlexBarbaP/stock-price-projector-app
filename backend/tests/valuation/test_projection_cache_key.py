@@ -58,7 +58,14 @@ def test_weights_and_thresholds_are_not_part_of_any_hash() -> None:
     base = ValuationSettings()
     changed = replace(
         base,
-        weights=ModelWeights({ModelId.TREND_CHANNEL: 5.0}),
+        weights=ModelWeights(
+            {
+                ModelId.TREND_CHANNEL: 40,
+                ModelId.MONTE_CARLO: 20,
+                ModelId.RECORD_HIGH: 20,
+                ModelId.TECHNICAL: 20,
+            }
+        ),
         thresholds=LabelThresholds(lower=-30, upper=30),
     )
 

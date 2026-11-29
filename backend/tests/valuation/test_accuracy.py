@@ -269,7 +269,9 @@ def test_the_consensus_leaves_out_zero_weights_and_dates_no_model_covers() -> No
         ModelId.MONTE_CARLO: _from_highs([200.0, nan, 400.0]),
         ModelId.RECORD_HIGH: _from_highs([900.0, nan, 900.0]),
     }
-    weights = ModelWeights({ModelId.MONTE_CARLO: 3.0, ModelId.RECORD_HIGH: 0.0})
+    weights = ModelWeights(
+        {ModelId.TREND_CHANNEL: 1.0, ModelId.MONTE_CARLO: 3.0, ModelId.RECORD_HIGH: 0.0}
+    )
 
     agreed = consensus_historical_targets(per_model, weights)
 

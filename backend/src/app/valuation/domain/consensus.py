@@ -5,44 +5,69 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 
 from app.shared_kernel.errors import InvalidValueError
 from app.valuation.domain.model_result import ModelId, ModelResult
 from app.valuation.domain.valuation import TargetPrices, ValuationScore
 
-DEFAULT_WEIGHT = 1.0
-MAX_WEIGHT = 1000.0
-"""Cap on a weight: a huge finite weight would overflow the weighted sums into NaN."""
+WEIGHT_PLACES = Decimal("0.01")
+"""A weight is a percentage with 2 decimal places."""
+TOTAL_WEIGHT = Decimal(100)
+"""The weights of a saved settings document total exactly this many percent."""
+DEFAULT_WEIGHT = TOTAL_WEIGHT / len(ModelId)
+MAX_WEIGHT = TOTAL_WEIGHT
+"""Cap on a weight: a model cannot weigh more than the whole."""
+
+
+def _as_decimal(weight: Decimal | float) -> Decimal:
+    if isinstance(weight, float) and not math.isfinite(weight):
+        raise InvalidValueError("a weight must be finite")
+    return Decimal(str(weight))
 
 
 class ModelWeights:
-    """Weight per model, each within 0..`MAX_WEIGHT`; a model not named weighs 1.0."""
+    """Weight in percent per model, each within 0..`MAX_WEIGHT` with at most 2 decimals; a model
+    not named weighs `DEFAULT_WEIGHT`. The settings require the four to total `TOTAL_WEIGHT`;
+    the shares below are relative, so they hold for any total."""
 
     __slots__ = ("_weights",)
 
-    def __init__(self, weights: Mapping[ModelId, float] | None = None) -> None:
-        given = dict(weights or {})
+    def __init__(self, weights: Mapping[ModelId, Decimal | float] | None = None) -> None:
+        given = {model: _as_decimal(weight) for model, weight in (weights or {}).items()}
         for model, weight in given.items():
-            if not math.isfinite(weight) or not 0 <= weight <= MAX_WEIGHT:
+            if not 0 <= weight <= MAX_WEIGHT:
                 raise InvalidValueError(
-                    f"weight of {model.display_name} must be between 0 and {MAX_WEIGHT:g}"
+                    f"weight of {model.display_name} must be between 0 and {MAX_WEIGHT}"
                 )
-        self._weights = {model: given.get(model, DEFAULT_WEIGHT) for model in ModelId}
+            if weight != weight.quantize(WEIGHT_PLACES):
+                raise InvalidValueError(
+                    f"weight of {model.display_name} must have at most 2 decimal places"
+                )
+        self._weights = {
+            model: given.get(model, DEFAULT_WEIGHT).quantize(WEIGHT_PLACES) for model in ModelId
+        }
 
-    def of(self, model: ModelId) -> float:
+    def of(self, model: ModelId) -> Decimal:
         return self._weights[model]
+
+    @property
+    def total(self) -> Decimal:
+        return sum(self._weights.values(), Decimal(0))
 
     def target_share(self, model: ModelId) -> float:
         """The model's fraction of the consensus targets (0 when no weight is left)."""
-        total = math.fsum(self._weights.values())
-        return self._weights[model] / total if total > 0 else 0.0
+        total = self.total
+        return float(self._weights[model] / total) if total > 0 else 0.0
 
     def score_share(self, model: ModelId) -> float:
         """The model's fraction of the consensus score; Monte Carlo never counts in it."""
         if model is ModelId.MONTE_CARLO:
             return 0.0
-        total = math.fsum(w for m, w in self._weights.items() if m is not ModelId.MONTE_CARLO)
-        return self._weights[model] / total if total > 0 else 0.0
+        total = sum(
+            (w for m, w in self._weights.items() if m is not ModelId.MONTE_CARLO), Decimal(0)
+        )
+        return float(self._weights[model] / total) if total > 0 else 0.0
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, ModelWeights) and self._weights == other._weights
@@ -68,9 +93,11 @@ def consensus(results: Sequence[ModelResult], weights: ModelWeights) -> Consensu
     """Weighted mean of targets over models with targets and of scores over models with
     a score; Monte Carlo never counts in the score. Remaining weights are re-normalised."""
     weighted = [r for r in results if weights.of(r.model) > 0]
-    with_targets = [(weights.of(r.model), r.targets) for r in weighted if r.targets is not None]
+    with_targets = [
+        (float(weights.of(r.model)), r.targets) for r in weighted if r.targets is not None
+    ]
     with_score = [
-        (weights.of(r.model), r.score)
+        (float(weights.of(r.model)), r.score)
         for r in weighted
         if r.score is not None and r.model is not ModelId.MONTE_CARLO
     ]

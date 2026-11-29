@@ -147,7 +147,16 @@ async def test_the_record_high_model_scores_the_residual_example_at_its_record()
 
 async def test_the_consensus_averages_the_trend_channel_and_the_record_high() -> None:
     # Monte Carlo weighs 0 here; technical has no value on four closes.
-    settings = ValuationSettings(weights=ModelWeights({ModelId.MONTE_CARLO: 0.0}))
+    settings = ValuationSettings(
+        weights=ModelWeights(
+            {
+                ModelId.TREND_CHANNEL: 33.34,
+                ModelId.MONTE_CARLO: 0,
+                ModelId.RECORD_HIGH: 33.33,
+                ModelId.TECHNICAL: 33.33,
+            }
+        )
+    )
     use_case, _ = _project(settings=settings)
 
     projection = await use_case.execute(SYMBOL, MAX, ONE_WEEK)
@@ -156,11 +165,13 @@ async def test_the_consensus_averages_the_trend_channel_and_the_record_high() ->
     assert projection.consensus.score == 75
     targets = projection.consensus.targets
     assert targets is not None
-    assert (targets.low, targets.fair, targets.high) == (
-        Decimal("95.4921"),
-        Decimal("105.2585"),
-        Decimal("110.5171"),
-    )
+    # The equal thirds are 33.34 / 33.33 / 33.33 percent: within 0.001 of the equal-weight means.
+    for got, equal in zip(
+        (targets.low, targets.fair, targets.high),
+        (Decimal("95.4921"), Decimal("105.2585"), Decimal("110.5171")),
+        strict=True,
+    ):
+        assert abs(got - equal) <= Decimal("0.001")
     assert projection.target_source.targets == targets
     assert projection.target_source.score == 75
 
@@ -374,7 +385,14 @@ async def test_a_changed_weight_or_threshold_still_hits(monkeypatch: pytest.Monk
     runners.ran.clear()
     changed = replace(
         settings,
-        weights=ModelWeights({ModelId.TECHNICAL: 3.0}),
+        weights=ModelWeights(
+            {
+                ModelId.TECHNICAL: 40,
+                ModelId.TREND_CHANNEL: 20,
+                ModelId.MONTE_CARLO: 20,
+                ModelId.RECORD_HIGH: 20,
+            }
+        ),
         thresholds=LabelThresholds(lower=-20, upper=20),
     )
     use_case, _ = _project(settings=changed, cache=cache)
@@ -487,7 +505,16 @@ async def test_all_four_models_join_the_consensus_and_monte_carlo_adds_its_targe
     with_mc, _ = _project(series=_wobbly_year())
     without_mc, _ = _project(
         series=_wobbly_year(),
-        settings=ValuationSettings(weights=ModelWeights({ModelId.MONTE_CARLO: 0.0})),
+        settings=ValuationSettings(
+            weights=ModelWeights(
+                {
+                    ModelId.TREND_CHANNEL: 33.34,
+                    ModelId.MONTE_CARLO: 0,
+                    ModelId.RECORD_HIGH: 33.33,
+                    ModelId.TECHNICAL: 33.33,
+                }
+            )
+        ),
     )
 
     full = await with_mc.execute(SYMBOL, MAX, one_month)
@@ -510,9 +537,18 @@ async def test_all_four_models_join_the_consensus_and_monte_carlo_adds_its_targe
         ModelId.RECORD_HIGH,
         ModelId.TECHNICAL,
     )
-    assert left_out.consensus.targets == TargetsView(
-        Decimal("112.0027"), Decimal("114.4052"), Decimal("117.7653")
-    )
+    assert left_out.consensus.targets is not None
+    # Thirds are 33.34 / 33.33 / 33.33 percent: within 0.001 of the equal-weight means.
+    for got, equal in zip(
+        (
+            left_out.consensus.targets.low,
+            left_out.consensus.targets.fair,
+            left_out.consensus.targets.high,
+        ),
+        (Decimal("112.0027"), Decimal("114.4052"), Decimal("117.7653")),
+        strict=True,
+    ):
+        assert abs(got - equal) <= Decimal("0.001")
     # Monte Carlo gives no score, so the score is the mean of -61, -62 and -29 either way.
     assert full.consensus.score == left_out.consensus.score == -51
 
@@ -594,7 +630,12 @@ async def test_a_short_sample_reports_its_count() -> None:
 
 
 ONLY_TREND = ModelWeights(
-    {ModelId.MONTE_CARLO: 0.0, ModelId.RECORD_HIGH: 0.0, ModelId.TECHNICAL: 0.0}
+    {
+        ModelId.TREND_CHANNEL: 100,
+        ModelId.MONTE_CARLO: 0.0,
+        ModelId.RECORD_HIGH: 0.0,
+        ModelId.TECHNICAL: 0.0,
+    }
 )
 
 
@@ -633,7 +674,14 @@ async def test_a_default_model_target_source_takes_that_models_accuracy() -> Non
 async def test_a_default_model_without_targets_takes_the_consensus_accuracy() -> None:
     # Technical gives no targets for a 4-month window: targets, and so accuracy, come from the
     # consensus, here the trend channel alone (technical's weight counts for nothing).
-    weights = ModelWeights({ModelId.MONTE_CARLO: 0.0, ModelId.RECORD_HIGH: 0.0})
+    weights = ModelWeights(
+        {
+            ModelId.TREND_CHANNEL: 50,
+            ModelId.MONTE_CARLO: 0.0,
+            ModelId.RECORD_HIGH: 0.0,
+            ModelId.TECHNICAL: 50,
+        }
+    )
     settings = ValuationSettings(target_source=DefaultModel(ModelId.TECHNICAL), weights=weights)
     use_case, _ = _project(series=_wobbly(600), settings=settings)
 

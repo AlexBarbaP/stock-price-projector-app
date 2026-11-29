@@ -15,7 +15,7 @@ from tests.support.events import clear_event_tables
 URL = "/api/v1/valuation/settings"
 PROJECTION = "/api/v1/valuation/symbols/{}/projection"
 PROBLEM = "application/problem+json"
-DERIVED = ("weight_shares", "weight_share_total", "period_rule_labels")
+DERIVED = ("weight_shares", "weight_share_total", "weight_total", "period_rule_labels")
 
 
 @pytest.fixture
@@ -65,7 +65,13 @@ async def test_the_first_read_returns_the_defaults(
     assert body["thresholds"] == {"lower": -33, "upper": 33}
     assert body["parameters"]["trend_channel_k"] == 1.0
     assert body["parameters"]["monte_carlo_paths"] == 10_000
-    assert body["weights"]["monte_carlo"] == 1.0
+    assert body["weights"] == {
+        "trend_channel": "25.00",
+        "monte_carlo": "25.00",
+        "record_high": "25.00",
+        "technical": "25.00",
+    }
+    assert body["weight_total"] == "100.00"
     assert body["min_points"] == {
         "trend_channel": 250,
         "monte_carlo": 60,
@@ -83,7 +89,12 @@ async def test_an_update_then_a_read_round_trips_and_writes_one_outbox_row(
     doc["default_model"] = "technical"
     doc["thresholds"] = {"lower": -10, "upper": 5}
     doc["parameters"]["trend_channel_k"] = 2.0
-    doc["weights"]["record_high"] = 0.5
+    doc["weights"] = {
+        "trend_channel": "25.00",
+        "monte_carlo": "25.00",
+        "record_high": "24.50",
+        "technical": "25.50",
+    }
 
     put = await logged_in_client.put(URL, json=doc)
 
@@ -129,7 +140,7 @@ async def test_a_rejected_update_leaves_no_row_and_no_event(
     [
         (
             ("weights",),
-            {"trend_channel": 0, "monte_carlo": 1, "record_high": 0, "technical": 0},
+            {"trend_channel": 0, "monte_carlo": 100, "record_high": 0, "technical": 0},
             ["body", "weights"],
         ),
         (("min_points", "technical"), 100, ["body", "min_points", "technical"]),
@@ -186,7 +197,7 @@ async def test_only_monte_carlo_weighted_is_a_422(
     logged_in_client: AsyncClient, engine: AsyncEngine
 ):
     doc = await _document(logged_in_client)
-    doc["weights"] = {"trend_channel": 0, "monte_carlo": 1, "record_high": 0, "technical": 0}
+    doc["weights"] = {"trend_channel": 0, "monte_carlo": 100, "record_high": 0, "technical": 0}
 
     r = await logged_in_client.put(URL, json=doc)
 
@@ -197,7 +208,7 @@ async def test_only_monte_carlo_weighted_is_a_422(
 @pytest.mark.parametrize(
     ("path", "value"),
     [
-        (("weights", "technical"), 1001),
+        (("weights", "technical"), 101),
         (("weights", "technical"), -1),
         (("parameters", "trend_channel_k"), 0),
         (("parameters", "monte_carlo_paths"), 999),
@@ -267,19 +278,24 @@ async def test_the_monte_carlo_weight_is_stored_as_sent(
     """Spec 14 ticket 05: the backend keeps a non-zero Monte Carlo weight (the form that sent 0
     was frontend-only, ticket 09)."""
     doc = await _document(logged_in_client)
-    doc["weights"] = {"trend_channel": 1, "monte_carlo": 25, "record_high": 1, "technical": 1}
+    doc["weights"] = {"trend_channel": 25, "monte_carlo": 50, "record_high": 15, "technical": 10}
 
     put = await logged_in_client.put(URL, json=doc)
 
-    assert put.json()["weights"]["monte_carlo"] == 25
-    assert (await logged_in_client.get(URL)).json()["weights"]["monte_carlo"] == 25
+    assert put.json()["weights"]["monte_carlo"] == "50.00"
+    assert (await logged_in_client.get(URL)).json()["weights"]["monte_carlo"] == "50.00"
 
 
 async def test_the_settings_carry_each_models_share_of_targets_and_score(
     logged_in_client: AsyncClient, engine: AsyncEngine
 ):
     doc = await _document(logged_in_client)
-    doc["weights"] = {"trend_channel": 2, "monte_carlo": 4, "record_high": 1, "technical": 1}
+    doc["weights"] = {
+        "trend_channel": 25,
+        "monte_carlo": 50,
+        "record_high": 12.5,
+        "technical": 12.5,
+    }
 
     await logged_in_client.put(URL, json=doc)
     shares = (await logged_in_client.get(URL)).json()["weight_shares"]
@@ -296,12 +312,17 @@ async def test_the_shares_are_rounded_to_four_places(
     logged_in_client: AsyncClient, engine: AsyncEngine
 ):
     doc = await _document(logged_in_client)
-    doc["weights"] = {"trend_channel": 1, "monte_carlo": 0, "record_high": 1, "technical": 1}
+    doc["weights"] = {
+        "trend_channel": 33.34,
+        "monte_carlo": 0,
+        "record_high": 33.33,
+        "technical": 33.33,
+    }
 
     await logged_in_client.put(URL, json=doc)
     shares = (await logged_in_client.get(URL)).json()["weight_shares"]
 
-    assert shares["trend_channel"] == {"targets": "0.3333", "score": "0.3333"}
+    assert shares["trend_channel"] == {"targets": "0.3334", "score": "0.3334"}
     assert shares["monte_carlo"] == {"targets": "0.0000", "score": "0.0000"}
 
 
@@ -309,7 +330,12 @@ async def test_the_share_totals_are_summed_before_rounding(
     logged_in_client: AsyncClient, engine: AsyncEngine
 ):
     doc = await _document(logged_in_client)
-    doc["weights"] = {"trend_channel": 1, "monte_carlo": 0, "record_high": 1, "technical": 1}
+    doc["weights"] = {
+        "trend_channel": 33.34,
+        "monte_carlo": 0,
+        "record_high": 33.33,
+        "technical": 33.33,
+    }
 
     await logged_in_client.put(URL, json=doc)
     body = (await logged_in_client.get(URL)).json()
@@ -355,10 +381,10 @@ async def test_the_defaults_endpoint_returns_the_defaults_whatever_is_stored(
     assert body["settings_version"] == 0
     assert body["thresholds"] == {"lower": -33, "upper": 33}
     assert body["weights"] == {
-        "trend_channel": 1.0,
-        "monte_carlo": 1.0,
-        "record_high": 1.0,
-        "technical": 1.0,
+        "trend_channel": "25.00",
+        "monte_carlo": "25.00",
+        "record_high": "25.00",
+        "technical": "25.00",
     }
     assert body["weight_shares"]["monte_carlo"] == {"targets": "0.2500", "score": "0.0000"}
 
@@ -369,7 +395,7 @@ async def test_reset_restores_the_defaults_and_bumps_the_version(
     doc = await _document(logged_in_client)
     doc["default_model"] = "technical"
     doc["thresholds"] = {"lower": -10, "upper": 5}
-    doc["weights"] = {"trend_channel": 2, "monte_carlo": 3, "record_high": 4, "technical": 5}
+    doc["weights"] = {"trend_channel": 20, "monte_carlo": 30, "record_high": 10, "technical": 40}
     doc["parameters"]["trend_channel_k"] = 3
     doc["parameters"]["monte_carlo_paths"] = 2000
     doc["parameters"]["technical"]["rsi_length"] = 21
@@ -465,3 +491,65 @@ async def test_the_store_refuses_a_save_that_does_not_follow_the_stored_version(
             await repo.save(ValuationSettings(settings_version=1))  # a second writer of version 1
         await repo.save(ValuationSettings(settings_version=2))
         await session.rollback()
+
+
+def _with_weights(doc: dict[str, Any], **weights: Any) -> dict[str, Any]:
+    return {**doc, "weights": weights}
+
+
+async def test_a_save_totalling_100_is_stored_as_sent(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    doc = await _document(logged_in_client)
+    sent = {
+        "trend_channel": "33.34",
+        "monte_carlo": "0",
+        "record_high": "33.33",
+        "technical": "33.33",
+    }
+
+    put = await logged_in_client.put(URL, json=_with_weights(doc, **sent))
+
+    assert put.status_code == 200, put.text
+    stored = (await logged_in_client.get(URL)).json()
+    assert stored["weights"] == {**sent, "monte_carlo": "0.00"}
+    assert stored["weight_total"] == "100.00"
+
+
+@pytest.mark.parametrize("technical", ["24.99", "25.01"])
+async def test_a_save_not_totalling_100_is_a_422_naming_the_total(
+    logged_in_client: AsyncClient, engine: AsyncEngine, technical: str
+):
+    doc = await _document(logged_in_client)
+    weights = {
+        "trend_channel": "25",
+        "monte_carlo": "25",
+        "record_high": "25",
+        "technical": technical,
+    }
+
+    r = await logged_in_client.put(URL, json=_with_weights(doc, **weights))
+
+    assert r.status_code == 422
+    assert r.headers["content-type"].startswith(PROBLEM)
+    [error] = r.json()["errors"]
+    assert error["loc"] == ["body", "weights"]
+    total = "99.99" if technical == "24.99" else "100.01"
+    assert total in error["msg"]
+    assert (await logged_in_client.get(URL)).json()["settings_version"] == 0
+
+
+async def test_a_weight_with_more_than_two_decimals_is_a_422(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    doc = await _document(logged_in_client)
+    weights = {
+        "trend_channel": "25.005",
+        "monte_carlo": "24.995",
+        "record_high": "25",
+        "technical": "25",
+    }
+
+    r = await logged_in_client.put(URL, json=_with_weights(doc, **weights))
+
+    assert r.status_code == 422

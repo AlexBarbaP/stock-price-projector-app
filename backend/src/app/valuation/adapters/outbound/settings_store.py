@@ -6,6 +6,7 @@ defaults (version 0).
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select, update
@@ -32,7 +33,7 @@ def to_document(settings: ValuationSettings) -> dict[str, Any]:
     rule = settings.period_rule
     return {
         "target_source": source.model_id.value if isinstance(source, DefaultModel) else None,
-        "weights": {m.value: settings.weights.of(m) for m in ModelId},
+        "weights": {m.value: str(settings.weights.of(m)) for m in ModelId},
         "thresholds": {"lower": settings.thresholds.lower, "upper": settings.thresholds.upper},
         "parameters": {
             "trend_channel_k": settings.parameters.trend_channel.k,
@@ -58,7 +59,7 @@ def from_document(document: dict[str, Any], version: int) -> ValuationSettings:
     rule = document["period_rule"]
     return ValuationSettings(
         target_source=Consensus() if chosen is None else DefaultModel(ModelId(chosen)),
-        weights=ModelWeights({ModelId(m): w for m, w in document["weights"].items()}),
+        weights=ModelWeights({ModelId(m): Decimal(str(w)) for m, w in document["weights"].items()}),
         thresholds=LabelThresholds(**document["thresholds"]),
         parameters=ModelParameters(
             trend_channel=TrendChannelParams(k=params["trend_channel_k"]),

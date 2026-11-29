@@ -32,7 +32,13 @@ const share = (targets: string, score: string) => ({ targets, score });
 const SETTINGS: ValuationSettingsResponse = {
   settings_version: 3,
   default_model: null,
-  weights: { trend_channel: 1, monte_carlo: 0, record_high: 1, technical: 1 },
+  weights: {
+    trend_channel: "33.34",
+    monte_carlo: "0.00",
+    record_high: "33.33",
+    technical: "33.33",
+  },
+  weight_total: "100.00",
   weight_shares: {
     trend_channel: share("0.3333", "0.3333"),
     monte_carlo: share("0.0000", "0.0000"),
@@ -68,7 +74,12 @@ const SETTINGS: ValuationSettingsResponse = {
 const DEFAULTS: ValuationSettingsResponse = {
   ...SETTINGS,
   settings_version: 4,
-  weights: { trend_channel: 1, monte_carlo: 1, record_high: 1, technical: 1 },
+  weights: {
+    trend_channel: "25.00",
+    monte_carlo: "25.00",
+    record_high: "25.00",
+    technical: "25.00",
+  },
   thresholds: { lower: -33, upper: 33 },
   parameters: { ...SETTINGS.parameters, trend_channel_k: 1 },
 };
@@ -115,7 +126,7 @@ const card = () => screen.getByRole("region", { name: "Valuation" });
 const saveButton = () => screen.getByRole("button", { name: "Save valuation settings" });
 const saved = () => screen.findByText("Valuation settings are in effect.");
 type Body = {
-  weights: Record<string, number>;
+  weights: Record<string, string>;
   thresholds: { lower: number; upper: number };
   default_model: string | null;
   period_rule: unknown;
@@ -167,11 +178,11 @@ describe("Valuation settings section", () => {
     const rows = within(table).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual([
       "ModelWeightIn the targetsIn the score",
-      "Log-linear trend channel33,3%33,3%",
-      "Monte Carlo (GBM)0,0%0,0% (no score)",
-      "Record high / drawdown33,3%33,3%",
-      "Technical indicators33,3%33,3%",
-      "Total100,0%100,0%",
+      "Log-linear trend channel%33,3%33,3%",
+      "Monte Carlo (GBM)%0,0%0,0% (no score)",
+      "Record high / drawdown%33,3%33,3%",
+      "Technical indicators%33,3%33,3%",
+      "Total100%100,0%100,0%",
     ]);
     expect(screen.getByLabelText("Weight for Monte Carlo (GBM)")).toBeEnabled();
     const headers = within(table)
@@ -180,33 +191,72 @@ describe("Valuation settings section", () => {
     const trendCells = (rows[1] as HTMLTableRowElement).cells;
     expect(headers[2]).toBe("In the targets");
     expect(trendCells[2]).toHaveTextContent("33,3%");
-    expect(trendCells[1]).not.toHaveTextContent("%");
+    expect(trendCells[1]).toHaveTextContent("%");
+    expect(screen.getByLabelText("Weight for Log-linear trend channel")).toHaveValue("33,34");
     expect(screen.getByRole("status")).toHaveTextContent(
       "Monte Carlo gives targets but no score, so its share of the score is always 0",
     );
   });
 
   it("keeps the stored Monte Carlo weight when saving", async () => {
-    const stored = { ...SETTINGS, weights: { ...SETTINGS.weights, monte_carlo: 25 } };
+    const stored = {
+      ...SETTINGS,
+      weights: {
+        trend_channel: "25.00",
+        monte_carlo: "25.00",
+        record_high: "25.00",
+        technical: "25.00",
+      },
+    };
     const { puts } = renderSection({ stored });
     expect(await screen.findByLabelText("Weight for Monte Carlo (GBM)")).toHaveValue("25");
 
     fireEvent.click(saveButton());
 
     await saved();
-    expect((puts[0] as Body).weights.monte_carlo).toBe(25);
+    expect((puts[0] as Body).weights.monte_carlo).toBe("25");
   });
 
-  it("saves the Monte Carlo weight as entered", async () => {
+  it("saves the typed percentages unchanged once they total 100", async () => {
     const { puts } = renderSection();
     fireEvent.change(await screen.findByLabelText("Weight for Monte Carlo (GBM)"), {
       target: { value: "0,5" },
+    });
+    fireEvent.change(screen.getByLabelText("Weight for Technical indicators"), {
+      target: { value: "32,83" },
     });
 
     fireEvent.click(saveButton());
 
     await saved();
-    expect((puts[0] as Body).weights.monte_carlo).toBe(0.5);
+    expect((puts[0] as Body).weights).toEqual({
+      trend_channel: "33.34",
+      monte_carlo: "0.5",
+      record_high: "33.33",
+      technical: "32.83",
+    });
+  });
+
+  it("disables Save with the error until the weights total 100, and counts the typed total", async () => {
+    renderSection();
+    const table = await screen.findByRole("table", { name: "Consensus weights" });
+    expect(within(table).queryByText("Weights must total 100%")).toBeNull();
+    expect(saveButton()).toBeEnabled();
+
+    fireEvent.change(screen.getByLabelText("Weight for Monte Carlo (GBM)"), {
+      target: { value: "5" },
+    });
+
+    expect(within(table).getByText("Weights must total 100%")).toBeVisible();
+    expect(within(table).getByText("105%")).toBeVisible();
+    expect(saveButton()).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Weight for Monte Carlo (GBM)"), {
+      target: { value: "0" },
+    });
+
+    expect(within(table).queryByText("Weights must total 100%")).toBeNull();
+    expect(saveButton()).toBeEnabled();
   });
 
   it("loads the numbers in Dutch format and saves the full document", async () => {
@@ -228,13 +278,21 @@ describe("Valuation settings section", () => {
       settings_version: _version,
       weight_shares: _shares,
       weight_share_total: _total,
+      weight_total: _weightTotal,
       period_rule_labels: _labels,
       ...body
     } = SETTINGS;
-    void [_version, _shares, _total, _labels];
+    void [_version, _shares, _total, _weightTotal, _labels];
     expect(puts).toEqual([
       {
         ...body,
+        // The weights go back as the form shows them (no trailing zeros).
+        weights: {
+          trend_channel: "33.34",
+          monte_carlo: "0",
+          record_high: "33.33",
+          technical: "33.33",
+        },
         parameters: { ...body.parameters, trend_channel_k: 1.25, monte_carlo_paths: 20000 },
       },
     ]);
@@ -404,7 +462,7 @@ describe("Valuation settings section", () => {
     await saved();
     expect(resets).toHaveLength(1);
     expect(screen.getByLabelText("Paths")).toHaveValue("10.000");
-    expect(screen.getByLabelText("Weight for Monte Carlo (GBM)")).toHaveValue("1");
+    expect(screen.getByLabelText("Weight for Monte Carlo (GBM)")).toHaveValue("25");
   });
 
   it("is busy while the settings load", () => {

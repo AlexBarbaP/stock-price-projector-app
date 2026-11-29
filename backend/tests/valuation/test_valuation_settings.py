@@ -28,6 +28,17 @@ def test_the_defaults_start_at_version_zero():
     assert settings.parameters.monte_carlo.paths == 10_000
 
 
+def test_weights_must_total_exactly_100_and_the_message_names_the_total():
+    with pytest.raises(InvalidValueError, match=r"99\.99"):
+        ValuationSettings(weights=_weights(trend_channel=24.99))
+
+
+def test_weights_totalling_100_are_accepted():
+    ValuationSettings(
+        weights=_weights(trend_channel=33.34, monte_carlo=33.33, record_high=33.33, technical=0)
+    )
+
+
 def test_a_weight_above_the_cap_is_rejected():
     with pytest.raises(InvalidValueError):
         ModelWeights({ModelId.TREND_CHANNEL: MAX_WEIGHT * 2})
@@ -53,11 +64,13 @@ def test_only_monte_carlo_weighted_is_rejected():
     zero = {m: 0.0 for m in ModelId if m is not ModelId.MONTE_CARLO}
 
     with pytest.raises(InvalidValueError):
-        ValuationSettings(weights=ModelWeights(zero))
+        ValuationSettings(weights=ModelWeights({**zero, ModelId.MONTE_CARLO: 100}))
 
 
 def test_monte_carlo_weight_zero_with_others_positive_is_fine():
-    ValuationSettings(weights=_weights(monte_carlo=0.0))
+    ValuationSettings(
+        weights=_weights(monte_carlo=0.0, trend_channel=50.0, record_high=25.0, technical=25.0)
+    )
 
 
 @pytest.mark.parametrize("paths", [999, 50_001])
@@ -146,7 +159,7 @@ def test_an_update_reports_every_changed_section_in_a_fixed_order():
 
     update = current.update(
         target_source=DefaultModel(ModelId.TECHNICAL),
-        weights=_weights(technical=2.0),
+        weights=_weights(technical=40.0, trend_channel=20.0, monte_carlo=20.0, record_high=20.0),
         parameters=ModelParameters(trend_channel=TrendChannelParams(k=2.0)),
         period_rule=PeriodSuggestionRule(longer=PeriodPreset.TEN_YEARS),
         min_points={**current.min_points, ModelId.TREND_CHANNEL: 100},

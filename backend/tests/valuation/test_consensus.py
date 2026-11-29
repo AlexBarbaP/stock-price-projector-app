@@ -1,5 +1,7 @@
 """Consensus and target-source resolution (spec 08 Grill Decision 13, plan shared contract)."""
 
+from decimal import Decimal
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -28,7 +30,14 @@ def test_equal_weights_average_targets_and_scores_of_models_with_a_value() -> No
 
 
 def test_weights_re_weight_targets_and_monte_carlo_never_counts_in_the_score() -> None:
-    weights = ModelWeights({ModelId.TREND_CHANNEL: 2.0, ModelId.MONTE_CARLO: 1.0})
+    weights = ModelWeights(
+        {
+            ModelId.TREND_CHANNEL: 2.0,
+            ModelId.MONTE_CARLO: 1.0,
+            ModelId.RECORD_HIGH: 1.0,
+            ModelId.TECHNICAL: 1.0,
+        }
+    )
 
     result = consensus(RESULTS, weights)
 
@@ -74,9 +83,9 @@ def _model_result(draw: st.DrawFn, model: ModelId) -> ModelResult:
 _results = st.tuples(*(_model_result(model) for model in ModelId))
 
 
-@given(results=_results, weight=st.floats(min_value=0.01, max_value=100.0))
+@given(results=_results, weight=st.decimals(min_value="0.01", max_value="100", places=2))
 def test_equal_weights_keep_consensus_targets_within_the_model_values(
-    results: tuple[ModelResult, ...], weight: float
+    results: tuple[ModelResult, ...], weight: Decimal
 ) -> None:
     agreed = consensus(results, ModelWeights({model: weight for model in ModelId}))
 
@@ -135,3 +144,34 @@ def test_shares_are_zero_when_no_weight_is_left() -> None:
 
     assert weights.target_share(ModelId.TREND_CHANNEL) == 0.0
     assert weights.score_share(ModelId.TREND_CHANNEL) == 0.0
+
+
+def test_shares_from_percentages_equal_the_old_relative_shares() -> None:
+    relative = ModelWeights(
+        {
+            ModelId.TREND_CHANNEL: 2,
+            ModelId.MONTE_CARLO: 1,
+            ModelId.RECORD_HIGH: 1,
+            ModelId.TECHNICAL: 4,
+        }
+    )
+    percent = ModelWeights(
+        {
+            ModelId.TREND_CHANNEL: 25,
+            ModelId.MONTE_CARLO: 12.5,
+            ModelId.RECORD_HIGH: 12.5,
+            ModelId.TECHNICAL: 50,
+        }
+    )
+
+    for model in ModelId:
+        assert percent.target_share(model) == pytest.approx(relative.target_share(model))
+        assert percent.score_share(model) == pytest.approx(relative.score_share(model))
+    assert percent.target_share(ModelId.TECHNICAL) == pytest.approx(0.5)
+    assert percent.of(ModelId.MONTE_CARLO) == Decimal("12.5")
+    assert consensus(RESULTS, percent).targets == consensus(RESULTS, relative).targets
+
+
+def test_model_weights_reject_more_than_two_decimals() -> None:
+    with pytest.raises(InvalidValueError):
+        ModelWeights({ModelId.TECHNICAL: Decimal("25.005")})

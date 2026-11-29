@@ -5844,7 +5844,7 @@
             "$ref": "#/components/schemas/ThresholdsBody"
           },
           "weights": {
-            "$ref": "#/components/schemas/WeightsBody"
+            "$ref": "#/components/schemas/WeightsBody-Input"
           }
         },
         "required": [
@@ -5895,8 +5895,12 @@
           "weight_shares": {
             "$ref": "#/components/schemas/WeightSharesBody"
           },
+          "weight_total": {
+            "title": "Weight Total",
+            "type": "string"
+          },
           "weights": {
-            "$ref": "#/components/schemas/WeightsBody"
+            "$ref": "#/components/schemas/WeightsBody-Output"
           }
         },
         "required": [
@@ -5908,6 +5912,7 @@
           "min_points",
           "settings_version",
           "weight_shares",
+          "weight_total",
           "weight_share_total",
           "period_rule_labels"
         ],
@@ -5971,10 +5976,20 @@
         "title": "WarningResponse",
         "type": "object"
       },
-      "Weight": {
-        "maximum": 1000.0,
-        "minimum": 0.0,
-        "type": "number"
+      "Weight-Input": {
+        "anyOf": [
+          {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "Weight-Output": {
+        "type": "string"
       },
       "WeightShareBody": {
         "description": "A model's fractions (0 to 1) of the consensus targets and of the consensus score.",
@@ -6019,20 +6034,45 @@
         "title": "WeightSharesBody",
         "type": "object"
       },
-      "WeightsBody": {
-        "description": "Weight of each model in the consensus, 0 to 1000; 0 leaves a model out.",
+      "WeightsBody-Input": {
+        "description": "Weight of each model in the consensus in percent, 0 to 100 with 2 decimals; the four total\n100. 0 leaves a model out.",
         "properties": {
           "monte_carlo": {
-            "$ref": "#/components/schemas/Weight"
+            "$ref": "#/components/schemas/Weight-Input"
           },
           "record_high": {
-            "$ref": "#/components/schemas/Weight"
+            "$ref": "#/components/schemas/Weight-Input"
           },
           "technical": {
-            "$ref": "#/components/schemas/Weight"
+            "$ref": "#/components/schemas/Weight-Input"
           },
           "trend_channel": {
-            "$ref": "#/components/schemas/Weight"
+            "$ref": "#/components/schemas/Weight-Input"
+          }
+        },
+        "required": [
+          "trend_channel",
+          "monte_carlo",
+          "record_high",
+          "technical"
+        ],
+        "title": "WeightsBody",
+        "type": "object"
+      },
+      "WeightsBody-Output": {
+        "description": "Weight of each model in the consensus in percent, 0 to 100 with 2 decimals; the four total\n100. 0 leaves a model out.",
+        "properties": {
+          "monte_carlo": {
+            "$ref": "#/components/schemas/Weight-Output"
+          },
+          "record_high": {
+            "$ref": "#/components/schemas/Weight-Output"
+          },
+          "technical": {
+            "$ref": "#/components/schemas/Weight-Output"
+          },
+          "trend_channel": {
+            "$ref": "#/components/schemas/Weight-Output"
           }
         },
         "required": [

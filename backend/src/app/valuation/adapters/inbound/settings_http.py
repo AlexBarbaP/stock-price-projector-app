@@ -43,12 +43,13 @@ router = APIRouter(prefix="/valuation/settings", tags=["valuation"])
 
 _WHOLE_TOLERANCE = 1e-9
 
-type Weight = Annotated[float, Field(ge=0, le=MAX_WEIGHT, allow_inf_nan=False)]
+type Weight = Annotated[Decimal, Field(ge=0, le=MAX_WEIGHT, decimal_places=2)]
 type MinPoints = Annotated[int, Field(ge=1)]
 
 
 class WeightsBody(BaseModel):
-    """Weight of each model in the consensus, 0 to 1000; 0 leaves a model out."""
+    """Weight of each model in the consensus in percent, 0 to 100 with 2 decimals; the four total
+    100. 0 leaves a model out."""
 
     trend_channel: Weight
     monte_carlo: Weight
@@ -182,6 +183,8 @@ class ValuationSettingsResponse(_SettingsFields):
     """Goes up by one on every change; 0 until the first save."""
     weight_shares: WeightSharesBody
     """Each model's share of the targets and of the score, derived from `weights`."""
+    weight_total: Decimal
+    """The weights summed, in percent (100.00 on every saved document)."""
     weight_share_total: WeightShareBody
     """The Weight share total: the shares summed before rounding (1 with any weight above 0)."""
     period_rule_labels: PeriodRuleLabelsBody
@@ -220,6 +223,7 @@ def _document(settings: ValuationSettingsView) -> ValuationSettingsResponse:
     return ValuationSettingsResponse(
         default_model=source.model_id if isinstance(source, DefaultModel) else None,
         weights=WeightsBody(**{m.value: settings.weights.of(m) for m in ModelId}),
+        weight_total=settings.weights.total,
         thresholds=ThresholdsBody(lower=settings.thresholds.lower, upper=settings.thresholds.upper),
         parameters=ParametersBody(
             trend_channel_k=settings.parameters.trend_channel.k,
