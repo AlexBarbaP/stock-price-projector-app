@@ -74,4 +74,27 @@ describe("SegmentedControl", () => {
     expect(screen.getByRole("radio", { name: "3Y" })).toHaveAccessibleDescription("Suggested");
     expect(screen.getByRole("radio", { name: "1Y" })).not.toHaveAttribute("data-suggested");
   });
+
+  it("calls onPress on every press, also on the selected segment, beside onValueChange", () => {
+    const onPress = vi.fn();
+    const onValueChange = vi.fn();
+    render(
+      <SegmentedControl
+        aria-label="Period"
+        options={PERIODS}
+        value="1Y"
+        onValueChange={onValueChange}
+        onPress={onPress}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("radio", { name: "1Y" }));
+    expect(onPress).toHaveBeenLastCalledWith("1Y");
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Max" }));
+    expect(onPress).toHaveBeenLastCalledWith("MAX");
+    expect(onValueChange).toHaveBeenCalledWith("MAX");
+    expect(onPress).toHaveBeenCalledTimes(2);
+  });
 });

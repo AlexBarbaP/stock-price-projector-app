@@ -252,14 +252,13 @@ export function PerformanceSection({
                 asOf={data.prices_as_of}
                 stale={holdings !== undefined && anyHeldStale(refreshed, holdings)}
               />
-              <span className="contents" onClickCapture={() => setZoomKey((k) => k + 1)}>
-                <SegmentedControl
-                  aria-label="Period"
-                  options={PERIODS}
-                  value={period}
-                  onValueChange={setPeriod}
-                />
-              </span>
+              <SegmentedControl
+                aria-label="Period"
+                options={PERIODS}
+                value={period}
+                onValueChange={setPeriod}
+                onPress={() => setZoomKey((k) => k + 1)}
+              />
               <Button
                 variant="ghost"
                 size="sm"

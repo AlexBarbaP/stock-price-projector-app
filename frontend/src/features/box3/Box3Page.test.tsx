@@ -66,7 +66,10 @@ class Failure {
   ) {}
 }
 
-function stubApi(byYear: Record<number, unknown>) {
+/** The years the API says are valid: this year by its clock, and next year as the newest. */
+const BOUNDS = { items: [], years_without_rates: [], current_year: 2026, last_year: 2027 };
+
+function stubApi(byYear: Record<number, unknown>, bounds: unknown = BOUNDS) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -79,6 +82,8 @@ function stubApi(byYear: Record<number, unknown>) {
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
+      if (key === "GET /api/v1/box3/rates")
+        return bounds instanceof Failure ? json(bounds.body, bounds.status) : json(bounds);
       const match = /^GET \/api\/v1\/box3\/estimates\/(\d+)$/.exec(key);
       if (match) {
         const value = await byYear[Number(match[1])];
@@ -90,8 +95,9 @@ function stubApi(byYear: Record<number, unknown>) {
   return calls;
 }
 
-function renderBox3(year = 2025) {
-  const router = createAppRouter(createMemoryHistory({ initialEntries: [`/box3?year=${year}`] }));
+function renderBox3(year: number | null = 2025) {
+  const entry = year === null ? "/box3" : `/box3?year=${year}`;
+  const router = createAppRouter(createMemoryHistory({ initialEntries: [entry] }));
   render(<App router={router} />);
 }
 
@@ -445,7 +451,7 @@ describe("Box 3 estimate page", () => {
     renderBox3();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Box 3 estimate" })).toBeVisible();
-    expect(screen.getByRole("combobox", { name: "Tax year" })).toBeVisible();
+    expect(await screen.findByRole("combobox", { name: "Tax year" })).toBeVisible();
     expect(screen.getByText("This is an estimate, not a tax assessment")).toBeVisible();
     expect(screen.getByRole("region", { name: "Value on 1 jan loading" })).toHaveAttribute(
       "aria-busy",
@@ -477,13 +483,48 @@ describe("Box 3 estimate page", () => {
     expect(await screen.findByRole("table", { name: "Value on 1 jan 2024" })).toBeVisible();
   });
 
-  it("ignores a year beyond next year in the URL", async () => {
-    const calls = stubApi({
-      [new Date().getFullYear()]: estimate({ year: new Date().getFullYear() }),
-    });
-    renderBox3(9999);
+  it("opens on the API's current year when the URL names none, not on the browser's clock", async () => {
+    // The API's clock says 2024; the browser's says otherwise.
+    const calls = stubApi(
+      { 2024: estimate({ year: 2024, value_date: "2024-01-01" }) },
+      { ...BOUNDS, current_year: 2024, last_year: 2025 },
+    );
+    renderBox3(null);
 
-    await waitFor(() => expect(calls.join("\n")).toContain("estimates/"));
-    expect(calls.filter((c) => c.includes("9999"))).toEqual([]);
+    expect(await screen.findByRole("combobox", { name: "Tax year" })).toHaveTextContent("2024");
+    expect(calls).toContain("GET /api/v1/box3/estimates/2024");
+    expect(calls.filter((c) => c.includes("estimates/2026"))).toEqual([]);
+  });
+
+  it("says so when the valid years cannot be loaded, and asks for no estimate", async () => {
+    const calls = stubApi(
+      { 2026: estimate({ year: 2026 }) },
+      new Failure(500, {
+        type: "about:blank",
+        title: "Server Error",
+        status: 500,
+        detail: "The years are unavailable.",
+      }),
+    );
+    renderBox3(null);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The years are unavailable.");
+    expect(calls.some((c) => c.includes("estimates/"))).toBe(false);
+  });
+
+  it("ignores a year beyond the API's last year in the URL and opens on its current year", async () => {
+    const calls = stubApi({ 2026: estimate({ year: 2026 }) });
+    renderBox3(2028);
+
+    await waitFor(() => expect(calls).toContain("GET /api/v1/box3/estimates/2026"));
+    expect(calls.filter((c) => c.includes("2028"))).toEqual([]);
+  });
+
+  it("keeps a year up to the API's last year, which is next year by its clock", async () => {
+    const calls = stubApi({ 2027: estimate({ year: 2027, value_date: "2027-01-01" }) });
+    renderBox3(2027);
+
+    await waitFor(() => expect(calls).toContain("GET /api/v1/box3/estimates/2027"));
+    expect(calls.filter((c) => c.includes("estimates/2026"))).toEqual([]);
   });
 });

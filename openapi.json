@@ -467,7 +467,6 @@
             "type": "boolean"
           },
           "last_year": {
-            "default": 0,
             "title": "Last Year",
             "type": "integer"
           },
@@ -530,6 +529,7 @@
         "required": [
           "year",
           "first_year",
+          "last_year",
           "is_estimate",
           "value_date",
           "value_date_reached",
@@ -620,12 +620,20 @@
       "Box3RatesListResponse": {
         "description": "Every year with rates, newest first: one bounded result, at most one row per year.",
         "properties": {
+          "current_year": {
+            "title": "Current Year",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Box3RatesResponse"
             },
             "title": "Items",
             "type": "array"
+          },
+          "last_year": {
+            "title": "Last Year",
+            "type": "integer"
           },
           "years_without_rates": {
             "items": {
@@ -637,7 +645,9 @@
         },
         "required": [
           "items",
-          "years_without_rates"
+          "years_without_rates",
+          "current_year",
+          "last_year"
         ],
         "title": "Box3RatesListResponse",
         "type": "object"

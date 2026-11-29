@@ -257,7 +257,7 @@ export type Box3EstimateResponse = {
     /**
      * Last Year
      */
-    last_year?: number;
+    last_year: number;
     /**
      * Lines
      */
@@ -321,9 +321,17 @@ export type Box3RatesBody = {
  */
 export type Box3RatesListResponse = {
     /**
+     * Current Year
+     */
+    current_year: number;
+    /**
      * Items
      */
     items: Array<Box3RatesResponse>;
+    /**
+     * Last Year
+     */
+    last_year: number;
     /**
      * Years Without Rates
      */

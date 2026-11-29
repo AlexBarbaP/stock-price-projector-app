@@ -14,6 +14,10 @@ class Box3RatesList:
     """Newest year first."""
     years_without_rates: Sequence[int]
     """Next year and this year, newest first, when the owner has entered no rates for them."""
+    current_year: int
+    """This year by the Clock: the default tax year."""
+    last_year: int
+    """Next year by the Clock: the newest year the estimate and the rates accept."""
 
 
 class ListBox3Rates:
@@ -26,4 +30,4 @@ class ListBox3Rates:
         entered = {rates.year for rates in items}
         this_year = self._clock.today().year
         missing = [year for year in (this_year + 1, this_year) if year not in entered]
-        return Box3RatesList(items, missing)
+        return Box3RatesList(items, missing, current_year=this_year, last_year=this_year + 1)

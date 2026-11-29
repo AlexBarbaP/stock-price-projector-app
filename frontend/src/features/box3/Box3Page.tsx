@@ -3,7 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import { useId } from "react";
 import type { Box3EstimateResponse } from "@/api/generated";
-import { getBox3EstimateOptions } from "@/api/generated/@tanstack/react-query.gen";
+import {
+  getBox3EstimateOptions,
+  listBox3RatesOptions,
+} from "@/api/generated/@tanstack/react-query.gen";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -84,6 +87,15 @@ function Notices({ data }: { data: Box3EstimateResponse }) {
   );
 }
 
+const TRAIL = [<Link to="/wallet">Wallet</Link>, "Box 3 estimate"];
+
+const ESTIMATE_BADGE = (
+  <Badge variant="info">
+    <Info aria-hidden="true" />
+    Estimate
+  </Badge>
+);
+
 const ESTIMATE_NOTE = (
   <Alert tone="info" role="note" title="This is an estimate, not a tax assessment">
     It uses the rates you entered in Settings and covers this portfolio only. Savings, debts and a
@@ -91,8 +103,45 @@ const ESTIMATE_NOTE = (
   </Alert>
 );
 
-/** D07: the Box 3 estimate for a year. Every figure comes from the API. */
+/**
+ * D07: the Box 3 estimate. The year is the one in the URL when the API accepts it (up to its
+ * `last_year`), else the API's `current_year`; the page never reads the browser clock.
+ */
 export function Box3Page({
+  year: requested,
+  onYearChange,
+}: {
+  year?: number;
+  onYearChange: (year: number) => void;
+}) {
+  const years = useQuery(listBox3RatesOptions());
+  if (years.data === undefined) {
+    // The valid years are not known yet: the header's shape with a skeleton where the picker goes.
+    return (
+      <>
+        <PageHeader
+          title="Box 3 estimate"
+          breadcrumb={TRAIL}
+          titleAdornment={ESTIMATE_BADGE}
+          actions={<Skeleton className="h-9 w-[120px]" />}
+        />
+        {years.isError ? (
+          <Alert tone="error">{problemDetailOr(years.error, "Could not load the estimate.")}</Alert>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {ESTIMATE_NOTE}
+            <Box3Skeleton />
+          </div>
+        )}
+      </>
+    );
+  }
+  const { current_year: current, last_year: last } = years.data;
+  const year = requested !== undefined && requested <= last ? requested : current;
+  return <Box3Estimate year={year} onYearChange={onYearChange} />;
+}
+
+function Box3Estimate({
   year,
   onYearChange,
 }: {
@@ -113,13 +162,8 @@ export function Box3Page({
     <>
       <PageHeader
         title="Box 3 estimate"
-        breadcrumb={[<Link to="/wallet">Wallet</Link>, "Box 3 estimate"]}
-        titleAdornment={
-          <Badge variant="info">
-            <Info aria-hidden="true" />
-            Estimate
-          </Badge>
-        }
+        breadcrumb={TRAIL}
+        titleAdornment={ESTIMATE_BADGE}
         meta={query.isError ? undefined : <Meta data={data} year={year} />}
         actions={
           <>

@@ -78,7 +78,12 @@ async def test_repository_saves_replaces_and_lists_by_year(engine: AsyncEngine) 
 async def test_list_is_empty_when_nothing_entered(client: AsyncClient) -> None:
     response = await client.get("/api/v1/box3/rates")
     assert response.status_code == 200
-    assert response.json() == {"items": [], "years_without_rates": [2027, 2026]}
+    assert response.json() == {
+        "items": [],
+        "years_without_rates": [2027, 2026],
+        "current_year": 2026,
+        "last_year": 2027,
+    }
 
 
 async def test_create_replace_and_list_newest_year_first(client: AsyncClient) -> None:

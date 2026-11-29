@@ -85,6 +85,10 @@ class Box3RatesListResponse(BaseModel):
     years_without_rates: list[int]
     """Next year and this year, newest first, when no rates are entered for them (the "No
     rates set" rows)."""
+    current_year: int
+    """This year by the server's clock: the default tax year of the Box 3 page."""
+    last_year: int
+    """Next year by the server's clock: the newest year the estimate accepts."""
 
 
 def _save(session: DbSession, request: Request) -> SaveBox3Rates:
@@ -107,6 +111,8 @@ async def list_box3_rates(
     return Box3RatesListResponse(
         items=[Box3RatesResponse.of(r) for r in listed.items],
         years_without_rates=list(listed.years_without_rates),
+        current_year=listed.current_year,
+        last_year=listed.last_year,
     )
 
 
@@ -207,7 +213,7 @@ class Box3EstimateResponse(BaseModel):
     year: int
     first_year: int | None
     """Year of the earliest holding movement; null when there is none."""
-    last_year: int = 0
+    last_year: int
     """Next year by the server's clock: the newest year the estimate accepts."""
     is_estimate: Literal[True]
     value_date: date

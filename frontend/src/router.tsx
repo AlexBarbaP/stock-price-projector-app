@@ -67,12 +67,13 @@ const box3Route = createRoute({
   path: "/box3",
   validateSearch: (search: Record<string, unknown>): { year?: number } => {
     const year = Number(search.year);
-    const latest = new Date().getFullYear() + 1;
-    // `year: undefined` (not `{}`) so the router's merge of the raw search cannot keep a refused year.
-    return { year: Number.isInteger(year) && year >= 2000 && year <= latest ? year : undefined };
+    // Only the lower bound is judged here; the page checks the upper one against the API's last
+    // year, and opens on the API's current year when there is none. `year: undefined` (not `{}`)
+    // so the router's merge of the raw search cannot keep a refused year.
+    return { year: Number.isInteger(year) && year >= 2000 ? year : undefined };
   },
   component: function Box3Route() {
-    const { year = new Date().getFullYear() } = box3Route.useSearch();
+    const { year } = box3Route.useSearch();
     const navigate = box3Route.useNavigate();
     return (
       <Box3Page year={year} onYearChange={(next) => void navigate({ search: { year: next } })} />

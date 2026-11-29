@@ -8,6 +8,8 @@ type SegmentedControlProps<T extends string> = {
   options: readonly SegmentOption<T>[];
   value: T;
   onValueChange: (value: T) => void;
+  /** Called on every press of an option, also of the selected one (which `onValueChange` skips). */
+  onPress?: (value: T) => void;
   /** The option the API suggests: it keeps a small info dot, also when another one is picked. */
   suggested?: T;
   "aria-label"?: string;
@@ -24,6 +26,7 @@ function SegmentedControl<T extends string>({
   options,
   value,
   onValueChange,
+  onPress,
   suggested,
   className,
   disabled,
@@ -52,6 +55,7 @@ function SegmentedControl<T extends string>({
           <ToggleGroupPrimitive.Item
             key={option.value}
             value={option.value}
+            onClick={() => onPress?.(option.value)}
             data-suggested={isSuggested ? "true" : undefined}
             aria-describedby={isSuggested ? hintId : undefined}
             className={cn(
