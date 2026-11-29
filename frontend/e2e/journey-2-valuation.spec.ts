@@ -20,13 +20,13 @@ const MODELS = [
 ];
 
 async function trackFund(page: Page): Promise<void> {
-  await page.getByLabel("Search by name, ticker or ISIN").fill("fake growth");
-  const add = page.getByRole("button", { name: `Add ${FUND} on XETR (FAKEG.DE)` });
-  const added = page.getByRole("button", { name: "Added" });
+  await page.getByLabel("Find a listing to add").fill("fake growth");
+  const add = page.getByRole("button", { name: `Add ${FUND}, XETRA, EUR` });
+  const added = page.getByText("Added", { exact: true });
   await expect(add.or(added)).toBeVisible();
   if (await add.isVisible()) {
     await add.click();
-    await expect(page.getByRole("status").filter({ hasText: `Added ${FUND}` })).toBeVisible();
+    await expect(page.getByText("Symbol added")).toBeVisible();
   }
 }
 
@@ -51,8 +51,14 @@ test("valuation journey: choose a window, see the suggested period, change it, s
   await trackFund(page);
 
   // The backfill stores the whole fake history before the models can run.
-  const row = page.getByRole("row").filter({ hasText: FUND });
-  await expect(row).toContainText("Complete", { timeout: 30_000 });
+  const row = page
+    .getByRole("table", { name: "Added symbols" })
+    .getByRole("row")
+    .filter({ hasText: FUND });
+  await expect(row).toBeVisible();
+  await expect(row.getByText("Backfilling history")).toHaveCount(0, { timeout: 30_000 });
+  // A failed backfill also stops showing "Backfilling history": fail the journey here.
+  await expect(row.getByText("History failed")).toHaveCount(0);
   await row.getByRole("link", { name: FUND }).click();
   await expect(page.getByRole("heading", { name: FUND, level: 1 })).toBeVisible();
 

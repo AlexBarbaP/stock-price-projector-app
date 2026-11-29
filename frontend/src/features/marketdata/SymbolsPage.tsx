@@ -1,15 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { refreshAllQuotesMutation } from "@/api/generated/@tanstack/react-query.gen";
+import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { PageHeader } from "@/components/PageHeader";
 import { invalidateSymbols } from "./invalidate";
 import { SymbolSearch } from "./SymbolSearch";
-import { SymbolsTable, type Refreshed } from "./SymbolsTable";
+import { SymbolsTable, useAddedSymbols, type Refreshed } from "./SymbolsTable";
 
 /** D04: the tracked Symbols and the search that adds a listing. */
 export function SymbolsPage() {
   const [refreshed, setRefreshed] = useState<Refreshed>({});
+  const [justAdded, setJustAdded] = useState<string | null>(null);
   const queryClient = useQueryClient();
+  const list = useAddedSymbols();
   const { mutate: refresh } = useMutation({
     ...refreshAllQuotesMutation(),
     // The list is the only source of prices; the refresh result only says which are stale.
@@ -27,14 +30,24 @@ export function SymbolsPage() {
     refresh({});
   }, [refresh]);
 
+  // The API works out the newest price time over every added Symbol; the first page carries it.
+  const pricesAsOf = list.data?.pages[0]?.prices_as_of ?? null;
+
   return (
     <>
       <PageHeader
         title="Symbols"
-        meta="The ETF listings you track. Only EUR listings can be added."
+        meta={
+          pricesAsOf && (
+            <DataAgeBadge
+              asOf={pricesAsOf}
+              stale={Object.values(refreshed).some((view) => view.stale)}
+            />
+          )
+        }
       />
-      <SymbolSearch />
-      <SymbolsTable refreshed={refreshed} />
+      <SymbolSearch onAdded={setJustAdded} />
+      <SymbolsTable list={list} refreshed={refreshed} justAdded={justAdded} />
     </>
   );
 }

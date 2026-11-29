@@ -80,7 +80,7 @@ export async function capture({ baseUrl, outDir }) {
       }
     }
   }
-  const search = () => page.getByLabel("Search by name, ticker or ISIN");
+  const search = () => page.getByLabel("Find a listing to add");
 
   async function authScreens() {
     await go("/");
@@ -108,7 +108,7 @@ export async function capture({ baseUrl, outDir }) {
     await search().fill(query);
     const add = page.getByRole("button", { name: new RegExp(`^Add ${name}`) });
     await add
-      .or(page.getByRole("button", { name: "Added" }))
+      .or(page.getByText("Added", { exact: true }))
       .first()
       .waitFor({ timeout: 15000 });
     if (query === "fake growth") await shot("state-symbols-search-results");
@@ -166,6 +166,7 @@ export async function capture({ baseUrl, outDir }) {
   async function symbolStates(growth) {
     await step("symbols-no-results", async () => {
       await go("/symbols");
+      await shot("state-symbols-empty-search");
       await search().fill("qqqzzz nothing");
       await page.waitForTimeout(1500);
       await shot("state-symbols-no-results");

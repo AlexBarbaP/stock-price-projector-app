@@ -1,6 +1,6 @@
 """HTTP adapter of the marketdata module: Symbols, their prices and quotes."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -203,6 +203,11 @@ async def add_symbol(
         return await _get(session, _latest(request, session))(symbol.symbol_id)
 
 
+class SymbolListResponse(CursorPage[SymbolView]):
+    prices_as_of: datetime | None = None
+    """The newest last-price time over all added Symbols; null when there are none."""
+
+
 @router.get(
     "",
     responses={422: {"model": ValidationProblem, "description": "Invalid cursor or limit"}},
@@ -211,13 +216,15 @@ async def list_symbols(
     query: Annotated[ListSymbols, Depends(_list)],
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-) -> CursorPage[SymbolView]:
-    """The added Symbols in the order they were added."""
+) -> SymbolListResponse:
+    """The added Symbols by name, with the newest last-price time over all of them."""
     try:
         page = await query(cursor=cursor, limit=limit)
     except InvalidCursorError as e:
         raise invalid_cursor_problem() from e
-    return CursorPage[SymbolView](items=page.items, next_cursor=page.next_cursor)
+    return SymbolListResponse(
+        items=page.items, next_cursor=page.next_cursor, prices_as_of=page.prices_as_of
+    )
 
 
 @router.get(

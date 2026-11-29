@@ -602,20 +602,6 @@ export type CursorPagePlanHistoryItem = {
 };
 
 /**
- * CursorPage[SymbolView]
- */
-export type CursorPageSymbolView = {
-    /**
-     * Items
-     */
-    items: Array<SymbolView>;
-    /**
-     * Next Cursor
-     */
-    next_cursor?: string | null;
-};
-
-/**
  * CursorPage[TransactionListItem]
  */
 export type CursorPageTransactionListItem = {
@@ -2571,6 +2557,24 @@ export type SymbolBaselineResponse = {
 };
 
 /**
+ * SymbolListResponse
+ */
+export type SymbolListResponse = {
+    /**
+     * Items
+     */
+    items: Array<SymbolView>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+    /**
+     * Prices As Of
+     */
+    prices_as_of?: string | null;
+};
+
+/**
  * SymbolView
  */
 export type SymbolView = {
@@ -3931,7 +3935,7 @@ export type ListSymbolsResponses = {
     /**
      * Successful Response
      */
-    200: CursorPageSymbolView;
+    200: SymbolListResponse;
 };
 
 export type ListSymbolsResponse = ListSymbolsResponses[keyof ListSymbolsResponses];

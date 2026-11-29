@@ -6,12 +6,16 @@ import {
   getSymbolPricesOptions,
   refreshQuoteMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
+import { Link } from "@tanstack/react-router";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
+import { PageHeader } from "@/components/PageHeader";
+import { Alert } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatInstantDate, formatPrice } from "@/lib/format";
+import { formatInstantShortDate, formatPrice } from "@/lib/format";
 import { problemDetail } from "@/lib/problem";
 import { ValuationSection } from "@/features/valuation/ValuationSection";
-
+import { BackfillingCard } from "./BackfillingCard";
+import { exchangeText } from "./format";
 import { POLL_MS } from "./poll";
 
 const loadChart = () => import("./PriceChart");
@@ -28,6 +32,7 @@ function ChartSkeleton() {
 function HeaderSkeleton() {
   return (
     <div role="group" aria-label="Loading symbol" className="flex flex-col gap-3">
+      <Skeleton className="h-4 w-32" />
       <Skeleton className="h-8 w-80" />
       <Skeleton className="h-4 w-48" />
       <Skeleton className="h-10 w-64" />
@@ -35,6 +40,12 @@ function HeaderSkeleton() {
     </div>
   );
 }
+
+const symbolsCrumb = (
+  <Link to="/symbols" className="underline">
+    Symbols
+  </Link>
+);
 
 /** D04 Symbol screen with the D08 valuation section below the price chart. */
 export function SymbolPage() {
@@ -68,12 +79,10 @@ export function SymbolPage() {
 
   if (symbol.isError) {
     return (
-      <div>
-        <h1 className="text-2xl font-semibold">Symbol</h1>
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {problemDetail(symbol.error)}
-        </p>
-      </div>
+      <>
+        <PageHeader title="Symbol" breadcrumb={[symbolsCrumb, "Symbol"]} />
+        <Alert tone="error">{problemDetail(symbol.error)}</Alert>
+      </>
     );
   }
   if (!symbol.data) return <HeaderSkeleton />;
@@ -85,52 +94,58 @@ export function SymbolPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">{s.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {s.isin} · {s.exchange} · {s.ticker}
-        </p>
-        <p className="flex items-center gap-3">
-          {quote ? (
-            <span className="text-3xl font-semibold tabular-nums">
-              {formatPrice(quote.price)} <span className="text-sm font-normal">(delayed)</span>
+      <PageHeader
+        className="mb-0"
+        title={s.name}
+        breadcrumb={[symbolsCrumb, "Symbol"]}
+        meta={
+          <>
+            <span className="font-mono text-xs">{s.isin}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {exchangeText(s.exchange_name, s.exchange)} · {s.ticker}
             </span>
-          ) : (
-            <span className="text-sm text-muted-foreground">No price yet</span>
-          )}
-          <DataAgeBadge asOf={quote?.as_of ?? null} stale={stale} live />
-        </p>
-      </header>
+            <span aria-hidden="true">·</span>
+            <span>{s.currency}</span>
+            <span aria-hidden="true">·</span>
+            {quote ? (
+              <>
+                <b className="tnum text-base font-semibold text-foreground">
+                  {formatPrice(quote.price)}
+                </b>
+                <span>(delayed)</span>
+              </>
+            ) : (
+              <span>No price yet</span>
+            )}
+            <DataAgeBadge asOf={quote?.as_of ?? null} stale={stale} live />
+          </>
+        }
+      />
 
       {stale && quote && (
-        <p
-          role="alert"
-          className="rounded-md border border-status-warning-border bg-status-warning-subtle p-3 text-sm text-status-warning-text"
-        >
-          Market data unavailable — showing prices from {formatInstantDate(quote.as_of)}
-        </p>
+        <Alert tone="warning" title="Market data unavailable">
+          Showing prices from {formatInstantShortDate(quote.as_of)}. They update when the provider
+          is back.
+        </Alert>
       )}
 
       {backfilling && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading full price history…
-        </p>
+        <Alert tone="info" title="Loading full price history…">
+          Prices back to the fund's first trading day are loading in the background. The chart fills
+          in when they are ready; you can leave this page.
+        </Alert>
       )}
       {s.backfill_state === "failed" && (
-        <p role="alert" className="text-sm text-destructive">
-          The price history could not be loaded.
-        </p>
+        <Alert tone="error">The price history could not be loaded.</Alert>
       )}
       {refresh.isError && (
-        <p role="alert" className="text-sm text-destructive">
+        <Alert tone="error">
           The latest price could not be refreshed. {problemDetail(refresh.error)}
-        </p>
+        </Alert>
       )}
-      {prices.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {problemDetail(prices.error)}
-        </p>
-      )}
+      {prices.isError && <Alert tone="error">{problemDetail(prices.error)}</Alert>}
+      {backfilling && <BackfillingCard firstTradingDate={s.first_trading_date} />}
       {complete && prices.isPending && <ChartSkeleton />}
       {prices.data && (
         <Suspense fallback={<ChartSkeleton />}>
@@ -138,7 +153,7 @@ export function SymbolPage() {
         </Suspense>
       )}
 
-      {complete && <ValuationSection symbolId={symbolId} stale={stale} />}
+      {(complete || backfilling) && <ValuationSection symbolId={symbolId} stale={stale} />}
     </div>
   );
 }

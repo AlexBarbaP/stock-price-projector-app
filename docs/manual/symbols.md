@@ -6,31 +6,41 @@ You manage Symbols on the **Symbols page** (next section) or through the API (th
 
 ## The Symbols page
 
-Open it from the **Search symbols** button on the Dashboard header, the **Search symbols** entry in the sidebar, or at `/symbols`. There is no menu entry for it yet.
+Open it from the **Search symbols** button on the Dashboard header, the **Search symbols** entry in the sidebar, or at `/symbols`.
 
-**The list.** One row per tracked listing, sorted by name, with: name (a link to the [Symbol screen](symbol-screen.md)), ISIN, exchange (its name beside the code, for example "XETRA" for XETR; a code the app does not know is shown as it is), ticker, last price, a data-age badge and the backfill state. One ETF on two exchanges is two rows.
+**Header.** The title "Symbols" and, beside it, the data-age badge "Prices as of 21 nov, 18:35": the newest last-price time over all added symbols (from `prices_as_of` of `GET /api/v1/symbols`, so it does not depend on how many pages are loaded). It turns amber ("Stale: prices from ...") when the opening refresh marked any symbol stale. With no added symbols, or none with a price, the badge is left out. There is no symbol count.
 
-- **Last price** is shown in euro in Dutch format (for example "€ 98,31"); a symbol with no price shows "–".
-- **Data-age badge** has a clock icon and reads "Prices as of 21 nov, 18:35" (Amsterdam time; hover it or tab to it for the full date and time). When the last refresh failed and the price is the stored one, the badge turns amber, shows a warning triangle and reads "Stale: prices from 20 nov". The age ("2 h old") is no longer shown. A symbol with no price yet (for example a new one) shows "No price yet".
-- **Backfill** shows Pending, Backfilling history, Complete or Failed. A new symbol turns Pending and then Backfilling history by itself. Complete also shows "Finished" with the date and time (Amsterdam, without the year, for example "21 nov, 18:35") the history finished loading. While any symbol is Pending or Backfilling the list reloads every 3 seconds, so the state changes without a reload; it stops when none is.
-- While the list first loads you see grey placeholder rows instead of text.
-- The **Actions** column has a visible heading.
-- The list loads in one request; "Load more" appears when there are more than 100 symbols.
-- With no symbols you see "No symbols yet. Search above to add one."
+**Quotes refresh when you open the page.** Opening it refreshes every symbol's quote once (see "Refreshing quotes" below; symbols inside the minimum quote interval are not fetched again). The list shows at once; when the refresh answers, the list is read again, so the prices shown are always the list's own (the refresh only tells which symbols are stale). A failed refresh keeps the stored price and marks that row **Stale**.
 
-**Quotes refresh when you open the page.** Opening it refreshes every symbol's quote once (see "Refreshing quotes" below; symbols inside the minimum quote interval are not fetched again). The list shows at once; when the refresh answers, the list is read again, so the prices shown are always the list's own (the refresh only tells which symbols are stale). A failed refresh keeps the stored price and marks it stale.
+### Find a listing to add
 
-**Search and add.** Type in the search box (name, ticker or ISIN). Search starts after 2 characters and a short pause. Each result shows name, ISIN, exchange, ticker and currency, with a button:
+A card with a search box (name, ticker or ISIN). The help line under the label reads "Add the exact listing you hold: the same fund can trade on several exchanges and in several currencies. Only EUR listings can be added." Search starts after 2 characters and a short pause. The box has no built-in clear cross.
 
-- **Add** adds that exact listing. Typing in the box clears the previous confirmation or refusal. A confirmation "Added ... (exchange, ticker)." appears and the list updates; the result then shows **Added**.
-- **Added** (disabled): you already track it.
-- **Add** disabled with the reason under the result, for example "Only EUR listings can be added".
-- If the add is refused, the message appears under the box ("This listing is already added." for 409, otherwise the refusal text).
-- "No listings found for ..." when nothing matches; if the provider is unavailable the search shows the error message.
+- **Empty search.** A dashed block "Search to add a symbol": type a fund name, a ticker or an ISIN, and matching listings appear there.
+- **Searching.** The results table appears with grey placeholder rows and "Searching listings...".
+- **Results.** A table headed "3 listings for "<text>". The same fund appears once per exchange." with columns Fund (name, ISIN beneath), Exchange, Ticker, Currency and an action. The exchange shows as "XETRA (XETR)": its name and the code in brackets; when the API sends only one string (a code the app does not know) that string is shown alone. The currency is a badge (red when the listing is refused). The action is:
+  - **Add**: adds that exact listing. The "Symbol added" toast appears ("<name> · <exchange> · EUR. Loading full price history in the background."), the Added symbols list updates and the result then shows **Added**.
+  - **Added** (green badge): you already track it.
+  - **Add** disabled with the refusal reason beside it, for example "Only EUR listings can be added".
+- **No results.** A dashed block "No listings found for "<text>"" with advice (check the spelling, try the ticker or part of the fund name; only listings the market data provider knows can be added) and a **Clear search** button, which empties the box and puts the cursor back in it.
+- **Errors.** A red alert above the results: "This listing is already added." for 409, the refusal text for other failed adds, or the provider's error message when the search itself fails. Typing in the box clears the previous refusal.
 
-The same ETF on two exchanges appears as two results, each with its own button.
+### Added symbols
 
-**Remove.** Press **Remove** on a row, then **Confirm remove** ("Remove <name>? Its stored prices are deleted too.") or **Cancel**. Keyboard focus moves to **Cancel** when the confirmation opens, and back to **Remove** when you cancel.
+A card titled "Added symbols" with the note "Sorted by name". One row per tracked listing; one ETF on two exchanges is two rows. Columns:
+
+- **Symbol**: the name (a link to the [Symbol screen](symbol-screen.md)) with the ISIN beneath. The header carries the ascending-sort mark; the order is fixed by the API, so it is not a button.
+- **Exchange**: name and code as in the search results ("XETRA (XETR)").
+- **Ticker**.
+- **Last price**: euro in Dutch format ("€ 98,31"); "–" with no price.
+- **As of**: the date and time of the last price (Amsterdam time, for example "21 nov, 18:35"; "–" with no price), followed by badges when they apply: **Backfilling history** (blue; the history is Pending or Backfilling), **History failed** (red) and **Stale** (amber; the last quote refresh failed and the stored price is shown). A complete history shows no badge. While any symbol is Pending or Backfilling the list reloads every 3 seconds, so the badge goes away by itself.
+- **Remove** (the last column, heading "Actions" for screen readers).
+
+The row of the symbol you just added is highlighted until the next add.
+
+- **Remove.** Press **Remove** on a row: a confirm dialog "Remove <name>?" says "Its stored prices are deleted too." Choose **Confirm remove** or **Cancel**. A failed remove (for example a symbol with transactions) shows its message inside the dialog. Keyboard focus moves into the dialog and back to **Remove** when it closes.
+- **Load more** appears under the table when there are more than 100 symbols; the list otherwise loads in one request.
+- While the list first loads you see three grey placeholder rows. With no symbols you see "No symbols yet" and "Search above to add one."; a failed load shows "Could not load symbols."
 
 ## Adding a symbol
 
@@ -62,7 +72,7 @@ One ISIN on two exchanges shows as two results, each with its own status. An ISI
 
 ## Looking at symbols
 
-- `GET /api/v1/symbols` lists the added symbols sorted by name (then ID), in pages (`limit`, `cursor`; a cursor from before this change is refused as invalid). Each symbol carries `exchange_name` beside `exchange`.
+- `GET /api/v1/symbols` lists the added symbols sorted by name (then ID), in pages (`limit`, `cursor`; a cursor from before this change is refused as invalid). Each symbol carries `exchange_name` beside `exchange`. The answer also has `prices_as_of` beside the cursor page: the newest `latest_price.as_of` over all added symbols (not just the page), or `null` when none has a price. The Symbols page header shows it.
 - `GET /api/v1/symbols/{id}` shows one; an unknown ID gives 404 "Symbol not found."
 
 Both show the symbol's **latest price** (see "Latest price and quotes" below).

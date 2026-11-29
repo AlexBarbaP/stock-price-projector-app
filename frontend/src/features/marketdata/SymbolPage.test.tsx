@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -24,7 +24,8 @@ const latest = {
 const base = {
   id: "a",
   isin: "IE00FAKE0001",
-  exchange: "XETRA",
+  exchange: "XETR",
+  exchange_name: "XETRA",
   ticker: "EXS5",
   name: "Example S&P 500 UCITS ETF",
   currency: "EUR",
@@ -40,6 +41,7 @@ function stub(opts: {
   asOf?: string;
   refreshFails?: boolean;
   delayMs?: number;
+  firstTradingDate?: string | null;
 }) {
   const calls: string[] = [];
   const states = [...(opts.states ?? ["complete"])];
@@ -56,7 +58,12 @@ function stub(opts: {
       if (key === "GET /api/v1/notifications") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/symbols/a") {
         const state = states.length > 1 ? states.shift() : states[0];
-        return json({ ...base, backfill_state: state });
+        return json({
+          ...base,
+          backfill_state: state,
+          first_trading_date:
+            opts.firstTradingDate === undefined ? base.first_trading_date : opts.firstTradingDate,
+        });
       }
       if (key === "POST /api/v1/symbols/a/quote/refresh") {
         if (opts.refreshFails) return json({ detail: "Provider down." }, 502);
@@ -78,42 +85,89 @@ const open = () =>
   render(<App router={createAppRouter(createMemoryHistory({ initialEntries: ["/symbols/a"] }))} />);
 
 describe("Symbol screen", () => {
-  it("shows the header, quote, badge and chart, and refreshes the quote once", async () => {
+  it("shows the breadcrumb and the header row of ISIN, venue, ticker, currency and quote", async () => {
     const calls = stub({});
     open();
     expect(await screen.findByRole("heading", { level: 1, name: base.name })).toBeVisible();
-    expect(screen.getByText("IE00FAKE0001 · XETRA · EXS5")).toBeVisible();
-    expect(await screen.findByText(/€ 98,31/)).toBeVisible();
-    expect(screen.getByText(/Prices as of/)).toBeVisible();
+    const crumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumb).getByRole("link", { name: "Symbols" })).toHaveAttribute(
+      "href",
+      "/symbols",
+    );
+    expect(within(crumb).getByText("Symbol")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("IE00FAKE0001")).toBeVisible();
+    expect(screen.getByText("XETRA (XETR) · EXS5")).toBeVisible();
+    expect(screen.getByText("EUR")).toBeVisible();
+    expect(await screen.findByText("€ 98,31")).toBeVisible();
+    expect(screen.getByText("(delayed)")).toBeVisible();
+    expect(screen.getByText(/Prices as of 20 nov, 17:00/)).toBeVisible();
     expect(await screen.findByTestId("chart")).toHaveTextContent("2 points");
     expect(calls.filter((c) => c === "POST /api/v1/symbols/a/quote/refresh")).toHaveLength(1);
     expect(calls.filter((c) => c === "GET /api/v1/symbols/a/prices")).toHaveLength(1);
     expect(screen.queryByText("Loading full price history…")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Range" })).toBeNull();
   });
 
-  it("shows the backfilling state, polls, then replaces it with the chart", async () => {
+  it("shows the backfilling alert, the loading card and the valuation area, then the chart", async () => {
     stub({ states: ["backfilling", "complete"] });
     open();
-    expect(await screen.findByText("Loading full price history…")).toBeVisible();
+    const alert = await screen.findByText("Loading full price history…", { selector: "p" });
+    expect(alert.closest("[data-tone]")).toHaveAttribute("data-tone", "info");
+    expect(
+      screen.getByText(/Prices back to the fund's first trading day are loading in the background/),
+    ).toBeVisible();
+
+    const card = screen.getByRole("region", { name: "Price history" });
+    expect(card).toHaveAttribute("aria-busy", "true");
+    expect(within(card).getByText("Daily closes from 4 jan 2010 to today")).toBeVisible();
+    expect(
+      within(card).getByText(/Daily close since the first trading day, 4 jan 2010/),
+    ).toBeVisible();
+    const range = within(card).getByRole("radiogroup", { name: "Range" });
+    for (const radio of within(range).getAllByRole("radio")) expect(radio).toBeDisabled();
+    expect(
+      within(range)
+        .getAllByRole("radio")
+        .map((b) => b.textContent),
+    ).toEqual(["1M", "6M", "1Y", "5Y", "10Y", "Max"]);
+    expect(within(card).getByRole("radiogroup", { name: "View" })).toBeVisible();
+    expect(screen.getByTestId("valuation")).toBeVisible();
     expect(screen.queryByTestId("chart")).toBeNull();
+
     expect(await screen.findByTestId("chart")).toBeVisible();
-    await waitFor(() => expect(screen.queryByText("Loading full price history…")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Price history" })).toBeNull());
+    expect(screen.getByTestId("valuation")).toBeVisible();
   });
 
-  it("warns when the API flags the data stale", async () => {
+  it("leaves the date out of the loading card until the first trading day is known", async () => {
+    stub({ states: ["pending"], firstTradingDate: null });
+    open();
+    const card = await screen.findByRole("region", { name: "Price history" });
+    expect(
+      within(card).getByText("Daily closes from the first trading day to today"),
+    ).toBeVisible();
+    expect(
+      within(card).getByText(/Daily close since the first trading day\. Scroll/),
+    ).toBeVisible();
+  });
+
+  it("warns with a title and a body when the API flags the data stale", async () => {
     stub({ stale: true });
     open();
+    const warning = await screen.findByText("Market data unavailable");
+    expect(warning.closest("[data-tone]")).toHaveAttribute("data-tone", "warning");
     expect(
-      await screen.findByText("Market data unavailable — showing prices from 20 nov 2026"),
+      screen.getByText("Showing prices from 20 nov. They update when the provider is back."),
     ).toBeVisible();
+    expect(screen.getByText("Stale: prices from 20 nov")).toBeVisible();
   });
 
   it("shows the stale warning date in Amsterdam time, not UTC", async () => {
     stub({ stale: true, asOf: "2026-11-20T23:30:00Z" });
     open();
     expect(
-      await screen.findByText("Market data unavailable — showing prices from 21 nov 2026"),
+      await screen.findByText("Showing prices from 21 nov. They update when the provider is back."),
     ).toBeVisible();
   });
 

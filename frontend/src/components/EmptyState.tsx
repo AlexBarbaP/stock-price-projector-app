@@ -13,6 +13,8 @@ type EmptyStateProps = {
   actions?: ReactNode;
   /** A filtered table: no icon tile and less padding. */
   compact?: boolean;
+  /** A 14px heading (ep-h3) instead of the section-title size, keeping the icon tile. */
+  smallTitle?: boolean;
   headingLevel?: 2 | 3;
   className?: string;
 };
@@ -24,6 +26,7 @@ export function EmptyState({
   description,
   actions,
   compact = false,
+  smallTitle = false,
   headingLevel = 2,
   className,
 }: EmptyStateProps) {
@@ -47,7 +50,9 @@ export function EmptyState({
           <Icon className="size-5" />
         </span>
       )}
-      <Heading className={compact ? "text-card-title" : "text-section-title"}>{title}</Heading>
+      <Heading className={compact || smallTitle ? "text-card-title" : "text-section-title"}>
+        {title}
+      </Heading>
       {description && <p className="max-w-[420px] text-muted-foreground">{description}</p>}
       {actions && <div className="flex flex-wrap justify-center gap-2">{actions}</div>}
     </div>

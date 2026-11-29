@@ -1056,33 +1056,6 @@
         "title": "CursorPage[PlanHistoryItem]",
         "type": "object"
       },
-      "CursorPage_SymbolView_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SymbolView"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "CursorPage[SymbolView]",
-        "type": "object"
-      },
       "CursorPage_TransactionListItem_": {
         "properties": {
           "items": {
@@ -4649,6 +4622,45 @@
         "title": "SymbolBaselineResponse",
         "type": "object"
       },
+      "SymbolListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "prices_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prices As Of"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SymbolListResponse",
+        "type": "object"
+      },
       "SymbolView": {
         "properties": {
           "backfill_finished_at": {
@@ -6923,7 +6935,7 @@
     },
     "/api/v1/symbols": {
       "get": {
-        "description": "The added Symbols in the order they were added.",
+        "description": "The added Symbols by name, with the newest last-price time over all of them.",
         "operationId": "listSymbols",
         "parameters": [
           {
@@ -6960,7 +6972,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CursorPage_SymbolView_"
+                  "$ref": "#/components/schemas/SymbolListResponse"
                 }
               }
             },

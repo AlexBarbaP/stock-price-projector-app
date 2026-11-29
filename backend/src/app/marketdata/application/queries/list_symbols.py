@@ -4,6 +4,7 @@ import base64
 import binascii
 import json
 from dataclasses import dataclass
+from datetime import datetime
 from typing import cast
 from uuid import UUID
 
@@ -37,6 +38,8 @@ def decode_cursor(cursor: str) -> SymbolCursor:
 class SymbolPage:
     items: list[SymbolView]
     next_cursor: str | None
+    prices_as_of: datetime | None = None
+    """The newest last-price time over every added Symbol, not only this page."""
 
 
 class ListSymbols:
@@ -48,10 +51,12 @@ class ListSymbols:
         after = None if cursor is None else decode_cursor(cursor)
         rows = await self._reader.page(after=after, limit=limit + 1)
         shown = rows[:limit]
-        latest = await self._latest([SymbolId(row.id) for row in shown])
+        # One batched read of every Symbol's last price: the page rows and the list-level age.
+        latest = await self._latest(await self._reader.all_ids())
         items = [
             row.model_copy(update={"latest_price": latest_price_view(latest.get(SymbolId(row.id)))})
             for row in shown
         ]
         has_more = len(rows) > limit
-        return SymbolPage(items, encode_cursor(items[-1]) if has_more else None)
+        prices_as_of = max((price.as_of for price in latest.values()), default=None)
+        return SymbolPage(items, encode_cursor(items[-1]) if has_more else None, prices_as_of)

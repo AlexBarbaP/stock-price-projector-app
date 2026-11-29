@@ -20,13 +20,13 @@ test("box 3 journey: buy last year, enter rates, read the estimate, edit, see it
 }) => {
   await ensureLoggedIn(page, "/symbols");
 
-  await page.getByLabel("Search by name, ticker or ISIN").fill("fake world");
-  const add = page.getByRole("button", { name: `Add ${FUND} on XETR (FAKE.DE)` });
-  const added = page.getByRole("button", { name: "Added" });
+  await page.getByLabel("Find a listing to add").fill("fake world");
+  const add = page.getByRole("button", { name: `Add ${FUND}, XETRA, EUR` });
+  const added = page.getByText("Added", { exact: true });
   await expect(add.or(added)).toBeVisible();
   if (await add.isVisible()) {
     await add.click();
-    await expect(page.getByRole("status").filter({ hasText: `Added ${FUND}` })).toBeVisible();
+    await expect(page.getByText("Symbol added")).toBeVisible();
   }
 
   // Buy 10 at 100 last year: 1.000,00 on 1 January.

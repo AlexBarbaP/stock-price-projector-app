@@ -267,3 +267,34 @@ async def test_removing_a_symbol_deletes_its_quote(
     async with marketdata_engine.connect() as conn:
         remaining = (await conn.execute(text("SELECT count(*) FROM marketdata.quote"))).scalar_one()
     assert remaining == 0
+
+
+# --- list-level prices_as_of ---
+
+
+async def test_the_list_has_a_null_prices_as_of_when_no_symbol_is_added(
+    symbols_client: AsyncClient,
+):
+    body = (await symbols_client.get("/api/v1/symbols")).json()
+
+    assert body["items"] == []
+    assert body["prices_as_of"] is None
+
+
+async def test_the_list_prices_as_of_is_the_newest_last_price_over_all_symbols_not_the_page(
+    symbols_client: AsyncClient, provider: FakeMarketDataProvider
+):
+    older = await _add(symbols_client, FAKE_DE)
+    newer = await _add(symbols_client, OTHER)
+    provider.quotes["FAKE.DE"] = _quote("12.3400", timedelta(hours=5))
+    provider.quotes["OTHER.DE"] = _quote("20.0000", timedelta(hours=1))
+    for symbol_id in (older, newer):
+        await symbols_client.post(f"/api/v1/symbols/{symbol_id}/quote/refresh")
+
+    # One item per page: "Fake" sorts first, but the newest price belongs to "Other".
+    page = (await symbols_client.get("/api/v1/symbols", params={"limit": 1})).json()
+    items = {s["id"]: s for s in (await symbols_client.get("/api/v1/symbols")).json()["items"]}
+
+    assert page["items"][0]["id"] == older
+    assert page["prices_as_of"] == items[newer]["latest_price"]["as_of"]
+    assert page["prices_as_of"] != items[older]["latest_price"]["as_of"]

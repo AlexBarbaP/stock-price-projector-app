@@ -1,18 +1,31 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, ChevronUp, Clock, Search } from "lucide-react";
+import { useState } from "react";
 import type { QuoteRefreshView, SymbolView } from "@/api/generated";
 import {
   listSymbolsInfiniteOptions,
   removeSymbolMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
-import { DataAgeBadge } from "@/components/DataAgeBadge";
+import { EmptyState } from "@/components/EmptyState";
+import { LoadMoreButton } from "@/components/LoadMoreButton";
+import { Alert } from "@/components/ui/alert";
+import { ConfirmDialog } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { problemDetail } from "@/lib/problem";
-import { BACKFILL_LABELS } from "./format";
+import { exchangeText } from "./format";
 import { invalidateSymbols } from "./invalidate";
 import { POLL_MS } from "./poll";
 
@@ -20,120 +33,124 @@ export type Refreshed = Record<string, QuoteRefreshView>;
 
 function RemoveControl({ symbol }: { symbol: SymbolView }) {
   const queryClient = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
-  const removeButton = useRef<HTMLButtonElement>(null);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  const wasConfirming = useRef(false);
-  // Move focus with the swap of controls, so a keyboard user does not lose their place.
-  useEffect(() => {
-    if (confirming) cancelButton.current?.focus();
-    else if (wasConfirming.current) removeButton.current?.focus();
-    wasConfirming.current = confirming;
-  }, [confirming]);
+  const [open, setOpen] = useState(false);
   const remove = useMutation({
     ...removeSymbolMutation(),
-    onSuccess: () => invalidateSymbols(queryClient),
+    onSuccess: async () => {
+      setOpen(false);
+      await invalidateSymbols(queryClient);
+    },
   });
-  if (!confirming) {
-    return (
+  return (
+    <>
       <Button
-        ref={removeButton}
         variant="outline"
-        className="h-8 px-3"
+        size="sm"
         aria-label={`Remove ${symbol.name}`}
-        onClick={() => setConfirming(true)}
+        onClick={() => setOpen(true)}
       >
         Remove
       </Button>
-    );
-  }
-  return (
-    <div className="flex flex-col items-end gap-2">
-      <p className="text-xs">Remove {symbol.name}? Its stored prices are deleted too.</p>
-      <div className="flex gap-2">
-        <Button
-          className="h-8 px-3"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate({ path: { symbol_id: symbol.id } })}
-        >
-          Confirm remove
-        </Button>
-        <Button
-          ref={cancelButton}
-          variant="outline"
-          className="h-8 px-3"
-          onClick={() => {
-            remove.reset();
-            setConfirming(false);
-          }}
-        >
-          Cancel
-        </Button>
-      </div>
-      {remove.isError && (
-        <p role="alert" className="text-xs text-destructive">
-          {problemDetail(remove.error)}
-        </p>
-      )}
-    </div>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) remove.reset();
+          setOpen(next);
+        }}
+        title={`Remove ${symbol.name}?`}
+        description="Its stored prices are deleted too."
+        confirmLabel="Confirm remove"
+        pending={remove.isPending}
+        pendingLabel="Removing…"
+        onConfirm={() => remove.mutate({ path: { symbol_id: symbol.id } })}
+      >
+        {remove.isError && <Alert tone="error">{problemDetail(remove.error)}</Alert>}
+      </ConfirmDialog>
+    </>
   );
 }
 
-function Row({ symbol, refreshed }: { symbol: SymbolView; refreshed?: QuoteRefreshView }) {
+/** Only while the history loads (info) or when it failed (error); a complete one shows nothing. */
+function BackfillBadge({ state }: { state: SymbolView["backfill_state"] }) {
+  if (state === "pending" || state === "backfilling") {
+    return (
+      <Badge variant="info">
+        <Clock aria-hidden="true" />
+        Backfilling history
+      </Badge>
+    );
+  }
+  if (state === "failed") {
+    return (
+      <Badge variant="error">
+        <AlertTriangle aria-hidden="true" />
+        History failed
+      </Badge>
+    );
+  }
+  return null;
+}
+
+function Row({
+  symbol,
+  refreshed,
+  current,
+}: {
+  symbol: SymbolView;
+  refreshed?: QuoteRefreshView;
+  current: boolean;
+}) {
   const price = symbol.latest_price;
   return (
-    <tr className="border-b last:border-0">
-      <td className="py-3 pr-4 font-medium">
+    <TableRow emphasis={current ? "current" : undefined}>
+      <TableCell className="h-14">
         <Link
           to="/symbols/$symbolId"
           params={{ symbolId: symbol.id }}
-          className="text-primary underline-offset-4 hover:underline"
+          className="block font-medium text-foreground hover:underline"
         >
           {symbol.name}
         </Link>
-      </td>
-      <td className="py-3 pr-4">{symbol.isin}</td>
-      <td className="py-3 pr-4">{symbol.exchange}</td>
-      <td className="py-3 pr-4">{symbol.ticker}</td>
-      <td className="py-3 pr-4 text-right tabular-nums">
-        {price ? formatPrice(price.price) : "–"}
-      </td>
-      <td className="py-3 pr-4">
-        <DataAgeBadge
-          asOf={price?.as_of ?? null}
-          stale={refreshed?.stale ?? false}
-          focusable={false}
-        />
-      </td>
-      <td className="py-3 pr-4">
-        {BACKFILL_LABELS[symbol.backfill_state]}
-        {symbol.backfill_state === "complete" && symbol.backfill_finished_at && (
-          <span className="block text-xs text-muted-foreground">
-            Finished {formatDateTime(symbol.backfill_finished_at)}
-          </span>
-        )}
-      </td>
-      <td className="py-3 text-right">
+        <span className="block font-mono text-[11px] text-muted-foreground">{symbol.isin}</span>
+      </TableCell>
+      <TableCell className="font-medium">
+        {exchangeText(symbol.exchange_name, symbol.exchange)}
+      </TableCell>
+      <TableCell className="font-mono text-xs">{symbol.ticker}</TableCell>
+      <TableCell align="right">{price ? formatPrice(price.price) : "–"}</TableCell>
+      <TableCell align="right">
+        <span className="inline-flex items-center justify-end gap-2">
+          {price ? formatDateTime(price.as_of) : "–"}
+          {refreshed?.stale && (
+            <Badge variant="warning">
+              <AlertTriangle aria-hidden="true" />
+              Stale
+            </Badge>
+          )}
+          <BackfillBadge state={symbol.backfill_state} />
+        </span>
+      </TableCell>
+      <TableCell align="right">
         <RemoveControl symbol={symbol} />
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }
 
-const HEADINGS = [
-  "Name",
-  "ISIN",
-  "Exchange",
-  "Ticker",
-  "Last price",
-  "Data age",
-  "Backfill",
-  "Actions",
-] as const;
+/** One Added-symbols card: the title bar, then whatever the list is doing. */
+function AddedCard({ children }: { children: React.ReactNode }) {
+  return (
+    <Card aria-label="Added symbols" className="overflow-hidden">
+      {children}
+    </Card>
+  );
+}
 
-/** D04: the tracked Symbols, one list request however many there are. */
-export function SymbolsTable({ refreshed }: { refreshed: Refreshed }) {
-  const list = useInfiniteQuery({
+const SortedNote = () => <span className="text-small text-muted-foreground">Sorted by name</span>;
+
+/** The tracked Symbols, one list request however many there are; shared by the page header. */
+export function useAddedSymbols() {
+  return useInfiniteQuery({
     ...listSymbolsInfiniteOptions({ query: { limit: 100 } }),
     initialPageParam: {} as { query?: { cursor?: string } } | string | null,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
@@ -147,60 +164,95 @@ export function SymbolsTable({ refreshed }: { refreshed: Refreshed }) {
         ? POLL_MS
         : false,
   });
+}
+
+/** D04: the tracked Symbols. */
+export function SymbolsTable({
+  list,
+  refreshed,
+  justAdded,
+}: {
+  list: ReturnType<typeof useAddedSymbols>;
+  refreshed: Refreshed;
+  /** The Symbol added a moment ago; its row is highlighted. */
+  justAdded?: string | null;
+}) {
   if (list.isPending) {
     return (
-      <div aria-label="Loading symbols" role="group" className="flex flex-col gap-3">
-        {[0, 1, 2].map((n) => (
-          <Skeleton key={n} className="h-10 w-full" />
-        ))}
+      <div aria-label="Loading symbols" role="group">
+        <Table title="Added symbols" aria-busy="true">
+          <TableBody>
+            {[0, 1, 2].map((n) => (
+              <TableRow key={n}>
+                <TableCell className="h-14">
+                  <Skeleton className="h-4 w-full" />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
     );
   }
   if (list.isError) {
     return (
-      <p role="alert" className="text-sm text-destructive">
-        Could not load symbols.
-      </p>
+      <AddedCard>
+        <div className="p-4">
+          <Alert tone="error">Could not load symbols.</Alert>
+        </div>
+      </AddedCard>
     );
   }
   const items = list.data.pages.flatMap((page) => page.items);
   if (items.length === 0) {
     return (
-      <Card>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">No symbols yet. Search above to add one.</p>
-        </CardContent>
-      </Card>
+      <AddedCard>
+        <EmptyState
+          icon={Search}
+          title="No symbols yet"
+          description="Search above to add one."
+          headingLevel={2}
+        />
+      </AddedCard>
     );
   }
   return (
     <>
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b text-xs text-muted-foreground">
-            {HEADINGS.map((heading, n) => (
-              <th key={n} scope="col" className="pb-2 pr-4 font-medium">
-                {heading}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
+      <Table title="Added symbols" actions={<SortedNote />}>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[34%]" aria-sort="ascending">
+              <span className="inline-flex items-center gap-1">
+                Symbol
+                <ChevronUp aria-hidden="true" className="size-3.5" />
+              </span>
+            </TableHead>
+            <TableHead>Exchange</TableHead>
+            <TableHead>Ticker</TableHead>
+            <TableHead align="right">Last price</TableHead>
+            <TableHead align="right">As of</TableHead>
+            <TableHead align="right">
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {items.map((symbol) => (
-            <Row key={symbol.id} symbol={symbol} refreshed={refreshed[symbol.id]} />
+            <Row
+              key={symbol.id}
+              symbol={symbol}
+              refreshed={refreshed[symbol.id]}
+              current={symbol.id === justAdded}
+            />
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       {list.hasNextPage && (
-        <div className="mt-4 flex justify-center">
-          <Button
-            variant="outline"
-            disabled={list.isFetchingNextPage}
-            onClick={() => void list.fetchNextPage()}
-          >
-            Load more
-          </Button>
-        </div>
+        <LoadMoreButton
+          className="mt-4"
+          loading={list.isFetchingNextPage}
+          onClick={() => void list.fetchNextPage()}
+        />
       )}
     </>
   );

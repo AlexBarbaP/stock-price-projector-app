@@ -8,9 +8,11 @@ const ALIGN: Record<Align, string> = {
   center: "text-center",
 };
 
-type TableProps = React.ComponentProps<"table"> & {
+type TableProps = Omit<React.ComponentProps<"table">, "title"> & {
   /** The title bar above the table; it names the table. */
   title?: React.ReactNode;
+  /** False for a status line ("3 listings for …") that is a label, not a section heading. */
+  titleIsHeading?: boolean;
   /** Toolbar content on the right of the title bar (filters, DataAgeBadge, a small button). */
   actions?: React.ReactNode;
   /** Inside a card that already frames it: no border or rounding, no rule under the last row. */
@@ -22,7 +24,15 @@ type TableProps = React.ComponentProps<"table"> & {
  * compact 40px rows in 13px text with tabular numerals, and a totals row in TableFooter. Totals
  * come from the API, never summed here.
  */
-function Table({ className, title, actions, bare = false, children, ...props }: TableProps) {
+function Table({
+  className,
+  title,
+  titleIsHeading = true,
+  actions,
+  bare = false,
+  children,
+  ...props
+}: TableProps) {
   const titleId = React.useId();
   const hasTitle = title !== undefined;
   return (
@@ -32,11 +42,16 @@ function Table({ className, title, actions, bare = false, children, ...props }: 
     >
       {(hasTitle || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
-          {hasTitle && (
-            <h2 id={titleId} className="text-card-title">
-              {title}
-            </h2>
-          )}
+          {hasTitle &&
+            (titleIsHeading ? (
+              <h2 id={titleId} className="text-card-title">
+                {title}
+              </h2>
+            ) : (
+              <span id={titleId} className="text-card-title">
+                {title}
+              </span>
+            ))}
           {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
         </div>
       )}

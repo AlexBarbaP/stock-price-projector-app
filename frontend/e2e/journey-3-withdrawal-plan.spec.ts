@@ -57,17 +57,22 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
   let previous: { target: string; dividends_count: boolean } | null = null;
 
   try {
-    await page.getByLabel("Search by name, ticker or ISIN").fill("fake steady");
-    const add = page.getByRole("button", { name: `Add ${FUND} on XETR (FAKES.DE)` });
-    const added = page.getByRole("button", { name: "Added" });
+    await page.getByLabel("Find a listing to add").fill("fake steady");
+    const add = page.getByRole("button", { name: `Add ${FUND}, XETRA, EUR` });
+    const added = page.getByText("Added", { exact: true });
     await expect(add.or(added)).toBeVisible();
     if (await add.isVisible()) {
       await add.click();
-      await expect(page.getByRole("status").filter({ hasText: `Added ${FUND}` })).toBeVisible();
+      await expect(page.getByText("Symbol added")).toBeVisible();
     }
-    await expect(page.getByRole("row").filter({ hasText: FUND })).toContainText("Complete", {
-      timeout: 30_000,
-    });
+    const tracked = page
+      .getByRole("table", { name: "Added symbols" })
+      .getByRole("row")
+      .filter({ hasText: FUND });
+    await expect(tracked).toBeVisible();
+    await expect(tracked.getByText("Backfilling history")).toHaveCount(0, { timeout: 30_000 });
+    // A failed backfill also stops showing "Backfilling history": fail the journey here.
+    await expect(tracked.getByText("History failed")).toHaveCount(0);
 
     // Setup through the API: shares bought on a fixed past date, and a target for the server's year.
     const symbol = await findFund(api);

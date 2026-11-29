@@ -33,13 +33,13 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
   await ensureLoggedIn(page, "/symbols");
 
   // Track the fake listing (already tracked when the journey reruns on the same stack).
-  await page.getByLabel("Search by name, ticker or ISIN").fill("fake world");
-  const add = page.getByRole("button", { name: `Add ${FUND} on XETR (FAKE.DE)` });
-  const added = page.getByRole("button", { name: "Added" });
+  await page.getByLabel("Find a listing to add").fill("fake world");
+  const add = page.getByRole("button", { name: `Add ${FUND}, XETRA, EUR` });
+  const added = page.getByText("Added", { exact: true });
   await expect(add.or(added)).toBeVisible();
   if (await add.isVisible()) {
     await add.click();
-    await expect(page.getByRole("status").filter({ hasText: `Added ${FUND}` })).toBeVisible();
+    await expect(page.getByText("Symbol added")).toBeVisible();
   }
 
   await page.goto("/wallet");
