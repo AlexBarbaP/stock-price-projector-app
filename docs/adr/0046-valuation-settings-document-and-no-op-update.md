@@ -1,6 +1,6 @@
 # 0046. Valuation settings: one document row, and a no-change update publishes nothing
 
-- **Status:** accepted
+- **Status:** accepted (weight range superseded by [ADR 0058](0058-consensus-weights-are-percentages-totalling-100.md))
 - **Date:** 2026-11-26
 
 ## Context
@@ -16,3 +16,5 @@ Spec 08 ticket 09 makes the Valuation settings editable. They hold sections that
 ## Consequences
 
 Consumers can treat each `ValuationSettingsChanged` as a real change; a save that changes nothing is invisible to them. The document is mapped by hand in the store and in the HTTP body, so a new parameter needs edits in both. The update reads then upserts without a version check, so two concurrent saves could both write the same next version; accepted for one user.
+
+> **Note, 2026-11-29:** the "weights 0 to 1000" rule is superseded by [ADR 0058](0058-consensus-weights-are-percentages-totalling-100.md): weights are percentages (0 to 100, 2 dp) that must total exactly 100. The rest of this ADR stands.

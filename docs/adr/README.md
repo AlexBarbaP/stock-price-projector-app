@@ -61,3 +61,4 @@ One ADR per decision, numbered in order: `NNNN-short-title.md`. Copy [template.m
 | [0055](0055-quoted-closes-stored-beside-adjusted-closes.md) | Quoted closes stored beside adjusted closes | accepted |
 | [0056](0056-designs-are-the-source-of-truth-for-the-ui.md) | Designs are the source of truth for the UI, with recorded exceptions | accepted |
 | [0057](0057-one-echarts-theme-with-the-svg-renderer.md) | One ECharts theme, registered once, with the SVG renderer | accepted |
+| [0058](0058-consensus-weights-are-percentages-totalling-100.md) | Consensus weights are percentages that total 100 | accepted |
