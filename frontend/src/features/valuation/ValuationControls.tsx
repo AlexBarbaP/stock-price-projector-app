@@ -83,13 +83,25 @@ export function ValuationControls({
   const [customOpen, setCustomOpen] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [seenChoice, setSeenChoice] = useState(choice);
   const sellId = useId();
   const periodId = useId();
+
+  // Back to the suggested period (a "Use" action, here or in the alert): Custom closes with it.
+  if (choice !== seenChoice) {
+    setSeenChoice(choice);
+    if (choice === null) setCustomOpen(false);
+  }
+  /** A new sell window asks for its own suggested period, so the custom dates close. */
+  const changeWindow = (next: SellWindow) => {
+    setCustomOpen(false);
+    onWindow(next);
+  };
 
   const setAmount = (value: string) => {
     setDraft(value);
     const amount = parseIntegerInput(value);
-    if (amount !== null && amount >= 1) onWindow({ amount, unit: window.unit });
+    if (amount !== null && amount >= 1) changeWindow({ amount, unit: window.unit });
   };
   const pressed: PeriodSegment =
     customOpen || choice?.kind === "custom"
@@ -117,7 +129,7 @@ export function ValuationControls({
               aria-label="Unit"
               options={WINDOW_UNITS}
               value={window.unit}
-              onValueChange={(unit) => onWindow({ amount: window.amount, unit })}
+              onValueChange={(unit) => changeWindow({ amount: window.amount, unit })}
             />
             {windowEnd && (
               <span className="text-small text-muted-foreground">

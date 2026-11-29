@@ -255,6 +255,34 @@ describe("ValuationSection controls", () => {
     expect(calls.at(-1)?.searchParams.get("period")).toBeNull();
   });
 
+  it("goes back from custom dates to the suggested period and closes From and To", async () => {
+    const calls = stub();
+    open();
+    await loaded();
+    fireEvent.click(period("Custom"));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2024-01-02" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(calls.at(-1)?.searchParams.get("from")).toBe("2024-01-02"));
+
+    fireEvent.click(await within(controls()).findByRole("button", { name: "Use 3Y" }));
+    expect(period("3Y")).toHaveAttribute("aria-checked", "true");
+    expect(period("Custom")).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByLabelText("From")).toBeNull();
+    expect(screen.queryByLabelText("To")).toBeNull();
+  });
+
+  it("closes the custom dates when the sell window changes", async () => {
+    stub();
+    open();
+    await loaded();
+    fireEvent.click(period("Custom"));
+    expect(screen.getByLabelText("From")).toBeVisible();
+    fireEvent.click(within(units()).getByRole("radio", { name: "weeks" }));
+    expect(screen.queryByLabelText("From")).toBeNull();
+    expect(period("Custom")).toHaveAttribute("aria-checked", "false");
+  });
+
   it("says what it is updating while it recalculates", async () => {
     stub(() => ({}), 80);
     open();
@@ -534,6 +562,21 @@ describe("ValuationSection model comparison", () => {
     expect(text(mc)).toContain("Chance to touch the high within 3 months: 19%");
     expect(within(mc).getByLabelText("No score")).toHaveTextContent("—");
     expect(within(mc).getByText("adds targets only")).toBeVisible();
+  });
+
+  it("says nothing about targets only under a model that has targets but too few data to score", async () => {
+    stub(() => ({
+      models: models.map((m) =>
+        m.model === "technical"
+          ? { ...m, score: null, label: null, targets, no_value_reason: null }
+          : m,
+      ),
+    }));
+    open();
+    await loaded();
+    const technical = row(/^Technical indicators/);
+    expect(within(technical).getByLabelText("No score")).toHaveTextContent("—");
+    expect(within(technical).queryByText("adds targets only")).toBeNull();
   });
 
   it("shows — in each price cell of a model with no targets, the reason under its name, and n/a accuracy", async () => {

@@ -314,7 +314,9 @@ export function ComparisonTable({ projection: p }: { projection: ProjectionRespo
                 <ScoreCell
                   label={m.label}
                   score={m.score}
-                  targetsOnly={m.score === null && m.targets !== null}
+                  // Monte Carlo never gives a score by design (spec 08, design VA-50); the API has
+                  // no flag for it, and a model with too few data to score is not "targets only".
+                  targetsOnly={m.model === "monte_carlo" && m.score === null}
                 />
                 <AccuracyCells accuracy={m.accuracy} />
               </TableRow>
