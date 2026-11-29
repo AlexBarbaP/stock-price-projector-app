@@ -1,4 +1,4 @@
-import { parseIntegerInput } from "./integer";
+import { parseIntegerInput, parseSignedIntegerInput } from "./integer";
 
 describe("parseIntegerInput", () => {
   it.each([
@@ -28,5 +28,20 @@ describe("parseIntegerInput", () => {
     ["beyond safe integers", "99999999999999999999"],
   ])("refuses %s", (_name, text) => {
     expect(parseIntegerInput(text)).toBeNull();
+  });
+});
+
+describe("parseSignedIntegerInput", () => {
+  it("reads a score as the app writes it: a plus sign or the true minus sign", () => {
+    expect(parseSignedIntegerInput("+33")).toBe(33);
+    expect(parseSignedIntegerInput("\u221233")).toBe(-33);
+    expect(parseSignedIntegerInput("-33")).toBe(-33);
+    expect(parseSignedIntegerInput(" 0 ")).toBe(0);
+  });
+
+  it("refuses what parseIntegerInput refuses", () => {
+    expect(parseSignedIntegerInput("+-3")).toBeNull();
+    expect(parseSignedIntegerInput("3,5")).toBeNull();
+    expect(parseSignedIntegerInput("")).toBeNull();
   });
 });

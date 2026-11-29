@@ -49,6 +49,9 @@ export const formatPrice = (price: string, currency = "EUR") =>
 export const formatMoney = (amount: string, currency = "EUR") =>
   withCurrency(amount, currency, "negative", 2, 2);
 
+/** Display only: a money amount for a field with a "€" prefix, "24.000,00" (2 dp, no symbol). */
+export const formatAmount = (amount: string) => minus(numberFormat(2).format(Number(amount)));
+
 /** Display only: a gain or loss with its sign before the currency, "+€ 412,00" / "−€ 87,15" (never colour alone). */
 export const formatSignedMoney = (amount: string, currency = "EUR") =>
   withCurrency(amount, currency, "always", 2, 2);
@@ -65,6 +68,13 @@ const shares = new Intl.NumberFormat(LOCALE, {
 
 /** Display only: a whole count with Dutch thousands separators, "10.000". */
 export const formatInteger = (value: number) => numberFormat(0).format(value);
+
+/**
+ * Display only: a plain number for a form field (a weight, a model parameter), "10.000", "1,0":
+ * at least `minDecimals`, up to 6 so a stored value is never rounded away.
+ */
+export const formatNumber = (value: number, minDecimals = 0) =>
+  minus(numberFormat(minDecimals, Math.max(minDecimals, 6)).format(value));
 
 /** Display only: a share quantity (decimal string), up to 6 dp without trailing zeros. */
 export const formatShares = (quantity: string) => shares.format(Number(quantity));

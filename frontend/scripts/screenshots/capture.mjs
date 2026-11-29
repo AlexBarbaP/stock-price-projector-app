@@ -268,13 +268,14 @@ export async function capture({ baseUrl, outDir }) {
     });
     await step("settings-withdrawal-error", async () => {
       await go("/settings?section=withdrawal");
-      await page.getByLabel("Yearly target (€)").fill("abc");
-      await page.getByRole("button", { name: "Save target" }).click();
+      await page.getByLabel("Yearly target").fill("-2.400,00");
+      await page.getByLabel("Multiplier when overpriced").fill("1,5x");
+      await page.getByRole("button", { name: "Save withdrawal settings" }).click();
       await shot("state-settings-withdrawal-error");
     });
     await step("settings-saved", async () => {
       await go("/settings?section=market-data");
-      await page.getByRole("button", { name: /^Save/ }).first().click();
+      await page.getByRole("button", { name: "Save market data settings" }).click();
       await page.waitForTimeout(600);
       await shot("state-settings-market-data-saved", { settled: false });
     });

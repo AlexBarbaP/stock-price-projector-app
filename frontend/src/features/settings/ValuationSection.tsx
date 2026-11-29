@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
   getValuationSettingsOptions,
   getValuationSettingsQueryKey,
+  resetValuationSettingsMutation,
   updateValuationSettingsMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
 import type {
@@ -12,77 +13,116 @@ import type {
   ValuationSettingsResponse,
 } from "@/api/generated";
 import { FormField } from "@/components/FormField";
+import { ThresholdsGauge } from "@/components/ValuationGauge";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { RadioCard, RadioGroup } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { MODEL_NAME, MODEL_TOKEN, PERIOD_PRESETS } from "@/features/valuation/labels";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
 import { parseDecimalInput } from "@/lib/decimal";
-import { problemMessages, strayMessages } from "@/lib/problem";
-import { SettingsSaved } from "./SettingsSaved";
+import { formatNumber, formatRatio, formatScore } from "@/lib/format";
+import { parseSignedIntegerInput } from "@/lib/integer";
 import { toPlainNumber } from "@/lib/plainNumber";
+import { problemMessages, strayMessages } from "@/lib/problem";
+import {
+  ActionRow,
+  Divider,
+  Fieldset,
+  NUMBER_MESSAGE,
+  NothingSaved,
+  SectionCard,
+  SectionLoadError,
+  SectionLoading,
+  showSettingsSaved,
+} from "./SettingsLayout";
 
-const NUMBER_MESSAGE = "Enter a number such as 2,5";
-const MODELS: { id: ModelId; name: string }[] = [
-  { id: "trend_channel", name: "Trend channel" },
-  { id: "monte_carlo", name: "Monte Carlo" },
-  { id: "record_high", name: "Record high" },
-  { id: "technical", name: "Technical" },
+const MODELS: ModelId[] = ["trend_channel", "monte_carlo", "record_high", "technical"];
+const THRESHOLDS = ["thresholds.upper", "thresholds.lower"];
+/** Projections, labels and the plan read these settings; a save or reset refetches them. */
+const DEPENDENT_QUERIES = [
+  "getProjection",
+  "getSuggestedPeriod",
+  "listLabels",
+  "getWithdrawalPlan",
+  "listWithdrawalPlanHistory",
 ];
-const PERIODS: PeriodPreset[] = ["6M", "1Y", "3Y", "5Y", "10Y", "MAX"];
 
 /** Form state: every number is text so the owner can type a decimal comma. */
-type Step = { maxDays: string; period: PeriodPreset };
 type Form = {
-  defaultModel: ModelId | null;
+  consensus: boolean;
+  /** The Default model select; kept while Consensus is chosen. */
+  model: ModelId;
   numbers: Record<string, string>;
-  steps: Step[];
+  /** One period per step of the stored rule; the bounds are fixed (ST-24). */
+  periods: PeriodPreset[];
   longer: PeriodPreset;
 };
 
-const text = (value: number) => String(value).replace(".", ",");
-
 function toForm(s: ValuationSettingsResponse): Form {
   const numbers: Record<string, string> = {};
-  for (const [k, v] of Object.entries(s.weights)) numbers[`weights.${k}`] = text(v);
-  for (const [k, v] of Object.entries(s.min_points)) numbers[`min_points.${k}`] = text(v);
-  numbers["thresholds.lower"] = text(s.thresholds.lower);
-  numbers["thresholds.upper"] = text(s.thresholds.upper);
-  numbers["parameters.trend_channel_k"] = text(s.parameters.trend_channel_k);
-  numbers["parameters.monte_carlo_paths"] = text(s.parameters.monte_carlo_paths);
-  for (const [k, v] of Object.entries(s.parameters.technical)) {
-    numbers[`parameters.technical.${k}`] = text(v);
+  for (const m of MODELS) {
+    numbers[`weights.${m}`] = formatNumber(s.weights[m]);
+    numbers[`min_points.${m}`] = formatNumber(s.min_points[m]);
   }
+  numbers["thresholds.lower"] = formatScore(s.thresholds.lower);
+  numbers["thresholds.upper"] = formatScore(s.thresholds.upper);
+  const p = s.parameters;
+  numbers["parameters.trend_channel_k"] = formatNumber(p.trend_channel_k, 1);
+  numbers["parameters.monte_carlo_paths"] = formatNumber(p.monte_carlo_paths);
+  numbers["parameters.technical.bollinger_length"] = formatNumber(p.technical.bollinger_length);
+  numbers["parameters.technical.bollinger_width"] = formatNumber(p.technical.bollinger_width, 1);
+  numbers["parameters.technical.rsi_length"] = formatNumber(p.technical.rsi_length);
+  numbers["parameters.technical.moving_average_length"] = formatNumber(
+    p.technical.moving_average_length,
+  );
   return {
-    defaultModel: s.default_model,
+    consensus: s.default_model === null,
+    model: s.default_model ?? "trend_channel",
     numbers,
-    steps: s.period_rule.steps.map((step) => ({
-      maxDays: text(step.max_days),
-      period: step.period,
-    })),
+    periods: s.period_rule.steps.map((step) => step.period),
     longer: s.period_rule.longer,
   };
 }
 
-const parse = (value: string): number | null => {
+const parseNumber = (value: string): number | null => {
   const text = parseDecimalInput(value);
   return text === null ? null : toPlainNumber(text);
 };
 
 /** Builds the full document, or the keys whose text is not a number. */
-function toBody(form: Form): { body: ValuationSettingsBody } | { refused: string[] } {
+function toBody(
+  form: Form,
+  stored: ValuationSettingsResponse,
+): { body: ValuationSettingsBody } | { refused: string[] } {
   const refused: string[] = [];
-  const read = (key: string, raw: string) => {
-    const value = parse(raw);
+  const n = (key: string) => {
+    const raw = form.numbers[key] ?? "";
+    const value = THRESHOLDS.includes(key) ? parseSignedIntegerInput(raw) : parseNumber(raw);
     if (value === null) refused.push(key);
     return value ?? 0;
   };
-  const n = (key: string) => read(key, form.numbers[key] ?? "");
+  const perModel = (prefix: string) =>
+    Object.fromEntries(MODELS.map((m) => [m, n(`${prefix}.${m}`)])) as Record<ModelId, number>;
   const body: ValuationSettingsBody = {
-    default_model: form.defaultModel,
-    weights: {
-      trend_channel: n("weights.trend_channel"),
-      monte_carlo: n("weights.monte_carlo"),
-      record_high: n("weights.record_high"),
-      technical: n("weights.technical"),
-    },
+    default_model: form.consensus ? null : form.model,
+    weights: perModel("weights"),
     thresholds: { lower: n("thresholds.lower"), upper: n("thresholds.upper") },
     parameters: {
       trend_channel_k: n("parameters.trend_channel_k"),
@@ -95,105 +135,115 @@ function toBody(form: Form): { body: ValuationSettingsBody } | { refused: string
       },
     },
     period_rule: {
-      steps: form.steps.map((step, i) => ({
-        max_days: read(stepKey(i), step.maxDays),
-        period: step.period,
+      steps: stored.period_rule.steps.map((step, i) => ({
+        max_days: step.max_days,
+        period: form.periods[i] ?? step.period,
       })),
       longer: form.longer,
     },
-    min_points: {
-      trend_channel: n("min_points.trend_channel"),
-      monte_carlo: n("min_points.monte_carlo"),
-      record_high: n("min_points.record_high"),
-      technical: n("min_points.technical"),
-    },
+    min_points: perModel("min_points"),
   };
   return refused.length > 0 ? { refused } : { body };
 }
 
-/** Human labels for whole-document errors, which have no field of their own in the form. */
+/** Human labels for errors with no field of their own in the form. */
 const DOCUMENT_LABELS: Record<string, string> = {
-  weights: "Weights",
-  thresholds: "Thresholds",
-  period_rule: "Suggested period",
+  weights: "Consensus weights",
+  thresholds: "Label thresholds",
+  period_rule: "Suggested analysis period",
 };
-const labelOfField = (key: string) =>
-  DOCUMENT_LABELS[key] ??
-  (key.split(".")[0] === "period_rule" ? "Suggested period" : key.replace(/[._]/g, " "));
+const labelOfField = (key: string) => {
+  const [head = "", model = ""] = key.split(".");
+  if (head === "min_points") return `Minimum data points ${MODEL_NAME[model as ModelId] ?? model}`;
+  return DOCUMENT_LABELS[head] ?? key.replace(/[._]/g, " ");
+};
 
-const stepKey = (i: number) => `period_rule.steps.${i}.max_days`;
+async function refreshDependents(queryClient: QueryClient, data: ValuationSettingsResponse) {
+  queryClient.setQueryData(getValuationSettingsQueryKey(), data);
+  await invalidateOperations(queryClient, DEPENDENT_QUERIES);
+}
 
-function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
+function Swatch({ model }: { model: ModelId }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="size-2.5 shrink-0 rounded-[2px]"
+      style={{ background: `var(--${MODEL_TOKEN[model]})` }}
+    />
+  );
+}
+
+function ValuationForm({
+  settings,
+  onReset,
+}: {
+  settings: ValuationSettingsResponse;
+  onReset: () => void;
+}) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(() => toForm(settings));
-  const [saved, setSaved] = useState(false);
   const [refused, setRefused] = useState<string[]>([]);
   /** Fields edited since the last save: their old error no longer applies. */
   const [edited, setEdited] = useState<string[]>([]);
   const save = useMutation({
     ...updateValuationSettingsMutation(),
     onSuccess: async (data) => {
-      queryClient.setQueryData(getValuationSettingsQueryKey(), data);
-      await invalidateOperations(queryClient, [
-        "getProjection",
-        "getSuggestedPeriod",
-        "listLabels",
-        "getWithdrawalPlan",
-        "listWithdrawalPlanHistory",
-      ]);
-      setSaved(true);
+      await refreshDependents(queryClient, data);
+      showSettingsSaved("Valuation");
+    },
+  });
+  const reset = useMutation({
+    ...resetValuationSettingsMutation(),
+    onSuccess: async (data) => {
+      await refreshDependents(queryClient, data);
+      onReset();
+      showSettingsSaved("Valuation");
     },
   });
   const api = problemMessages(save.error, "path");
-  const consensus = form.defaultModel === null;
-
-  const errorOf = (key: string) =>
-    refused.includes(key) ? NUMBER_MESSAGE : edited.includes(key) ? undefined : api.fields[key];
-  const shown = new Set<string>(Object.keys(form.numbers));
-  form.steps.forEach((_, i) => shown.add(stepKey(i)));
-  if (!consensus) MODELS.forEach((m) => shown.delete(`weights.${m.id}`));
-  const stray = strayMessages(
-    Object.fromEntries(Object.entries(api.fields).filter(([key]) => !edited.includes(key))),
-    shown,
-    labelOfField,
+  const liveApi = Object.fromEntries(
+    Object.entries(api.fields).filter(([key]) => !edited.includes(key)),
   );
+  const errorOf = (key: string) => (refused.includes(key) ? NUMBER_MESSAGE : liveApi[key]);
+  const shown = new Set<string>(Object.keys(form.numbers));
+  const stray = strayMessages(liveApi, shown, labelOfField);
+  const fieldErrors = [...shown].filter((key) => errorOf(key) !== undefined).length;
+  const formMessage = [api.form, ...stray].filter(Boolean).join(" ");
+
   const touch = (key: string) => {
     setEdited((keys) => (keys.includes(key) ? keys : [...keys, key]));
     setRefused((keys) => keys.filter((k) => k !== key));
   };
-  const formMessage = [api.form, ...stray].filter(Boolean).join(" ");
-
-  const number = (key: string, label: string, hint?: string, disabled?: boolean) => (
+  const setNumber = (key: string, value: string) => {
+    touch(key);
+    setForm((f) => ({ ...f, numbers: { ...f.numbers, [key]: value } }));
+  };
+  const field = (key: string, label: string, hint?: string, className?: string) => (
     <FormField
-      key={key}
       label={label}
       hint={hint}
       inputMode="decimal"
-      disabled={disabled}
+      numeric
+      className={className}
       value={form.numbers[key] ?? ""}
       error={errorOf(key)}
-      onChange={(e) => {
-        touch(key);
-        setForm({ ...form, numbers: { ...form.numbers, [key]: e.target.value } });
-      }}
+      onChange={(e) => setNumber(key, e.target.value)}
     />
   );
 
-  const setStep = (i: number, patch: Partial<Step>) => {
-    touch(stepKey(i));
-    setForm({ ...form, steps: form.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
+  /** The gauge follows the thresholds being typed; the stored ones while a field is not a score. */
+  const typed = {
+    lower: parseSignedIntegerInput(form.numbers["thresholds.lower"] ?? ""),
+    upper: parseSignedIntegerInput(form.numbers["thresholds.upper"] ?? ""),
   };
-  const removeStep = (i: number) => {
-    // Later steps move up, so the errors held for their old positions no longer apply.
-    setEdited((keys) => [...new Set([...keys, ...form.steps.map((_, j) => stepKey(j))])]);
-    setRefused((keys) => keys.filter((k) => !k.startsWith("period_rule.steps.")));
-    setForm({ ...form, steps: form.steps.filter((_, j) => j !== i) });
-  };
+  const gauge =
+    typed.lower !== null && typed.upper !== null && typed.lower < typed.upper
+      ? { lower: typed.lower, upper: typed.upper }
+      : settings.thresholds;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    setSaved(false);
-    const result = toBody(form);
+    const result = toBody(form, settings);
     if ("refused" in result) {
       setRefused(result.refused);
       return;
@@ -203,168 +253,321 @@ function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
     save.mutate({ body: result.body });
   }
 
+  const shares = settings.weight_shares;
+  const periodLabels = settings.period_rule_labels;
+  const pending = save.isPending || reset.isPending;
+
   return (
-    <form onSubmit={submit} className="mt-4 flex max-w-xl flex-col gap-6">
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-medium">Target source</legend>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name="target-source"
-            checked={consensus}
-            onChange={() => setForm({ ...form, defaultModel: null })}
-          />
-          Consensus
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            name="target-source"
-            checked={!consensus}
-            onChange={() =>
-              setForm({ ...form, defaultModel: form.defaultModel ?? "trend_channel" })
-            }
-          />
-          Default model
-        </label>
-        {consensus ? (
-          <div className="grid grid-cols-2 gap-3">
-            {MODELS.map((m) =>
-              number(
-                `weights.${m.id}`,
-                `Weight ${m.name}`,
-                m.id === "monte_carlo" ? "Targets only, weight 0 in the score" : undefined,
-              ),
-            )}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="default-model" className="text-sm font-medium">
-              Model
-            </label>
-            <select
-              id="default-model"
-              className="h-9 rounded-md border bg-transparent px-3 text-sm"
-              value={form.defaultModel ?? ""}
-              onChange={(e) => setForm({ ...form, defaultModel: e.target.value as ModelId })}
-            >
-              {MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </fieldset>
+    <form onSubmit={submit} noValidate className="flex flex-col gap-6">
+      <NothingSaved
+        fields={fieldErrors}
+        message={formMessage || problemMessages(reset.error).form}
+      />
 
-      <fieldset className="grid grid-cols-2 gap-3">
-        <legend className="text-sm font-medium">Label thresholds</legend>
-        {number("thresholds.lower", "Lower threshold")}
-        {number("thresholds.upper", "Upper threshold")}
-      </fieldset>
-
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-medium">Suggested period</legend>
-        {form.steps.map((step, i) => (
-          <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
-            <FormField
-              label={`Window up to (days) ${i + 1}`}
-              inputMode="decimal"
-              value={step.maxDays}
-              error={errorOf(stepKey(i))}
-              onChange={(e) => setStep(i, { maxDays: e.target.value })}
-            />
-            <select
-              aria-label={`Period ${i + 1}`}
-              className="h-9 rounded-md border bg-transparent px-3 text-sm"
-              value={step.period}
-              onChange={(e) => setStep(i, { period: e.target.value as PeriodPreset })}
-            >
-              {PERIODS.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-            <Button
-              type="button"
-              variant="secondary"
-              aria-label={`Remove period step ${i + 1}`}
-              onClick={() => removeStep(i)}
-            >
-              Remove
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="secondary"
-          className="self-start"
-          onClick={() =>
-            setForm({ ...form, steps: [...form.steps, { maxDays: "", period: "MAX" }] })
-          }
+      <Fieldset
+        legend="Target source"
+        help="Which result drives target prices, the score and the plan's limit price."
+      >
+        <RadioGroup
+          aria-label="Target source"
+          className="grid-cols-2"
+          value={form.consensus ? "consensus" : "default"}
+          onValueChange={(value) => setForm((f) => ({ ...f, consensus: value === "consensus" }))}
         >
-          Add period step
+          <RadioCard
+            value="consensus"
+            title="Consensus"
+            description="Weighted average of the models that give a value. A model with no value is left out and the rest re-weighted."
+          />
+          <RadioCard
+            value="default"
+            title="Default model"
+            description="One model drives targets and score. Falls back to the consensus, with a notice, when it gives no value."
+          />
+        </RadioGroup>
+        <div className="grid grid-cols-12 items-start gap-4">
+          <div className="col-span-7">
+            <Table title="Consensus weights">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Model</TableHead>
+                  <TableHead align="right" className="w-[180px]">
+                    Weight
+                  </TableHead>
+                  <TableHead align="right" className="w-[130px]">
+                    In the score
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {MODELS.map((m) => {
+                  const key = `weights.${m}`;
+                  const error = errorOf(key);
+                  return (
+                    <TableRow key={m}>
+                      <TableCell>
+                        <span className="inline-flex items-center gap-2">
+                          <Swatch model={m} />
+                          {MODEL_NAME[m]}
+                        </span>
+                      </TableCell>
+                      <TableCell align="right" className="h-auto py-1.5 whitespace-normal">
+                        <span className="inline-flex items-center justify-end gap-2">
+                          <Input
+                            aria-label={`Weight for ${MODEL_NAME[m]}`}
+                            aria-invalid={error ? true : undefined}
+                            aria-describedby={error ? `${key}-error` : undefined}
+                            inputMode="decimal"
+                            numeric
+                            className="h-[30px] w-20"
+                            value={form.numbers[key] ?? ""}
+                            onChange={(e) => setNumber(key, e.target.value)}
+                          />
+                          <span className="w-12 text-muted-foreground">
+                            {formatRatio(shares[m].targets)}
+                          </span>
+                        </span>
+                        {error && (
+                          <p id={`${key}-error`} className="mt-1 text-xs text-status-error-text">
+                            {error}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        className={m === "monte_carlo" ? "text-muted-foreground" : undefined}
+                      >
+                        {formatRatio(shares[m].score)}
+                        {m === "monte_carlo" && <span className="text-xs"> (no score)</span>}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell>Total</TableCell>
+                  <TableCell align="right">
+                    <span className="inline-block w-12">
+                      {formatRatio(settings.weight_share_total.targets)}
+                    </span>
+                  </TableCell>
+                  <TableCell align="right">
+                    {formatRatio(settings.weight_share_total.score)}
+                  </TableCell>
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </div>
+          <div className="col-span-5 flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="default-model" className="text-[13px] leading-[18px] font-medium">
+                Default model
+              </label>
+              <Select
+                value={form.model}
+                disabled={form.consensus}
+                onValueChange={(value) => setForm((f) => ({ ...f, model: value as ModelId }))}
+              >
+                <SelectTrigger id="default-model" aria-describedby="default-model-help">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MODELS.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {MODEL_NAME[m]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p id="default-model-help" className="text-xs text-muted-foreground">
+                Used only when Default model is selected.
+              </p>
+            </div>
+            <Alert tone="info">
+              Weights set the share of each model in the consensus target prices. Monte Carlo gives
+              targets but no score, so its share of the score is always 0 and the others are
+              re-weighted.
+            </Alert>
+          </div>
+        </div>
+      </Fieldset>
+
+      <Divider />
+
+      <Fieldset
+        legend="Label thresholds"
+        help="The valuation score runs from −100 to +100. Scores between the two thresholds are On price."
+      >
+        <div className="grid grid-cols-12 items-end gap-4">
+          <div className="col-span-3">{field("thresholds.upper", "Overpriced above")}</div>
+          <div className="col-span-3">{field("thresholds.lower", "Underpriced below")}</div>
+          <ThresholdsGauge thresholds={gauge} className="col-span-6" />
+        </div>
+      </Fieldset>
+
+      <Divider />
+
+      <Fieldset
+        legend="Suggested analysis period"
+        help="When you choose a sell window, this period is suggested. You can still override it on the Symbol screen."
+      >
+        <div className="max-w-[560px]">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Sell window</TableHead>
+                <TableHead className="w-[200px]">Suggested period</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[
+                ...form.periods.map((period, i) => ({
+                  label: periodLabels.steps[i] ?? "",
+                  period,
+                  set: (value: PeriodPreset) =>
+                    setForm((f) => ({
+                      ...f,
+                      periods: f.periods.map((p, j) => (j === i ? value : p)),
+                    })),
+                })),
+                {
+                  label: periodLabels.longer,
+                  period: form.longer,
+                  set: (value: PeriodPreset) => setForm((f) => ({ ...f, longer: value })),
+                },
+              ].map((row) => (
+                <TableRow key={row.label}>
+                  <TableCell>{row.label}</TableCell>
+                  <TableCell className="py-1">
+                    <Select
+                      value={row.period}
+                      onValueChange={(value) => row.set(value as PeriodPreset)}
+                    >
+                      <SelectTrigger
+                        aria-label={`Period for windows ${row.label.toLowerCase()}`}
+                        className="h-[30px]"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PERIOD_PRESETS.map((p) => (
+                          <SelectItem key={p.value} value={p.value}>
+                            {p.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </Fieldset>
+
+      <Divider />
+
+      <Fieldset
+        legend="Model parameters"
+        help="Defaults suit most ETFs. Change them only if you know what they do."
+      >
+        <div className="grid grid-cols-2 gap-4">
+          <ModelCard model="trend_channel">
+            {field(
+              "parameters.trend_channel_k",
+              "Band width k",
+              "Low / high = fair × e^(∓kσ).",
+              "max-w-[200px]",
+            )}
+          </ModelCard>
+          <ModelCard model="monte_carlo">
+            {field(
+              "parameters.monte_carlo_paths",
+              "Paths",
+              "More paths: steadier results, slower.",
+              "max-w-[200px]",
+            )}
+          </ModelCard>
+          <ModelCard model="technical" className="col-span-2">
+            <div className="grid grid-cols-4 gap-4">
+              {field("parameters.technical.bollinger_length", "Bollinger length (days)")}
+              {field("parameters.technical.bollinger_width", "Bollinger width (σ)")}
+              {field("parameters.technical.rsi_length", "RSI length (days)")}
+              {field("parameters.technical.moving_average_length", "Moving average (days)")}
+            </div>
+          </ModelCard>
+        </div>
+        <p className="text-xs text-muted-foreground">{MODEL_NAME.record_high} has no parameters.</p>
+      </Fieldset>
+
+      <Divider />
+
+      <Fieldset
+        legend="Minimum data points"
+        help="Daily closes a model needs in the analysis period. With fewer, the Symbol screen shows a too-few-data warning."
+      >
+        <div className="grid grid-cols-4 gap-4">
+          {MODELS.map((m) => (
+            <div key={m}>{field(`min_points.${m}`, MODEL_NAME[m])}</div>
+          ))}
+        </div>
+      </Fieldset>
+
+      <ActionRow>
+        <Button type="submit" disabled={pending}>
+          {save.isPending ? "Saving…" : "Save valuation settings"}
         </Button>
-        <label className="flex items-center gap-3 text-sm">
-          Longer windows
-          <select
-            aria-label="Period for longer windows"
-            className="h-9 rounded-md border bg-transparent px-3 text-sm"
-            value={form.longer}
-            onChange={(e) => setForm({ ...form, longer: e.target.value as PeriodPreset })}
-          >
-            {PERIODS.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </label>
-      </fieldset>
-
-      <fieldset className="grid grid-cols-2 gap-3">
-        <legend className="text-sm font-medium">Model parameters</legend>
-        {number("parameters.trend_channel_k", "Trend channel k")}
-        {number("parameters.monte_carlo_paths", "Monte Carlo paths")}
-        {number("parameters.technical.bollinger_length", "Bollinger length")}
-        {number("parameters.technical.bollinger_width", "Bollinger width")}
-        {number("parameters.technical.rsi_length", "RSI length")}
-        {number("parameters.technical.moving_average_length", "Moving average length")}
-      </fieldset>
-
-      <fieldset className="grid grid-cols-2 gap-3">
-        <legend className="text-sm font-medium">Minimum data points</legend>
-        {MODELS.map((m) => number(`min_points.${m.id}`, `Minimum data points ${m.name}`))}
-      </fieldset>
-
-      {formMessage && (
-        <p role="alert" className="text-sm text-destructive">
-          {formMessage}
-        </p>
-      )}
-      <Button type="submit" className="self-start" disabled={save.isPending}>
-        {save.isPending ? "Saving…" : "Save"}
-      </Button>
-      <SettingsSaved open={saved} onClose={() => setSaved(false)} />
+        <Button type="button" variant="ghost" disabled={pending} onClick={() => reset.mutate({})}>
+          Reset to defaults
+        </Button>
+      </ActionRow>
     </form>
   );
 }
 
-/** Settings → Valuation: Target source, Label thresholds, Period suggestion rule, model parameters. */
+function ModelCard({
+  model,
+  className,
+  children,
+}: {
+  model: ModelId;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`flex flex-col gap-3 rounded-lg border border-border p-4 ${className ?? ""}`}>
+      <p className="inline-flex items-center gap-2 text-body-strong">
+        <Swatch model={model} />
+        {MODEL_NAME[model]}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+/** Settings → Valuation (Settings-valuation): target source, weights, thresholds, period, models. */
 export function ValuationSection() {
   const settings = useQuery(getValuationSettingsOptions());
+  const [resets, setResets] = useState(0);
   return (
-    <section aria-labelledby="valuation-settings">
-      <h3 id="valuation-settings" className="text-base font-medium">
-        Valuation
-      </h3>
+    <SectionCard
+      id="valuation-settings"
+      title="Valuation"
+      description="How target prices, valuation scores and labels are computed. Changes apply everywhere, including the withdrawal plan."
+      busy={settings.isPending}
+    >
       {settings.isError ? (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          Could not load the Valuation settings.
-        </p>
+        <SectionLoadError>Could not load the Valuation settings.</SectionLoadError>
       ) : !settings.data ? (
-        <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
+        <SectionLoading />
       ) : (
-        <ValuationForm settings={settings.data} />
+        <ValuationForm
+          key={`${settings.data.settings_version}-${resets}`}
+          settings={settings.data}
+          onReset={() => setResets((n) => n + 1)}
+        />
       )}
-    </section>
+    </SectionCard>
   );
 }

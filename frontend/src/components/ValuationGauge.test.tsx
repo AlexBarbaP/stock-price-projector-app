@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { ValuationGauge } from "./ValuationGauge";
+import { ThresholdsGauge, ValuationGauge } from "./ValuationGauge";
 
 const thresholds = { lower: -33, upper: 33 };
 
@@ -75,5 +75,39 @@ describe("ValuationGauge", () => {
     expect(meter).toHaveAttribute("aria-valuetext", "No score");
     expect(meter.querySelector("[data-marker]")).toBeNull();
     expect(meter.querySelectorAll("[data-active]")).toHaveLength(0);
+  });
+});
+
+describe("ThresholdsGauge", () => {
+  it("draws the three bands sized by the thresholds with the scale and a badge per band", () => {
+    const { container } = render(<ThresholdsGauge thresholds={{ lower: -20, upper: 50 }} />);
+
+    const zones = container.querySelectorAll("[data-zone]");
+    expect([...zones].map((z) => z.getAttribute("data-zone"))).toEqual([
+      "underpriced",
+      "on_price",
+      "overpriced",
+    ]);
+    expect((zones[0].parentElement as HTMLElement).style.gridTemplateColumns).toBe(
+      "80fr 70fr 50fr",
+    );
+    expect([...container.querySelectorAll("[data-tick]")].map((t) => t.textContent)).toEqual([
+      "\u2212100",
+      "\u221220",
+      "+50",
+      "+100",
+    ]);
+    expect([...container.querySelectorAll("[data-label]")].map((b) => b.textContent)).toEqual([
+      "Underpriced",
+      "On price",
+      "Overpriced",
+    ]);
+  });
+
+  it("is hidden from screen readers: the threshold fields carry the values", () => {
+    const { container } = render(<ThresholdsGauge thresholds={thresholds} />);
+
+    expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("meter")).toBeNull();
   });
 });

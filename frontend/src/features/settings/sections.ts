@@ -19,5 +19,5 @@ export const settingsSections: SettingsSection[] = [
   { id: "market-data", title: "Market data", order: 20, component: MarketDataSection },
   { id: "valuation", title: "Valuation", order: 60, component: ValuationSection },
   { id: "withdrawal", title: "Withdrawal", order: 65, component: WithdrawalSection },
-  { id: "taxation", title: "Taxation", order: 70, component: TaxationSection },
+  { id: "taxation", title: "Taxation (Box 3)", order: 70, component: TaxationSection },
 ];

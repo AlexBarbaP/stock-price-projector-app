@@ -48,7 +48,9 @@ describe("Account section: change password", () => {
   it("is the Account section of Settings", async () => {
     renderSettings(noContent);
 
-    expect(await screen.findByRole("heading", { name: "Change password" })).toBeVisible();
+    const card = await screen.findByRole("region", { name: "Account" });
+    expect(card).toHaveTextContent("Changing it signs you out in every other browser.");
+    expect(screen.getByRole("group", { name: "Change password" })).toBeVisible();
     expect(screen.getByLabelText("Current password")).toHaveAttribute("type", "password");
     expect(screen.getByLabelText("New password")).toHaveAttribute("type", "password");
     expect(screen.getByLabelText("Confirm new password")).toHaveAttribute("type", "password");
@@ -73,7 +75,8 @@ describe("Account section: change password", () => {
 
     await fillForm(CURRENT, NEW, NEW);
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+    expect(await screen.findByText("Password changed")).toBeVisible();
+    expect(screen.getByText("Every other browser is signed out.")).toBeVisible();
     expect(sent).toEqual({ current_password: CURRENT, new_password: NEW });
     expect(screen.getByLabelText("Current password")).toHaveValue("");
   });

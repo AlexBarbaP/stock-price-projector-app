@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -34,54 +34,70 @@ function renderSection(put: Handler) {
   render(<App router={router} />);
 }
 
+const save = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Save market data settings" }));
+const interval = () => screen.findByLabelText("Minimum quote refresh interval");
+
 describe("Market data section", () => {
-  it("loads the current values", async () => {
+  it("is one card with the design's title, description, fields and save", async () => {
     renderSection(() => json(CURRENT));
 
-    expect(await screen.findByLabelText("Minimum quote refresh interval (minutes)")).toHaveValue(
-      15,
+    expect(await interval()).toHaveValue("15");
+    const card = screen.getByRole("region", { name: "Market data" });
+    expect(
+      within(card).getByText("How often prices are fetched from the data provider."),
+    ).toBeVisible();
+    expect(screen.getByLabelText("Minimum quote refresh interval")).toHaveAccessibleDescription(
+      /at most this often.*minutes/,
     );
-    expect(screen.getByLabelText("Daily job time (Europe/Amsterdam)")).toHaveValue("18:30");
+    expect(screen.getByLabelText("Daily price update")).toHaveValue("18:30");
+    expect(screen.getByLabelText("Daily price update")).toHaveAccessibleDescription(
+      "Time the daily closing prices are fetched.",
+    );
+    expect(screen.getByRole("button", { name: "Save market data settings" })).toBeVisible();
   });
 
-  it("titles the section Market data", async () => {
-    renderSection(() => json(CURRENT));
-
-    expect(await screen.findByRole("region", { name: "Market data" })).toBeVisible();
-    expect(screen.queryByText("Price fetching")).toBeNull();
-  });
-
-  it("sends the edited values and shows the saved toast", async () => {
+  it("sends the edited values and confirms with the Settings saved toast", async () => {
     let sent: unknown;
     renderSection(async (request) => {
       sent = await request.json();
-      return json(sent);
+      return json({ min_quote_interval_minutes: 30, job_time: "07:45" });
     });
 
-    fireEvent.change(await screen.findByLabelText("Minimum quote refresh interval (minutes)"), {
-      target: { value: "30" },
-    });
-    fireEvent.change(screen.getByLabelText("Daily job time (Europe/Amsterdam)"), {
-      target: { value: "07:45" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(await interval(), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText("Daily price update"), { target: { value: "07:45" } });
+    save();
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Settings saved");
+    expect(await screen.findByText("Settings saved")).toBeVisible();
+    expect(screen.getByText("Market data settings are in effect.")).toBeVisible();
     expect(sent).toEqual({ min_quote_interval_minutes: 30, job_time: "07:45" });
   });
 
-  it("refuses a fractional interval without sending", async () => {
+  it.each([
+    ["1,5", "Enter a whole number of minutes, like 15."],
+    ["", "Enter the minutes."],
+  ])("refuses the interval %j beside the field without sending", async (typed, message) => {
     const put = vi.fn(() => json(CURRENT));
     renderSection(put);
 
-    fireEvent.change(await screen.findByLabelText("Minimum quote refresh interval (minutes)"), {
-      target: { value: "1.5" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(await interval(), { target: { value: typed } });
+    save();
 
-    expect(
-      await screen.findByText("The minimum interval must be a whole number of minutes."),
-    ).toBeVisible();
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("Nothing was saved");
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("refuses a time that is not HH:MM", async () => {
+    const put = vi.fn(() => json(CURRENT));
+    renderSection(put);
+
+    fireEvent.change(await screen.findByLabelText("Daily price update"), {
+      target: { value: "25:00" },
+    });
+    save();
+
+    expect(await screen.findByText("Enter a time, like 22:00.")).toBeVisible();
     expect(put).not.toHaveBeenCalled();
   });
 
@@ -90,15 +106,14 @@ describe("Market data section", () => {
       json(
         {
           type: "about:blank",
-          title: "Unprocessable Content",
+          title: "Unprocessable",
           status: 422,
-          detail: "Request validation failed.",
-          instance: "/api/v1/settings/market-data",
+          detail: "invalid",
           errors: [
             {
               loc: ["body", "min_quote_interval_minutes"],
               msg: "Server says: out of range.",
-              type: "less_than_equal",
+              type: "value_error",
             },
           ],
         },
@@ -107,30 +122,12 @@ describe("Market data section", () => {
       ),
     );
 
-    fireEvent.change(await screen.findByLabelText("Minimum quote refresh interval (minutes)"), {
-      target: { value: "5000" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(await interval(), { target: { value: "5000" } });
+    save();
 
     expect(await screen.findByText("Server says: out of range.")).toBeVisible();
-    expect(screen.getByLabelText("Minimum quote refresh interval (minutes)")).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
-    expect(screen.queryByRole("status")).toBeNull();
-  });
-
-  it("reports an empty interval as required and sends nothing", async () => {
-    const put = vi.fn(() => json(CURRENT));
-    renderSection(put);
-
-    fireEvent.change(await screen.findByLabelText("Minimum quote refresh interval (minutes)"), {
-      target: { value: "" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(await screen.findByText("The minimum interval is required.")).toBeVisible();
-    expect(put).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Minimum quote refresh interval")).toBeInvalid();
+    expect(screen.queryByText("Settings saved")).toBeNull();
   });
 
   it("says so when the settings cannot be loaded", async () => {

@@ -1,24 +1,48 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 import {
   getSuggestedPeriodOptions,
-  listLabelsOptions,
   getSuggestedPeriodQueryKey,
+  listLabelsOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
+import type { ValuationSettingsResponse } from "@/api/generated";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
 
 const json = (body: unknown, status = 200, type = "application/json") =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": type } });
 
-const SETTINGS = {
+const problem = (errors: { loc: string[]; msg: string }[]) =>
+  json(
+    {
+      type: "about:blank",
+      title: "Unprocessable",
+      status: 422,
+      detail: "invalid",
+      instance: "/api/v1/valuation/settings",
+      errors: errors.map((e) => ({ ...e, type: "value_error" })),
+    },
+    422,
+    "application/problem+json",
+  );
+
+const share = (targets: string, score: string) => ({ targets, score });
+
+const SETTINGS: ValuationSettingsResponse = {
   settings_version: 3,
   default_model: null,
   weights: { trend_channel: 1, monte_carlo: 0, record_high: 1, technical: 1 },
+  weight_shares: {
+    trend_channel: share("0.3333", "0.3333"),
+    monte_carlo: share("0.0000", "0.0000"),
+    record_high: share("0.3333", "0.3333"),
+    technical: share("0.3333", "0.3333"),
+  },
+  weight_share_total: share("1.0000", "1.0000"),
   thresholds: { lower: -33, upper: 33 },
   parameters: {
-    trend_channel_k: 2,
+    trend_channel_k: 1,
     monte_carlo_paths: 10000,
     technical: {
       bollinger_length: 20,
@@ -29,19 +53,35 @@ const SETTINGS = {
   },
   period_rule: {
     steps: [
-      { max_days: 31, period: "1Y" },
-      { max_days: 183, period: "3Y" },
+      { max_days: 30.4375, period: "1Y" },
+      { max_days: 182.625, period: "3Y" },
     ],
     longer: "MAX",
   },
-  min_points: { trend_channel: 30, monte_carlo: 30, record_high: 30, technical: 60 },
+  period_rule_labels: {
+    steps: ["Up to 1 month", "Up to 6 months"],
+    longer: "Longer than 6 months",
+  },
+  min_points: { trend_channel: 250, monte_carlo: 60, record_high: 250, technical: 200 },
 };
 
-function renderSection(
-  put: (body: unknown) => Response = () => json(SETTINGS),
-  stored: typeof SETTINGS = SETTINGS,
-) {
+const DEFAULTS: ValuationSettingsResponse = {
+  ...SETTINGS,
+  settings_version: 4,
+  weights: { trend_channel: 1, monte_carlo: 1, record_high: 1, technical: 1 },
+  thresholds: { lower: -33, upper: 33 },
+  parameters: { ...SETTINGS.parameters, trend_channel_k: 1 },
+};
+
+type Options = {
+  stored?: ValuationSettingsResponse;
+  get?: () => Response | Promise<Response>;
+  put?: (body: unknown) => Response;
+};
+
+function renderSection({ stored = SETTINGS, get, put }: Options = {}) {
   const puts: unknown[] = [];
+  const resets: number[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -49,15 +89,17 @@ function renderSection(
       const key = `${request.method} ${new URL(request.url).pathname}`;
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/system/status") return json({ status: "ok" });
-      if (key === "GET /api/v1/valuation/settings") return json(stored);
+      if (key === "GET /api/v1/valuation/settings") return get ? get() : json(stored);
       if (key === "GET /api/v1/valuation/labels") return json({ items: [], next_cursor: null });
-      if (key === "GET /api/v1/valuation/suggested-period") {
-        return json({ period: "1Y" });
-      }
+      if (key === "GET /api/v1/valuation/suggested-period") return json({ period: "1Y" });
       if (key === "PUT /api/v1/valuation/settings") {
         const body: unknown = await request.json();
         puts.push(body);
-        return put(body);
+        return put ? put(body) : json({ ...stored, settings_version: stored.settings_version + 1 });
+      }
+      if (key === "POST /api/v1/valuation/settings/reset") {
+        resets.push(1);
+        return json(DEFAULTS);
       }
       throw new Error(`unexpected request ${key}`);
     }),
@@ -66,282 +108,313 @@ function renderSection(
     createMemoryHistory({ initialEntries: ["/settings?section=valuation"] }),
   );
   render(<App router={router} />);
-  return { puts, router };
+  return { puts, resets, router };
+}
+
+const card = () => screen.getByRole("region", { name: "Valuation" });
+const saveButton = () => screen.getByRole("button", { name: "Save valuation settings" });
+const saved = () => screen.findByText("Valuation settings are in effect.");
+type Body = {
+  weights: Record<string, number>;
+  thresholds: { lower: number; upper: number };
+  default_model: string | null;
+  period_rule: unknown;
+  parameters: { trend_channel_k: number; monte_carlo_paths: number };
+};
+
+function choose(combobox: HTMLElement, option: string) {
+  fireEvent.keyDown(combobox, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: option }));
 }
 
 describe("Valuation settings section", () => {
-  it("loads the stored settings with decimal commas and saves the full document", async () => {
-    const { puts } = renderSection();
+  it("is one card with one title and the design's description", async () => {
+    renderSection();
+    await screen.findByLabelText("Weight for Log-linear trend channel");
 
-    expect(await screen.findByLabelText("Bollinger width")).toHaveValue("2,5");
-    expect(screen.getByLabelText("Upper threshold")).toHaveValue("33");
-    expect(screen.getByLabelText("Lower threshold")).toHaveValue("-33");
-    expect(screen.getByLabelText("Weight Trend channel")).toHaveValue("1");
-    expect(screen.getByLabelText("Minimum data points Technical")).toHaveValue("60");
-
-    fireEvent.change(screen.getByLabelText("Bollinger width"), { target: { value: "3,5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(await screen.findByText("Settings saved")).toBeVisible();
-    const body = SETTINGS_BODY();
-    expect(puts).toEqual([
-      {
-        ...body,
-        parameters: {
-          ...body.parameters,
-          technical: { ...body.parameters.technical, bollinger_width: 3.5 },
-        },
-      },
-    ]);
+    expect(within(card()).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Valuation");
+    expect(
+      within(card()).getByText(
+        "How target prices, valuation scores and labels are computed. Changes apply everywhere, including the withdrawal plan.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("group", { name: "Target source" })).toBeVisible();
+    for (const legend of [
+      "Label thresholds",
+      "Suggested analysis period",
+      "Model parameters",
+      "Minimum data points",
+    ]) {
+      expect(screen.getByRole("group", { name: legend })).toBeVisible();
+    }
   });
 
-  it("reads a Dutch decimal comma in a plain input: 1,25 saves 1.25", async () => {
-    const { puts } = renderSection();
-    fireEvent.change(await screen.findByLabelText("Trend channel k"), {
-      target: { value: "1,25" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Settings saved")).toBeVisible();
-    expect(puts).toEqual([
-      expect.objectContaining({
-        parameters: expect.objectContaining({ trend_channel_k: 1.25 }),
-      }),
-    ]);
+  it("offers the target source as two radio cards with their descriptions", async () => {
+    renderSection();
+
+    const consensus = await screen.findByRole("radio", { name: "Consensus" });
+    expect(consensus).toBeChecked();
+    expect(consensus).toHaveAccessibleDescription(/Weighted average of the models/);
+    expect(screen.getByRole("radio", { name: "Default model" })).toHaveAccessibleDescription(
+      /Falls back to the consensus/,
+    );
   });
 
-  it("reads a Dutch thousands point: 20.000 paths saves 20000", async () => {
-    const { puts } = renderSection();
-    fireEvent.change(await screen.findByLabelText("Monte Carlo paths"), {
-      target: { value: "20.000" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Settings saved")).toBeVisible();
-    expect(puts).toEqual([
-      expect.objectContaining({
-        parameters: expect.objectContaining({ monte_carlo_paths: 20000 }),
-      }),
+  it("shows the weights table with the API's shares, Monte Carlo out of the score, and the total", async () => {
+    renderSection();
+    const table = await screen.findByRole("table", { name: "Consensus weights" });
+
+    const rows = within(table).getAllByRole("row");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "ModelWeightIn the score",
+      "Log-linear trend channel33,3%33,3%",
+      "Monte Carlo (GBM)0,0%0,0% (no score)",
+      "Record high / drawdown33,3%33,3%",
+      "Technical indicators33,3%33,3%",
+      "Total100,0%100,0%",
     ]);
+    expect(screen.getByLabelText("Weight for Monte Carlo (GBM)")).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Monte Carlo gives targets but no score, so its share of the score is always 0",
+    );
   });
 
   it("keeps the stored Monte Carlo weight when saving", async () => {
     const stored = { ...SETTINGS, weights: { ...SETTINGS.weights, monte_carlo: 25 } };
-    const { puts } = renderSection(() => json(stored), stored);
-    await screen.findByLabelText("Weight Monte Carlo");
+    const { puts } = renderSection({ stored });
+    expect(await screen.findByLabelText("Weight for Monte Carlo (GBM)")).toHaveValue("25");
 
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("Settings saved");
-    expect((puts[0] as { weights: { monte_carlo: number } }).weights.monte_carlo).toBe(25);
+    fireEvent.click(saveButton());
+
+    await saved();
+    expect((puts[0] as Body).weights.monte_carlo).toBe(25);
   });
 
-  it("adds and removes suggested-period steps", async () => {
+  it("saves the Monte Carlo weight as entered", async () => {
     const { puts } = renderSection();
-    await screen.findByLabelText("Window up to (days) 2");
+    fireEvent.change(await screen.findByLabelText("Weight for Monte Carlo (GBM)"), {
+      target: { value: "0,5" },
+    });
 
-    fireEvent.click(screen.getByRole("button", { name: "Add period step" }));
-    fireEvent.change(screen.getByLabelText("Window up to (days) 3"), { target: { value: "730" } });
-    fireEvent.change(screen.getByLabelText("Period 3"), { target: { value: "5Y" } });
-    fireEvent.click(screen.getByRole("button", { name: "Remove period step 1" }));
-    expect(screen.queryByLabelText("Window up to (days) 3")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(saveButton());
 
-    await screen.findByText("Settings saved");
-    expect((puts[0] as { period_rule: unknown }).period_rule).toEqual({
+    await saved();
+    expect((puts[0] as Body).weights.monte_carlo).toBe(0.5);
+  });
+
+  it("loads the numbers in Dutch format and saves the full document", async () => {
+    const { puts } = renderSection();
+
+    expect(await screen.findByLabelText("Paths")).toHaveValue("10.000");
+    expect(screen.getByLabelText("Band width k")).toHaveValue("1,0");
+    expect(screen.getByLabelText("Bollinger width (σ)")).toHaveValue("2,5");
+    expect(screen.getByLabelText("Overpriced above")).toHaveValue("+33");
+    expect(screen.getByLabelText("Underpriced below")).toHaveValue("−33");
+    expect(screen.getByLabelText("Technical indicators")).toHaveValue("200");
+
+    fireEvent.change(screen.getByLabelText("Paths"), { target: { value: "20.000" } });
+    fireEvent.change(screen.getByLabelText("Band width k"), { target: { value: "1,25" } });
+    fireEvent.click(saveButton());
+
+    await saved();
+    const {
+      settings_version: _version,
+      weight_shares: _shares,
+      weight_share_total: _total,
+      period_rule_labels: _labels,
+      ...body
+    } = SETTINGS;
+    void [_version, _shares, _total, _labels];
+    expect(puts).toEqual([
+      {
+        ...body,
+        parameters: { ...body.parameters, trend_channel_k: 1.25, monte_carlo_paths: 20000 },
+      },
+    ]);
+  });
+
+  it("reads thresholds typed with a plus sign or the true minus sign", async () => {
+    const { puts } = renderSection();
+    fireEvent.change(await screen.findByLabelText("Overpriced above"), {
+      target: { value: "+40" },
+    });
+    fireEvent.change(screen.getByLabelText("Underpriced below"), { target: { value: "−20" } });
+
+    fireEvent.click(saveButton());
+
+    await saved();
+    expect((puts[0] as Body).thresholds).toEqual({ lower: -20, upper: 40 });
+  });
+
+  it("draws the three-band gauge for the thresholds being typed", async () => {
+    renderSection();
+    fireEvent.change(await screen.findByLabelText("Underpriced below"), {
+      target: { value: "-20" },
+    });
+
+    const ticks = [...card().querySelectorAll("[data-slot=thresholds-gauge] [data-tick]")];
+    expect(ticks.map((t) => t.textContent)).toEqual(["−100", "−20", "+33", "+100"]);
+  });
+
+  it("shows the period rule as fixed rows from the API, one select each, and saves the choice", async () => {
+    const { puts } = renderSection();
+    const header = await screen.findByRole("columnheader", { name: "Sell window" });
+    const table = header.closest("table") as HTMLTableElement;
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .map((r) => (r as HTMLTableRowElement).cells[0]?.textContent),
+    ).toEqual(["Sell window", "Up to 1 month", "Up to 6 months", "Longer than 6 months"]);
+    expect(card()).not.toHaveTextContent("30,4375");
+
+    choose(screen.getByRole("combobox", { name: "Period for windows up to 6 months" }), "5Y");
+    choose(
+      screen.getByRole("combobox", { name: "Period for windows longer than 6 months" }),
+      "Max",
+    );
+    fireEvent.click(saveButton());
+
+    await saved();
+    expect((puts[0] as Body).period_rule).toEqual({
       steps: [
-        { max_days: 183, period: "3Y" },
-        { max_days: 730, period: "5Y" },
+        { max_days: 30.4375, period: "1Y" },
+        { max_days: 182.625, period: "5Y" },
       ],
       longer: "MAX",
     });
   });
 
-  it("clears a field's error when the field is edited", async () => {
-    renderSection();
-    fireEvent.change(await screen.findByLabelText("Lower threshold"), { target: { value: "abc" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Enter a number such as 2,5")).toBeVisible();
-
-    fireEvent.change(screen.getByLabelText("Lower threshold"), { target: { value: "-30" } });
-
-    expect(screen.queryByText("Enter a number such as 2,5")).toBeNull();
-    expect(screen.getByLabelText("Lower threshold")).not.toBeInvalid();
-  });
-
-  it("clears a 422 field error when the field is edited", async () => {
-    renderSection(() =>
-      json(
-        {
-          type: "about:blank",
-          title: "Unprocessable",
-          status: 422,
-          detail: "invalid",
-          instance: "/api/v1/valuation/settings",
-          errors: [{ loc: ["body", "thresholds", "lower"], msg: "Too low", type: "value_error" }],
-        },
-        422,
-        "application/problem+json",
-      ),
-    );
-    await screen.findByLabelText("Lower threshold");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Too low")).toBeVisible();
-
-    fireEvent.change(screen.getByLabelText("Lower threshold"), { target: { value: "-30" } });
-
-    expect(screen.queryByText("Too low")).toBeNull();
-  });
-
-  it("shows a whole-document 422 message without a field prefix", async () => {
-    renderSection(() =>
-      json(
-        {
-          type: "about:blank",
-          title: "Unprocessable",
-          status: 422,
-          detail: "invalid",
-          instance: "/api/v1/valuation/settings",
-          errors: [
-            {
-              loc: ["body"],
-              msg: "period suggestion steps must be positive, strictly increasing",
-              type: "value_error",
-            },
-          ],
-        },
-        422,
-        "application/problem+json",
-      ),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Add period step" }));
-    fireEvent.change(screen.getByLabelText("Window up to (days) 3"), { target: { value: "10" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(
-      /^period suggestion steps must be positive, strictly increasing$/,
-    );
-  });
-
-  it.each([
-    [["body", "weights"], "Weights: weights must add up to 100"],
-    [["body", "thresholds"], "Thresholds: lower must be below upper"],
-    [["body", "period_rule"], "Suggested period: steps must increase"],
-    [["body", "min_points", "technical"], "Minimum data points Technical: too few"],
-  ])("labels the whole-document error at %j", async (loc, expected) => {
-    const msg = expected.split(": ")[1];
-    renderSection(() =>
-      json(
-        {
-          type: "about:blank",
-          title: "Unprocessable",
-          status: 422,
-          detail: "invalid",
-          instance: "/api/v1/valuation/settings",
-          errors: [{ loc, msg, type: "value_error" }],
-        },
-        422,
-        "application/problem+json",
-      ),
-    );
-    await screen.findByLabelText("Lower threshold");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    await screen.findByText(new RegExp(msg));
-    const text = document.body.textContent ?? "";
-    expect(text).not.toMatch(/period rule|min points|period_rule|min_points/);
-    if (loc[1] !== "min_points") {
-      expect(await screen.findByRole("alert")).toHaveTextContent(expected);
-    }
-  });
-
-  it("invalidates the cached labels after a save", async () => {
-    const { router } = renderSection();
-    const { queryClient } = router.options.context;
-    await queryClient.fetchQuery(listLabelsOptions());
-    const key = listLabelsOptions().queryKey;
-    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
-
-    await screen.findByLabelText("Lower threshold");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("Settings saved");
-
-    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
-  });
-
-  it("notes that Monte Carlo has targets only", async () => {
-    renderSection();
-    expect(await screen.findByText(/targets only, weight 0 in the score/i)).toBeVisible();
-  });
-
-  it("swaps weights for a model select on Default model", async () => {
+  it("keeps the Default model select disabled under Consensus and saves the chosen model", async () => {
     const { puts } = renderSection();
-    await screen.findByLabelText("Weight Trend channel");
+    const select = await screen.findByRole("combobox", { name: "Default model" });
+    expect(select).toBeDisabled();
 
     fireEvent.click(screen.getByRole("radio", { name: "Default model" }));
+    expect(select).toBeEnabled();
+    expect(screen.getByLabelText("Weight for Log-linear trend channel")).toBeVisible();
+    choose(select, "Technical indicators");
+    fireEvent.click(saveButton());
 
-    expect(screen.queryByLabelText("Weight Trend channel")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "technical" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("Settings saved");
-    expect((puts[0] as { default_model: string }).default_model).toBe("technical");
+    await saved();
+    expect((puts[0] as Body).default_model).toBe("technical");
   });
 
-  it("shows a 422 problem next to its field", async () => {
-    renderSection(() =>
-      json(
-        {
-          type: "about:blank",
-          title: "Unprocessable",
-          status: 422,
-          detail: "invalid",
-          instance: "/api/v1/valuation/settings",
-          errors: [
-            {
-              loc: ["body", "thresholds", "lower"],
-              msg: "Lower must be between -100 and 0",
-              type: "value_error",
-            },
-          ],
-        },
-        422,
-        "application/problem+json",
-      ),
-    );
-    await screen.findByLabelText("Lower threshold");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect(await screen.findByText("Lower must be between -100 and 0")).toBeVisible();
-    expect(screen.getByLabelText("Lower threshold")).toBeInvalid();
-    expect(screen.queryByText("Settings saved")).toBeNull();
-  });
-
-  it("refuses text that is not a number without calling the API", async () => {
+  it("refuses text that is not a number, says nothing was saved and calls no API", async () => {
     const { puts } = renderSection();
-    fireEvent.change(await screen.findByLabelText("Lower threshold"), { target: { value: "abc" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(await screen.findByLabelText("Overpriced above"), {
+      target: { value: "abc" },
+    });
+    fireEvent.change(screen.getByLabelText("Paths"), { target: { value: "x" } });
 
-    expect(await screen.findByText("Enter a number such as 2,5")).toBeVisible();
+    fireEvent.click(saveButton());
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Nothing was saved");
+    expect(alert).toHaveTextContent("Fix the 2 fields below and save again.");
+    expect(screen.getByLabelText("Overpriced above")).toBeInvalid();
+    expect(screen.getByLabelText("Overpriced above")).toHaveAccessibleDescription(
+      "Enter a number, like 1,5.",
+    );
     expect(puts).toEqual([]);
   });
 
-  it("invalidates cached projection and suggested-period queries after a save", async () => {
+  it("clears a field's error when the field is edited", async () => {
+    renderSection();
+    fireEvent.change(await screen.findByLabelText("Underpriced below"), {
+      target: { value: "abc" },
+    });
+    fireEvent.click(saveButton());
+    await screen.findByRole("alert");
+
+    fireEvent.change(screen.getByLabelText("Underpriced below"), { target: { value: "-30" } });
+
+    expect(screen.getByLabelText("Underpriced below")).not.toBeInvalid();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows a 422 problem next to its field and counts it at the top", async () => {
+    renderSection({
+      put: () => problem([{ loc: ["body", "thresholds", "lower"], msg: "Too low" }]),
+    });
+    await screen.findByLabelText("Underpriced below");
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText("Too low")).toBeVisible();
+    expect(screen.getByLabelText("Underpriced below")).toBeInvalid();
+    expect(screen.getByRole("alert")).toHaveTextContent("Fix the field below and save again.");
+    expect(screen.queryByText("Valuation settings are in effect.")).toBeNull();
+  });
+
+  it.each([
+    [["body", "weights"], "Consensus weights: weights must not all be 0"],
+    [["body", "thresholds"], "Label thresholds: lower must be below upper"],
+    [["body", "period_rule"], "Suggested analysis period: steps must increase"],
+    [["body"], "steps must increase"],
+  ])("names the part of the document a whole-document error at %j is about", async (loc, text) => {
+    const msg = text.includes(": ") ? text.split(": ")[1] : text;
+    renderSection({ put: () => problem([{ loc, msg }]) });
+    await screen.findByLabelText("Underpriced below");
+    fireEvent.click(saveButton());
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Nothing was saved");
+    expect(alert).toHaveTextContent(text);
+  });
+
+  it("refetches projections, suggested periods and labels after a save", async () => {
     const { router } = renderSection();
     const { queryClient } = router.options.context;
-    const periodKey = getSuggestedPeriodQueryKey({ query: { window: 1, window_unit: "months" } });
-    await queryClient.fetchQuery(
-      getSuggestedPeriodOptions({ query: { window: 1, window_unit: "months" } }),
+    const query = { window: 1, window_unit: "months" as const };
+    await queryClient.fetchQuery(getSuggestedPeriodOptions({ query }));
+    await queryClient.fetchQuery(listLabelsOptions());
+
+    await screen.findByLabelText("Underpriced below");
+    fireEvent.click(saveButton());
+    await saved();
+
+    expect(queryClient.getQueryState(getSuggestedPeriodQueryKey({ query }))?.isInvalidated).toBe(
+      true,
     );
-    expect(queryClient.getQueryState(periodKey)?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(listLabelsOptions().queryKey)?.isInvalidated).toBe(true);
+  });
 
-    await screen.findByLabelText("Lower threshold");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("Settings saved");
+  it("confirms a save with the Settings saved toast", async () => {
+    renderSection();
+    await screen.findByLabelText("Underpriced below");
+    fireEvent.click(saveButton());
 
-    expect(queryClient.getQueryState(periodKey)?.isInvalidated).toBe(true);
+    expect(await screen.findByText("Settings saved")).toBeVisible();
+    expect(await saved()).toBeVisible();
+  });
+
+  it("resets to the defaults from the API and shows them", async () => {
+    const { resets } = renderSection();
+    fireEvent.change(await screen.findByLabelText("Paths"), { target: { value: "12.000" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
+
+    await saved();
+    expect(resets).toHaveLength(1);
+    expect(screen.getByLabelText("Paths")).toHaveValue("10.000");
+    expect(screen.getByLabelText("Weight for Monte Carlo (GBM)")).toHaveValue("1");
+  });
+
+  it("is busy while the settings load", () => {
+    renderSection({ get: () => new Promise<Response>(() => {}) });
+
+    return screen.findByRole("region", { name: "Valuation" }).then((region) => {
+      expect(region).toHaveAttribute("aria-busy", "true");
+      expect(screen.queryByRole("button", { name: "Save valuation settings" })).toBeNull();
+    });
+  });
+
+  it("says so when the settings cannot be loaded", async () => {
+    renderSection({
+      get: () => json({ title: "Error", status: 500 }, 500, "application/problem+json"),
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not load the Valuation settings.",
+    );
   });
 });
-
-function SETTINGS_BODY() {
-  const { settings_version: _version, ...body } = SETTINGS;
-  void _version;
-  return body;
-}

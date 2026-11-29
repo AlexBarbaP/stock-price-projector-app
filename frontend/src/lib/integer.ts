@@ -11,3 +11,12 @@ export function parseIntegerInput(text: string): number | null {
   const value = Number.parseInt(t, 10);
   return Number.isSafeInteger(value) ? value : null;
 }
+
+/**
+ * Like `parseIntegerInput`, but also reads a signed value as `formatScore` writes it: a leading
+ * "+" or the true minus sign (U+2212), so a threshold shown as "+33" or "\u221233" reads back.
+ */
+export function parseSignedIntegerInput(text: string): number | null {
+  const t = text.trim().replace(/^\u2212/, "-");
+  return parseIntegerInput(/^\+\d/.test(t) ? t.slice(1) : t);
+}

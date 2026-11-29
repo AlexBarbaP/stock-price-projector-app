@@ -1,10 +1,8 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
-import { SettingsSaved } from "./SettingsSaved";
 import { settingsSections } from "./sections";
 
 const json = (body: unknown) =>
@@ -25,8 +23,9 @@ function renderAt(path: string) {
   return router;
 }
 
+const REGISTERED = [...settingsSections];
 afterEach(() => {
-  settingsSections.splice(2);
+  settingsSections.splice(0, settingsSections.length, ...REGISTERED);
 });
 
 describe("Settings", () => {
@@ -42,7 +41,18 @@ describe("Settings", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Account" })).toBeVisible();
   });
 
+  it("describes the page and names the Box 3 section as the design does", async () => {
+    renderAt("/settings");
+
+    expect(
+      await screen.findByText("One section per area. Each section saves on its own."),
+    ).toBeVisible();
+    const nav = screen.getByRole("navigation", { name: "Settings sections" });
+    expect(within(nav).getByRole("link", { name: "Taxation (Box 3)" })).toBeVisible();
+  });
+
   it("lists a registered section in order and shows it when selected", async () => {
+    settingsSections.splice(2);
     settingsSections.push({
       id: "valuation",
       title: "Valuation",
@@ -65,6 +75,7 @@ describe("Settings", () => {
   });
 
   it("selects the section named in the query, falling back to the first", async () => {
+    settingsSections.splice(2);
     settingsSections.push({
       id: "valuation",
       title: "Valuation",
@@ -92,20 +103,5 @@ describe("Settings without sections", () => {
     } finally {
       settingsSections.push(...saved);
     }
-  });
-});
-
-describe("SettingsSaved", () => {
-  function Harness() {
-    const [open, setOpen] = useState(true);
-    return <SettingsSaved open={open} onClose={() => setOpen(false)} />;
-  }
-
-  it("announces the save and can be dismissed", () => {
-    render(<Harness />);
-
-    expect(screen.getByRole("status")).toHaveTextContent("Settings saved");
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByRole("status")).toBeNull();
   });
 });

@@ -4,12 +4,14 @@ import {
   formatDate,
   formatDateTime,
   formatDateTimeWithYear,
+  formatAmount,
   formatFraction,
   formatInstantDate,
   formatMoney,
   formatMoneyWhole,
   formatMonth,
   formatMultiplier,
+  formatNumber,
   formatPercent,
   formatPrice,
   formatRate,
@@ -260,5 +262,26 @@ describe("formatMoneyWhole", () => {
 
   it("writes a negative amount with the true minus sign", () => {
     expect(plain(formatMoneyWhole("-1500"))).toBe("\u2212€ 1.500");
+  });
+});
+
+describe("formatNumber", () => {
+  it("groups thousands and keeps at least the asked decimals, more when the value has them", () => {
+    expect(formatNumber(10000)).toBe("10.000");
+    expect(formatNumber(1, 1)).toBe("1,0");
+    expect(formatNumber(1.25, 1)).toBe("1,25");
+    expect(formatNumber(0.5)).toBe("0,5");
+  });
+
+  it("writes a negative number with the true minus sign", () => {
+    expect(formatNumber(-2.5)).toBe("\u22122,5");
+  });
+});
+
+describe("formatAmount", () => {
+  it("writes an amount for a field with a € prefix: grouped, two decimals, no symbol", () => {
+    expect(formatAmount("24000")).toBe("24.000,00");
+    expect(formatAmount("57684.5")).toBe("57.684,50");
+    expect(formatAmount("-2400")).toBe("\u22122.400,00");
   });
 });

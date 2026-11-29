@@ -132,3 +132,57 @@ export function ValuationGauge({
     </div>
   );
 }
+
+/**
+ * The Settings variant (Settings-valuation .ep-gauge): the three bands sized by the label
+ * thresholds being set, the scale at −100, the thresholds and +100, and a badge under each band.
+ * No score or marker; decorative, since the threshold fields carry the values.
+ */
+export function ThresholdsGauge({
+  thresholds,
+  className,
+}: {
+  thresholds: { lower: number; upper: number };
+  className?: string;
+}) {
+  const { lower, upper } = thresholds;
+  const columns = [lower - MIN, upper - lower, MAX - upper].map((w) => `${w}fr`).join(" ");
+  const ticks = [MIN, lower, upper, MAX].filter((t, i, all) => all.indexOf(t) === i);
+  return (
+    <div
+      aria-hidden="true"
+      data-slot="thresholds-gauge"
+      className={cn("flex flex-col gap-1", className)}
+    >
+      <div className="grid h-3 gap-0.5" style={{ gridTemplateColumns: columns }}>
+        {ZONES.map((zone) => (
+          <span
+            key={zone.label}
+            data-zone={zone.label}
+            className={cn("rounded-[2px] border", zone.idle)}
+          />
+        ))}
+      </div>
+      <div className="tnum relative h-4 text-[11px] leading-4 text-muted-foreground">
+        {ticks.map((tick, i) => (
+          <span
+            key={tick}
+            data-tick
+            className={cn(
+              "absolute",
+              i === 0 ? "" : i === ticks.length - 1 ? "-translate-x-full" : "-translate-x-1/2",
+            )}
+            style={{ left: `${place(tick)}%` }}
+          >
+            {formatScore(tick)}
+          </span>
+        ))}
+      </div>
+      <div className="grid gap-0.5 justify-items-center" style={{ gridTemplateColumns: columns }}>
+        {ZONES.map((zone) => (
+          <ValuationLabelBadge key={zone.label} label={zone.label} />
+        ))}
+      </div>
+    </div>
+  );
+}

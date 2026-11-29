@@ -1,241 +1,380 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import {
-  getWithdrawalPlanOptions,
   getWithdrawalSettingsOptions,
   getWithdrawalSettingsQueryKey,
   getWithdrawalYearOptions,
   getWithdrawalYearQueryKey,
+  listWithdrawalYearsOptions,
   putWithdrawalSettingsMutation,
   putWithdrawalYearMutation,
+  resetWithdrawalSettingsMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
-import type { WithdrawalSettingsResponse, WithdrawalYearResponse } from "@/api/generated";
+import type {
+  ScalingEffectBody,
+  ValuationLabel,
+  WithdrawalSettingsResponse,
+  WithdrawalYearResponse,
+} from "@/api/generated";
 import { FormField } from "@/components/FormField";
+import { LABEL_TEXT, ValuationLabelBadge } from "@/components/ValuationLabelBadge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
 import { parseDecimalInput } from "@/lib/decimal";
+import { parseIntegerInput } from "@/lib/integer";
+import { formatAmount, formatMultiplier, formatPercent } from "@/lib/format";
 import { problemMessages, strayMessages } from "@/lib/problem";
-import { SettingsSaved } from "./SettingsSaved";
+import {
+  ActionRow,
+  Divider,
+  Fieldset,
+  NUMBER_MESSAGE,
+  NothingSaved,
+  SectionCard,
+  SectionLoadError,
+  SectionLoading,
+  showSettingsSaved,
+} from "./SettingsLayout";
 
-const AMOUNT_MESSAGE = "Enter an amount such as 12000,00";
-const NUMBER_MESSAGE = "Enter a number such as 1,50";
+const AMOUNT_MESSAGE = "Enter an amount, like 24.000,00.";
+const NEGATIVE_MESSAGE = "Enter € 0,00 or more.";
 /** The plan is recalculated by the server after a save; these refetch it and its history. */
 const PLAN_QUERIES = ["getWithdrawalPlan", "listWithdrawalPlanHistory"];
+const LABELS: ValuationLabel[] = ["overpriced", "on_price", "underpriced"];
 
-const LABELS = [
-  { key: "overpriced", name: "Overpriced" },
-  { key: "on_price", name: "On price" },
-  { key: "underpriced", name: "Underpriced" },
-] as const;
+const amountText = (amount: string | null) => (amount === null ? "" : formatAmount(amount));
 
-const show = (value: string | number) => String(value).replace(".", ",");
-function TargetForm({ year, data }: { year: number; data: WithdrawalYearResponse }) {
-  const queryClient = useQueryClient();
-  const prefilled = data.target === null && data.previous_target !== null;
-  const [target, setTarget] = useState(show(data.target ?? data.previous_target ?? ""));
-  const [dividends, setDividends] = useState(data.dividends_count);
-  const [refused, setRefused] = useState(false);
-  const [edited, setEdited] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const save = useMutation({
-    ...putWithdrawalYearMutation(),
-    onSuccess: async (response) => {
-      queryClient.setQueryData(getWithdrawalYearQueryKey({ path: { year } }), response);
-      await invalidateOperations(queryClient, PLAN_QUERIES);
-      setSaved(true);
-    },
-  });
-  const api = problemMessages(save.error, "path");
-  const fieldError = refused ? AMOUNT_MESSAGE : edited ? undefined : api.fields["target"];
-  const stray = strayMessages(edited ? {} : api.fields, new Set(["target"]), (field) =>
-    field.replace(/[._]/g, " "),
-  );
-  const message = [api.form, ...stray].filter(Boolean).join(" ");
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    setSaved(false);
-    const amount = parseDecimalInput(target);
-    if (amount === null) {
-      setRefused(true);
-      return;
-    }
-    setRefused(false);
-    setEdited(false);
-    save.mutate({ path: { year }, body: { target: amount, dividends_count: dividends } });
+/** The Scaling effect in words; without the percentage while the typed multiplier is invalid. */
+function effectText(label: ValuationLabel, effect: ScalingEffectBody, withPercent: boolean) {
+  const percent = withPercent ? `${formatPercent(String(effect.percent), 0)} ` : "";
+  switch (effect.kind) {
+    case "more":
+      return `Sell ${percent}more than the base amount`;
+    case "less":
+      return `Sell ${percent}less than the base amount`;
+    case "base":
+      return "Sell the base amount";
+    case "never":
+      return `Never sell ${LABEL_TEXT[label].toLowerCase()} ETFs`;
   }
-
-  return (
-    <form onSubmit={submit} className="mt-4 flex max-w-xl flex-col gap-4">
-      <FormField
-        label="Yearly target (€)"
-        hint={
-          prefilled
-            ? `Prefilled from last year's target; save to set the target for ${year}.`
-            : `The amount you want to withdraw in ${year}. A soft target.`
-        }
-        inputMode="decimal"
-        value={target}
-        error={fieldError}
-        onChange={(e) => {
-          setTarget(e.target.value);
-          setRefused(false);
-          setEdited(true);
-        }}
-      />
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={dividends}
-          onChange={(e) => setDividends(e.target.checked)}
-        />
-        Dividends count toward the target
-      </label>
-      {message && (
-        <p role="alert" className="text-sm text-destructive">
-          {message}
-        </p>
-      )}
-      <Button type="submit" className="self-start" disabled={save.isPending}>
-        {save.isPending ? "Saving…" : "Save target"}
-      </Button>
-      <SettingsSaved open={saved} onClose={() => setSaved(false)} />
-    </form>
-  );
 }
 
-function MultipliersForm({ settings }: { settings: WithdrawalSettingsResponse }) {
+function WithdrawalForm({
+  year,
+  years,
+  onYear,
+  data,
+  settings,
+}: {
+  year: number;
+  years: number[];
+  onYear: (year: number) => void;
+  data: WithdrawalYearResponse;
+  settings: WithdrawalSettingsResponse;
+}) {
   const queryClient = useQueryClient();
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(LABELS.map((l) => [l.key, show(settings.scaling[l.key])])),
+  const dividendsLabel = useId();
+  const prefilled = data.target === null && data.previous_target !== null;
+  const initialTarget = amountText(data.target ?? data.previous_target);
+  const [target, setTarget] = useState(initialTarget);
+  const [dividends, setDividends] = useState(data.dividends_count);
+  /** The multipliers as saved: the Effect column and the fixed underpriced row follow them. */
+  const [stored, setStored] = useState(settings);
+  const shownMultipliers = (s: WithdrawalSettingsResponse) =>
+    Object.fromEntries(LABELS.map((l) => [l, formatMultiplier(s.scaling[l])]));
+  const [multipliers, setMultipliers] = useState<Record<string, string>>(() =>
+    shownMultipliers(settings),
   );
-  const [refused, setRefused] = useState<string[]>([]);
+  const [refused, setRefused] = useState<Record<string, string>>({});
   const [edited, setEdited] = useState<string[]>([]);
-  const [saved, setSaved] = useState(false);
-  const save = useMutation({
-    ...putWithdrawalSettingsMutation(),
+  const saveYear = useMutation(putWithdrawalYearMutation());
+  const saveScaling = useMutation(putWithdrawalSettingsMutation());
+  const reset = useMutation({
+    ...resetWithdrawalSettingsMutation(),
     onSuccess: async (response) => {
       queryClient.setQueryData(getWithdrawalSettingsQueryKey(), response);
+      setStored(response);
+      setMultipliers(shownMultipliers(response));
+      setRefused({});
       await invalidateOperations(queryClient, PLAN_QUERIES);
-      setSaved(true);
+      showSettingsSaved("Withdrawal");
     },
   });
-  const api = problemMessages(save.error, "path");
-  const errorOf = (key: string) =>
-    refused.includes(key)
-      ? NUMBER_MESSAGE
-      : edited.includes(key)
-        ? undefined
-        : api.fields[`scaling.${key}`];
-  const shown = new Set(LABELS.map((l) => `scaling.${l.key}`));
-  const stray = strayMessages(
-    Object.fromEntries(
-      Object.entries(api.fields).filter(([f]) => !edited.includes(f.replace("scaling.", ""))),
-    ),
-    shown,
-    (field) => (field === "scaling" ? "Multipliers" : field.replace(/[._]/g, " ")),
-  );
-  const message = [api.form, ...stray].filter(Boolean).join(" ");
+  /** Underpriced is drawn fixed only while it is stored as 0 (spec 14, withdrawal). */
+  const underpricedFixed = stored.effects.underpriced.kind === "never";
 
-  function submit(event: FormEvent) {
+  const yearApi = problemMessages(saveYear.error, "path");
+  const scalingApi = problemMessages(saveScaling.error, "path");
+  const apiFields = Object.fromEntries(
+    Object.entries({ ...yearApi.fields, ...scalingApi.fields }).filter(
+      ([key]) => !edited.includes(key),
+    ),
+  );
+  const errorOf = (key: string) => refused[key] ?? apiFields[key];
+  const keys = ["target", ...LABELS.map((l) => `scaling.${l}`)];
+  const fieldErrors = keys.filter((key) => errorOf(key) !== undefined).length;
+  const stray = strayMessages(apiFields, new Set(keys), (key) =>
+    key === "scaling" ? "Valuation scaling" : key.replace(/[._]/g, " "),
+  );
+  const message = [yearApi.form, scalingApi.form, ...stray].filter(Boolean).join(" ");
+  const pending = saveYear.isPending || saveScaling.isPending || reset.isPending;
+
+  const touch = (key: string) => {
+    setEdited((all) => (all.includes(key) ? all : [...all, key]));
+    setRefused((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key)));
+  };
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    setSaved(false);
-    const bad = LABELS.filter((l) => parseDecimalInput(values[l.key] ?? "") === null).map(
-      (l) => l.key,
-    );
-    if (bad.length > 0) {
-      setRefused(bad);
-      return;
+    const local: Record<string, string> = {};
+    const amount = parseDecimalInput(target);
+    if (amount === null) local.target = AMOUNT_MESSAGE;
+    else if (amount.startsWith("-")) local.target = NEGATIVE_MESSAGE;
+    const scaling: Record<string, string> = {};
+    for (const l of LABELS) {
+      const value = parseDecimalInput(multipliers[l] ?? "");
+      if (value === null) local[`scaling.${l}`] = NUMBER_MESSAGE;
+      else scaling[l] = value;
     }
-    setRefused([]);
+    setRefused(local);
+    if (Object.keys(local).length > 0 || amount === null) return;
     setEdited([]);
-    const get = (key: string) => parseDecimalInput(values[key] ?? "") ?? "0";
-    save.mutate({
-      body: {
-        scaling: {
-          overpriced: get("overpriced"),
-          on_price: get("on_price"),
-          underpriced: get("underpriced"),
-        },
-      },
-    });
+    saveYear.reset();
+    saveScaling.reset();
+
+    const yearChanged = target !== initialTarget || dividends !== data.dividends_count || prefilled;
+    const scalingChanged = LABELS.some((l) => multipliers[l] !== shownMultipliers(stored)[l]);
+    const results = await Promise.allSettled([
+      yearChanged
+        ? saveYear
+            .mutateAsync({ path: { year }, body: { target: amount, dividends_count: dividends } })
+            .then((r) => queryClient.setQueryData(getWithdrawalYearQueryKey({ path: { year } }), r))
+        : undefined,
+      scalingChanged
+        ? saveScaling
+            .mutateAsync({
+              body: {
+                scaling: {
+                  overpriced: scaling.overpriced ?? "0",
+                  on_price: scaling.on_price ?? "0",
+                  underpriced: underpricedFixed
+                    ? stored.scaling.underpriced
+                    : (scaling.underpriced ?? "0"),
+                },
+              },
+            })
+            .then((r) => {
+              queryClient.setQueryData(getWithdrawalSettingsQueryKey(), r);
+              setStored(r);
+              setMultipliers(shownMultipliers(r));
+            })
+        : undefined,
+    ]);
+    if (results.some((r) => r.status === "fulfilled")) {
+      await invalidateOperations(queryClient, PLAN_QUERIES);
+    }
+    if (results.every((r) => r.status === "fulfilled")) showSettingsSaved("Withdrawal");
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 flex max-w-xl flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        Each month&apos;s amount is multiplied by the factor for the portfolio label.
-      </p>
-      <div className="grid grid-cols-3 gap-3">
-        {LABELS.map((l) => (
-          <FormField
-            key={l.key}
-            label={`${l.name} multiplier`}
-            inputMode="decimal"
-            value={values[l.key] ?? ""}
-            error={errorOf(l.key)}
-            onChange={(e) => {
-              setValues({ ...values, [l.key]: e.target.value });
-              setRefused((keys) => keys.filter((k) => k !== l.key));
-              setEdited((keys) => (keys.includes(l.key) ? keys : [...keys, l.key]));
-            }}
-          />
-        ))}
-      </div>
-      {message && (
-        <p role="alert" className="text-sm text-destructive">
-          {message}
-        </p>
-      )}
-      <Button type="submit" className="self-start" disabled={save.isPending}>
-        {save.isPending ? "Saving…" : "Save multipliers"}
-      </Button>
-      <SettingsSaved open={saved} onClose={() => setSaved(false)} />
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-6">
+      <NothingSaved fields={fieldErrors} message={message || undefined} />
+
+      <Fieldset legend="Yearly target" className="gap-4">
+        <div className="grid grid-cols-12 items-start gap-4">
+          <div className="col-span-3 flex flex-col gap-1.5">
+            <label htmlFor="withdrawal-year" className="text-[13px] leading-[18px] font-medium">
+              Year
+            </label>
+            <Select
+              value={String(year)}
+              onValueChange={(value) => onYear(parseIntegerInput(value) ?? year)}
+            >
+              <SelectTrigger id="withdrawal-year">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {years.map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="col-span-4">
+            <FormField
+              label="Yearly target"
+              prefix="€"
+              numeric
+              inputMode="decimal"
+              hint={
+                prefilled
+                  ? `Prefilled from last year's target; save to set the target for ${year}.`
+                  : "A soft target: a shortfall is allowed and not carried over."
+              }
+              value={target}
+              error={errorOf("target")}
+              onChange={(e) => {
+                touch("target");
+                setTarget(e.target.value);
+              }}
+            />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span id={dividendsLabel} className="text-[13px] leading-[18px] font-medium">
+            Dividends count toward the target
+          </span>
+          <div className="flex items-center gap-2">
+            <Switch
+              aria-labelledby={dividendsLabel}
+              aria-describedby={`${dividendsLabel}-help`}
+              checked={dividends}
+              onCheckedChange={setDividends}
+            />
+            <span className="text-small">{dividends ? "On" : "Off"}</span>
+          </div>
+          <p id={`${dividendsLabel}-help`} className="text-xs text-muted-foreground">
+            Dividends received this year count as withdrawn, so the plan sells less.
+          </p>
+        </div>
+      </Fieldset>
+
+      <Divider />
+
+      <Fieldset
+        legend="Valuation scaling"
+        help="The monthly amount is what is still to withdraw divided by the months left, multiplied by the factor for the portfolio's label. Sell more when prices are high, less when they are not."
+      >
+        <div className="max-w-[640px]">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Label</TableHead>
+                <TableHead align="right" className="w-[200px]">
+                  Multiplier
+                </TableHead>
+                <TableHead>Effect</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {LABELS.map((l) => {
+                const key = `scaling.${l}`;
+                const error = errorOf(key);
+                const fixed = l === "underpriced" && underpricedFixed;
+                const changed = multipliers[l] !== shownMultipliers(stored)[l];
+                const effect = error
+                  ? effectText(l, stored.effects[l], false)
+                  : changed
+                    ? "Applies when you save."
+                    : `${effectText(l, stored.effects[l], true)}${fixed ? " (fixed)" : ""}`;
+                return (
+                  <TableRow key={l}>
+                    <TableCell className="h-auto py-1.5 align-top">
+                      <ValuationLabelBadge label={l} />
+                    </TableCell>
+                    <TableCell align="right" className="h-auto py-1.5 whitespace-normal">
+                      <Input
+                        aria-label={`Multiplier when ${LABEL_TEXT[l].toLowerCase()}`}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={error ? `${key}-error` : undefined}
+                        prefix="×"
+                        numeric
+                        inputMode="decimal"
+                        disabled={fixed}
+                        className="ml-auto h-[30px] w-[100px]"
+                        value={multipliers[l] ?? ""}
+                        onChange={(e) => {
+                          touch(key);
+                          setMultipliers((m) => ({ ...m, [l]: e.target.value }));
+                        }}
+                      />
+                      {error && (
+                        <p id={`${key}-error`} className="mt-1 text-xs text-status-error-text">
+                          {error}
+                        </p>
+                      )}
+                    </TableCell>
+                    <TableCell className="h-auto py-1.5 align-top text-muted-foreground">
+                      <span className="inline-block py-1">{effect}</span>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </Fieldset>
+
+      <ActionRow>
+        <Button type="submit" disabled={pending}>
+          {saveYear.isPending || saveScaling.isPending ? "Saving…" : "Save withdrawal settings"}
+        </Button>
+        <Button type="button" variant="ghost" disabled={pending} onClick={() => reset.mutate({})}>
+          Reset scaling to defaults
+        </Button>
+      </ActionRow>
     </form>
   );
 }
 
-function WithdrawalForms({ year }: { year: number }) {
+function WithdrawalYearForm({ years, current }: { years: number[]; current: number }) {
+  const [year, setYear] = useState(current);
   const yearQuery = useQuery(getWithdrawalYearOptions({ path: { year } }));
   const settings = useQuery(getWithdrawalSettingsOptions());
-  if (yearQuery.isError || settings.isError) return <LoadError />;
-  if (!yearQuery.data || !settings.data) return <Loading />;
+  if (yearQuery.isError || settings.isError)
+    return <SectionLoadError>Could not load the Withdrawal settings.</SectionLoadError>;
+  if (!yearQuery.data || !settings.data) return <SectionLoading />;
   return (
-    <>
-      <TargetForm year={year} data={yearQuery.data} />
-      <h4 className="mt-8 text-sm font-medium">Multipliers by portfolio label</h4>
-      <MultipliersForm settings={settings.data} />
-    </>
+    <WithdrawalForm
+      key={year}
+      year={year}
+      years={years}
+      onYear={setYear}
+      data={yearQuery.data}
+      settings={settings.data}
+    />
   );
 }
 
-const LoadError = () => (
-  <p role="alert" className="mt-4 text-sm text-destructive">
-    Could not load the Withdrawal settings.
-  </p>
-);
-const Loading = () => <p className="mt-4 text-sm text-muted-foreground">Loading…</p>;
-
 /**
- * Settings → Withdrawal: yearly target for the current year, dividends toggle, scaling multipliers.
- * The year is the plan's (the server's clock). No endpoint gives the year without a recalculation,
- * so when the plan cannot be read the browser's year stands in: the forms never lock out.
+ * Settings → Withdrawal (Settings-withdrawal, Settings-error): one form for the yearly target of
+ * a selectable year, the dividends switch and the Valuation scaling, with one save.
  */
 export function WithdrawalSection() {
-  const plan = useQuery(getWithdrawalPlanOptions());
-  const fallback = plan.isError && !plan.data;
-  const year = plan.data?.year ?? (fallback ? new Date().getFullYear() : undefined);
+  const years = useQuery(listWithdrawalYearsOptions());
   return (
-    <section aria-labelledby="withdrawal-settings">
-      <h3 id="withdrawal-settings" className="text-base font-medium">
-        Withdrawal
-      </h3>
-      {fallback && year !== undefined && (
-        <p className="mt-2 text-sm text-muted-foreground">
-          Could not load the plan; showing {year}.
-        </p>
+    <SectionCard
+      id="withdrawal-settings"
+      title="Withdrawal"
+      description="What you want to withdraw this year and how the plan reacts to valuation. The plan recalculates when you save."
+      busy={years.isPending}
+    >
+      {years.isError ? (
+        <SectionLoadError>Could not load the Withdrawal settings.</SectionLoadError>
+      ) : !years.data ? (
+        <SectionLoading />
+      ) : (
+        <WithdrawalYearForm years={years.data.years} current={years.data.current} />
       )}
-      {year === undefined ? <Loading /> : <WithdrawalForms year={year} />}
-    </section>
+    </SectionCard>
   );
 }

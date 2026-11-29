@@ -29,6 +29,15 @@ describe("FormField", () => {
     expect(error?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("shows the error instead of the help line while the field is invalid", () => {
+    render(<FormField label="Yearly target" hint="A soft target." error="Enter € 0,00 or more." />);
+
+    expect(screen.queryByText("A soft target.")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Yearly target" })).toHaveAccessibleDescription(
+      "Enter € 0,00 or more.",
+    );
+  });
+
   it("passes a prefix and number alignment to the input", () => {
     render(<FormField label="Limit price" prefix="€" numeric />);
 

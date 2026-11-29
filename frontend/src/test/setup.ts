@@ -1,10 +1,13 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, vi } from "vitest";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  // sonner keeps its toasts in a module store; a test's toast must not reach the next test's page.
+  toast.dismiss();
 });
 
 // Browsers resolve the generated client's same-origin "/api/..." URLs against the page

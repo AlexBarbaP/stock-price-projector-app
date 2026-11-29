@@ -8,9 +8,13 @@ type FormFieldProps = Omit<ComponentProps<typeof Input>, "id"> & {
   error?: string;
 };
 
-/** D00 FormField (bundle.css .ep-field): label above, help or error below, wired for screen readers. */
-export function FormField({ label, hint, error, ...inputProps }: FormFieldProps) {
+/**
+ * D00 FormField (bundle.css .ep-field): label above, help or error below, wired for screen
+ * readers. An error replaces the help line (Settings-error).
+ */
+export function FormField({ label, hint: help, error, ...inputProps }: FormFieldProps) {
   const id = useId();
+  const hint = error ? undefined : help;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(" ") || undefined;

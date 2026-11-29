@@ -42,19 +42,18 @@ test("box 3 journey: buy last year, enter rates, read the estimate, edit, see it
   await expect(page.getByRole("dialog")).toBeHidden();
 
   // Synthetic rates for this year: deemed return 6 %, allowance 500, rate 36 %, no partner.
+  // A year without rates is a "No rates set" row with an Edit button; a stored year is editable.
   await page.goto("/settings?section=taxation");
   const year = String(THIS_YEAR);
-  const existing = page.getByRole("row", { name: `Rates ${year}` });
-  if (!(await existing.isVisible())) {
-    await page.getByRole("button", { name: "Add year" }).click();
-    await page.getByLabel("Year", { exact: true }).fill(year);
-  }
-  const row = page.getByRole("row", { name: `Rates ${year}` });
-  await row.getByLabel(`Deemed return % ${year}`).fill("6");
-  await row.getByLabel(`Allowance per person € ${year}`).fill("500");
-  await row.getByLabel(`Rate % ${year}`).fill("36");
-  await row.getByRole("button", { name: `Save ${year}` }).click();
-  await expect(page.getByRole("status")).toBeVisible();
+  const editRates = page.getByRole("button", { name: `Edit ${year}`, exact: true });
+  const row = page.getByRole("row", { name: `Rates ${year}`, exact: true });
+  await expect(row).toBeVisible();
+  if (await editRates.isVisible()) await editRates.click();
+  await row.getByLabel(`Deemed return ${year}`).fill("6");
+  await row.getByLabel(`Tax-free allowance ${year}`).fill("500");
+  await row.getByLabel(`Rate ${year}`).fill("36");
+  await page.getByRole("button", { name: "Save Box 3 rates" }).click();
+  await expect(page.getByText("Box 3 settings are in effect.")).toBeVisible();
 
   // Open Box 3 from the Wallet: value 1.000,00, base 500,00, tax 10,80.
   await page.goto("/wallet");

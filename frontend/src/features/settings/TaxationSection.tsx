@@ -1,28 +1,55 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { AlertTriangle, Pencil, Plus, Trash2 } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
+  deleteBox3RatesMutation,
   listBox3RatesOptions,
   listBox3RatesQueryKey,
   putBox3RatesMutation,
 } from "@/api/generated/@tanstack/react-query.gen";
-import type { Box3RatesResponse } from "@/api/generated";
+import type { Box3RatesBody, Box3RatesListResponse, Box3RatesResponse } from "@/api/generated";
+import { ConfirmDialog } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { shift, toPercent } from "@/lib/format";
+import { showToast } from "@/components/ui/sonner";
+import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
 import { parseDecimalInput } from "@/lib/decimal";
-import { problemMessages, strayMessages } from "@/lib/problem";
-import { SettingsSaved } from "./SettingsSaved";
+import { formatAmount, formatRate, shift } from "@/lib/format";
 import { parseIntegerInput } from "@/lib/integer";
+import { problemMessages, strayMessages } from "@/lib/problem";
+import {
+  ActionRow,
+  NothingSaved,
+  SectionCard,
+  SectionLoadError,
+  SectionLoading,
+  showSettingsSaved,
+} from "./SettingsLayout";
 
-const AMOUNT_MESSAGE = "Enter an amount such as 1.234,50";
-const PERCENT_MESSAGE = "Enter a percentage such as 5,5";
+const AMOUNT_MESSAGE = "Enter an amount, like 57.684,00.";
+const PERCENT_MESSAGE = "Enter a percentage, like 36,00.";
+const YEAR_MESSAGE = "Enter the year as a whole number.";
+
 /** Plain decimal only (decimal comma or point). Null means refuse; empty passes to the API. */
 function toFraction(percent: string): string | null {
   if (percent.trim() === "") return "";
   const text = parseDecimalInput(percent);
   return text === null ? null : shift(text, -2);
 }
+
+/** A fraction as the percentage typed into a "%" field: "0.36" is "36,00" (two decimals at least). */
+const percentText = (fraction: string) => formatRate(fraction).slice(0, -1);
 
 type Values = {
   year: string;
@@ -33,97 +60,70 @@ type Values = {
   allocation: string;
 };
 
-const BLANK: Values = {
-  year: "",
+/** A row being edited: a stored year, a year that had no rates, or a year added by the owner. */
+type Row = { key: string; kind: "stored" | "missing" | "added"; year: number; values: Values };
+
+const blank = (year: string): Values => ({
+  year,
   deemedReturn: "",
   allowance: "",
   rate: "",
   partner: false,
   allocation: "",
-};
-
-const comma = (decimal: string) => decimal.replace(".", ",");
-
-const FIELD_LABELS: Record<string, string> = {
-  year: "Year",
-  deemed_return: "Deemed return %",
-  allowance_per_person: "Allowance per person €",
-  rate: "Rate %",
-  owners_allocation: "Your allocation %",
-};
+});
 
 function fromRates(r: Box3RatesResponse): Values {
   return {
     year: String(r.year),
-    deemedReturn: comma(toPercent(r.deemed_return)),
-    allowance: comma(r.allowance_per_person),
-    rate: comma(toPercent(r.rate)),
+    deemedReturn: percentText(r.deemed_return),
+    allowance: formatAmount(r.allowance_per_person),
+    rate: percentText(r.rate),
     partner: r.fiscal_partner,
-    allocation: r.fiscal_partner ? comma(toPercent(r.owners_allocation)) : "",
+    allocation: r.fiscal_partner ? percentText(r.owners_allocation) : "",
   };
 }
 
-function RatesRow({
-  initial,
-  isNew,
-  existingYears,
-  onSaved,
-}: {
-  initial: Values;
-  isNew: boolean;
-  existingYears: number[];
-  onSaved: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const [values, setValues] = useState(initial);
-  const save = useMutation({
-    ...putBox3RatesMutation(),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: listBox3RatesQueryKey() });
-      await invalidateOperations(queryClient, ["getBox3Estimate"]);
-      onSaved();
-    },
-  });
-  const [local, setLocal] = useState<Record<string, string>>({});
-  const api = problemMessages(save.error);
-  const label = values.year;
-  const idSuffix = isNew ? "new" : label;
-  const set = (patch: Partial<Values>, field?: string) => {
-    setValues({ ...values, ...patch });
-    if (field)
-      setLocal((current) =>
-        Object.fromEntries(Object.entries(current).filter(([k]) => k !== field)),
-      );
-  };
+const FIELD_LABELS: Record<string, string> = {
+  year: "Year",
+  deemed_return: "Deemed return",
+  allowance_per_person: "Tax-free allowance",
+  rate: "Rate",
+  owners_allocation: "Your allocation",
+};
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const deemed = toFraction(values.deemedReturn);
-    const rate = toFraction(values.rate);
-    const allocation = values.partner ? toFraction(values.allocation) : "";
-    const refused: Record<string, string> = {};
-    const year = parseIntegerInput(values.year);
-    if (year === null) {
-      refused.year = "Enter the year as a whole number.";
-    } else if (isNew && existingYears.includes(year)) {
-      refused.year = `Rates for ${values.year} already exist. Edit that row instead.`;
-    }
-    const allowance = parseDecimalInput(values.allowance);
-    if (allowance === null) refused.allowance_per_person = AMOUNT_MESSAGE;
-    if (deemed === null) refused.deemed_return = PERCENT_MESSAGE;
-    if (rate === null) refused.rate = PERCENT_MESSAGE;
-    if (allocation === null) refused.owners_allocation = PERCENT_MESSAGE;
-    setLocal(refused);
-    if (
-      Object.keys(refused).length > 0 ||
-      deemed === null ||
-      rate === null ||
-      allocation === null ||
-      allowance === null ||
-      year === null
-    )
-      return;
-    save.mutate({
+type RowErrors = { fields: Record<string, string>; form?: string };
+type Body = { path: { year: number }; body: Box3RatesBody };
+
+/** The PUT of one row, or the fields it refuses. */
+function toRequest(
+  values: Values,
+  isNew: boolean,
+  stored: number[],
+): { year: number; request: Body } | { refused: Record<string, string> } {
+  const refused: Record<string, string> = {};
+  const year = parseIntegerInput(values.year);
+  if (year === null) refused.year = YEAR_MESSAGE;
+  else if (isNew && stored.includes(year))
+    refused.year = `Rates for ${values.year} already exist. Edit that row instead.`;
+  const allowance = parseDecimalInput(values.allowance);
+  if (allowance === null) refused.allowance_per_person = AMOUNT_MESSAGE;
+  const deemed = toFraction(values.deemedReturn);
+  if (deemed === null) refused.deemed_return = PERCENT_MESSAGE;
+  const rate = toFraction(values.rate);
+  if (rate === null) refused.rate = PERCENT_MESSAGE;
+  const allocation = values.partner ? toFraction(values.allocation) : "";
+  if (allocation === null) refused.owners_allocation = PERCENT_MESSAGE;
+  if (
+    year === null ||
+    allowance === null ||
+    deemed === null ||
+    rate === null ||
+    allocation === null
+  )
+    return { refused };
+  return {
+    year,
+    request: {
       path: { year },
       body: {
         deemed_return: deemed,
@@ -132,174 +132,390 @@ function RatesRow({
         fiscal_partner: values.partner,
         ...(allocation !== "" ? { owners_allocation: allocation } : {}),
       },
-    });
+    },
+  };
+}
+
+function initialRows(list: Box3RatesListResponse): Row[] {
+  const rows: Row[] = [
+    ...list.items.map((r) => ({
+      key: String(r.year),
+      kind: "stored" as const,
+      year: r.year,
+      values: fromRates(r),
+    })),
+    ...list.years_without_rates.map((year) => ({
+      key: String(year),
+      kind: "missing" as const,
+      year,
+      values: blank(String(year)),
+    })),
+  ];
+  return rows.sort((a, b) => b.year - a.year);
+}
+
+function RatesEditor({
+  list,
+  adds,
+  onSaved,
+}: {
+  list: Box3RatesListResponse;
+  /** How many years the owner added with "Add year" since the last save. */
+  adds: number;
+  onSaved: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [listed, setListed] = useState(() => initialRows(list));
+  const [addedValues, setAddedValues] = useState<Record<string, Values>>({});
+  const added: Row[] = Array.from({ length: adds }, (_, i) => {
+    const key = `added-${adds - 1 - i}`;
+    return { key, kind: "added", year: 0, values: addedValues[key] ?? blank("") };
+  });
+  const rows = [...added, ...listed];
+  /** Missing years the owner opened for editing. */
+  const [opened, setOpened] = useState<string[]>([]);
+  const [errors, setErrors] = useState<Record<string, RowErrors>>({});
+  const [deleting, setDeleting] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const put = useMutation(putBox3RatesMutation());
+  const remove = useMutation({
+    ...deleteBox3RatesMutation(),
+    onSuccess: async (_data, variables) => {
+      setDeleting(null);
+      await refresh();
+      showToast({
+        tone: "success",
+        title: "Box 3 rates deleted",
+        description: `${variables.path.year} has no rates now.`,
+      });
+    },
+  });
+  const initial = initialRows(list);
+  const storedYears = list.items.map((r) => r.year);
+
+  async function refresh() {
+    await queryClient.invalidateQueries({ queryKey: listBox3RatesQueryKey() });
+    await invalidateOperations(queryClient, ["getBox3Estimate"]);
   }
 
-  function cell(
+  const editing = (row: Row) => row.kind !== "missing" || opened.includes(row.key);
+  const dirty = (row: Row) =>
+    row.kind !== "stored" ||
+    JSON.stringify(row.values) !== JSON.stringify(initial.find((r) => r.key === row.key)?.values);
+
+  const setValues = (key: string, patch: Partial<Values>, field?: string) => {
+    if (key.startsWith("added-")) {
+      setAddedValues((all) => ({ ...all, [key]: { ...(all[key] ?? blank("")), ...patch } }));
+    } else {
+      setListed((all) =>
+        all.map((r) => (r.key === key ? { ...r, values: { ...r.values, ...patch } } : r)),
+      );
+    }
+    if (field)
+      setErrors((all) => {
+        const row = all[key];
+        if (!row) return all;
+        const fields = Object.fromEntries(Object.entries(row.fields).filter(([f]) => f !== field));
+        return { ...all, [key]: { ...row, fields } };
+      });
+  };
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const toSave = rows.filter((r) => editing(r) && dirty(r));
+    const next: Record<string, RowErrors> = {};
+    const requests: { key: string; request: Body }[] = [];
+    for (const row of toSave) {
+      const result = toRequest(row.values, row.kind !== "stored", storedYears);
+      if ("refused" in result) next[row.key] = { fields: result.refused };
+      else requests.push({ key: row.key, request: result.request });
+    }
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+    setSaving(true);
+    const failed: Record<string, RowErrors> = {};
+    for (const { key, request } of requests) {
+      try {
+        await put.mutateAsync(request);
+      } catch (error) {
+        failed[key] = problemMessages(error as Parameters<typeof problemMessages>[0]);
+      }
+    }
+    setSaving(false);
+    setErrors(failed);
+    if (Object.keys(failed).length === 0) {
+      onSaved();
+      showSettingsSaved("Box 3");
+    }
+    if (requests.length > Object.keys(failed).length) await refresh();
+  }
+
+  const fieldErrors = Object.values(errors).reduce(
+    (count, row) => count + Object.keys(row.fields).length,
+    0,
+  );
+  const rowMessages = Object.entries(errors).flatMap(([key, row]) => {
+    const values = rows.find((r) => r.key === key)?.values;
+    const rendered = new Set(["year", "deemed_return", "allowance_per_person", "rate"]);
+    if (values?.partner) rendered.add("owners_allocation");
+    const stray = strayMessages(row.fields, rendered, (f) => FIELD_LABELS[f] ?? f);
+    return [row.form, ...stray].filter(Boolean).map((m) => `${values?.year ?? key}: ${m}`);
+  });
+
+  return (
+    <>
+      <form
+        id="box3-rates"
+        onSubmit={(e) => void submit(e)}
+        noValidate
+        className="flex flex-col gap-5"
+      >
+        <NothingSaved
+          fields={rowMessages.length > 0 ? 0 : fieldErrors}
+          message={rowMessages.join(" ") || undefined}
+        />
+        <Table aria-label="Box 3 rates per year">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[100px]">Year</TableHead>
+              <TableHead align="right">Deemed return</TableHead>
+              <TableHead align="right">Tax-free allowance</TableHead>
+              <TableHead align="right">Rate</TableHead>
+              <TableHead>Fiscal partner</TableHead>
+              <TableHead align="right">Your allocation</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) =>
+              editing(row) ? (
+                <RatesRow
+                  key={row.key}
+                  row={row}
+                  errors={errors[row.key]?.fields ?? {}}
+                  onChange={(patch, field) => setValues(row.key, patch, field)}
+                  action={
+                    row.kind === "stored" ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${row.values.year}`}
+                        onClick={() => setDeleting(row.year)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    ) : null
+                  }
+                />
+              ) : (
+                <TableRow key={row.key} aria-label={`Rates ${row.values.year}`}>
+                  <TableCell className="font-medium">{row.values.year}</TableCell>
+                  <TableCell align="right" colSpan={5}>
+                    <Badge variant="warning">
+                      <AlertTriangle aria-hidden="true" />
+                      No rates set: no estimate for {row.values.year}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Edit ${row.values.year}`}
+                      onClick={() => setOpened((keys) => [...keys, row.key])}
+                    >
+                      <Pencil aria-hidden="true" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ),
+            )}
+          </TableBody>
+        </Table>
+        {rows.length === 0 && (
+          <p className="text-small text-muted-foreground">
+            No rates yet. Enter rates per year from the Belastingdienst&apos;s published figures.
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Estimate = (value on 1 January − tax-free allowance, at least € 0) × deemed return × rate.
+          Rates are entered as percentages between 0 and 100.
+        </p>
+        <ActionRow>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Saving…" : "Save Box 3 rates"}
+          </Button>
+          <Button asChild variant="link" className="ml-2">
+            <Link to="/box3">Open the Box 3 estimate</Link>
+          </Button>
+        </ActionRow>
+      </form>
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Delete the ${deleting} rates?`}
+        description={`The Box 3 estimate for ${deleting} has no rates until you enter them again.`}
+        confirmLabel="Delete rates"
+        pending={remove.isPending}
+        pendingLabel="Deleting…"
+        onConfirm={() => deleting !== null && remove.mutate({ path: { year: deleting } })}
+      />
+    </>
+  );
+}
+
+function RatesRow({
+  row,
+  errors,
+  onChange,
+  action,
+}: {
+  row: Row;
+  errors: Record<string, string>;
+  onChange: (patch: Partial<Values>, field?: string) => void;
+  action: ReactNode;
+}) {
+  const { values } = row;
+  const label = values.year || "new year";
+  const idSuffix = row.key;
+  const cell = (
     name: string,
     field: string,
     value: string,
     change: (v: string) => void,
-    placeholder?: string,
-  ) {
-    const error = local[field] ?? api.fields[field];
+    adorn: { prefix?: string; suffix?: string; width: string; placeholder?: string },
+  ) => {
+    const error = errors[field];
     const errorId = `${field}-error-${idSuffix}`;
     return (
-      <td className="p-2 align-top">
+      <TableCell align="right" className="h-auto py-1.5 align-top whitespace-normal">
         <Input
           aria-label={`${name} ${label}`}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           inputMode="decimal"
-          placeholder={placeholder}
+          numeric
+          prefix={adorn.prefix}
+          suffix={adorn.suffix}
+          placeholder={adorn.placeholder}
+          className={`ml-auto h-[30px] ${adorn.width}`}
           value={value}
           onChange={(e) => change(e.target.value)}
         />
         {error && (
-          <p id={errorId} className="mt-1 text-xs text-destructive">
+          <p id={errorId} className="mt-1 text-xs text-status-error-text">
             {error}
           </p>
         )}
-      </td>
+      </TableCell>
     );
-  }
-
-  const yearError = local.year ?? api.fields.year;
-  const rendered = new Set(["year", "deemed_return", "allowance_per_person", "rate"]);
-  if (values.partner) rendered.add("owners_allocation");
-  const hidden = strayMessages(api.fields, rendered, (field) => FIELD_LABELS[field] ?? field);
-  const rowMessage = [api.form, ...hidden].filter(Boolean).join(" ");
-
+  };
+  const yearError = errors.year;
   return (
-    <tr aria-label={`Rates ${label}`} className="border-t">
-      <td className="p-2 align-top">
-        {isNew ? (
-          <Input
-            aria-label="Year"
-            aria-invalid={yearError ? true : undefined}
-            aria-describedby={yearError ? `year-error-${idSuffix}` : undefined}
-            inputMode="numeric"
-            value={values.year}
-            onChange={(e) => set({ year: e.target.value }, "year")}
-          />
+    <TableRow aria-label={`Rates ${label}`}>
+      <TableCell className="h-auto py-1.5 align-top font-medium whitespace-normal">
+        {row.kind === "added" ? (
+          <>
+            <Input
+              aria-label="Year"
+              aria-invalid={yearError ? true : undefined}
+              aria-describedby={yearError ? `year-error-${idSuffix}` : undefined}
+              inputMode="numeric"
+              numeric
+              className="h-[30px] w-20"
+              value={values.year}
+              onChange={(e) => onChange({ year: e.target.value }, "year")}
+            />
+            {yearError && (
+              <p id={`year-error-${idSuffix}`} className="mt-1 text-xs text-status-error-text">
+                {yearError}
+              </p>
+            )}
+          </>
         ) : (
-          <span className="inline-block py-2 font-medium">{values.year}</span>
+          <span className="inline-block py-1">{values.year}</span>
         )}
-        {yearError && (
-          <p id={`year-error-${idSuffix}`} className="mt-1 text-xs text-destructive">
-            {yearError}
-          </p>
-        )}
-      </td>
-      {cell("Deemed return %", "deemed_return", values.deemedReturn, (v) =>
-        set({ deemedReturn: v }, "deemed_return"),
+      </TableCell>
+      {cell(
+        "Deemed return",
+        "deemed_return",
+        values.deemedReturn,
+        (v) => onChange({ deemedReturn: v }, "deemed_return"),
+        { suffix: "%", width: "w-[120px]" },
       )}
-      {cell("Allowance per person €", "allowance_per_person", values.allowance, (v) =>
-        set({ allowance: v }, "allowance_per_person"),
+      {cell(
+        "Tax-free allowance",
+        "allowance_per_person",
+        values.allowance,
+        (v) => onChange({ allowance: v }, "allowance_per_person"),
+        { prefix: "€", width: "w-[150px]" },
       )}
-      {cell("Rate %", "rate", values.rate, (v) => set({ rate: v }, "rate"))}
-      <td className="p-2 align-top">
-        <input
-          type="checkbox"
-          className="mt-2.5"
+      {cell("Rate", "rate", values.rate, (v) => onChange({ rate: v }, "rate"), {
+        suffix: "%",
+        width: "w-[100px]",
+      })}
+      <TableCell className="h-auto py-1.5 align-top">
+        <Switch
           aria-label={`Fiscal partner ${label}`}
+          className="mt-1.5"
           checked={values.partner}
-          onChange={(e) => set({ partner: e.target.checked })}
+          onCheckedChange={(partner) => onChange({ partner })}
         />
-      </td>
+      </TableCell>
       {values.partner ? (
         cell(
-          "Your allocation %",
+          "Your allocation",
           "owners_allocation",
           values.allocation,
-          (v) => set({ allocation: v }, "owners_allocation"),
-          "50",
+          (v) => onChange({ allocation: v }, "owners_allocation"),
+          { suffix: "%", width: "w-[100px]", placeholder: "50" },
         )
       ) : (
-        <td className="p-2 text-muted-foreground">–</td>
+        <TableCell align="right" className="text-muted-foreground">
+          –
+        </TableCell>
       )}
-      <td className="p-2 align-top">
-        <form onSubmit={submit}>
-          <Button type="submit" aria-label={`Save ${label}`} disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save"}
-          </Button>
-        </form>
-        {rowMessage && (
-          <p role="alert" className="mt-1 text-xs text-destructive">
-            {rowMessage}
-          </p>
-        )}
-      </td>
-    </tr>
+      <TableCell className="h-auto py-1.5 align-top">{action}</TableCell>
+    </TableRow>
   );
 }
 
-/** Settings → Taxation: Box 3 rates per year, from the Belastingdienst's published figures. */
+/**
+ * Settings → Taxation (Box 3) (Settings-taxation): one row per year, newest first, with the years
+ * without rates as "No rates set" rows; one save for every edited row; fiscal partner and the
+ * owner's allocation kept (Grill Decision 12).
+ */
 export function TaxationSection() {
   const rates = useQuery(listBox3RatesOptions());
-  const [adding, setAdding] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const items = rates.data?.items ?? [];
-  const years = items.map((r) => r.year);
-
-  function done() {
-    setAdding(false);
-    setSaved(true);
-  }
-
+  const [adds, setAdds] = useState(0);
   return (
-    <section aria-labelledby="taxation-settings">
-      <h3 id="taxation-settings" className="text-base font-medium">
-        Taxation (Box 3)
-      </h3>
+    <SectionCard
+      id="taxation-settings"
+      title="Taxation (Box 3)"
+      description="The rules for each year's Box 3 estimate. Rules change often, so enter each year's values yourself. A year without rates gets no estimate."
+      busy={rates.isPending}
+      actions={
+        <Button variant="outline" onClick={() => setAdds((n) => n + 1)}>
+          <Plus aria-hidden="true" />
+          Add year
+        </Button>
+      }
+    >
       {rates.isError ? (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          Could not load the Box 3 rates.
-        </p>
+        <SectionLoadError>Could not load the Box 3 rates.</SectionLoadError>
       ) : !rates.data ? (
-        <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
+        <SectionLoading />
       ) : (
-        <div className="mt-4 flex flex-col gap-4">
-          {items.length === 0 && !adding && (
-            <p className="text-sm text-muted-foreground">
-              No rates yet. Enter rates per year from the Belastingdienst's published figures.
-            </p>
-          )}
-          {(items.length > 0 || adding) && (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-muted-foreground">
-                  <th className="p-2 font-medium">Year</th>
-                  <th className="p-2 font-medium">Deemed return %</th>
-                  <th className="p-2 font-medium">Allowance per person €</th>
-                  <th className="p-2 font-medium">Rate %</th>
-                  <th className="p-2 font-medium">Fiscal partner</th>
-                  <th className="p-2 font-medium">Your allocation %</th>
-                  <th className="p-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((r) => (
-                  <RatesRow
-                    key={r.year}
-                    initial={fromRates(r)}
-                    isNew={false}
-                    existingYears={years}
-                    onSaved={done}
-                  />
-                ))}
-                {adding && <RatesRow initial={BLANK} isNew existingYears={years} onSaved={done} />}
-              </tbody>
-            </table>
-          )}
-          {!adding && (
-            <Button variant="outline" className="self-start" onClick={() => setAdding(true)}>
-              Add year
-            </Button>
-          )}
-        </div>
+        <RatesEditor
+          key={rates.dataUpdatedAt}
+          list={rates.data}
+          adds={adds}
+          onSaved={() => setAdds(0)}
+        />
       )}
-      <SettingsSaved open={saved} onClose={() => setSaved(false)} />
-    </section>
+    </SectionCard>
   );
 }

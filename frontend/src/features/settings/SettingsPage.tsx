@@ -1,50 +1,52 @@
 import { Link } from "@tanstack/react-router";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/PageHeader";
+import { cn } from "@/lib/utils";
 import { settingsSections } from "./sections";
 
-/** Section navigation plus the selected section; `section` is its id (default: the first). */
+const DESCRIPTION = "One section per area. Each section saves on its own.";
+
+/**
+ * Settings (Settings-*.dc.html): a 12-column grid with the section navigation (span 3) and the
+ * selected section's card (span 9). `section` is its id (default: the first).
+ */
 export function SettingsPage({ section }: { section?: string }) {
   const sections = [...settingsSections].sort((a, b) => a.order - b.order);
   const selected = sections.find((candidate) => candidate.id === section) ?? sections[0];
   if (!selected)
     return (
       <>
-        <PageHeader title="Settings" />
+        <PageHeader title="Settings" meta={DESCRIPTION} />
         <p className="text-sm text-muted-foreground">No settings yet.</p>
       </>
     );
   const Selected = selected.component;
   return (
     <>
-      <PageHeader title="Settings" />
-      <div className="flex gap-8">
-        <nav aria-label="Settings sections" className="w-48 shrink-0">
-          <ul className="flex flex-col gap-1">
-            {sections.map(({ id, title }) => (
-              <li key={id}>
-                <Link
-                  to="/settings"
-                  search={{ section: id }}
-                  aria-current={id === selected.id ? "page" : undefined}
-                  className={`block rounded-md px-3 py-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring ${
-                    id === selected.id ? "bg-secondary text-secondary-foreground" : ""
-                  }`}
-                >
-                  {title}
-                </Link>
-              </li>
-            ))}
+      <PageHeader title="Settings" meta={DESCRIPTION} />
+      <div className="grid grid-cols-12 items-start gap-4">
+        <nav aria-label="Settings sections" className="col-span-3">
+          <ul className="flex flex-col gap-0.5">
+            {sections.map(({ id, title }) => {
+              const current = id === selected.id;
+              return (
+                <li key={id}>
+                  <Link
+                    to="/settings"
+                    search={{ section: id }}
+                    aria-current={current ? "page" : undefined}
+                    className={cn(
+                      "block rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
+                      current && "bg-accent font-semibold text-foreground",
+                    )}
+                  >
+                    {title}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </nav>
-        <Card className="flex-1">
-          <CardHeader>
-            <CardTitle>{selected.title}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Selected />
-          </CardContent>
-        </Card>
+        <Selected />
       </div>
     </>
   );
