@@ -70,6 +70,10 @@ class PlanSnapshotRow(Base):
     shortfall: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     prices_as_of: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     """Null for a snapshot stored before spec 14 or without a priced holding."""
+    # The Triggering sale of a `sale-recorded` snapshot; null otherwise and before spec 14.
+    sale_symbol_id: Mapped[UUID | None] = mapped_column()
+    sale_shares: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
+    sale_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
 
     months: Mapped[list[PlanMonthRow]] = relationship("PlanMonthRow", order_by="PlanMonthRow.month")
 

@@ -167,6 +167,20 @@ def test_a_symbol_without_any_close_has_no_baseline_and_stays_out_of_the_totals(
     assert round_money(result.baseline_proceeds.amount) == Decimal("2880.00")
 
 
+def test_a_year_whose_symbols_have_no_close_has_no_comparison() -> None:
+    result = baseline_comparison(2025, [SALE_B], {A: CLOSES_A}, today=TODAY)
+
+    assert result is not None
+    assert result.has_comparison is False
+
+
+def test_a_year_with_one_compared_symbol_has_a_comparison() -> None:
+    result = baseline_comparison(2025, [*SALES_A, SALE_B], {A: CLOSES_A}, today=TODAY)
+
+    assert result is not None
+    assert result.has_comparison is True
+
+
 def test_a_sale_outside_the_year_is_refused() -> None:
     with pytest.raises(InvalidValueError):
         baseline_comparison(2024, SALES_A, {A: CLOSES_A}, today=TODAY)

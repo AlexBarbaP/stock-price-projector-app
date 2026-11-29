@@ -70,13 +70,18 @@ class ProjectLongevity:
         return await self.at(saved.target, what_if=False)
 
     async def at(self, target: Money, *, what_if: bool = False) -> LongevityProjection:
+        today = owner_today(self._clock)
         shares = {e.symbol_id: e.shares for e in await self._portfolio.held_etfs() if e.shares > 0}
+        monthly = Money(round_money(target.amount / MONTHS_PER_YEAR), target.currency)
         if not shares:
             return LongevityProjection(
                 LongevityStatus.OK,
                 target,
                 what_if,
                 LongevityResult.no_holdings(LONGEVITY_HORIZON_MONTHS),
+                holdings_value=Money.zero(target.currency),
+                monthly_withdrawal=monthly,
+                today=today,
             )
         symbols = list(shares)
         stamp = await self._prices.history_stamp(symbols)
@@ -86,7 +91,7 @@ class ProjectLongevity:
         key = LongevityKey(fingerprint, target, LONGEVITY_PATHS, LONGEVITY_HORIZON_MONTHS, stamp)
         cached = self._cache.get(key)
         if cached is not None:
-            return replace(cached, what_if=what_if)
+            return replace(cached, what_if=what_if, today=today)
         closes = await self._prices.max_period_closes(symbols)
         series = await self._compute.run(combined_value_series, shares, closes)
         if len(series) < MIN_DAILY_VALUES:
@@ -96,7 +101,7 @@ class ProjectLongevity:
             GbmRunRequest(
                 daily_values=[v.value for v in series],
                 start_value=series[-1].value,
-                monthly_withdrawal=round_money(target.amount / MONTHS_PER_YEAR),
+                monthly_withdrawal=monthly.amount,
                 paths=LONGEVITY_PATHS,
                 horizon_months=LONGEVITY_HORIZON_MONTHS,
                 seed=longevity_seed(
@@ -113,6 +118,10 @@ class ProjectLongevity:
             last_price_date=last_day,
             drift_annual=run.drift_annual,
             volatility_annual=run.volatility_annual,
+            yearly_values=run.yearly_values,
+            holdings_value=Money(round_money(series[-1].value), target.currency),
+            monthly_withdrawal=monthly,
+            today=today,
         )
         self._cache.put(key, projection)
         return projection

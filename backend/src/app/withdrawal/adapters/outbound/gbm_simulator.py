@@ -2,6 +2,7 @@
 
 from app.valuation.application.api import GbmSimulationRequest, ValuationApi
 from app.withdrawal.application.ports.outbound.gbm_simulator import GbmRun, GbmRunRequest
+from app.withdrawal.domain.longevity import YearlyValues
 
 
 class ValuationGbmSimulator:
@@ -19,4 +20,9 @@ class ValuationGbmSimulator:
                 seed=request.seed,
             )
         )
-        return GbmRun(result.drift_annual, result.volatility_annual, result.months_paid)
+        return GbmRun(
+            result.drift_annual,
+            result.volatility_annual,
+            result.months_paid,
+            tuple(YearlyValues(y.years, y.p10, y.p50, y.p90) for y in result.yearly_values),
+        )

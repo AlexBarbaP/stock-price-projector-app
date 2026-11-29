@@ -13,6 +13,8 @@ from dataclasses import dataclass
 import structlog
 
 from app.shared_kernel.clock import Clock
+from app.shared_kernel.money import Money
+from app.shared_kernel.rounding import round_price, round_quantity
 from app.withdrawal.application.get_current_plan import CurrentPlan, GetCurrentPlan, PlanStatus
 from app.withdrawal.application.owner_today import owner_today
 from app.withdrawal.application.ports.outbound.best_effort import BestEffortScope
@@ -20,7 +22,8 @@ from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapsho
 from app.withdrawal.application.ports.outbound.repositories import WithdrawalYearReader
 from app.withdrawal.application.ports.outbound.sale_recorder import SaleRecorder, SaleToRecord
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
-from app.withdrawal.domain.plan_snapshot import PlanTrigger
+from app.withdrawal.domain.plan import EUR
+from app.withdrawal.domain.plan_snapshot import PlanTrigger, TriggeringSale
 
 log = structlog.get_logger("withdrawal")
 
@@ -31,6 +34,15 @@ class RecordedSale:
     plan_pending: bool
     """True when the sale is recorded but the plan could not be recalculated; `plan` is then the
     latest stored one."""
+
+
+def _triggering_sale(sale: SaleToRecord) -> TriggeringSale | None:
+    """The sale rounded as it is stored (ADR 0004: price 4 dp, shares 6 dp); None when either
+    rounds to 0, so no snapshot is stored that no read could load."""
+    shares, price = round_quantity(sale.quantity), round_price(sale.price)
+    if shares <= 0 or price <= 0:
+        return None
+    return TriggeringSale(sale.symbol_id, shares, Money(price, EUR))
 
 
 class RecordSale:
@@ -56,7 +68,10 @@ class RecordSale:
         await self._sales.record(sale)
         try:
             async with self._best_effort.scope():
-                await self._recalculate.execute(PlanTrigger.SALE_RECORDED)
+                await self._recalculate.execute(
+                    PlanTrigger.SALE_RECORDED,
+                    sale=_triggering_sale(sale),
+                )
                 return RecordedSale(await self._current_plan(), plan_pending=False)
         except Exception as e:
             # The error type only: its message may carry values.

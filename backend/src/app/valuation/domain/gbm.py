@@ -56,6 +56,9 @@ class GbmPaths:
     terminal: NDArray[np.float64]
     maximum: NDArray[np.float64]
     steps_paid: NDArray[np.int64]
+    recorded: NDArray[np.float64] | None = None
+    """With `record_every` k: row i is every path's value after step i x k (row 0 the start),
+    over the full multiples of k within the steps; None without it."""
 
 
 def simulate_gbm_paths(
@@ -66,15 +69,22 @@ def simulate_gbm_paths(
     paths: int,
     rng: np.random.Generator,
     withdrawals: float | None = None,
+    record_every: int | None = None,
 ) -> GbmPaths:
-    """`paths` GBM paths of `steps` steps from `start`; `withdrawals` is taken after each step."""
+    """`paths` GBM paths of `steps` steps from `start`; `withdrawals` is taken after each step.
+    With withdrawals, `record_every` keeps every path's value after each k-th step (it draws
+    nothing, so the results are the same with or without it)."""
     if not start > 0 or steps < 1 or paths < 1 or volatility < 0:
         raise InvalidValueError("a GBM simulation needs start > 0, steps, paths and volatility")
     if withdrawals is not None and withdrawals < 0:
         raise InvalidValueError("a withdrawal cannot be negative")
+    if record_every is not None and (record_every < 1 or withdrawals is None):
+        raise InvalidValueError("recording needs withdrawals and a step count >= 1")
     value = np.full(paths, start, dtype=np.float64)
     maximum = np.zeros(paths, dtype=np.float64)
     paid = np.zeros(paths, dtype=np.int64)
+    recorded = [value] if record_every is not None else None
+    step = 0
     with np.errstate(over="ignore", under="ignore", invalid="ignore"):
         for first in range(0, steps, _BLOCK):
             block = min(_BLOCK, steps - first)
@@ -91,4 +101,12 @@ def simulate_gbm_paths(
                 paid += covered
                 value = np.where(covered, before - withdrawals, 0.0)
                 maximum = np.maximum(maximum, value)
-    return GbmPaths(terminal=value, maximum=maximum, steps_paid=paid)
+                step += 1
+                if recorded is not None and record_every is not None and step % record_every == 0:
+                    recorded.append(value)
+    return GbmPaths(
+        terminal=value,
+        maximum=maximum,
+        steps_paid=paid,
+        recorded=None if recorded is None else np.stack(recorded),
+    )

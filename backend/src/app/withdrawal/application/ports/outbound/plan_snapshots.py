@@ -1,27 +1,10 @@
 """Outbound ports: storing Plan snapshots and reading them back."""
 
-from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
-from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
-
-
-@dataclass(frozen=True, slots=True)
-class PlanSnapshotSummary:
-    """One row of the plan history (money in EUR, 2 dp)."""
-
-    snapshot_id: UUID
-    created_at: datetime
-    trigger: PlanTrigger
-    plan_month: str
-    target: Decimal
-    withdrawn_so_far: Decimal
-    projected_year_end: Decimal
-    portfolio_label: str | None
-    multiplier: Decimal | None
+from app.withdrawal.domain.plan_snapshot import PlanSnapshot
 
 
 class PlanSnapshotRepository(Protocol):
@@ -53,6 +36,15 @@ class PlanSnapshotReader(Protocol):
 
     async def history(
         self, year: int, after: tuple[datetime, UUID] | None, limit: int
-    ) -> list[PlanSnapshotSummary]:
-        """Up to `limit` snapshot summaries of the year, latest first, after the keyset."""
+    ) -> list[PlanSnapshot]:
+        """Up to `limit` snapshots of the year with all their months, latest first, after the
+        keyset; a fixed number of queries whatever the limit."""
+        ...
+
+    async def find(self, snapshot_id: UUID) -> PlanSnapshot | None:
+        """One snapshot with all its months, or None."""
+        ...
+
+    async def previous(self, snapshot: PlanSnapshot) -> PlanSnapshot | None:
+        """The snapshot of the same year made just before `snapshot`, or None for its first."""
         ...

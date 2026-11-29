@@ -15,6 +15,7 @@ from app.withdrawal.domain.longevity import (
     LongevityResult,
     ProjectedLifetime,
     combined_value_series,
+    end_year,
     holdings_fingerprint,
     longevity_seed,
 )
@@ -178,3 +179,24 @@ def test_beyond_horizon_holds_exactly_when_the_months_are_the_horizon() -> None:
             pessimistic=short,
             horizon_months=HORIZON,
         )
+
+
+@pytest.mark.parametrize(
+    ("today", "months", "year"),
+    [
+        (date(2026, 12, 3), 0, 2026),
+        (date(2026, 12, 3), 1, 2027),
+        (date(2026, 1, 20), 11, 2026),
+        (date(2026, 1, 20), 12, 2027),
+        (date(2026, 11, 26), 228, 2045),
+    ],
+)
+def test_the_end_year_counts_months_from_the_current_month(
+    today: date, months: int, year: int
+) -> None:
+    assert end_year(today, months) == year
+
+
+def test_a_negative_lifetime_has_no_end_year() -> None:
+    with pytest.raises(InvalidValueError):
+        end_year(date(2026, 1, 1), -1)

@@ -124,17 +124,17 @@ export type BaselineMonthResponse = {
  * BaselineTotalsResponse
  *
  * Sums over the compared Symbols only (`compared_symbol_ids`); a Symbol with no closes is
- * left out.
+ * left out. The amounts are null for a year with `status` `no-comparison`, never 0.
  */
 export type BaselineTotalsResponse = {
     /**
      * Actual Proceeds
      */
-    actual_proceeds: string;
+    actual_proceeds: string | null;
     /**
      * Baseline Proceeds
      */
-    baseline_proceeds: string;
+    baseline_proceeds: string | null;
     /**
      * Compared Symbol Ids
      */
@@ -142,7 +142,7 @@ export type BaselineTotalsResponse = {
     /**
      * Difference
      */
-    difference: string;
+    difference: string | null;
     /**
      * Difference Percent
      */
@@ -164,6 +164,10 @@ export type BaselineYearResponse = {
      * Last Month
      */
     last_month: number;
+    /**
+     * Status
+     */
+    status?: 'compared' | 'no-comparison';
     /**
      * Symbols
      */
@@ -1069,6 +1073,20 @@ export type LifetimeSnapshotItem = {
 };
 
 /**
+ * LimitPriceResponse
+ */
+export type LimitPriceResponse = {
+    /**
+     * Limit Price
+     */
+    limit_price: string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+};
+
+/**
  * LinkScreen
  *
  * Screens a notification can point to; the frontend maps each to a route.
@@ -1194,23 +1212,43 @@ export type LongevityResponse = {
      */
     history_start: string | null;
     /**
+     * Holdings Value
+     */
+    holdings_value?: string | null;
+    /**
      * Horizon Months
      */
     horizon_months: number;
+    /**
+     * Inflation Adjusted
+     */
+    inflation_adjusted?: boolean;
     /**
      * Last Price Date
      */
     last_price_date: string | null;
     median: ProjectedLifetimeResponse | null;
     /**
+     * Monthly Withdrawal
+     */
+    monthly_withdrawal?: string | null;
+    /**
      * Paths
      */
     paths: number;
+    /**
+     * Percentiles
+     */
+    percentiles?: Array<ValuePercentilesResponse>;
     pessimistic: ProjectedLifetimeResponse | null;
     /**
      * Pessimistic Percentile
      */
     pessimistic_percentile: number;
+    /**
+     * Seeded
+     */
+    seeded?: boolean;
     status: LongevityStatus;
     /**
      * Target
@@ -1719,6 +1757,42 @@ export type PeriodStepBody = {
 };
 
 /**
+ * PlanChangeResponse
+ *
+ * What the snapshot changed against the year's previous one. The `previous_*` fields are
+ * null for the year's first snapshot (and `previous_portfolio_label` and `previous_multiplier`
+ * also when the previous plan had no label).
+ */
+export type PlanChangeResponse = {
+    /**
+     * Limit Prices
+     */
+    limit_prices: Array<LimitPriceResponse>;
+    /**
+     * Previous Multiplier
+     */
+    previous_multiplier: string | null;
+    previous_portfolio_label: ValuationLabel | null;
+    /**
+     * Previous Target
+     */
+    previous_target: string | null;
+    sale: TriggeringSaleResponse | null;
+    /**
+     * Share Changes
+     */
+    share_changes: Array<ShareChangeResponse>;
+    /**
+     * Still To Sell
+     */
+    still_to_sell: string | null;
+    /**
+     * Suggestion Unchanged
+     */
+    suggestion_unchanged: boolean;
+};
+
+/**
  * PlanHistoryItem
  */
 export type PlanHistoryItem = {
@@ -1726,6 +1800,7 @@ export type PlanHistoryItem = {
      * Created At
      */
     created_at: string;
+    detail: PlanChangeResponse;
     /**
      * Multiplier
      */
@@ -1852,6 +1927,59 @@ export type PlanResponse = {
      * Created At
      */
     created_at?: string | null;
+    /**
+     * Months
+     */
+    months?: Array<PlanMonthResponse>;
+    /**
+     * Multiplier
+     */
+    multiplier?: string | null;
+    /**
+     * Plan Month
+     */
+    plan_month?: string | null;
+    portfolio_label?: ValuationLabel | null;
+    /**
+     * Portfolio Score
+     */
+    portfolio_score?: number | null;
+    /**
+     * Prices As Of
+     */
+    prices_as_of?: string | null;
+    /**
+     * Prices Stale
+     */
+    prices_stale?: boolean | null;
+    /**
+     * Snapshot Id
+     */
+    snapshot_id?: string | null;
+    /**
+     * Status
+     */
+    status: 'ok' | 'no-target';
+    summary?: PlanSummary | null;
+    trigger?: PlanTrigger | null;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
+ * PlanSnapshotResponse
+ *
+ * One stored Plan snapshot as `GET /plan` shows a plan, with its Plan change. A past
+ * snapshot is shown as it was made: `recorded` is empty and `prices_stale` is null.
+ */
+export type PlanSnapshotResponse = {
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    detail: PlanChangeResponse;
     /**
      * Months
      */
@@ -2064,6 +2192,10 @@ export type ProjectedLifetimeResponse = {
      * Months
      */
     months: number;
+    /**
+     * Until Year
+     */
+    until_year?: number | null;
     /**
      * Years
      */
@@ -2441,6 +2573,31 @@ export type SetProductMatchRequest = {
  * Severity
  */
 export type Severity = 'info' | 'warning' | 'error';
+
+/**
+ * ShareChangeResponse
+ *
+ * A Symbol and month whose suggested shares differ from the previous snapshot's (0: no
+ * sale).
+ */
+export type ShareChangeResponse = {
+    /**
+     * Month
+     */
+    month: number;
+    /**
+     * Previous Shares
+     */
+    previous_shares: string;
+    /**
+     * Shares
+     */
+    shares: string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+};
 
 /**
  * SkipReason
@@ -2831,6 +2988,26 @@ export type TransactionSource = 'degiro_import' | 'ibkr_import' | 'manual';
 export type TransactionType = 'buy' | 'sell' | 'fee' | 'dividend';
 
 /**
+ * TriggeringSaleResponse
+ *
+ * The sale a `sale-recorded` snapshot was made for, as entered: price per share, EUR.
+ */
+export type TriggeringSaleResponse = {
+    /**
+     * Price
+     */
+    price: string;
+    /**
+     * Shares
+     */
+    shares: string;
+    /**
+     * Symbol Id
+     */
+    symbol_id: string;
+};
+
+/**
  * UnreadCountResponse
  */
 export type UnreadCountResponse = {
@@ -2971,6 +3148,32 @@ export type ValuationSettingsResponse = {
     weight_share_total: WeightShareBody;
     weight_shares: WeightSharesBody;
     weights: WeightsBody;
+};
+
+/**
+ * ValuePercentilesResponse
+ *
+ * The projected portfolio value after `year - current year` full years of withdrawals,
+ * counted from today's month (the current year: today's value), over the paths, EUR, 2 dp,
+ * at most EUR 10^15 (a runaway drift is capped).
+ */
+export type ValuePercentilesResponse = {
+    /**
+     * P10
+     */
+    p10: string;
+    /**
+     * P50
+     */
+    p50: string;
+    /**
+     * P90
+     */
+    p90: string;
+    /**
+     * Year
+     */
+    year: number;
 };
 
 /**
@@ -4911,6 +5114,44 @@ export type ListWithdrawalPlanHistoryResponses = {
 };
 
 export type ListWithdrawalPlanHistoryResponse = ListWithdrawalPlanHistoryResponses[keyof ListWithdrawalPlanHistoryResponses];
+
+export type GetWithdrawalPlanSnapshotData = {
+    body?: never;
+    path: {
+        /**
+         * Snapshot Id
+         */
+        snapshot_id: string;
+    };
+    query?: never;
+    url: '/api/v1/withdrawal/plan/history/{snapshot_id}';
+};
+
+export type GetWithdrawalPlanSnapshotErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+    /**
+     * No such Plan snapshot
+     */
+    404: ProblemDetails;
+    /**
+     * The id is not a UUID
+     */
+    422: ValidationProblem;
+};
+
+export type GetWithdrawalPlanSnapshotError = GetWithdrawalPlanSnapshotErrors[keyof GetWithdrawalPlanSnapshotErrors];
+
+export type GetWithdrawalPlanSnapshotResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanSnapshotResponse;
+};
+
+export type GetWithdrawalPlanSnapshotResponse = GetWithdrawalPlanSnapshotResponses[keyof GetWithdrawalPlanSnapshotResponses];
 
 export type RecordWithdrawalSaleData = {
     body: RecordSaleRequest;

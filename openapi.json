@@ -200,15 +200,29 @@
         "type": "object"
       },
       "BaselineTotalsResponse": {
-        "description": "Sums over the compared Symbols only (`compared_symbol_ids`); a Symbol with no closes is\nleft out.",
+        "description": "Sums over the compared Symbols only (`compared_symbol_ids`); a Symbol with no closes is\nleft out. The amounts are null for a year with `status` `no-comparison`, never 0.",
         "properties": {
           "actual_proceeds": {
-            "title": "Actual Proceeds",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Proceeds"
           },
           "baseline_proceeds": {
-            "title": "Baseline Proceeds",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Proceeds"
           },
           "compared_symbol_ids": {
             "items": {
@@ -219,8 +233,15 @@
             "type": "array"
           },
           "difference": {
-            "title": "Difference",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
           },
           "difference_percent": {
             "anyOf": [
@@ -254,6 +275,15 @@
           "last_month": {
             "title": "Last Month",
             "type": "integer"
+          },
+          "status": {
+            "default": "compared",
+            "enum": [
+              "compared",
+              "no-comparison"
+            ],
+            "title": "Status",
+            "type": "string"
           },
           "symbols": {
             "items": {
@@ -1828,6 +1858,25 @@
         "title": "LifetimeSnapshotItem",
         "type": "object"
       },
+      "LimitPriceResponse": {
+        "properties": {
+          "limit_price": {
+            "title": "Limit Price",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "limit_price"
+        ],
+        "title": "LimitPriceResponse",
+        "type": "object"
+      },
       "LinkScreen": {
         "description": "Screens a notification can point to; the frontend maps each to a route.",
         "enum": [
@@ -2029,9 +2078,25 @@
             ],
             "title": "History Start"
           },
+          "holdings_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdings Value"
+          },
           "horizon_months": {
             "title": "Horizon Months",
             "type": "integer"
+          },
+          "inflation_adjusted": {
+            "default": false,
+            "title": "Inflation Adjusted",
+            "type": "boolean"
           },
           "last_price_date": {
             "anyOf": [
@@ -2055,9 +2120,28 @@
               }
             ]
           },
+          "monthly_withdrawal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Withdrawal"
+          },
           "paths": {
             "title": "Paths",
             "type": "integer"
+          },
+          "percentiles": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ValuePercentilesResponse"
+            },
+            "title": "Percentiles",
+            "type": "array"
           },
           "pessimistic": {
             "anyOf": [
@@ -2072,6 +2156,11 @@
           "pessimistic_percentile": {
             "title": "Pessimistic Percentile",
             "type": "integer"
+          },
+          "seeded": {
+            "default": true,
+            "title": "Seeded",
+            "type": "boolean"
           },
           "status": {
             "$ref": "#/components/schemas/LongevityStatus"
@@ -2984,12 +3073,103 @@
         "title": "PeriodStepBody",
         "type": "object"
       },
+      "PlanChangeResponse": {
+        "description": "What the snapshot changed against the year's previous one. The `previous_*` fields are\nnull for the year's first snapshot (and `previous_portfolio_label` and `previous_multiplier`\nalso when the previous plan had no label).",
+        "properties": {
+          "limit_prices": {
+            "items": {
+              "$ref": "#/components/schemas/LimitPriceResponse"
+            },
+            "title": "Limit Prices",
+            "type": "array"
+          },
+          "previous_multiplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Multiplier"
+          },
+          "previous_portfolio_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Target"
+          },
+          "sale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriggeringSaleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "share_changes": {
+            "items": {
+              "$ref": "#/components/schemas/ShareChangeResponse"
+            },
+            "title": "Share Changes",
+            "type": "array"
+          },
+          "still_to_sell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still To Sell"
+          },
+          "suggestion_unchanged": {
+            "title": "Suggestion Unchanged",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sale",
+          "previous_target",
+          "previous_portfolio_label",
+          "previous_multiplier",
+          "limit_prices",
+          "still_to_sell",
+          "share_changes",
+          "suggestion_unchanged"
+        ],
+        "title": "PlanChangeResponse",
+        "type": "object"
+      },
       "PlanHistoryItem": {
         "properties": {
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/PlanChangeResponse"
           },
           "multiplier": {
             "anyOf": [
@@ -3046,7 +3226,8 @@
           "withdrawn_so_far",
           "projected_year_end",
           "portfolio_label",
-          "multiplier"
+          "multiplier",
+          "detail"
         ],
         "title": "PlanHistoryItem",
         "type": "object"
@@ -3400,6 +3581,151 @@
         "title": "PlanResponse",
         "type": "object"
       },
+      "PlanSnapshotResponse": {
+        "description": "One stored Plan snapshot as `GET /plan` shows a plan, with its Plan change. A past\nsnapshot is shown as it was made: `recorded` is empty and `prices_stale` is null.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/PlanChangeResponse"
+          },
+          "months": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlanMonthResponse"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "multiplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multiplier"
+          },
+          "plan_month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Month"
+          },
+          "portfolio_label": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "portfolio_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portfolio Score"
+          },
+          "prices_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prices As Of"
+          },
+          "prices_stale": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prices Stale"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no-target"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "year",
+          "detail"
+        ],
+        "title": "PlanSnapshotResponse",
+        "type": "object"
+      },
       "PlanSummary": {
         "description": "EUR, 2 dp.",
         "properties": {
@@ -3685,6 +4011,17 @@
           "months": {
             "title": "Months",
             "type": "integer"
+          },
+          "until_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until Year"
           },
           "years": {
             "title": "Years",
@@ -4395,6 +4732,36 @@
         ],
         "title": "Severity",
         "type": "string"
+      },
+      "ShareChangeResponse": {
+        "description": "A Symbol and month whose suggested shares differ from the previous snapshot's (0: no\nsale).",
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "integer"
+          },
+          "previous_shares": {
+            "title": "Previous Shares",
+            "type": "string"
+          },
+          "shares": {
+            "title": "Shares",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "symbol_id",
+          "previous_shares",
+          "shares"
+        ],
+        "title": "ShareChangeResponse",
+        "type": "object"
       },
       "SkipReason": {
         "description": "Why an ETF gets no Suggested sale in a Plan month.",
@@ -5158,6 +5525,31 @@
         "title": "TransactionType",
         "type": "string"
       },
+      "TriggeringSaleResponse": {
+        "description": "The sale a `sale-recorded` snapshot was made for, as entered: price per share, EUR.",
+        "properties": {
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "shares": {
+            "title": "Shares",
+            "type": "string"
+          },
+          "symbol_id": {
+            "format": "uuid",
+            "title": "Symbol Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_id",
+          "shares",
+          "price"
+        ],
+        "title": "TriggeringSaleResponse",
+        "type": "object"
+      },
       "UnreadCountResponse": {
         "properties": {
           "count": {
@@ -5419,6 +5811,35 @@
           "period_rule_labels"
         ],
         "title": "ValuationSettingsResponse",
+        "type": "object"
+      },
+      "ValuePercentilesResponse": {
+        "description": "The projected portfolio value after `year - current year` full years of withdrawals,\ncounted from today's month (the current year: today's value), over the paths, EUR, 2 dp,\nat most EUR 10^15 (a runaway drift is capped).",
+        "properties": {
+          "p10": {
+            "title": "P10",
+            "type": "string"
+          },
+          "p50": {
+            "title": "P50",
+            "type": "string"
+          },
+          "p90": {
+            "title": "P90",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "p10",
+          "p50",
+          "p90"
+        ],
+        "title": "ValuePercentilesResponse",
         "type": "object"
       },
       "WarningResponse": {
@@ -8819,6 +9240,70 @@
           }
         },
         "summary": "List Withdrawal Plan History",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/plan/history/{snapshot_id}": {
+      "get": {
+        "description": "One Plan snapshot of any year as it was made, with what it changed against the year's\nprevious one (\"View snapshot\").",
+        "operationId": "getWithdrawalPlanSnapshot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanSnapshotResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such Plan snapshot"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "The id is not a UUID"
+          }
+        },
+        "summary": "Get Withdrawal Plan Snapshot",
         "tags": [
           "withdrawal"
         ]

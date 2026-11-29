@@ -27,7 +27,11 @@ from app.valuation.application.results import (
     WindowValuation,
     WindowValuations,
 )
-from app.valuation.application.simulate_gbm import GbmSimulationRequest, GbmSimulationResult
+from app.valuation.application.simulate_gbm import (
+    GbmSimulationRequest,
+    GbmSimulationResult,
+    YearlyValuePercentiles,
+)
 from app.valuation.domain.analysis_period import PeriodPreset
 from app.valuation.domain.model_result import ModelId
 from app.valuation.domain.sell_window import SellWindow, WindowUnit
@@ -126,4 +130,5 @@ __all__ = [
     "WindowUnit",
     "WindowValuation",
     "WindowValuations",
+    "YearlyValuePercentiles",
 ]

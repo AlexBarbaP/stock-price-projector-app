@@ -42,12 +42,51 @@ class ProjectedLifetimeResponse(BaseModel):
     months: int
     beyond_horizon: bool
     """Still paying at the horizon: show as, for example, "50+ years"."""
+    until_year: int | None = None
+    """The End year: the calendar year the lifetime runs out in, counted from the owner's
+    current month ("until about 2045"). Set on a Longevity projection only."""
 
     @classmethod
-    def of(cls, lifetime: ProjectedLifetime) -> ProjectedLifetimeResponse:
+    def of(
+        cls, lifetime: ProjectedLifetime, until_year: int | None = None
+    ) -> ProjectedLifetimeResponse:
         return cls(
-            years=lifetime.years, months=lifetime.months, beyond_horizon=lifetime.beyond_horizon
+            years=lifetime.years,
+            months=lifetime.months,
+            beyond_horizon=lifetime.beyond_horizon,
+            until_year=until_year,
         )
+
+
+class ValuePercentilesResponse(BaseModel):
+    """The projected portfolio value after `year - current year` full years of withdrawals,
+    counted from today's month (the current year: today's value), over the paths, EUR, 2 dp,
+    at most EUR 10^15 (a runaway drift is capped)."""
+
+    year: int
+    p10: Decimal
+    p50: Decimal
+    p90: Decimal
+
+
+def _lifetime(p: LongevityProjection, lifetime: ProjectedLifetime) -> ProjectedLifetimeResponse:
+    return ProjectedLifetimeResponse.of(lifetime, p.until_year(lifetime))
+
+
+def _percentiles(p: LongevityProjection) -> list[ValuePercentilesResponse]:
+    points: list[ValuePercentilesResponse] = []
+    for values in p.yearly_values:
+        year = p.calendar_year(values)
+        if year is not None:
+            points.append(
+                ValuePercentilesResponse(
+                    year=year,
+                    p10=round_money(values.p10),
+                    p50=round_money(values.p50),
+                    p90=round_money(values.p90),
+                )
+            )
+    return points
 
 
 class LongevityResponse(BaseModel):
@@ -69,6 +108,18 @@ class LongevityResponse(BaseModel):
     last_price_date: date | None
     drift_annual: Decimal | None
     volatility_annual: Decimal | None
+    percentiles: list[ValuePercentilesResponse] = []
+    """Value percentiles: per year from the current one, the 10th, 50th and 90th percentile of
+    the projected value after that many years of withdrawals; empty without a simulation."""
+    holdings_value: Decimal | None = None
+    """Assumption: the holdings value the paths start from, EUR; 0 with no holdings, null without
+    a projection."""
+    monthly_withdrawal: Decimal | None = None
+    """Assumption: target / 12, EUR; null without a projection."""
+    seeded: bool = True
+    """Assumption: the paths are seeded, so the same inputs give the same projection."""
+    inflation_adjusted: bool = False
+    """Assumption: the withdrawals are not adjusted for inflation."""
 
     @classmethod
     def of(cls, p: LongevityProjection) -> LongevityResponse:
@@ -76,10 +127,8 @@ class LongevityResponse(BaseModel):
             status=p.status,
             target=None if p.target is None else round_money(p.target.amount),
             what_if=p.what_if,
-            median=None if p.result is None else ProjectedLifetimeResponse.of(p.result.median),
-            pessimistic=None
-            if p.result is None
-            else ProjectedLifetimeResponse.of(p.result.pessimistic),
+            median=None if p.result is None else _lifetime(p, p.result.median),
+            pessimistic=None if p.result is None else _lifetime(p, p.result.pessimistic),
             pessimistic_percentile=p.pessimistic_percentile,
             paths=p.paths,
             horizon_months=p.horizon_months,
@@ -87,6 +136,13 @@ class LongevityResponse(BaseModel):
             last_price_date=p.last_price_date,
             drift_annual=p.drift_annual,
             volatility_annual=p.volatility_annual,
+            percentiles=_percentiles(p),
+            holdings_value=None
+            if p.holdings_value is None
+            else round_money(p.holdings_value.amount),
+            monthly_withdrawal=None
+            if p.monthly_withdrawal is None
+            else round_money(p.monthly_withdrawal.amount),
         )
 
 

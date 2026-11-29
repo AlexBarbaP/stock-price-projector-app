@@ -116,6 +116,31 @@ class ProjectedLifetime:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class YearlyValues:
+    """Value percentiles: the 10th, 50th and 90th percentile over the paths of the projected
+    value after `years` full years of withdrawals (0: the start value), unrounded."""
+
+    years: int
+    p10: Decimal
+    p50: Decimal
+    p90: Decimal
+
+    def __post_init__(self) -> None:
+        if self.years < 0:
+            raise InvalidValueError("value percentiles are for >= 0 years from now")
+        if not self.p10 <= self.p50 <= self.p90:
+            raise InvalidValueError("value percentiles rise with the percentile")
+
+
+def end_year(today: date, months: int) -> int:
+    """End year: the calendar year of the month `months` after today's month (the month a
+    lifetime of `months` full withdrawals, starting this month, runs out in)."""
+    if months < 0:
+        raise InvalidValueError("a Projected lifetime is >= 0 months")
+    return today.year + (today.month - 1 + months) // MONTHS_PER_YEAR
+
+
 def _nearest_rank(ascending: Sequence[int], percentile: int) -> int:
     """Element ⌈p x N⌉ - 1 (0-based) of the sorted values, in exact integer arithmetic."""
     rank = -(-percentile * len(ascending) // 100)

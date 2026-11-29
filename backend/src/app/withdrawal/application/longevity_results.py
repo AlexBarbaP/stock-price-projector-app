@@ -10,7 +10,13 @@ from enum import StrEnum
 
 from app.shared_kernel.money import Money
 from app.withdrawal.application.history_stamp import HistoryStamp
-from app.withdrawal.domain.longevity import PESSIMISTIC_PERCENTILE, LongevityResult
+from app.withdrawal.domain.longevity import (
+    PESSIMISTIC_PERCENTILE,
+    LongevityResult,
+    ProjectedLifetime,
+    YearlyValues,
+    end_year,
+)
 
 LONGEVITY_PATHS = 10_000
 """Paths per Longevity projection (spec 11, Grill Decision 4)."""
@@ -41,8 +47,10 @@ class LongevityKey:
 
 @dataclass(frozen=True, slots=True)
 class LongevityProjection:
-    """`result` is set only with status `ok`; the history fields only when a simulation ran
-    (never with no holdings). Rates are annual, 6 dp."""
+    """`result` is set only with status `ok`; the history fields and the Value percentiles only
+    when a simulation ran (never with no holdings). Rates are annual, 6 dp. `today` (the owner's
+    date the projection was answered on) dates the End years and the percentiles; it is not part
+    of the cache key, so a cached projection is answered with the day's own."""
 
     status: LongevityStatus
     target: Money | None
@@ -55,3 +63,17 @@ class LongevityProjection:
     last_price_date: date | None = None
     drift_annual: Decimal | None = None
     volatility_annual: Decimal | None = None
+    yearly_values: tuple[YearlyValues, ...] = ()
+    holdings_value: Money | None = None
+    """Longevity assumptions: the value the paths start from (0 with no holdings)."""
+    monthly_withdrawal: Money | None = None
+    """Longevity assumptions: target / 12 to the cent."""
+    today: date | None = None
+
+    def until_year(self, lifetime: ProjectedLifetime) -> int | None:
+        """The End year of a lifetime of this projection; None without `today`."""
+        return None if self.today is None else end_year(self.today, lifetime.months)
+
+    def calendar_year(self, values: YearlyValues) -> int | None:
+        """The calendar year of a point of the Value percentiles; None without `today`."""
+        return None if self.today is None else self.today.year + values.years

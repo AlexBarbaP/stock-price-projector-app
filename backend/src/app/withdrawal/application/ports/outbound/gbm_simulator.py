@@ -6,14 +6,18 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
+from app.withdrawal.domain.longevity import YearlyValues
+
 
 @dataclass(frozen=True, slots=True)
 class GbmRun:
-    """Annual drift and volatility (6 dp) and, per path, the full monthly withdrawals paid."""
+    """Annual drift and volatility (6 dp), per path the full monthly withdrawals paid, and the
+    Value percentiles after each full year."""
 
     drift_annual: Decimal
     volatility_annual: Decimal
     months_paid: tuple[int, ...]
+    yearly_values: tuple[YearlyValues, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

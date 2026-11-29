@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Decimal
 
 import numpy as np
+from numpy.typing import NDArray
 
 from app.shared_kernel.errors import InvalidValueError
 from app.shared_kernel.rounding import from_model_float
@@ -24,6 +25,10 @@ MONTHS_PER_YEAR = 12
 MIN_VALUES = 3
 MAX_HORIZON_MONTHS = 1_200
 _RATE_QUANTUM = Decimal("0.000001")
+_P10, _P50, _P90 = 10, 50, 90
+MAX_RECORDED_VALUE = 1e15
+"""The ceiling of a yearly value: a runaway drift (a short, fast-rising history) can grow a path
+past any amount, or overflow; capped, every value still rounds to a 2 dp Decimal."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,16 +60,55 @@ class GbmSimulationRequest:
 
 
 @dataclass(frozen=True, slots=True)
+class YearlyValuePercentiles:
+    """The 10th, 50th and 90th percentile (nearest rank) over the paths of the value after
+    `years` full years of withdrawals (0: the start value); unrounded, at most
+    `MAX_RECORDED_VALUE`."""
+
+    years: int
+    p10: Decimal
+    p50: Decimal
+    p90: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class GbmSimulationResult:
-    """Annual drift and volatility (6 dp) and, per path, the months paid in full."""
+    """Annual drift and volatility (6 dp), per path the months paid in full, and the value
+    percentiles after each full year of the horizon."""
 
     drift_annual: Decimal
     volatility_annual: Decimal
     months_paid: tuple[int, ...]
+    yearly_values: tuple[YearlyValuePercentiles, ...] = ()
 
 
 def _rate(value: float) -> Decimal:
     return from_model_float(value).quantize(_RATE_QUANTUM, rounding=ROUND_HALF_EVEN)
+
+
+def _nearest_rank(ascending: NDArray[np.float64], percentile: int) -> Decimal:
+    """Element ceil(p x N / 100) (1-based) of the sorted values, like the lifetime percentiles."""
+    rank = -(-percentile * len(ascending) // 100)
+    return from_model_float(float(ascending[max(rank - 1, 0)]))
+
+
+def _yearly_values(recorded: NDArray[np.float64] | None) -> tuple[YearlyValuePercentiles, ...]:
+    if recorded is None:
+        return ()
+    # A runaway path can grow without bound or overflow: cap it, never NaN or infinity.
+    finite = np.minimum(
+        np.nan_to_num(recorded, nan=0.0, posinf=MAX_RECORDED_VALUE), MAX_RECORDED_VALUE
+    )
+    ascending = np.sort(finite, axis=1)
+    return tuple(
+        YearlyValuePercentiles(
+            years=years,
+            p10=_nearest_rank(row, _P10),
+            p50=_nearest_rank(row, _P50),
+            p90=_nearest_rank(row, _P90),
+        )
+        for years, row in enumerate(ascending)
+    )
 
 
 def simulate_gbm(request: GbmSimulationRequest) -> GbmSimulationResult:
@@ -81,9 +125,11 @@ def simulate_gbm(request: GbmSimulationRequest) -> GbmSimulationResult:
         request.paths,
         np.random.default_rng(request.seed),
         withdrawals=float(request.monthly_withdrawal),
+        record_every=MONTHS_PER_YEAR,
     )
     return GbmSimulationResult(
         drift_annual=_rate(drift_annual),
         volatility_annual=_rate(volatility_annual),
         months_paid=tuple(int(m) for m in paths.steps_paid),
+        yearly_values=_yearly_values(paths.recorded),
     )

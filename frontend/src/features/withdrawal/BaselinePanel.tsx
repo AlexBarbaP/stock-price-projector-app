@@ -111,11 +111,15 @@ function YearBlock({ year, names }: { year: BaselineYearResponse; names: Names }
             </th>
             <td className="py-1 pr-3" />
             <td className="py-1 pr-3" />
-            <td className="py-1 pr-3 text-right tabular-nums">{formatMoney(t.actual_proceeds)}</td>
             <td className="py-1 pr-3 text-right tabular-nums">
-              {formatMoney(t.baseline_proceeds)}
+              {orDash(t.actual_proceeds, formatMoney)}
             </td>
-            <td className="py-1 pr-3 text-right tabular-nums">{formatSignedMoney(t.difference)}</td>
+            <td className="py-1 pr-3 text-right tabular-nums">
+              {orDash(t.baseline_proceeds, formatMoney)}
+            </td>
+            <td className="py-1 pr-3 text-right tabular-nums">
+              {orDash(t.difference, formatSignedMoney)}
+            </td>
             <td className="py-1 text-right tabular-nums">
               {orDash(t.difference_percent, formatSignedPercent)}
             </td>
@@ -150,10 +154,10 @@ function YearsTable({ years }: { years: BaselineYearResponse[] }) {
               {y.year}
             </th>
             <td className="py-1 pr-3 text-right tabular-nums">
-              {formatMoney(y.totals.actual_proceeds)}
+              {orDash(y.totals.actual_proceeds, formatMoney)}
             </td>
             <td className="py-1 text-right tabular-nums">
-              {formatMoney(y.totals.baseline_proceeds)}
+              {orDash(y.totals.baseline_proceeds, formatMoney)}
             </td>
           </tr>
         ))}

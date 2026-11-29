@@ -20,6 +20,10 @@ class InvalidCursorError(ValueError):
     """A history cursor this API did not produce."""
 
 
+class PlanSnapshotNotFoundError(LookupError):
+    """No Plan snapshot has this id."""
+
+
 class CurrencyNotSupportedError(Exception):
     """A Symbol's Quoted closes are not in EUR, the only currency the Baseline handles."""
 

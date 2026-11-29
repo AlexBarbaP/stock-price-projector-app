@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
 from app.shared_kernel.errors import InvalidValueError
+from app.shared_kernel.money import Money
+from app.shared_kernel.symbol_id import SymbolId
 from app.withdrawal.domain.plan import Plan, SuggestedSale
 
 _SATURDAY = 5
@@ -44,6 +47,22 @@ class PlanTrigger(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class TriggeringSale:
+    """The sale a `sale-recorded` snapshot was made for, as the owner entered it: shares and
+    the price per share in euro."""
+
+    symbol_id: SymbolId
+    shares: Decimal
+    price: Money
+
+    def __post_init__(self) -> None:
+        if not self.shares.is_finite() or self.shares <= 0:
+            raise InvalidValueError("a Triggering sale has shares > 0")
+        if self.price.amount <= 0:
+            raise InvalidValueError("a Triggering sale has a price > 0")
+
+
+@dataclass(frozen=True, slots=True)
 class PlanSnapshot:
     """A stored Plan with when and why it was made and the fingerprint of its inputs.
 
@@ -59,6 +78,9 @@ class PlanSnapshot:
     prices_as_of: datetime | None = None
     """Plan prices as of: the oldest Latest price among the held ETFs when the plan was made;
     None when none had a price or the snapshot was stored before spec 14."""
+    sale: TriggeringSale | None = None
+    """The Triggering sale of a `sale-recorded` snapshot; None for any other trigger and for a
+    snapshot stored before spec 14."""
 
     def __post_init__(self) -> None:
         if self.created_at.utcoffset() is None:
@@ -67,6 +89,8 @@ class PlanSnapshot:
             raise InvalidValueError("a snapshot has an inputs fingerprint")
         if self.prices_as_of is not None and self.prices_as_of.utcoffset() is None:
             raise InvalidValueError("a snapshot's prices_as_of is timezone-aware")
+        if self.sale is not None and self.trigger is not PlanTrigger.SALE_RECORDED:
+            raise InvalidValueError("only a sale-recorded snapshot has a Triggering sale")
 
     @property
     def year(self) -> int:

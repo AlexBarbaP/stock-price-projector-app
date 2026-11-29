@@ -5,6 +5,7 @@ E3's holdings priced flat: A 1,000 shares at EUR 50 = EUR 50,000. At EUR 12,000 
 (EUR 1,000 a month) that pays 50 months = 4.2 years; at EUR 6,000 (EUR 500) 100 months = 8.3.
 """
 
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -62,6 +63,58 @@ async def test_longevity_at_the_saved_target(
     assert Decimal(body["volatility_annual"]) == 0
 
 
+async def test_longevity_sends_value_percentiles_end_years_and_assumptions(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    marketdata: FakeMarketdata,
+) -> None:
+    marketdata.flat(A, "50")
+    assert (await put(YEAR.format(2026), json={"target": "12000"})).is_success
+
+    body = (await logged_in_client.get(LONGEVITY)).json()
+
+    # Flat prices: EUR 50,000 less EUR 1,000 a month, out after 50 months (today 2026-10-15).
+    percentiles = [
+        (p["year"], Decimal(p["p10"]), Decimal(p["p50"]), Decimal(p["p90"]))
+        for p in body["percentiles"]
+    ]
+    assert percentiles[:6] == [
+        (2026, Decimal(50000), Decimal(50000), Decimal(50000)),
+        (2027, Decimal(38000), Decimal(38000), Decimal(38000)),
+        (2028, Decimal(26000), Decimal(26000), Decimal(26000)),
+        (2029, Decimal(14000), Decimal(14000), Decimal(14000)),
+        (2030, Decimal(2000), Decimal(2000), Decimal(2000)),
+        (2031, Decimal(0), Decimal(0), Decimal(0)),
+    ]
+    assert len(percentiles) == 51
+    assert percentiles[-1][0] == 2076
+    assert body["median"]["until_year"] == 2030
+    assert body["pessimistic"]["until_year"] == 2030
+    assert Decimal(body["holdings_value"]) == Decimal("50000.00")
+    assert Decimal(body["monthly_withdrawal"]) == Decimal("1000.00")
+    assert body["seeded"] is True
+    assert body["inflation_adjusted"] is False
+
+
+async def test_a_lifetime_beyond_the_horizon_ends_in_the_horizon_year(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    marketdata: FakeMarketdata,
+) -> None:
+    marketdata.flat(A, "50")
+
+    body = (await logged_in_client.get(LONGEVITY, params={"target": "600"})).json()
+
+    # 600 months from October 2026 run out in October 2076.
+    assert body["median"]["beyond_horizon"] is True
+    assert body["median"]["until_year"] == 2076
+    assert Decimal(body["monthly_withdrawal"]) == Decimal("50.00")
+
+
 async def test_a_what_if_target_is_projected_but_never_stored(
     logged_in_client: AsyncClient,
     put: Put,
@@ -92,6 +145,9 @@ async def test_without_a_target_the_status_is_no_target(
 
     assert body["status"] == "no-target"
     assert body["median"] is None
+    assert body["percentiles"] == []
+    assert body["holdings_value"] is None
+    assert body["monthly_withdrawal"] is None
 
 
 async def test_no_holdings_last_zero_years(
@@ -102,6 +158,9 @@ async def test_no_holdings_last_zero_years(
     assert body["status"] == "ok"
     assert Decimal(body["median"]["years"]) == 0
     assert body["history_start"] is None
+    assert body["percentiles"] == []
+    assert Decimal(body["holdings_value"]) == 0
+    assert Decimal(body["monthly_withdrawal"]) == Decimal("833.33")
 
 
 async def test_an_invalid_what_if_target_is_a_problem(
@@ -257,3 +316,29 @@ async def test_each_app_owns_its_longevity_cache(migrated_url: str) -> None:
     second = create_app(Settings(db_password="test", database_url=migrated_url))
 
     assert first.state.longevity_cache is not second.state.longevity_cache
+
+
+async def test_a_runaway_drift_is_answered_with_capped_value_percentiles(
+    logged_in_client: AsyncClient,
+    put: Put,
+    engine: AsyncEngine,
+    e3: None,
+    marketdata: FakeMarketdata,
+) -> None:
+    """About a month of history rising 20% (drift about 2.3 a year): the paths grow far past
+    any amount, yet the projection is answered, each value capped at EUR 10^15."""
+    start = date(2026, 1, 5)
+    weekdays = [d for d in (start + timedelta(days=i) for i in range(40)) if d.weekday() < 5]
+    marketdata.closes[A] = {
+        day: Decimal(50) + Decimal(i) / 2 for i, day in enumerate(weekdays[:21])
+    }
+    assert (await put(YEAR.format(2026), json={"target": "12000"})).is_success
+
+    r = await logged_in_client.get(LONGEVITY)
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["median"]["beyond_horizon"] is True
+    ceiling = Decimal("1000000000000000.00")
+    assert Decimal(body["percentiles"][-1]["p90"]) == ceiling
+    assert max(Decimal(p[k]) for p in body["percentiles"] for k in ("p10", "p50", "p90")) == ceiling

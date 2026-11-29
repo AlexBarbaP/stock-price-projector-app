@@ -141,6 +141,12 @@ class BaselineComparison:
         return tuple(s for s in self.symbols if s.baseline_months)
 
     @property
+    def has_comparison(self) -> bool:
+        """False for a year with sales but no compared symbol (No comparison): its totals mean
+        nothing, so they are not shown as 0."""
+        return bool(self._compared)
+
+    @property
     def actual_proceeds(self) -> Money:
         return sum((s.actual_proceeds for s in self._compared), Money.zero(EUR))
 

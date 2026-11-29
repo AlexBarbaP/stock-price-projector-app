@@ -98,13 +98,32 @@ class SymbolBaselineResponse(BaseModel):
 
 class BaselineTotalsResponse(BaseModel):
     """Sums over the compared Symbols only (`compared_symbol_ids`); a Symbol with no closes is
-    left out."""
+    left out. The amounts are null for a year with `status` `no-comparison`, never 0."""
 
     compared_symbol_ids: list[UUID]
-    actual_proceeds: Decimal
-    baseline_proceeds: Decimal
-    difference: Decimal
+    actual_proceeds: Decimal | None
+    baseline_proceeds: Decimal | None
+    difference: Decimal | None
     difference_percent: Decimal | None
+
+    @classmethod
+    def of(cls, c: BaselineComparison) -> BaselineTotalsResponse:
+        compared = [s.symbol_id.value for s in c.symbols if s.baseline_months]
+        if not c.has_comparison:
+            return cls(
+                compared_symbol_ids=compared,
+                actual_proceeds=None,
+                baseline_proceeds=None,
+                difference=None,
+                difference_percent=None,
+            )
+        return cls(
+            compared_symbol_ids=compared,
+            actual_proceeds=_eur(c.actual_proceeds),
+            baseline_proceeds=_eur(c.baseline_proceeds),
+            difference=_eur(c.difference),
+            difference_percent=_percent(c.difference_percent),
+        )
 
 
 class BaselineYearResponse(BaseModel):
@@ -114,6 +133,9 @@ class BaselineYearResponse(BaseModel):
     year: int
     first_month: int
     last_month: int
+    status: Literal["compared", "no-comparison"] = "compared"
+    """`no-comparison`: the year has sales but no Symbol had a close in the range, so there is
+    nothing to compare and the totals are null."""
     symbols: list[SymbolBaselineResponse]
     totals: BaselineTotalsResponse
 
@@ -123,14 +145,9 @@ class BaselineYearResponse(BaseModel):
             year=c.year,
             first_month=c.first_month,
             last_month=c.last_month,
+            status="compared" if c.has_comparison else "no-comparison",
             symbols=[SymbolBaselineResponse.of(s, c.year, today) for s in c.symbols],
-            totals=BaselineTotalsResponse(
-                compared_symbol_ids=[s.symbol_id.value for s in c.symbols if s.baseline_months],
-                actual_proceeds=_eur(c.actual_proceeds),
-                baseline_proceeds=_eur(c.baseline_proceeds),
-                difference=_eur(c.difference),
-                difference_percent=_percent(c.difference_percent),
-            ),
+            totals=BaselineTotalsResponse.of(c),
         )
 
 

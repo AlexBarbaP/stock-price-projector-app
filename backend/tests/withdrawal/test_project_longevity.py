@@ -51,6 +51,7 @@ class Harness:
         self.valuation = FakeValuation()
         self.years = FakeYears()
         self.cache = InProcessLongevityCache()
+        self.now = NOW
 
     def use_case(self) -> ProjectLongevity:
         return project_longevity(
@@ -58,7 +59,7 @@ class Harness:
             self.portfolio,
             self.marketdata,
             self.valuation,
-            FixedClock(NOW),
+            FixedClock(self.now),
             self.cache,
             InlineComputeExecutor(),
         )
@@ -181,6 +182,36 @@ async def test_the_same_inputs_give_the_same_result_from_the_cache(h: Harness) -
 
     assert second == first
     assert h.valuation.simulations == 1
+
+
+async def test_the_holdings_value_assumed_is_the_last_combined_value(h: Harness) -> None:
+    h.portfolio.rows = [holding(A, "1000", "100000.00")]
+    h.marketdata.closes[A] = {
+        date(2026, 1, 5): Decimal(90),
+        date(2026, 1, 6): Decimal(95),
+        date(2026, 1, 7): Decimal("101.5"),
+    }
+
+    projection = await h.use_case()(eur("12000"))
+
+    assert projection.holdings_value == eur("101500.00")
+    assert projection.monthly_withdrawal == eur("1000.00")
+    assert projection.yearly_values[0].p50 == Decimal(101500)
+
+
+async def test_a_cached_projection_is_dated_by_the_day_it_is_answered_on(h: Harness) -> None:
+    h.hold_100k()
+    await h.use_case()(eur("12000"))
+    h.now = datetime(2027, 1, 4, 9, 0, tzinfo=UTC)
+
+    later = await h.use_case()(eur("12000"))
+
+    assert h.valuation.simulations == 1
+    assert later.today == date(2027, 1, 4)
+    assert later.result is not None
+    # 100 months from January 2027 run out in May 2035.
+    assert later.until_year(later.result.median) == 2035
+    assert later.calendar_year(later.yearly_values[0]) == 2027
 
 
 async def test_a_new_target_gives_a_new_result(h: Harness) -> None:

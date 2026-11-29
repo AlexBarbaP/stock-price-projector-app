@@ -17,6 +17,8 @@ from app.valuation.domain.price_series import PriceSeries
 from app.valuation.domain.sell_window import SellWindow
 
 FLAT = [Decimal(250)] * 30
+MONTHS_PAID_SEED_5 = (240, 18, 240, 240, 76)
+"""Recorded before the yearly values existed: the stream must not move."""
 
 
 def _request(
@@ -90,6 +92,36 @@ def test_months_paid_repeat_for_a_seed_with_one_entry_per_path() -> None:
     assert all(0 <= m <= 240 for m in first.months_paid)
     assert first == again
     assert other.months_paid != first.months_paid
+
+
+def test_a_flat_series_gives_the_value_after_each_full_year_of_withdrawals() -> None:
+    result = simulate_gbm(_request(withdrawal="3000", paths=5, months=36))
+
+    # 100,000 less 12 x 3,000 a year; the 34th month falls short (1,000 left), so 0 after it.
+    assert [(y.years, y.p10, y.p50, y.p90) for y in result.yearly_values] == [
+        (0, Decimal(100_000), Decimal(100_000), Decimal(100_000)),
+        (1, Decimal(64_000), Decimal(64_000), Decimal(64_000)),
+        (2, Decimal(28_000), Decimal(28_000), Decimal(28_000)),
+        (3, Decimal(0), Decimal(0), Decimal(0)),
+    ]
+
+
+def test_yearly_values_cover_full_years_only_and_are_ordered_by_percentile() -> None:
+    volatile = [Decimal(100 + 7 * (i % 5) - 3 * (i % 3)) for i in range(250)]
+
+    result = simulate_gbm(_request(volatile, withdrawal="900", paths=300, months=30, seed=5))
+
+    assert [y.years for y in result.yearly_values] == [0, 1, 2]
+    later = result.yearly_values[1:]
+    assert all(y.p10 < y.p50 < y.p90 for y in later)
+
+
+def test_yearly_values_leave_the_months_paid_unchanged() -> None:
+    """Recording the yearly values draws nothing from the generator."""
+    volatile = [Decimal(100 + 7 * (i % 5) - 3 * (i % 3)) for i in range(250)]
+    request = _request(volatile, withdrawal="900", paths=300, months=240, seed=5)
+
+    assert simulate_gbm(request).months_paid[:5] == MONTHS_PAID_SEED_5
 
 
 @pytest.mark.parametrize(

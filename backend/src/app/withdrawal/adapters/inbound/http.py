@@ -37,16 +37,24 @@ from app.withdrawal.adapters.outbound.stores import (
     SqlWithdrawalSettingsRepository,
     SqlWithdrawalYearRepository,
 )
-from app.withdrawal.application.errors import InvalidCursorError, SaleRefusal, SaleRefusedError
-from app.withdrawal.application.get_current_plan import CurrentPlan, GetCurrentPlan
-from app.withdrawal.application.get_plan_history import GetPlanHistory
+from app.withdrawal.application.errors import (
+    InvalidCursorError,
+    PlanSnapshotNotFoundError,
+    SaleRefusal,
+    SaleRefusedError,
+)
+from app.withdrawal.application.get_current_plan import CurrentPlan, GetCurrentPlan, PlanStatus
+from app.withdrawal.application.get_plan_history import (
+    GetPlanHistory,
+    GetPlanSnapshot,
+    PlanHistoryEntry,
+)
 from app.withdrawal.application.get_withdrawal_settings import (
     GetWithdrawalSettings,
     WithdrawalSettingsView,
 )
 from app.withdrawal.application.get_withdrawal_year import GetWithdrawalYear, WithdrawalYearView
 from app.withdrawal.application.list_selectable_years import ListSelectableYears
-from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotSummary
 from app.withdrawal.application.ports.outbound.portfolio_reader import RecordedSaleView
 from app.withdrawal.application.ports.outbound.sale_recorder import SaleToRecord
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
@@ -64,6 +72,7 @@ from app.withdrawal.domain.plan import (
     SkipReason,
     SuggestedSale,
 )
+from app.withdrawal.domain.plan_change import PlanChange
 from app.withdrawal.domain.plan_snapshot import PlanTrigger
 from app.withdrawal.domain.portfolio_label import (
     MULTIPLIER_DP,
@@ -408,6 +417,84 @@ class RecordSaleRequest(BaseModel):
     fees: Annotated[Decimal, Field(ge=0, max_digits=12)] = Decimal(0)
 
 
+class TriggeringSaleResponse(BaseModel):
+    """The sale a `sale-recorded` snapshot was made for, as entered: price per share, EUR."""
+
+    symbol_id: UUID
+    shares: Decimal
+    price: Decimal
+
+
+class LimitPriceResponse(BaseModel):
+    symbol_id: UUID
+    limit_price: Decimal
+    """EUR."""
+
+
+class ShareChangeResponse(BaseModel):
+    """A Symbol and month whose suggested shares differ from the previous snapshot's (0: no
+    sale)."""
+
+    month: int
+    symbol_id: UUID
+    previous_shares: Decimal
+    shares: Decimal
+
+
+class PlanChangeResponse(BaseModel):
+    """What the snapshot changed against the year's previous one. The `previous_*` fields are
+    null for the year's first snapshot (and `previous_portfolio_label` and `previous_multiplier`
+    also when the previous plan had no label)."""
+
+    sale: TriggeringSaleResponse | None
+    """Set on a `sale-recorded` snapshot stored since spec 14; null otherwise."""
+    previous_target: Decimal | None
+    previous_portfolio_label: ValuationLabel | None
+    previous_multiplier: Decimal | None
+    limit_prices: list[LimitPriceResponse]
+    """The current month's Suggested sales, in sale order."""
+    still_to_sell: Decimal | None
+    """What the current month still has to sell, EUR."""
+    share_changes: list[ShareChangeResponse]
+    """Over the current and later months, month by month."""
+    suggestion_unchanged: bool
+    """The current month suggests the same ETFs with the same shares as before; false for the
+    year's first snapshot."""
+
+    @classmethod
+    def of(cls, c: PlanChange) -> PlanChangeResponse:
+        sale = c.sale
+        return cls(
+            sale=None
+            if sale is None
+            else TriggeringSaleResponse(
+                symbol_id=sale.symbol_id.value,
+                shares=round_quantity(sale.shares),
+                price=round_price(sale.price.amount),
+            ),
+            previous_target=None if c.previous_target is None else _eur(c.previous_target),
+            previous_portfolio_label=c.previous_portfolio_label,
+            previous_multiplier=None
+            if c.previous_multiplier is None
+            else _shown(c.previous_multiplier),
+            limit_prices=[
+                LimitPriceResponse(symbol_id=s.symbol_id.value, limit_price=_eur(s.limit_price))
+                for s in c.current_month_sales
+            ],
+            still_to_sell=_eur_or_none(c.still_to_sell),
+            share_changes=[
+                ShareChangeResponse(
+                    month=x.month,
+                    symbol_id=x.symbol_id.value,
+                    previous_shares=x.previous_shares,
+                    shares=x.shares,
+                )
+                for x in c.share_changes
+            ],
+            suggestion_unchanged=c.suggestion_unchanged,
+        )
+
+
 class PlanHistoryItem(BaseModel):
     snapshot_id: UUID
     created_at: datetime
@@ -418,22 +505,38 @@ class PlanHistoryItem(BaseModel):
     projected_year_end: Decimal
     portfolio_label: ValuationLabel | None
     multiplier: Decimal | None
+    detail: PlanChangeResponse
+    """What this snapshot changed against the year's previous one."""
 
     @classmethod
-    def of(cls, s: PlanSnapshotSummary) -> PlanHistoryItem:
+    def of(cls, entry: PlanHistoryEntry) -> PlanHistoryItem:
+        snapshot = entry.snapshot
+        plan = snapshot.plan
         return cls(
-            snapshot_id=s.snapshot_id,
-            created_at=s.created_at,
-            trigger=s.trigger,
-            plan_month=s.plan_month,
-            target=s.target,
-            withdrawn_so_far=s.withdrawn_so_far,
-            projected_year_end=s.projected_year_end,
-            portfolio_label=None
-            if s.portfolio_label is None
-            else ValuationLabel(s.portfolio_label),
-            multiplier=s.multiplier,
+            snapshot_id=snapshot.snapshot_id,
+            created_at=snapshot.created_at,
+            trigger=snapshot.trigger,
+            plan_month=snapshot.plan_month,
+            target=_eur(plan.target),
+            withdrawn_so_far=_eur(plan.withdrawn_so_far),
+            projected_year_end=_eur(plan.projected_year_end),
+            portfolio_label=plan.portfolio_label,
+            multiplier=plan.multiplier,
+            detail=PlanChangeResponse.of(entry.change),
         )
+
+
+class PlanSnapshotResponse(PlanResponse):
+    """One stored Plan snapshot as `GET /plan` shows a plan, with its Plan change. A past
+    snapshot is shown as it was made: `recorded` is empty and `prices_stale` is null."""
+
+    detail: PlanChangeResponse
+
+    @classmethod
+    def of_entry(cls, entry: PlanHistoryEntry) -> PlanSnapshotResponse:
+        snapshot = entry.snapshot
+        plan = PlanResponse.of(CurrentPlan(snapshot.year, PlanStatus.OK, snapshot))
+        return cls(**plan.model_dump(), detail=PlanChangeResponse.of(entry.change))
 
 
 def _eur(money: Money) -> Decimal:
@@ -592,6 +695,10 @@ def _plan_history(request: Request, session: DbSession) -> GetPlanHistory:
     return GetPlanHistory(SqlPlanSnapshotRepository(session), request.app.state.clock)
 
 
+def _plan_snapshot(session: DbSession) -> GetPlanSnapshot:
+    return GetPlanSnapshot(SqlPlanSnapshotRepository(session))
+
+
 def _selectable_years(request: Request) -> ListSelectableYears:
     return ListSelectableYears(request.app.state.clock)
 
@@ -694,8 +801,27 @@ async def list_withdrawal_plan_history(
     except InvalidCursorError as e:
         raise invalid_cursor_problem() from e
     return CursorPage[PlanHistoryItem](
-        items=[PlanHistoryItem.of(s) for s in page.items], next_cursor=page.next_cursor
+        items=[PlanHistoryItem.of(e) for e in page.items], next_cursor=page.next_cursor
     )
+
+
+@router.get(
+    "/plan/history/{snapshot_id}",
+    responses={
+        404: {"model": ProblemDetails, "description": "No such Plan snapshot"},
+        422: {"model": ValidationProblem, "description": "The id is not a UUID"},
+    },
+)
+async def get_withdrawal_plan_snapshot(
+    snapshot_id: UUID, query: Annotated[GetPlanSnapshot, Depends(_plan_snapshot)]
+) -> PlanSnapshotResponse:
+    """One Plan snapshot of any year as it was made, with what it changed against the year's
+    previous one ("View snapshot")."""
+    try:
+        entry = await query(snapshot_id)
+    except PlanSnapshotNotFoundError as e:
+        raise ProblemError(404, "Plan snapshot not found.") from e
+    return PlanSnapshotResponse.of_entry(entry)
 
 
 @router.post(

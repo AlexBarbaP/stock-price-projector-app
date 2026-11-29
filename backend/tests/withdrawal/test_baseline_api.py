@@ -263,6 +263,31 @@ async def test_a_symbol_with_no_closes_shows_its_proceeds_and_stays_out_of_the_t
     assert Decimal(item["totals"]["actual_proceeds"]) == Decimal("1000.00")
 
 
+async def test_a_year_with_sales_but_no_comparison_is_marked_and_has_no_zero_totals(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    portfolio: FakePortfolio,
+    marketdata: FakeMarketdata,
+):
+    today_is(migrated_app, date(2026, 1, 10))
+    portfolio.flows = [sell(date(2025, 6, 6), B, "5", "40"), sell(date(2026, 1, 5), A, "1", "80")]
+    marketdata.closes = {A: [(date(2026, 1, 2), "80")]}
+
+    this_year, last_year = (await logged_in_client.get(BASELINE)).json()["items"]
+
+    assert this_year["status"] == "compared"
+    assert Decimal(this_year["totals"]["actual_proceeds"]) == Decimal("80.00")
+    assert last_year["status"] == "no-comparison"
+    assert last_year["totals"] == {
+        "compared_symbol_ids": [],
+        "actual_proceeds": None,
+        "baseline_proceeds": None,
+        "difference": None,
+        "difference_percent": None,
+    }
+    assert Decimal(by_symbol(last_year)[str(B.value)]["actual_proceeds"]) == Decimal("200.00")
+
+
 async def test_years_page_latest_first_with_one_marketdata_call_per_page(
     logged_in_client: AsyncClient,
     migrated_app: FastAPI,

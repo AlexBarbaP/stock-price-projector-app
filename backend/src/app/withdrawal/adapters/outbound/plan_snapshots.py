@@ -18,7 +18,6 @@ from app.withdrawal.adapters.outbound.tables import (
     PlanSkipRow,
     PlanSnapshotRow,
 )
-from app.withdrawal.application.ports.outbound.plan_snapshots import PlanSnapshotSummary
 from app.withdrawal.domain.plan import (
     EUR,
     NothingToSellReason,
@@ -30,7 +29,7 @@ from app.withdrawal.domain.plan import (
     SkipReason,
     SuggestedSale,
 )
-from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
+from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger, TriggeringSale
 from app.withdrawal.domain.portfolio_label import ValuationLabel
 
 
@@ -67,6 +66,9 @@ def _snapshot_values(s: PlanSnapshot) -> dict[str, Any]:
         "projected_year_end": plan.projected_year_end.amount,
         "shortfall": plan.shortfall.amount,
         "prices_as_of": s.prices_as_of,
+        "sale_symbol_id": None if s.sale is None else s.sale.symbol_id.value,
+        "sale_shares": None if s.sale is None else s.sale.shares,
+        "sale_price": None if s.sale is None else s.sale.price.amount,
     }
 
 
@@ -136,6 +138,12 @@ def _month(row: PlanMonthRow) -> PlanMonth:
     )
 
 
+def _triggering_sale(row: PlanSnapshotRow) -> TriggeringSale | None:
+    if row.sale_symbol_id is None or row.sale_shares is None or row.sale_price is None:
+        return None
+    return TriggeringSale(SymbolId(row.sale_symbol_id), row.sale_shares, Money(row.sale_price, EUR))
+
+
 def _snapshot(row: PlanSnapshotRow) -> PlanSnapshot:
     plan = Plan(
         today=row.plan_date,
@@ -152,6 +160,7 @@ def _snapshot(row: PlanSnapshotRow) -> PlanSnapshot:
         row.inputs_fingerprint,
         plan,
         row.prices_as_of,
+        _triggering_sale(row),
     )
 
 
@@ -160,6 +169,15 @@ def _latest_first(year: int) -> Any:
         select(PlanSnapshotRow)
         .where(PlanSnapshotRow.year == year)
         .order_by(PlanSnapshotRow.created_at.desc(), PlanSnapshotRow.id.desc())
+    )
+
+
+def _with_months(query: Any) -> Any:
+    """Months, sales, skips and Not needed ETFs in one IN-list query each."""
+    return query.options(
+        selectinload(PlanSnapshotRow.months).selectinload(PlanMonthRow.sales),
+        selectinload(PlanSnapshotRow.months).selectinload(PlanMonthRow.skips),
+        selectinload(PlanSnapshotRow.months).selectinload(PlanMonthRow.not_needed),
     )
 
 
@@ -242,38 +260,33 @@ class SqlPlanSnapshotRepository:
         )
 
     async def latest(self, year: int) -> PlanSnapshot | None:
-        query = (
-            _latest_first(year)
-            .limit(1)
-            .options(
-                selectinload(PlanSnapshotRow.months).selectinload(PlanMonthRow.sales),
-                selectinload(PlanSnapshotRow.months).selectinload(PlanMonthRow.skips),
-                selectinload(PlanSnapshotRow.months).selectinload(PlanMonthRow.not_needed),
-            )
-        )
-        row = (await self._session.execute(query)).scalar_one_or_none()
+        row = (
+            await self._session.execute(_with_months(_latest_first(year).limit(1)))
+        ).scalar_one_or_none()
         return None if row is None else _snapshot(row)
 
     async def history(
         self, year: int, after: tuple[datetime, UUID] | None, limit: int
-    ) -> list[PlanSnapshotSummary]:
+    ) -> list[PlanSnapshot]:
+        return await self._latest_first_after(year, after, limit)
+
+    async def find(self, snapshot_id: UUID) -> PlanSnapshot | None:
+        query = _with_months(select(PlanSnapshotRow).where(PlanSnapshotRow.id == snapshot_id))
+        row = (await self._session.execute(query)).scalar_one_or_none()
+        return None if row is None else _snapshot(row)
+
+    async def previous(self, snapshot: PlanSnapshot) -> PlanSnapshot | None:
+        key = (snapshot.created_at, snapshot.snapshot_id)
+        found = await self._latest_first_after(snapshot.year, key, 1)
+        return found[0] if found else None
+
+    async def _latest_first_after(
+        self, year: int, after: tuple[datetime, UUID] | None, limit: int
+    ) -> list[PlanSnapshot]:
         query = _latest_first(year).limit(limit)
         if after is not None:
             query = query.where(
                 tuple_(PlanSnapshotRow.created_at, PlanSnapshotRow.id) < tuple_(*after)
             )
-        rows = (await self._session.execute(query)).scalars().all()
-        return [
-            PlanSnapshotSummary(
-                snapshot_id=r.id,
-                created_at=r.created_at,
-                trigger=PlanTrigger(r.trigger),
-                plan_month=f"{r.plan_date:%Y-%m}",
-                target=r.target,
-                withdrawn_so_far=r.withdrawn_so_far,
-                projected_year_end=r.projected_year_end,
-                portfolio_label=r.portfolio_label,
-                multiplier=r.multiplier,
-            )
-            for r in rows
-        ]
+        rows = (await self._session.execute(_with_months(query))).scalars().all()
+        return [_snapshot(r) for r in rows]

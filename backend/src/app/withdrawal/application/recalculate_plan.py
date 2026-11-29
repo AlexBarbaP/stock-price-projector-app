@@ -45,7 +45,7 @@ from app.withdrawal.domain.plan import (
     WithdrawnInMonth,
     plan_withdrawals,
 )
-from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger
+from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger, TriggeringSale
 from app.withdrawal.domain.withdrawal_year import WithdrawalYear
 
 
@@ -163,13 +163,15 @@ class RecalculatePlan:
         self,
         trigger: PlanTrigger,
         *,
+        sale: TriggeringSale | None = None,
         year: int | None = None,
         day: date | None = None,
         not_before_latest: bool = False,
     ) -> UUID | None:
         """The new snapshot's ID; None when `year` is given and is not the current Withdrawal
         year, when the year has no target, or when the inputs did not change. `day` plans as of
-        that trading day (the daily recalculation of a catch-up) instead of today; with
+        that trading day (the daily recalculation of a catch-up) instead of today; `sale` is the
+        Triggering sale a `sale-recorded` snapshot stores; with
         `not_before_latest` it also returns None when the year's latest snapshot is planned as of
         a later day (read under the lock), so a late event never moves the plan backwards."""
         today = day if day is not None else owner_today(self._clock)
@@ -198,6 +200,7 @@ class RecalculatePlan:
             inputs_fingerprint=fingerprint,
             plan=plan_withdrawals(inputs, None if previous is None else previous.plan),
             prices_as_of=prices_as_of,
+            sale=sale,
         )
         await self._snapshots.add(snapshot)
         await self._events.publish(PlanRecalculated.of(snapshot, self._ids.new_id()))

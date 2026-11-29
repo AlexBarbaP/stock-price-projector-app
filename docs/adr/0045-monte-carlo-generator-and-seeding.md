@@ -29,3 +29,7 @@ The Monte Carlo model (spec 08, ticket 06) simulates price paths for the valuati
 - Spec 11 reuses one tested primitive and gets repeatable runs; the unit tests pin the zero-volatility worked example and the seeded stream.
 - Changing the numpy pin, the block size's draw order or the seed derivation changes the numbers; do it only with an ADR update.
 - The touch probability reads lower than a count that includes today's price would; the manual says what it means.
+
+## Update 2026-11-29 (spec 14 ticket 12, yearly values)
+
+`simulate_gbm` also returns `yearly_values`: per full year of the horizon (index 0 is the start value), the 10th, 50th and 90th percentile (nearest rank, like the lifetime percentiles) over the paths of the value after that many years of withdrawals (`YearlyValuePercentiles`, re-exported from `application.api`; default empty). The simulation records every 12th step (`record_every`); this draws nothing, so the seeded stream and every other result are unchanged. Each recorded value is capped at 1e15 (`MAX_RECORDED_VALUE`; NaN becomes 0, infinity the cap) so a runaway drift on a short, fast-rising history cannot give an infinite value; row 0 is capped too.
