@@ -314,3 +314,40 @@ async def test_two_concurrent_recalculations_store_one_snapshot(
 
     assert sum(r is not None for r in results) == 1
     assert await _snapshot_count(engine) == before + 1
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="L34: open leftover; a fix needs an ADR 0052 decision (see the task 14-26 leftover)",
+)
+async def test_a_transaction_recorded_handler_winning_the_year_lock_still_leaves_the_sale_stored(
+    logged_in_client: AsyncClient,
+    migrated_app: FastAPI,
+    put: Put,
+    e3: None,
+    portfolio: FakePortfolio,
+    valuations: FakeValuation,
+    clock: FixedClock,
+):
+    """L34 (review 12-r1 N1): the dispatcher's recalculation takes the year lock first, right
+    after the sale is recorded, and stores the plan as `transactions-changed`; the request's own
+    recalculation then finds equal inputs and stores nothing, so no snapshot names the sale."""
+    await put(YEAR.format(2026), json={"target": "12000"})
+    record_sell = portfolio.record_sell
+
+    async def dispatcher_wins(command: Any) -> Any:
+        result = await record_sell(command)
+        factory = migrated_app.state.session_factory
+        async with factory() as session, session.begin():
+            await build_recalculate(
+                session, portfolio, valuations, clock, Uuid7Generator(), lambda: None
+            ).execute(PlanTrigger.TRANSACTIONS_CHANGED)
+        return result
+
+    portfolio.record_sell = dispatcher_wins  # type: ignore[method-assign]  # pyright: ignore[reportAttributeAccessIssue]
+
+    assert (await logged_in_client.post(SALES, json=SALE)).status_code == 201
+
+    history = (await logged_in_client.get("/api/v1/withdrawal/plan/history")).json()
+    stored = [e["detail"]["sale"] for e in history["items"]]
+    assert any(s is not None for s in stored)
