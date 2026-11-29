@@ -279,7 +279,11 @@ function RatesEditor({
       else requests.push({ key: row.key, request: result.request });
     }
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0) {
+      // Refused before any request: what an earlier save wrote is not this save's news.
+      setSavedYears([]);
+      return;
+    }
     setSaving(true);
     const failed: Record<string, RowErrors> = {};
     const done: { key: string; year: number }[] = [];

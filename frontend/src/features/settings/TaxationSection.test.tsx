@@ -329,6 +329,29 @@ describe("Taxation section", () => {
     expect(screen.queryByText("Box 3 settings are in effect.")).toBeNull();
   });
 
+  it("stops saying a year was saved once a later save is refused before any request", async () => {
+    const { sent } = renderSection([RATES_2025, RATES_2024], {
+      put: (request) =>
+        request.url.endsWith("/2024")
+          ? problem("rate", "Rate must be between 0 and 1.")
+          : json(RATES_2025),
+    });
+    fireEvent.change(await screen.findByLabelText("Rate 2025"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Rate 2024"), { target: { value: "136" } });
+    save();
+    await vi.waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("2025 was saved."));
+
+    fireEvent.change(screen.getByLabelText("Rate 2024"), { target: { value: "abc" } });
+    const requests = sent.length;
+    save();
+
+    await vi.waitFor(() =>
+      expect(screen.getByLabelText("Rate 2024")).toHaveAccessibleDescription(/./),
+    );
+    expect(sent.length).toBe(requests);
+    expect(screen.queryByText(/2025 was saved/)).toBeNull();
+  });
+
   it("keeps unsaved edits in the other rows when a year is deleted", async () => {
     renderSection([RATES_2025, RATES_2024]);
 

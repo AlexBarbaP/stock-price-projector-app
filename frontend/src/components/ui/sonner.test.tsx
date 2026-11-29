@@ -55,7 +55,7 @@ describe("Toast", () => {
     });
     expect(screen.getByText("Could not save")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /close/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     await waitFor(() => expect(screen.queryByText("Could not save")).toBeNull());
   });
