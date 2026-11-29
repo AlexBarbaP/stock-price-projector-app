@@ -110,6 +110,7 @@ export function performanceOption(points: PerformancePointResponse[], period: Pe
     showSymbol: false,
     itemStyle: { color: cssToken("card"), borderColor: colour, borderWidth: width },
   });
+  const overview = { color: cssToken("muted-foreground"), width: 1, opacity: 0.6 };
   const chart1 = cssToken("chart-1");
   const ink = cssToken("foreground");
   const dot = (coord: [number, number], colour: string) => ({
@@ -142,7 +143,16 @@ export function performanceOption(points: PerformancePointResponse[], period: Pe
     yAxis: { type: "value", min: 0, axisLabel: { formatter: euroAxisLabel } },
     dataZoom: [
       { type: "inside", filterMode: "filter", ...span },
-      { type: "slider", ...SLIDER, left: GRID.left, right: GRID.right, ...span },
+      {
+        type: "slider",
+        ...SLIDER,
+        left: GRID.left,
+        right: GRID.right,
+        ...span,
+        // A muted overview line of the value, in the selection too (the design has no blue tint).
+        dataBackground: { lineStyle: overview, areaStyle: { opacity: 0 } },
+        selectedDataBackground: { lineStyle: overview, areaStyle: { opacity: 0 } },
+      },
     ],
     series: [
       {

@@ -119,6 +119,12 @@ describe("PerformanceChart", () => {
     expect(drawn("3Y").dataZoom[1].startValue).toBe(Date.UTC(2025, 7, 1));
   });
 
+  it("gives the slider a muted overview line, in the selection too", () => {
+    const slider = drawn().dataZoom[1];
+    expect(slider.dataBackground.lineStyle).toMatchObject({ width: 1, opacity: 0.6 });
+    expect(slider.selectedDataBackground.lineStyle).toEqual(slider.dataBackground.lineStyle);
+  });
+
   it("styles the slider 32px high with the plot's margins and a dashed pointer on hover", () => {
     const option = drawn();
     expect(option.dataZoom[1]).toMatchObject({ type: "slider", height: 32, top: 316 });
