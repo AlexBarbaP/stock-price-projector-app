@@ -81,7 +81,16 @@ const preview = (over: Partial<ImportPreviewResponse> = {}): ImportPreviewRespon
   ],
   ignored: [{ line: 4, reason: "Deposit, not a wallet transaction" }],
   errors: [],
-  counts: { rows: 2, new: 1, duplicate: 1, ignored: 1, errors: 0, lines: 3 },
+  counts: {
+    rows: 2,
+    new: 1,
+    duplicate: 1,
+    ignored: 1,
+    errors: 0,
+    without_product_new: 0,
+    without_product_duplicate: 0,
+    lines: 3,
+  },
   products: [product()],
   match_counts: { total: 1, matched: 1, ambiguous: 0, missing: 0, non_eur: 0, unresolved: 0 },
   can_confirm: true,
@@ -335,6 +344,35 @@ describe("Upload", () => {
   });
 });
 
+describe("Upload step reason", () => {
+  it("shows the next-step hint as plain muted text, without an icon", async () => {
+    stubApi({ [IMPORTS]: () => json(preview(), 201) });
+    renderImport();
+    await upload();
+    const hint = await screen.findByText(
+      "Next, every row is read and shown to you. Nothing is saved yet.",
+    );
+    expect(hint.closest("p")).toHaveClass("text-muted-foreground");
+    expect(hint.closest("p")?.querySelector("svg")).toBeNull();
+  });
+
+  it("keeps the icon on a blocking reason", async () => {
+    stubApi({
+      [IMPORTS]: () =>
+        json(
+          blocked("match", ["Choose a listing."], {
+            match_counts: { ...preview().match_counts, ambiguous: 1, unresolved: 1 },
+          }),
+          201,
+        ),
+    });
+    renderImport();
+    await goTo("Match");
+    const why = screen.getByText(/^Continue is disabled: choose a listing/);
+    expect(why.closest("p")?.querySelector("svg")).not.toBeNull();
+  });
+});
+
 describe("Preview", () => {
   it("shows the count chips, the parsed rows with ISIN under the name, and the ignored lines", async () => {
     stubApi({ [IMPORTS]: () => json(preview(), 201) });
@@ -394,7 +432,16 @@ describe("Preview", () => {
         json(
           blocked("preview", ["1 row(s) in the file could not be read."], {
             errors: [{ line: 17, reason: 'Price is not a number: "n/a"', raw: "14/03/2026,n/a" }],
-            counts: { rows: 2, new: 1, duplicate: 1, ignored: 1, errors: 1, lines: 4 },
+            counts: {
+              rows: 2,
+              new: 1,
+              duplicate: 1,
+              ignored: 1,
+              errors: 1,
+              without_product_new: 0,
+              without_product_duplicate: 0,
+              lines: 4,
+            },
           }),
           201,
         ),
@@ -422,7 +469,16 @@ describe("Preview", () => {
         json(
           blocked("preview", ["1 row(s) in the file could not be read."], {
             errors: [{ line: 17, reason: "Bad", raw: null }],
-            counts: { rows: 2, new: 1, duplicate: 1, ignored: 1, errors: 1, lines: 4 },
+            counts: {
+              rows: 2,
+              new: 1,
+              duplicate: 1,
+              ignored: 1,
+              errors: 1,
+              without_product_new: 0,
+              without_product_duplicate: 0,
+              lines: 4,
+            },
           }),
           201,
         ),
@@ -531,7 +587,7 @@ describe("Match", () => {
     expect(within(rows[2]).getByText("No symbol found")).toBeVisible();
     expect(within(rows[2]).getByRole("link", { name: /search and add symbol/i })).toHaveAttribute(
       "href",
-      "/symbols",
+      "/symbols?q=IE00FAKE0003",
     );
     expect(rows[2]).toHaveTextContent("Searches by ISIN IE00FAKE0003");
     expect(await within(rows[2]).findByText("No EUR listing found on XETR")).toBeVisible();
@@ -547,6 +603,34 @@ describe("Match", () => {
     ).toBeVisible();
     const step = stepItems()[2];
     expect(step).toHaveTextContent("3 to resolve");
+  });
+
+  it("counts the stepper badge from the API's unresolved products, not from the blockers", async () => {
+    stubApi({
+      [IMPORTS]: () =>
+        json(allFour({ match_counts: { ...allFour().match_counts, unresolved: 5 } }), 201),
+      [SUGGESTIONS]: () => json({ products: [noSuggestion(missing)] }),
+    });
+    renderImport();
+    await goTo("Match");
+    expect(stepItems()[2]).toHaveTextContent("5 to resolve");
+  });
+
+  it("falls back to the step's blockers when no product is unresolved (a row-level blocker)", async () => {
+    stubApi({
+      [IMPORTS]: () =>
+        json(
+          blocked("match", ["The row on line 2 is not in EUR."], {
+            match_counts: { ...preview().match_counts, unresolved: 0 },
+          }),
+          201,
+        ),
+    });
+    renderImport();
+    await goTo("Match");
+    const step = stepItems()[2];
+    expect(step).toHaveTextContent("1 to resolve");
+    expect(step).not.toHaveTextContent("0 to resolve");
   });
 
   it("saves a radio choice with PUT and shows the updated preview", async () => {
@@ -906,7 +990,16 @@ describe("Duplicates", () => {
         json(
           preview({
             rows: [row()],
-            counts: { rows: 1, new: 1, duplicate: 0, ignored: 0, errors: 0, lines: 1 },
+            counts: {
+              rows: 1,
+              new: 1,
+              duplicate: 0,
+              ignored: 0,
+              errors: 0,
+              without_product_new: 0,
+              without_product_duplicate: 0,
+              lines: 1,
+            },
           }),
           201,
         ),
@@ -1139,11 +1232,57 @@ describe("Focus and announcements", () => {
   });
 });
 
+describe("Confirm, rows without a product", () => {
+  it("draws the account costs as their own row so the Total adds up, from the API's counts", async () => {
+    stubApi({
+      [IMPORTS]: () =>
+        json(
+          preview({
+            counts: {
+              rows: 5,
+              new: 4,
+              duplicate: 1,
+              without_product_new: 3,
+              without_product_duplicate: 1,
+              ignored: 0,
+              errors: 0,
+              lines: 5,
+            },
+          }),
+          201,
+        ),
+    });
+    renderImport();
+    await goTo("Confirm");
+    const table = screen.getByRole("table", { name: "New and skipped rows per product" });
+    const [, first, costs, total] = within(table).getAllByRole("row");
+    expect(first).toHaveTextContent("XETRA · EXS510");
+    expect(costs).toHaveTextContent("Account costs (no product)–31");
+    expect(total).toHaveTextContent("Total41");
+  });
+
+  it("has no account costs row when every row has a product", async () => {
+    stubApi({ [IMPORTS]: () => json(preview(), 201) });
+    renderImport();
+    await goTo("Confirm");
+    expect(screen.queryByText("Account costs (no product)")).toBeNull();
+  });
+});
+
 describe("Behaviour fixes", () => {
   it("stops an import with nothing new at Duplicates: no way to confirm it", async () => {
     const allDuplicates = preview({
       rows: [row({ status: "duplicate", imported_on: "2026-09-20" })],
-      counts: { rows: 1, new: 0, duplicate: 1, ignored: 0, errors: 0, lines: 1 },
+      counts: {
+        rows: 1,
+        new: 0,
+        duplicate: 1,
+        ignored: 0,
+        errors: 0,
+        without_product_new: 0,
+        without_product_duplicate: 0,
+        lines: 1,
+      },
       can_confirm: false,
       reasons: ["Nothing new to import."],
       blockers: [{ step: "duplicates", reason: "Nothing new to import.", product_key: null }],
@@ -1157,14 +1296,23 @@ describe("Behaviour fixes", () => {
     }
     expect(screen.getByRole("heading", { name: "Nothing new to import" })).toBeVisible();
     expect(screen.getByRole("button", { name: /^continue/i })).toBeDisabled();
-    expect(screen.getByText("Confirm is disabled: there is nothing new to add.")).toBeVisible();
+    expect(screen.getByText("Continue is disabled: there is nothing new to add.")).toBeVisible();
     expect(screen.queryByRole("button", { name: /finish|confirm import/i })).toBeNull();
   });
 
   it("draws the nothing-new Duplicates step as designed: current step, muted reason, no subtitle", async () => {
     const allDuplicates = preview({
       rows: [row({ status: "duplicate", imported_on: "2026-09-20" })],
-      counts: { rows: 1, new: 0, duplicate: 1, ignored: 0, errors: 0, lines: 1 },
+      counts: {
+        rows: 1,
+        new: 0,
+        duplicate: 1,
+        ignored: 0,
+        errors: 0,
+        without_product_new: 0,
+        without_product_duplicate: 0,
+        lines: 1,
+      },
       can_confirm: false,
       reasons: ["Nothing new to import."],
       blockers: [{ step: "duplicates", reason: "Nothing new to import.", product_key: null }],
@@ -1180,11 +1328,11 @@ describe("Behaviour fixes", () => {
     expect(current).toHaveTextContent("Duplicates");
     expect(current).not.toHaveTextContent("Nothing new");
     expect(screen.queryByText("Nothing new")).toBeNull();
-    const why = screen.getByText("Confirm is disabled: there is nothing new to add.");
+    const why = screen.getByText("Continue is disabled: there is nothing new to add.");
     expect(why.closest("p")).toHaveClass("text-muted-foreground");
     expect(why.closest("p")).not.toHaveClass("text-status-error-text");
     expect(screen.getByRole("button", { name: /^continue/i })).toHaveAccessibleDescription(
-      "Confirm is disabled: there is nothing new to add.",
+      "Continue is disabled: there is nothing new to add.",
     );
     expect(screen.queryByText(/rows that match a transaction you imported earlier/i)).toBeNull();
   });

@@ -95,7 +95,14 @@ const notificationsRoute = createRoute({
 const symbolsRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: "/symbols",
-  component: SymbolsPage,
+  // `q` prefills the search (the Import sends the ISIN of a product it could not match).
+  validateSearch: (search: Record<string, unknown>): { q?: string } => ({
+    q: typeof search.q === "string" && search.q.trim() !== "" ? search.q : undefined,
+  }),
+  component: function SymbolsRoute() {
+    const { q } = symbolsRoute.useSearch();
+    return <SymbolsPage initialQuery={q} />;
+  },
 });
 
 const symbolRoute = createRoute({

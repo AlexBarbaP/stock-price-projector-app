@@ -420,6 +420,16 @@ describe("Symbols page: search and add", () => {
     expect(screen.getByText(/for example “S&P 500” or “XS0000FAKE01”/)).toBeVisible();
   });
 
+  it("opens with the ISIN the Import sent in the search field, and searches for it", async () => {
+    stubApi({ symbols: [], listings: [xetra] });
+    renderAt("/symbols?q=IE00FAKE0001");
+
+    const box = await screen.findByRole("searchbox", { name: SEARCHBOX });
+    expect(box).toHaveValue("IE00FAKE0001");
+    const table = await resultsTable();
+    expect(table).toHaveAccessibleName(/1 listing for “IE00FAKE0001”/);
+  });
+
   it("shows one ETF on two exchanges as two table rows with the listing fields", async () => {
     stubApi({ symbols: [], listings: [xetra, lse] });
     renderAt("/symbols");

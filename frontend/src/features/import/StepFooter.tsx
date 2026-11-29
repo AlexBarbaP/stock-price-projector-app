@@ -11,11 +11,14 @@ export function StepFooter({
   onBack,
   why,
   blocking = false,
+  icon = true,
   action,
 }: {
   onBack?: () => void;
   why?: ReactNode;
   blocking?: boolean;
+  /** False for a plain hint the design draws without the icon (the Upload-detected "Next, ..."). */
+  icon?: boolean;
   action: ReactNode;
 }) {
   const Icon = blocking ? AlertCircle : Info;
@@ -28,7 +31,7 @@ export function StepFooter({
         blocking ? "text-status-error-text" : "text-muted-foreground",
       )}
     >
-      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      {icon && <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
       <span>{why}</span>
     </p>
   );

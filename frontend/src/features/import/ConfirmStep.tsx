@@ -53,6 +53,9 @@ function Refusal({
 }
 
 function ProductSummary({ preview }: { preview: ImportPreviewResponse }) {
+  const { counts } = preview;
+  // Rows without a product (an account fee) are in the Total but in no product row: the API counts them.
+  const hasCosts = counts.without_product_new + counts.without_product_duplicate > 0;
   return (
     <Table aria-label="New and skipped rows per product">
       <TableHeader>
@@ -84,6 +87,16 @@ function ProductSummary({ preview }: { preview: ImportPreviewResponse }) {
           </TableRow>
         ))}
       </TableBody>
+      {hasCosts && (
+        <TableBody>
+          <TableRow>
+            <TableCell className="py-1">Account costs (no product)</TableCell>
+            <TableCell>–</TableCell>
+            <TableCell align="right">{formatInteger(counts.without_product_new)}</TableCell>
+            <TableCell align="right">{formatInteger(counts.without_product_duplicate)}</TableCell>
+          </TableRow>
+        </TableBody>
+      )}
       <TableFooter>
         <TableRow>
           <TableCell>Total</TableCell>

@@ -203,7 +203,7 @@ function ProductState({
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" asChild>
-              <Link to="/symbols" target="_blank">
+              <Link to="/symbols" search={{ q: product.isin }} target="_blank">
                 <Search aria-hidden="true" />
                 Search and add symbol
               </Link>

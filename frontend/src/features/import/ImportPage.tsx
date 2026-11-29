@@ -77,7 +77,7 @@ function stepWhy(step: number, preview: ImportPreviewResponse): string | undefin
   if (step === 1)
     return `Continue is disabled: ${plural(preview.counts.errors, "row is", "rows are")} unreadable.`;
   if (step === 2) return matchWhy(preview.match_counts);
-  return "Confirm is disabled: there is nothing new to add.";
+  return "Continue is disabled: there is nothing new to add.";
 }
 
 /** The Preview card while the preview is read (Preview-loading). */
@@ -183,6 +183,7 @@ export function ImportPage() {
         onBack={current > 0 ? () => setStep(current - 1) : undefined}
         why={why}
         blocking={!ok && current !== 3}
+        icon={!(ok && current === 0)}
         action={continueTo(current + 1, `Continue to ${next.toLowerCase()}`, ok)}
       />
     );

@@ -153,10 +153,16 @@ const dashed = "rounded-lg border border-dashed border-border";
  * D04 / spec 14: the "Find a listing to add" card. Search the provider, add the exact listing. The
  * API says what can be added; `onAdded` hands the new Symbol's id to the page for its highlight.
  */
-export function SymbolSearch({ onAdded }: { onAdded?: (symbolId: string) => void }) {
+export function SymbolSearch({
+  onAdded,
+  initialQuery = "",
+}: {
+  onAdded?: (symbolId: string) => void;
+  initialQuery?: string;
+}) {
   const queryClient = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialQuery);
   const q = useDebouncedValue(text.trim(), DEBOUNCE_MS);
   // The shown text decides at once when the field is emptied; the debounce only delays a request.
   const searching = q.length >= MIN_QUERY && text.trim().length >= MIN_QUERY;

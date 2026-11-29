@@ -8,7 +8,7 @@ import { SymbolSearch } from "./SymbolSearch";
 import { SymbolsTable, useAddedSymbols, type Refreshed } from "./SymbolsTable";
 
 /** D04: the tracked Symbols and the search that adds a listing. */
-export function SymbolsPage() {
+export function SymbolsPage({ initialQuery }: { initialQuery?: string }) {
   const [refreshed, setRefreshed] = useState<Refreshed>({});
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -46,7 +46,7 @@ export function SymbolsPage() {
           )
         }
       />
-      <SymbolSearch onAdded={setJustAdded} />
+      <SymbolSearch onAdded={setJustAdded} initialQuery={initialQuery} />
       <SymbolsTable list={list} refreshed={refreshed} justAdded={justAdded} />
     </>
   );
