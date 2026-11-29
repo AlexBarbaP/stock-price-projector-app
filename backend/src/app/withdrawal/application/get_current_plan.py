@@ -102,9 +102,9 @@ class GetCurrentPlan:
             snapshot = await self._snapshots.latest(year)
         if snapshot is None:  # pragma: no cover - a year with a target always gets one
             return CurrentPlan(year, PlanStatus.NO_TARGET, None)
-        return await self._of(snapshot)
+        return await self.of(snapshot)
 
-    async def _of(self, snapshot: PlanSnapshot) -> CurrentPlan:
+    async def of(self, snapshot: PlanSnapshot) -> CurrentPlan:
         """A stored snapshot with the year's Recorded sales and its prices' staleness today."""
         today = owner_today(self._clock)
         year = snapshot.year

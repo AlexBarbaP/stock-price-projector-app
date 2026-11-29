@@ -23,7 +23,7 @@ from app.withdrawal.application.ports.outbound.repositories import WithdrawalYea
 from app.withdrawal.application.ports.outbound.sale_recorder import SaleRecorder, SaleToRecord
 from app.withdrawal.application.recalculate_plan import RecalculatePlan
 from app.withdrawal.domain.plan import EUR
-from app.withdrawal.domain.plan_snapshot import PlanTrigger, TriggeringSale
+from app.withdrawal.domain.plan_snapshot import PlanSnapshot, PlanTrigger, TriggeringSale
 
 log = structlog.get_logger("withdrawal")
 
@@ -86,7 +86,20 @@ class RecordSale:
             async with self._best_effort.scope():
                 if await self._years.get(year) is None:
                     return CurrentPlan(year, PlanStatus.NO_TARGET, None)
-                return CurrentPlan(year, PlanStatus.OK, await self._snapshots.latest(year))
+                snapshot = await self._snapshots.latest(year)
+                if snapshot is None:
+                    return CurrentPlan(year, PlanStatus.OK, None)
+                return await self._with_extras(snapshot)
         except Exception as e:
             log.warning("sale_stored_plan_failed", error_type=type(e).__name__)
             return CurrentPlan(year, PlanStatus.OK, None)
+
+    async def _with_extras(self, snapshot: PlanSnapshot) -> CurrentPlan:
+        """The stored snapshot with the year's Recorded sales and its staleness; the bare
+        snapshot when those reads fail, so the fallback never fails after a recorded sale."""
+        try:
+            async with self._best_effort.scope():
+                return await self._current_plan.of(snapshot)
+        except Exception as e:
+            log.warning("sale_stored_plan_extras_failed", error_type=type(e).__name__)
+            return CurrentPlan(snapshot.year, PlanStatus.OK, snapshot)
