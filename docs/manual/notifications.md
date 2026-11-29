@@ -15,6 +15,7 @@ Notifications are listed newest first. Each one shows:
   - **New plan month** (blue tile, a calendar icon): a new Plan month started. See "New plan month alert" below.
   - **Limit price reached** (blue tile, a target icon): a Symbol closed at or above this month's limit price. See "Limit price alert" below.
   - Any other kind shows a plain bell icon.
+- **A frame** while the notification is unread: a green bar and tint on a Limit price reached notification, a red one on the two error kinds (Background task failed, Unexpected error), none on the others. A read notification has no frame.
 - **A blue dot** in the left column and a bold title while the notification is unread. A read one has no dot and a normal-weight title.
 - **A count such as "3 times"** under the time, when the same fault happened again within an hour. Repeats of one fault add to this count instead of adding new rows.
 - **The message**, and in the right column **how long ago** it was raised (hover for the full date and time): "just now", "10 min ago", "2 h ago", "Yesterday", "3 days ago", "2 weeks ago", and the date (day, month and year) after four weeks.
