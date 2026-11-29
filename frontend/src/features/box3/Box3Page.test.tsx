@@ -157,7 +157,8 @@ describe("Box 3 estimate page", () => {
     stubApi({ 2025: estimate() });
     renderBox3();
 
-    const note = await screen.findByRole("note");
+    await screen.findByRole("table", { name: "Value on 1 jan 2025" });
+    const note = screen.getByRole("note");
     expect(note).toHaveTextContent("This is an estimate, not a tax assessment");
     expect(note).toHaveTextContent(
       "It uses the rates you entered in Settings and covers this portfolio only. Savings, debts and a fiscal partner are not included, so the amount you actually owe can differ.",
@@ -269,16 +270,6 @@ describe("Box 3 estimate page", () => {
   it("warns that there are no rates, keyed on the rates and not on the reason, with Add rates", async () => {
     stubApi({
       2025: estimate({ rates: null, no_tax_reason: "no_rates", ...NO_TAX }),
-      2026: estimate({
-        year: 2026,
-        rates: null,
-        no_tax_reason: "date_not_reached",
-        value_date_reached: false,
-        value_date: "2026-01-01",
-        lines: [],
-        value_on_1_january: "0.00",
-        ...NO_TAX,
-      }),
     });
     renderBox3();
 
@@ -309,6 +300,32 @@ describe("Box 3 estimate page", () => {
     expect(card).toHaveTextContent("No tax is shown for a year without rates.");
     expect(within(card).getAllByText("—")).toHaveLength(3);
     expect(screen.getByRole("table", { name: "Value on 1 jan 2025" })).toBeVisible();
+  });
+
+  it("warns about missing rates for a year still ahead and shows the empty card and the no-rates steps", async () => {
+    stubApi({
+      2026: estimate({
+        year: 2026,
+        value_date: "2026-01-01",
+        value_date_reached: false,
+        lines: [],
+        value_on_1_january: "0.00",
+        rates: null,
+        no_tax_reason: "date_not_reached",
+        ...NO_TAX,
+      }),
+    });
+    renderBox3(2026);
+
+    expect(
+      await screen.findByText("No Box 3 rates for 2026 yet — add them in Settings"),
+    ).toBeVisible();
+    expect(screen.getByText("No value for 1 jan 2026 yet")).toBeVisible();
+    expect(screen.getByText("Tax year 2026")).toBeVisible();
+    expect(screen.getByText("No rates set")).toBeVisible();
+    const card = await calculation();
+    expect(card).toHaveTextContent("Needs the 2026 rates");
+    expect(card).toHaveTextContent("Add the 2026 rates to get one");
   });
 
   it("shows the empty 'No value yet' card and a dash when 1 January is still ahead, rates or not", async () => {
@@ -379,7 +396,7 @@ describe("Box 3 estimate page", () => {
 
   it("offers years from the first one to next year as the API says, and loads the one picked", async () => {
     const calls = stubApi({
-      2025: estimate(),
+      2025: estimate({ last_year: 2035 }),
       2024: estimate({ year: 2024, rates: rates({ year: 2024 }), value_on_1_january: "400.00" }),
     });
     renderBox3();
@@ -388,12 +405,9 @@ describe("Box 3 estimate page", () => {
     await screen.findByRole("table", { name: /Value on 1 jan 2025/ });
     expect(picker).toHaveTextContent("2025");
     fireEvent.keyDown(picker, { key: "Enter" });
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "2023",
-      "2024",
-      "2025",
-      "2026",
-    ]);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(
+      Array.from({ length: 13 }, (_, i) => String(2023 + i)),
+    );
     fireEvent.click(screen.getByRole("option", { name: "2024" }));
 
     expect(

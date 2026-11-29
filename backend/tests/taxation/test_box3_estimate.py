@@ -273,7 +273,7 @@ async def test_the_first_year_is_the_earliest_holding_movement_year_or_none(firs
     assert (await query(2026)).first_year == first
 
 
-@pytest.mark.parametrize("year", [2026, 2027])
+@pytest.mark.parametrize("year", [2025, 2026, 2027])
 async def test_the_last_year_is_next_year_by_the_clock_reached_or_not(year: int):
     query, _, _ = estimate_box3(SHARES, CLOSES, rates())
 
