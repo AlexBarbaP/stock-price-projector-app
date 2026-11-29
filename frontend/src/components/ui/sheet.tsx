@@ -2,6 +2,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { useReturnFocus } from "@/lib/useReturnFocus";
 import { Button } from "./button";
 
 /**
@@ -25,8 +26,11 @@ function SheetContent({
   subtitle,
   footer,
   children,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: SheetContentProps) {
+  const focus = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus });
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay" />
@@ -39,6 +43,7 @@ function SheetContent({
           className,
         )}
         {...props}
+        {...focus}
       >
         <div className="relative flex flex-col gap-1 border-b border-border px-6 pt-6 pb-4 pr-14">
           <DialogPrimitive.Title className="text-section-title">{title}</DialogPrimitive.Title>

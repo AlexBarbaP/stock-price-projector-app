@@ -13,18 +13,27 @@ const FUND = "Fake World Fund";
 // Fixed past dates: never in the future on any calendar day. The journey deletes what it records at
 // the end, so nothing is left for the Box 3 journey whatever year it runs in.
 
-async function recordTrade(
+async function fillTrade(
   page: Page,
   trade: { type: "Buy" | "Sell"; date: string; quantity: string; price: string },
 ) {
   await page.getByRole("button", { name: "Add transaction" }).click();
   const sheet = page.getByRole("dialog", { name: "Add transaction" });
-  await sheet.getByLabel("Type").selectOption({ label: trade.type });
+  await sheet.getByRole("radio", { name: trade.type }).click();
   await sheet.getByLabel("Date").fill(trade.date);
-  await sheet.getByLabel("Symbol").selectOption({ label: FUND });
+  await sheet.getByRole("combobox", { name: "Symbol" }).click();
+  await page.getByRole("option", { name: new RegExp(`^${FUND}`) }).click();
   await sheet.getByLabel("Quantity").fill(trade.quantity);
   await sheet.getByLabel("Price").fill(trade.price);
-  await sheet.getByRole("button", { name: "Save" }).click();
+  return sheet;
+}
+
+async function recordTrade(
+  page: Page,
+  trade: { type: "Buy" | "Sell"; date: string; quantity: string; price: string },
+) {
+  const sheet = await fillTrade(page, trade);
+  await sheet.getByRole("button", { name: "Add transaction" }).click();
 }
 
 test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value", async ({
@@ -51,7 +60,7 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
   await recordTrade(page, { type: "Sell", date: "2025-02-02", quantity: "4", price: "110" });
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  const holdings = page.getByRole("table", { name: "Holdings per Symbol" });
+  const holdings = page.getByRole("table", { name: "Holdings" });
   const row = holdings.getByRole("row", { name: new RegExp(FUND) });
   await expect(row).toContainText(/6/);
   await expect(row).toContainText(/600,00/);
@@ -61,21 +70,25 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
   await page.getByRole("button", { name: new RegExp(`^Edit buy of ${FUND}`) }).click();
   const edit = page.getByRole("dialog", { name: "Edit transaction" });
   await edit.getByLabel("Quantity").fill("12");
-  await edit.getByRole("button", { name: "Save" }).click();
+  await edit.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(row).toContainText(/800,00/);
 
-  // Oversell: 8 held on the date, 50 refused, and the form stays open with D05's sentence.
-  await recordTrade(page, { type: "Sell", date: "2025-03-02", quantity: "50", price: "100" });
-  await expect(page.getByRole("alert")).toContainText(
-    /You hold 8 shares on .*; you can't sell 50\./,
-  );
-  await page.getByRole("button", { name: "Cancel" }).click();
+  // Oversell: 8 held on the date, 50 refused under Quantity before saving, in D05's words.
+  const oversell = await fillTrade(page, {
+    type: "Sell",
+    date: "2025-03-02",
+    quantity: "50",
+    price: "100",
+  });
+  await expect(oversell.getByText("You hold 8 shares; you can't sell 50.")).toBeVisible();
+  await expect(oversell.getByRole("button", { name: "Add transaction" })).toBeDisabled();
+  await oversell.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   // Delete the sell: 12 held, value 1.200,00.
   await page.getByRole("button", { name: new RegExp(`^Delete sell of ${FUND}`) }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete transaction" }).click();
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await expect(row).toContainText(/1\.200,00/);
 
@@ -95,7 +108,7 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
   // Clean up: delete the buy so the holdings are empty again.
   await page.goto("/wallet");
   await page.getByRole("button", { name: new RegExp(`^Delete buy of ${FUND}`) }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete transaction" }).click();
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await expect(row).toBeHidden();
 });

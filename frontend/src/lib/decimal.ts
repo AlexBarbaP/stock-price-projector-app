@@ -41,3 +41,29 @@ export function parseDecimalInput(text: string): string | null {
 
 /** An API decimal string as the Dutch input shows it: a comma for the decimal point ("61.23" -> "61,23"). */
 export const showDecimalInput = (value: string): string => value.replace(".", ",");
+
+/** The sign and the digits of an API decimal string ("-12.50"), without leading or trailing zeros. */
+function parts(value: string) {
+  const t = value.trim();
+  const [integer = "", fraction = ""] = t.replace(/^[-+]/, "").split(".");
+  const i = integer.replace(/^0+/, "");
+  const f = fraction.replace(/0+$/, "");
+  const zero = i === "" && f === "";
+  return { negative: t.startsWith("-") && !zero, i, f };
+}
+
+/**
+ * Orders two API decimal strings exactly, without floats (for sorting money columns): negative
+ * when `a` is smaller, positive when larger, 0 when equal.
+ */
+export function compareDecimal(a: string, b: string): number {
+  const x = parts(a);
+  const y = parts(b);
+  if (x.negative !== y.negative) return x.negative ? -1 : 1;
+  const magnitude =
+    x.i.length !== y.i.length
+      ? x.i.length - y.i.length
+      : x.i.localeCompare(y.i) ||
+        x.f.padEnd(y.f.length, "0").localeCompare(y.f.padEnd(x.f.length, "0"));
+  return x.negative ? -magnitude : magnitude;
+}

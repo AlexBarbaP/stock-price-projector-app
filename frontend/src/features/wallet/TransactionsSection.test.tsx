@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -67,8 +67,18 @@ function stubApi(api: Api) {
         if (api.symbolPages) return json(api.symbolPages(url));
         return json({
           items: [
-            { id: "sym-1", name: "Example S&P 500 UCITS ETF (Acc)", ticker: "EXSP" },
-            { id: "sym-2", name: "Example Tech Sector UCITS ETF", ticker: "EXTC" },
+            {
+              id: "sym-1",
+              name: "Example S&P 500 UCITS ETF (Acc)",
+              ticker: "EXSP",
+              isin: "XS0000FAKE01",
+            },
+            {
+              id: "sym-2",
+              name: "Example Tech Sector UCITS ETF",
+              ticker: "EXTC",
+              isin: "XS0000FAKE02",
+            },
           ],
           next_cursor: null,
         });
@@ -81,6 +91,8 @@ function stubApi(api: Api) {
         writes.push({ key, body: await request.json() });
         return json(tx({}), key.startsWith("POST") ? 201 : 200);
       }
+      if (key === "POST /api/v1/transactions/preview") return json({ amount: "3200.00" });
+      if (key.startsWith("GET /api/v1/holdings/")) return json({ shares: "40.000000" });
       if (key === "DELETE /api/v1/transactions/tx-1") {
         return api.onDelete ? api.onDelete("tx-1") : new Response(null, { status: 204 });
       }
@@ -96,12 +108,17 @@ function renderWallet(path = "/wallet") {
   return router;
 }
 
-/** The Symbol name also appears as a filter option, so look inside the table. */
-const inTable = async () => within(await screen.findByRole("table"));
+const txTable = async () => within(await screen.findByRole("table", { name: "Transactions" }));
 const NAME = "Example S&P 500 UCITS ETF (Acc)";
 
+/** Opens one of the filter selects and picks an option. */
+async function chooseFilter(label: string, option: string) {
+  fireEvent.keyDown(await screen.findByRole("combobox", { name: label }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
 describe("Transactions table", () => {
-  it("shows each Transaction with its type badge, formatted values and source", async () => {
+  it("shows each Transaction with its badges, formatted values and dashes", async () => {
     stubApi({
       pages: () => ({
         items: [
@@ -134,42 +151,99 @@ describe("Transactions table", () => {
     });
     renderWallet();
 
-    const buy = (await inTable()).getAllByText(NAME)[0].closest("tr") as HTMLElement;
-    expect(within(buy).getByText("1 mrt 2026")).toBeVisible();
-    expect(within(buy).getByText("Buy")).toBeVisible();
-    expect(within(buy).getByText("40")).toBeVisible();
-    expect(within(buy).getByText("€ 80,00")).toBeVisible();
-    expect(within(buy).getByText("€ 3.200,00")).toBeVisible();
-    expect(within(buy).getByText("€ 1,50")).toBeVisible();
-    expect(within(buy).getByText("Manual")).toBeVisible();
+    const table = await txTable();
+    const [buy, dividend, fee] = table.getAllByRole("row").slice(1);
+    const cells = (row: HTMLElement) =>
+      within(row)
+        .getAllByRole("cell")
+        .map((c) => c.textContent?.replace(/\u00a0/g, " "));
+    expect(cells(buy!)).toEqual([
+      "1 mrt 2026",
+      "Buy",
+      NAME,
+      "40",
+      "€ 80,00",
+      "€ 3.200,00",
+      "€ 1,50",
+      "Manual",
+      "",
+    ]);
+    expect(within(buy!).queryByText("EXSP")).toBeNull();
+    expect(cells(dividend!).slice(1, 8)).toEqual([
+      "Dividend",
+      NAME,
+      "\u2014",
+      "\u2014",
+      "€ 12,50",
+      "\u2014",
+      "DEGIRO import",
+    ]);
+    expect(cells(fee!).slice(1, 8)).toEqual([
+      "Fee",
+      "\u2014",
+      "\u2014",
+      "\u2014",
+      "€ 2,00",
+      "\u2014",
+      "IBKR import",
+    ]);
+    expect(within(buy!).getByText("Buy")).toHaveAttribute("data-variant", "outline");
+    expect(within(dividend!).getByText("Dividend")).toHaveAttribute("data-variant", "secondary");
+    expect(within(buy!).getByText("Manual").closest("[data-slot=badge]")).toHaveAttribute(
+      "data-variant",
+      "outline",
+    );
+    expect(
+      within(dividend!).getByText("DEGIRO import").closest("[data-slot=badge]"),
+    ).toHaveAttribute("data-variant", "secondary");
+  });
 
-    const dividend = within(screen.getByRole("table"))
-      .getByText("Dividend")
-      .closest("tr") as HTMLElement;
-    expect(within(dividend).getByText("DEGIRO import")).toBeVisible();
+  it("marks Date as the newest-first order and keeps the Actions heading for screen readers", async () => {
+    stubApi({});
+    renderWallet();
 
-    const fee = within(screen.getByRole("table")).getByText("Fee").closest("tr") as HTMLElement;
-    expect(within(fee).getByText("IBKR import")).toBeVisible();
-    expect(within(fee).getAllByText("–").length).toBeGreaterThanOrEqual(3);
+    const table = await txTable();
+    expect(table.getByRole("columnheader", { name: "Date" })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+    expect(table.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
+  });
+
+  it("offers pen and bin icon buttons that name the Transaction", async () => {
+    stubApi({});
+    renderWallet();
+
+    const table = await txTable();
+    const edit = table.getByRole("button", { name: `Edit buy of ${NAME} on 1 mrt 2026` });
+    const remove = table.getByRole("button", { name: `Delete buy of ${NAME} on 1 mrt 2026` });
+    expect(edit).toHaveAttribute("data-variant", "ghost");
+    expect(edit).toHaveAttribute("data-size", "icon");
+    expect(edit).toHaveTextContent("");
+    expect(remove).toHaveAttribute("data-variant", "ghost");
   });
 
   it("sends the filters from the URL and writes a changed filter back to it", async () => {
     const { listUrls } = stubApi({});
     const router = renderWallet("/wallet?type=sell&from=2026-01-01");
 
-    await inTable();
-    expect(listUrls[0].searchParams.get("type")).toBe("sell");
-    expect(listUrls[0].searchParams.get("from")).toBe("2026-01-01");
-    expect(screen.getByLabelText("Type")).toHaveValue("sell");
+    await txTable();
+    expect(listUrls[0]!.searchParams.get("type")).toBe("sell");
+    expect(listUrls[0]!.searchParams.get("from")).toBe("2026-01-01");
+    expect(screen.getByRole("combobox", { name: "Filter by type" })).toHaveTextContent("Sell");
+    expect(screen.getByRole("button", { name: "Filter by date range" })).toHaveTextContent(
+      "From 1 jan 2026",
+    );
 
-    fireEvent.change(screen.getByLabelText("Source"), { target: { value: "manual" } });
+    await chooseFilter("Filter by source", "Manual");
     await waitFor(() => expect(router.state.location.search).toMatchObject({ source: "manual" }));
-    fireEvent.change(await screen.findByLabelText("Symbol"), { target: { value: "sym-2" } });
+    await chooseFilter("Filter by symbol", "Example Tech Sector UCITS ETF");
     await waitFor(() => expect(router.state.location.search).toMatchObject({ symbol: "sym-2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter by date range" }));
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-06-30" } });
 
     await waitFor(() => {
-      const last = listUrls[listUrls.length - 1].searchParams;
+      const last = listUrls[listUrls.length - 1]!.searchParams;
       expect(last.get("source")).toBe("manual");
       expect(last.get("symbol")).toBe("sym-2");
       expect(last.get("to")).toBe("2026-06-30");
@@ -179,96 +253,78 @@ describe("Transactions table", () => {
       type: "sell",
       source: "manual",
       symbol: "sym-2",
+      from: "2026-01-01",
       to: "2026-06-30",
     });
   });
 
-  it("steps back when deleting the only row of a later page empties it", async () => {
-    let deleted = false;
+  it("names the empty filters All symbols, All types, All sources and All dates", async () => {
+    stubApi({});
+    renderWallet();
+
+    const filters = within(await screen.findByRole("group", { name: "Filter transactions" }));
+    expect(filters.getByRole("combobox", { name: "Filter by symbol" })).toHaveTextContent(
+      "All symbols",
+    );
+    expect(filters.getByRole("combobox", { name: "Filter by type" })).toHaveTextContent(
+      "All types",
+    );
+    expect(filters.getByRole("combobox", { name: "Filter by source" })).toHaveTextContent(
+      "All sources",
+    );
+    expect(filters.getByRole("button", { name: "Filter by date range" })).toHaveTextContent(
+      "All dates",
+    );
+    expect(filters.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
+  it("clears every filter with the Clear filters link", async () => {
+    stubApi({});
+    const router = renderWallet("/wallet?type=buy&source=manual");
+
+    const filters = within(await screen.findByRole("group", { name: "Filter transactions" }));
+    fireEvent.click(filters.getByRole("button", { name: "Clear filters" }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+  });
+
+  it("loads the next page under the rows with Load more", async () => {
     const { listUrls } = stubApi({
-      pages: (url) => {
-        if (url.searchParams.get("cursor") !== "c2")
-          return { items: [tx({ id: "tx-0", symbol_name: "First page ETF" })], next_cursor: "c2" };
-        return deleted ? { items: [], next_cursor: null } : { items: [tx({})], next_cursor: null };
-      },
-      onDelete: () => {
-        deleted = true;
-        return new Response(null, { status: 204 });
-      },
+      pages: (url) =>
+        url.searchParams.get("cursor") === "c2"
+          ? { items: [tx({ id: "tx-2", symbol_name: "Second page ETF" })], next_cursor: null }
+          : { items: [tx({ id: "tx-0", symbol_name: "First page ETF" })], next_cursor: "c2" },
     });
     renderWallet();
 
-    await inTable();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    await waitFor(() => expect(screen.queryByText("First page ETF")).toBeNull());
-    fireEvent.click(await screen.findByRole("button", { name: /^Delete/ }));
-    const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    const table = await txTable();
+    expect(table.getByText("First page ETF")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
 
-    expect(await screen.findByText("First page ETF")).toBeVisible();
-    expect(screen.queryByText("No transactions yet.")).toBeNull();
-    expect(listUrls[listUrls.length - 1].searchParams.get("cursor")).toBeNull();
+    expect(await table.findByText("Second page ETF")).toBeVisible();
+    expect(table.getByText("First page ETF")).toBeVisible();
+    expect(listUrls.at(-1)!.searchParams.get("cursor")).toBe("c2");
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Previous|Next/ })).toBeNull();
   });
 
-  it("pages with next_cursor and goes back to the previous page", async () => {
+  it("starts again from the first page when a filter changes", async () => {
     const { listUrls } = stubApi({
       pages: (url) =>
         url.searchParams.get("cursor") === "c2"
-          ? { items: [tx({ id: "tx-9", symbol_name: "Second page ETF" })], next_cursor: null }
-          : { items: [tx({})], next_cursor: "c2" },
-    });
-    renderWallet();
-
-    await inTable();
-    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-
-    expect(await screen.findByText("Second page ETF")).toBeVisible();
-    expect(listUrls[listUrls.length - 1].searchParams.get("cursor")).toBe("c2");
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
-    expect((await inTable()).getByText(NAME)).toBeVisible();
-    expect(within(screen.getByRole("table")).queryByText("Second page ETF")).toBeNull();
-  });
-
-  it("keeps the previous-page stack in the URL, so Previous works after a reload", async () => {
-    stubApi({
-      pages: (url) =>
-        url.searchParams.get("cursor") === "c2"
-          ? { items: [tx({ id: "tx-9", symbol_name: "Second page ETF" })], next_cursor: null }
-          : { items: [tx({})], next_cursor: "c2" },
-    });
-    const first = renderWallet();
-    await inTable();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("Second page ETF")).toBeVisible();
-    const href = first.state.location.href;
-    cleanup();
-
-    renderWallet(href);
-    expect(await screen.findByText("Second page ETF")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
-    await waitFor(() => expect(within(screen.getByRole("table")).getByText(NAME)).toBeVisible());
-    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
-  });
-
-  it("drops the page and the previous-page stack when a filter changes", async () => {
-    stubApi({
-      pages: (url) =>
-        url.searchParams.get("cursor") === "c2"
-          ? { items: [tx({ id: "tx-9", symbol_name: "Second page ETF" })], next_cursor: null }
-          : { items: [tx({})], next_cursor: "c2" },
+          ? { items: [tx({ id: "tx-2" })], next_cursor: null }
+          : { items: [tx({ id: "tx-0" })], next_cursor: "c2" },
     });
     const router = renderWallet();
-    await inTable();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    await screen.findByText("Second page ETF");
+    await txTable();
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() => expect(listUrls.at(-1)!.searchParams.get("cursor")).toBe("c2"));
 
-    fireEvent.change(screen.getByLabelText("Type"), { target: { value: "buy" } });
+    await chooseFilter("Filter by type", "Buy");
 
     await waitFor(() => expect(router.state.location.search).toEqual({ type: "buy" }));
+    await waitFor(() => expect(listUrls.at(-1)!.searchParams.get("type")).toBe("buy"));
+    expect(listUrls.at(-1)!.searchParams.get("cursor")).toBeNull();
   });
 
   it("lists every Symbol in the filter, past the first page of 100", async () => {
@@ -276,35 +332,47 @@ describe("Transactions table", () => {
       symbolPages: (url) =>
         url.searchParams.get("cursor") === "s2"
           ? {
-              items: [{ id: "sym-101", name: "Symbol number 101", ticker: "S101" }],
+              items: [{ id: "sym-101", name: "Symbol number 101", ticker: "S101", isin: "X1" }],
               next_cursor: null,
             }
-          : { items: [{ id: "sym-1", name: "Symbol one", ticker: "S1" }], next_cursor: "s2" },
+          : {
+              items: [{ id: "sym-1", name: "Symbol one", ticker: "S1", isin: "X2" }],
+              next_cursor: "s2",
+            },
     });
     renderWallet();
+    await txTable();
+    // The second page of Symbols has been asked for.
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(([r]) => r instanceof Request && r.url.includes("cursor=s2")),
+      ).toBe(true),
+    );
 
-    const filter = await screen.findByRole("group", { name: "Filter transactions" });
-    expect(await within(filter).findByRole("option", { name: "Symbol number 101" })).toBeVisible();
-    expect(within(filter).getByRole("option", { name: "Symbol one" })).toBeVisible();
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Filter by symbol" }), {
+      key: "Enter",
+    });
+    expect(await screen.findByRole("option", { name: "Symbol number 101" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "Symbol one" })).toBeVisible();
   });
 
-  it("says so when the filters match nothing, and offers to clear them", async () => {
+  it("keeps the header row when the filters match nothing, and offers to clear them", async () => {
     stubApi({ pages: () => ({ items: [], next_cursor: null }) });
-    renderWallet("/wallet?type=fee");
+    const router = renderWallet("/wallet?type=fee");
 
+    const table = await txTable();
+    expect(table.getByRole("columnheader", { name: "Quantity" })).toBeVisible();
     expect(await screen.findByText("No transactions match these filters.")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    await waitFor(() => expect(screen.getByLabelText("Type")).toHaveValue(""));
+    const clears = screen.getAllByRole("button", { name: "Clear filters" });
+    expect(clears).toHaveLength(2);
+    fireEvent.click(clears[1]!);
+
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
-  it("says there are no transactions yet when nothing is filtered", async () => {
-    stubApi({ pages: () => ({ items: [], next_cursor: null }) });
-    renderWallet();
-
-    expect(await screen.findByText("No transactions yet.")).toBeVisible();
-  });
-
-  it("shows an error when the list cannot load", async () => {
+  it("shows an error in the card when the list cannot load", async () => {
     stubApi({
       pages: () => {
         throw new Error("boom");
@@ -312,12 +380,54 @@ describe("Transactions table", () => {
     });
     renderWallet();
 
-    expect(await screen.findByText("Could not load transactions.")).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load transactions.");
+    expect(screen.getByRole("heading", { name: "Transactions" })).toBeVisible();
   });
 });
 
 describe("Deleting a Transaction", () => {
-  it("keeps focus inside the delete dialog and gives it back to the opener", async () => {
+  it("names the Transaction and asks with a red Delete transaction button", async () => {
+    stubApi({});
+    renderWallet();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Delete/ }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete this transaction?" });
+    expect(dialog).toHaveAccessibleDescription(
+      `Buy · 1 mrt 2026 · 40 × ${NAME} · €\u00a03.200,00 · Manual. Holdings and the plan are recalculated. This can't be undone.`,
+    );
+    expect(within(dialog).getByRole("button", { name: "Delete transaction" })).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
+  });
+
+  it("names a fee without a Symbol by what it has", async () => {
+    stubApi({
+      pages: () => ({
+        items: [
+          tx({
+            type: "fee",
+            symbol_id: null,
+            symbol_name: null,
+            quantity: null,
+            price: null,
+            amount: "4.50",
+            source: "degiro_import",
+            trade_date: "2026-10-31",
+          }),
+        ],
+        next_cursor: null,
+      }),
+    });
+    renderWallet();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Delete/ }));
+    expect(await screen.findByRole("alertdialog")).toHaveAccessibleDescription(
+      "Fee · 31 okt 2026 · €\u00a04,50 · DEGIRO import. Holdings and the plan are recalculated. This can't be undone.",
+    );
+  });
+
+  it("starts on Cancel and gives focus back to the opener on Escape", async () => {
     stubApi({});
     renderWallet();
     const opener = await screen.findByRole("button", { name: /^Delete/ });
@@ -325,16 +435,10 @@ describe("Deleting a Transaction", () => {
     fireEvent.click(opener);
 
     const dialog = await screen.findByRole("alertdialog");
-    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
-    const confirm = within(dialog).getByRole("button", { name: "Delete" });
-    await waitFor(() => expect(cancel).toHaveFocus());
-    confirm.focus();
-    fireEvent.keyDown(confirm, { key: "Tab" });
-    expect(cancel).toHaveFocus();
-    fireEvent.keyDown(cancel, { key: "Tab", shiftKey: true });
-    expect(confirm).toHaveFocus();
-
-    fireEvent.keyDown(confirm, { key: "Escape" });
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus(),
+    );
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(opener).toHaveFocus();
   });
@@ -345,12 +449,11 @@ describe("Deleting a Transaction", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /^Delete/ }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText(/Delete this buy/)).toBeVisible();
     expect(calls).not.toContain("DELETE /api/v1/transactions/tx-1");
 
     const listBefore = calls.filter((c) => c === "GET /api/v1/transactions").length;
     const holdingsBefore = calls.filter((c) => c === "GET /api/v1/holdings").length;
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete transaction" }));
 
     await waitFor(() => expect(calls).toContain("DELETE /api/v1/transactions/tx-1"));
     await waitFor(() => {
@@ -373,7 +476,7 @@ describe("Deleting a Transaction", () => {
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }),
     );
 
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(calls).not.toContain("DELETE /api/v1/transactions/tx-1");
   });
 
@@ -399,7 +502,7 @@ describe("Deleting a Transaction", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /^Delete/ }));
     const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete transaction" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "You hold 2,5 shares on 10 mrt 2026; you can't sell 15.",
@@ -424,7 +527,7 @@ describe("Deleting a Transaction", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /^Delete/ }));
     const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete transaction" }));
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "The ledger changed meanwhile; try again.",
@@ -436,17 +539,17 @@ describe("Add and edit from the Wallet", () => {
   it("opens the sheet from Add transaction, saves and refetches the list", async () => {
     const { writes, listUrls } = stubApi({});
     renderWallet();
-    await inTable();
+    await txTable();
     const before = listUrls.length;
 
     fireEvent.click(screen.getByRole("button", { name: "Add transaction" }));
     const sheet = await screen.findByRole("dialog", { name: "Add transaction" });
-    await within(sheet).findByRole("option", { name: "Example Tech Sector UCITS ETF" });
-    fireEvent.change(within(sheet).getByLabelText("Type"), { target: { value: "dividend" } });
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Dividend" }));
     fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-04-01" } });
-    fireEvent.change(within(sheet).getByLabelText("Symbol"), { target: { value: "sym-2" } });
+    fireEvent.keyDown(within(sheet).getByRole("combobox", { name: "Symbol" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: /^Example Tech Sector/ }));
     fireEvent.change(within(sheet).getByLabelText("Amount"), { target: { value: "12,50" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Add transaction" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(writes).toEqual([
@@ -465,9 +568,9 @@ describe("Add and edit from the Wallet", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Edit/ }));
     const sheet = await screen.findByRole("dialog", { name: "Edit transaction" });
     expect(within(sheet).getByLabelText("Quantity")).toHaveValue("40,000000");
-    expect(within(sheet).getByLabelText("Type")).toBeDisabled();
+    expect(within(sheet).getByRole("radio", { name: "Buy" })).toBeDisabled();
     fireEvent.change(within(sheet).getByLabelText("Quantity"), { target: { value: "35" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(writes).toEqual([
@@ -485,10 +588,10 @@ describe("Add and edit from the Wallet", () => {
     ]);
   });
 
-  it("closes on Escape pressed where the focus is and returns focus to the button", async () => {
+  it("closes on Escape and returns focus to the button", async () => {
     stubApi({});
     renderWallet();
-    await inTable();
+    await txTable();
     const opener = screen.getByRole("button", { name: "Add transaction" });
     opener.focus();
 

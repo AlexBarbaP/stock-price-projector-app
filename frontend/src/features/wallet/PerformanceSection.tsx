@@ -76,7 +76,7 @@ export function PerformanceSection({
   );
 
   return (
-    <section aria-labelledby="performance-heading" className="mb-8">
+    <section aria-labelledby="performance-heading">
       <div className="mb-3 flex items-center justify-between gap-4">
         <h2 id="performance-heading" className="text-lg font-semibold">
           Performance

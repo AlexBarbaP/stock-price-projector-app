@@ -1,118 +1,108 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import type { TransactionListItem } from "@/api/generated";
-import { listTransactionsOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { listTransactionsInfiniteOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { EmptyState } from "@/components/EmptyState";
+import { LoadMoreButton } from "@/components/LoadMoreButton";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Table } from "@/components/ui/table";
 import { DeleteTransactionDialog } from "./DeleteTransactionDialog";
 import { TransactionFilters } from "./TransactionFilters";
-import { TransactionsTable } from "./TransactionsTable";
-import type { SearchUpdater, TransactionSearch } from "./transactions";
+import { TransactionsHeader, TransactionsRows } from "./TransactionsTable";
+import { isFiltered, NO_FILTERS, type SearchUpdater, type TransactionSearch } from "./transactions";
 
 const PAGE_SIZE = 25;
 
+/** The Transactions matching the filters, newest first, one page at a time ("Load more"). */
+export function useTransactionList(search: TransactionSearch) {
+  return useInfiniteQuery({
+    ...listTransactionsInfiniteOptions({ query: { ...search, limit: PAGE_SIZE } }),
+    initialPageParam: {} as { query?: { cursor?: string } } | string | null,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export type TransactionList = ReturnType<typeof useTransactionList>;
+
 /**
- * D05: the Transactions list. Filters and the current page live in `search` (the URL).
- * `onEdit` opens the add/edit form (the Wallet passes it); without it Edit is disabled.
+ * D05 Transactions card: the title bar, the filter band, the rows and "Load more" (spec 14 G8:
+ * no pager or count). The filters live in `search` (the URL). `onEdit` opens the add/edit sheet.
  */
 export function TransactionsSection({
   search,
+  list,
   onSearchChange,
   onEdit,
 }: {
   search: TransactionSearch;
+  list: TransactionList;
   onSearchChange: SearchUpdater;
   onEdit?: (tx: TransactionListItem) => void;
 }) {
   const [deleting, setDeleting] = useState<TransactionListItem | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- `prev` is not a filter
-  const { cursor, prev: _prev, ...filters } = search;
-  const list = useQuery({
-    ...listTransactionsOptions({ query: { ...filters, cursor, limit: PAGE_SIZE } }),
-    placeholderData: keepPreviousData,
-  });
-  const isFiltered = Object.values(filters).some(Boolean);
-
   const changeFilters = (patch: TransactionSearch) =>
-    onSearchChange((current) => ({ ...current, ...patch, cursor: undefined, prev: undefined }));
-  const next = list.data?.next_cursor ?? undefined;
-  // The stack of earlier cursors rides in the URL ("" is the first page), so a reload keeps it.
-  const goNext = () => {
-    if (!next) return;
-    onSearchChange((current) => ({
-      ...current,
-      cursor: next,
-      prev: [...(current.prev ?? []), current.cursor ?? ""],
-    }));
-  };
-  const goPrevious = () =>
-    onSearchChange((current) => {
-      const stack = current.prev ?? [];
-      const back = stack[stack.length - 1];
-      return {
-        ...current,
-        cursor: back || undefined,
-        prev: stack.length > 1 ? stack.slice(0, -1) : undefined,
-      };
-    });
-
-  // Deleting the last row of a later page leaves it empty: step back instead of a dead end.
-  const emptyLaterPage =
-    list.isSuccess && !list.isPlaceholderData && list.data.items.length === 0 && !!cursor;
-  useEffect(() => {
-    if (emptyLaterPage) goPrevious();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emptyLaterPage]);
+    onSearchChange((current) => ({ ...current, ...patch }));
+  const clear = () => changeFilters(NO_FILTERS);
+  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const noMatch = list.isSuccess && items.length === 0;
 
   return (
-    <section aria-labelledby="transactions-heading" className="mt-8">
-      <h2 id="transactions-heading" className="mb-3 text-lg font-semibold">
-        Transactions
-      </h2>
-      <TransactionFilters
-        search={search}
-        onChange={changeFilters}
-        onClear={() =>
-          changeFilters({
-            symbol: undefined,
-            type: undefined,
-            source: undefined,
-            from: undefined,
-            to: undefined,
-          })
-        }
-      />
-      {list.isPending && <p className="text-sm text-muted-foreground">Loading transactions…</p>}
-      {list.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Could not load transactions.
-        </p>
-      )}
-      {list.isSuccess && list.data.items.length === 0 && (
-        <Card>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              {isFiltered ? "No transactions match these filters." : "No transactions yet."}
-            </p>
-          </CardContent>
-        </Card>
-      )}
-      {list.isSuccess && list.data.items.length > 0 && (
-        <>
-          <TransactionsTable items={list.data.items} onEdit={onEdit} onDelete={setDeleting} />
-          <nav aria-label="Transactions pages" className="mt-3 flex justify-end gap-2">
-            <Button variant="outline" disabled={!cursor} onClick={goPrevious}>
-              Previous
-            </Button>
-            <Button variant="outline" disabled={!next} onClick={goNext}>
-              Next
-            </Button>
-          </nav>
-        </>
-      )}
+    <>
+      <Table
+        title="Transactions"
+        toolbar={<TransactionFilters search={search} onChange={changeFilters} onClear={clear} />}
+        below={<Below list={list} noMatch={noMatch && isFiltered(search)} onClear={clear} />}
+      >
+        <caption className="sr-only">Transactions, newest first</caption>
+        <TransactionsHeader />
+        <TransactionsRows items={items} onEdit={onEdit} onDelete={setDeleting} />
+      </Table>
       {deleting && (
         <DeleteTransactionDialog transaction={deleting} onClose={() => setDeleting(null)} />
       )}
-    </section>
+    </>
+  );
+}
+
+function Below({
+  list,
+  noMatch,
+  onClear,
+}: {
+  list: TransactionList;
+  noMatch: boolean;
+  onClear: () => void;
+}) {
+  if (list.isError) {
+    // Undrawn (W15): the list could not load.
+    return (
+      <div className="p-3">
+        <Alert tone="error">Could not load transactions.</Alert>
+      </div>
+    );
+  }
+  if (noMatch) {
+    return (
+      <EmptyState
+        compact
+        headingLevel={3}
+        title="No transactions match these filters."
+        actions={
+          <Button variant="outline" size="sm" onClick={onClear}>
+            Clear filters
+          </Button>
+        }
+      />
+    );
+  }
+  if (!list.hasNextPage) return null;
+  return (
+    <LoadMoreButton
+      className="border-t border-border p-3"
+      loading={list.isFetchingNextPage}
+      onClick={() => void list.fetchNextPage()}
+    />
   );
 }

@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import * as React from "react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Button } from "./button";
 import { Sheet, SheetContent, SheetTrigger } from "./sheet";
 
@@ -65,5 +66,36 @@ describe("Sheet", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("Sheet opened without a trigger", () => {
+  function Opener() {
+    const [open, setOpen] = React.useState(false);
+    return (
+      <>
+        <Button onClick={() => setOpen(true)}>Add transaction</Button>
+        {open && (
+          <Sheet open onOpenChange={setOpen}>
+            <SheetContent title="Add transaction">
+              <input aria-label="Date" />
+            </SheetContent>
+          </Sheet>
+        )}
+      </>
+    );
+  }
+
+  it("gives focus back to the button that opened it", async () => {
+    render(<Opener />);
+    const opener = screen.getByRole("button", { name: "Add transaction" });
+    opener.focus();
+    fireEvent.click(opener);
+    await screen.findByRole("dialog");
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(opener).toHaveFocus();
   });
 });

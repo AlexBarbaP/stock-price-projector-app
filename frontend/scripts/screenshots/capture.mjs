@@ -207,7 +207,7 @@ export async function capture({ baseUrl, outDir }) {
       // Too-few-data badges and "Not enough history" must not push columns out of the card.
       const comparison = page
         .getByRole("region", { name: "Model comparison" })
-        .locator('[data-slot="table-container"]');
+        .locator('[data-slot="table-scroll"]');
       const spill = await comparison.evaluate((el) => el.scrollWidth - el.clientWidth);
       if (spill > 0) throw new Error(`Model comparison scrolls sideways by ${spill}px at 1440px`);
     });
@@ -220,9 +220,10 @@ export async function capture({ baseUrl, outDir }) {
       return page.getByRole("dialog");
     };
     const fill = async (sheet, type, quantity) => {
-      await sheet.getByLabel("Type").selectOption({ label: type });
+      await sheet.getByRole("radio", { name: type }).click();
       await sheet.getByLabel("Date").fill("2026-11-02");
-      await sheet.getByLabel("Symbol").selectOption({ label: "Fake World Fund" });
+      await sheet.getByRole("combobox", { name: "Symbol" }).click();
+      await page.getByRole("option", { name: /^Fake World Fund/ }).click();
       await sheet.getByLabel("Quantity").fill(quantity);
       await sheet.getByLabel("Price").fill("100");
     };
@@ -236,21 +237,20 @@ export async function capture({ baseUrl, outDir }) {
     });
     await step("wallet-add-dividend", async () => {
       const sheet = await openSheet();
-      await sheet.getByLabel("Type").selectOption({ label: "Dividend" });
+      await sheet.getByRole("radio", { name: "Dividend" }).click();
       await shot("state-wallet-add-dividend", { full: false });
     });
     await step("wallet-form-errors", async () => {
       const sheet = await openSheet();
-      await sheet.getByRole("button", { name: "Save" }).click();
+      await sheet.getByRole("button", { name: "Add transaction" }).click();
       await shot("state-wallet-form-errors", { full: false });
     });
     await step("wallet-oversell", async () => {
       const sheet = await openSheet();
       await fill(sheet, "Sell", "9999");
       await page.waitForTimeout(1500);
+      // Refused from the preview under Quantity; the button stays disabled, so there is no "after save".
       await shot("state-wallet-oversell-before-save", { full: false });
-      await sheet.getByRole("button", { name: "Save" }).click();
-      await shot("state-wallet-oversell-after-save", { full: false });
     });
     await step("wallet-delete-confirm", async () => {
       await go("/wallet");
@@ -265,7 +265,8 @@ export async function capture({ baseUrl, outDir }) {
       const filters = page
         .getByRole("group", { name: "Filter transactions" })
         .or(page.getByLabel("Filter transactions"));
-      await filters.getByLabel("Type").selectOption({ label: "Dividend" });
+      await filters.getByRole("combobox", { name: "Filter by type" }).click();
+      await page.getByRole("option", { name: "Dividend" }).click();
       await shot("state-wallet-filter-no-match");
     });
     await step("wallet-performance-table", async () => {
@@ -372,9 +373,8 @@ export async function capture({ baseUrl, outDir }) {
       await shot("state-withdrawal-record-sale", { full: false });
       await sheet.getByLabel("Quantity").fill("999999");
       await page.waitForTimeout(1500);
+      // Refused under Quantity from the preview; the button stays disabled.
       await shot("state-withdrawal-record-sale-oversell", { full: false });
-      await sheet.getByRole("button", { name: "Save" }).click();
-      await shot("state-withdrawal-record-sale-oversell-after-save", { full: false });
     });
     await step("withdrawal-sale-recorded", async () => {
       await go("/withdrawal-plan");
@@ -383,7 +383,7 @@ export async function capture({ baseUrl, outDir }) {
         .first()
         .click();
       const sheet = page.getByRole("dialog");
-      await sheet.getByRole("button", { name: "Save" }).click();
+      await sheet.getByRole("button", { name: "Record sale" }).click();
       await page.waitForTimeout(1200);
       await shot("state-withdrawal-sale-recorded", { settled: false });
       await page.waitForTimeout(6000);

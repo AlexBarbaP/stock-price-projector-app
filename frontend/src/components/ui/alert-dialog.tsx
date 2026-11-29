@@ -1,5 +1,6 @@
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import * as React from "react";
+import { useReturnFocus } from "@/lib/useReturnFocus";
 import { Button } from "./button";
 
 type ConfirmDialogProps = {
@@ -11,6 +12,8 @@ type ConfirmDialogProps = {
   description: React.ReactNode;
   /** Names the verb: "Delete transaction". */
   confirmLabel: string;
+  /** A lucide icon before the label (the bin on "Delete transaction"). */
+  confirmIcon?: React.ReactNode;
   onConfirm: () => void;
   /** The action keeps its place and shows this label while it runs ("Deleting…"). */
   pending?: boolean;
@@ -33,18 +36,21 @@ function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  confirmIcon,
   onConfirm,
   pending = false,
   pendingLabel,
   variant = "destructive",
   children,
 }: ConfirmDialogProps) {
+  const focus = useReturnFocus({});
   return (
     <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialogPrimitive.Portal>
         <AlertDialogPrimitive.Overlay className="fixed inset-0 z-50 bg-overlay" />
         <AlertDialogPrimitive.Content
           data-slot="confirm-dialog"
+          {...focus}
           className="fixed top-1/2 left-1/2 z-50 flex w-(--dialog-width) max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl bg-popover p-6 text-popover-foreground shadow-lg"
         >
           <div className="flex flex-col gap-1.5">
@@ -68,6 +74,7 @@ function ConfirmDialog({
                 onConfirm();
               }}
             >
+              {confirmIcon}
               {pending && pendingLabel ? pendingLabel : confirmLabel}
             </Button>
           </div>

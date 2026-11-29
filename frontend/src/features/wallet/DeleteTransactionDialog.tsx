@@ -1,22 +1,43 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { useState } from "react";
 import type { DeleteTransactionError, TransactionListItem } from "@/api/generated";
 import { deleteTransactionMutation } from "@/api/generated/@tanstack/react-query.gen";
-import { Button } from "@/components/ui/button";
-import { formatDate, formatMoney } from "@/lib/format";
-import { useFocusTrap } from "@/lib/useFocusTrap";
-import { oversellMessage } from "./refusals";
+import { Alert } from "@/components/ui/alert";
+import { ConfirmDialog } from "@/components/ui/alert-dialog";
+import { formatDate, formatMoney, formatShares } from "@/lib/format";
 import { refreshLedgerViews } from "./ledgerViews";
-import { TYPE_LABELS } from "./transactions";
+import { oversellMessage } from "./refusals";
+import { SOURCE_LABELS, TYPE_LABELS } from "./transactions";
 
 const FALLBACK = "Could not delete the transaction. Try again.";
 
-/** A refusal in words: D05's sentence built from the structured negative-holding fields. */
+/** A refusal in words (undrawn, W15): the negative-holding sentence with its date, or the detail. */
 function refusalMessage(error: DeleteTransactionError): string {
   if (error.type === "negative-holding" && "held" in error) {
     return oversellMessage(error);
   }
   return error.detail || FALLBACK;
+}
+
+/**
+ * D05 DeleteConfirm: "Buy · 6 nov 2026 · 5 × Example S&P 500 UCITS ETF (Acc) · € 486,00 · Manual."
+ * A dividend or fee has no quantity, and a fee may have no Symbol: those parts are left out.
+ */
+export function transactionSummary(tx: TransactionListItem): string {
+  const what =
+    tx.symbol_name && tx.quantity !== null
+      ? `${formatShares(tx.quantity)} × ${tx.symbol_name}`
+      : tx.symbol_name;
+  return [
+    TYPE_LABELS[tx.type],
+    formatDate(tx.trade_date),
+    what,
+    formatMoney(tx.amount),
+    SOURCE_LABELS[tx.source],
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** Confirms a delete. A refusal (negative holding, a race) stays in the dialog as an alert. */
@@ -28,8 +49,6 @@ export function DeleteTransactionDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const titleId = useId();
-  const { ref, onKeyDown } = useFocusTrap(onClose);
   const [message, setMessage] = useState<string | null>(null);
   const remove = useMutation({
     ...deleteTransactionMutation(),
@@ -39,47 +58,21 @@ export function DeleteTransactionDialog({
     },
     onError: (error) => setMessage(refusalMessage(error)),
   });
-  const what = TYPE_LABELS[transaction.type].toLowerCase();
   return (
-    <div
-      ref={ref}
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
-      onKeyDown={onKeyDown}
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Delete this transaction?"
+      description={`${transactionSummary(transaction)}. Holdings and the plan are recalculated. This can't be undone.`}
+      confirmLabel="Delete transaction"
+      confirmIcon={<Trash2 aria-hidden="true" />}
+      pending={remove.isPending}
+      onConfirm={() => {
+        setMessage(null);
+        remove.mutate({ path: { transaction_id: transaction.id } });
+      }}
     >
-      <div className="w-full max-w-md rounded-lg border bg-card p-6 shadow-lg">
-        <h2 id={titleId} className="text-lg font-semibold">
-          Delete transaction
-        </h2>
-        <p className="mt-2 text-sm">
-          Delete this {what}
-          {transaction.symbol_name ? ` of ${transaction.symbol_name}` : ""} on{" "}
-          {formatDate(transaction.trade_date)} ({formatMoney(transaction.amount)})? Your holdings
-          are recalculated.
-        </p>
-        {message && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
-            {message}
-          </p>
-        )}
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            variant="default"
-            disabled={remove.isPending}
-            onClick={() => {
-              setMessage(null);
-              remove.mutate({ path: { transaction_id: transaction.id } });
-            }}
-          >
-            Delete
-          </Button>
-        </div>
-      </div>
-    </div>
+      {message && <Alert tone="error">{message}</Alert>}
+    </ConfirmDialog>
   );
 }

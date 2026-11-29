@@ -124,3 +124,28 @@ describe("Table", () => {
     expect(screen.getByRole("table")).toHaveClass("[&_tbody_tr:last-child_td]:border-b-0");
   });
 });
+
+describe("Table bands", () => {
+  it("puts a toolbar band between the title bar and the table, and content below the table, inside the card", () => {
+    const { container } = render(
+      <Table
+        title="Transactions"
+        toolbar={<div role="group" aria-label="Filter transactions" />}
+        below={<button type="button">Load more</button>}
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHead>Date</TableHead>
+          </TableRow>
+        </TableHeader>
+      </Table>,
+    );
+
+    const card = container.querySelector('[data-slot="table-container"]') as HTMLElement;
+    const filters = within(card).getByRole("group", { name: "Filter transactions" });
+    const table = within(card).getByRole("table", { name: "Transactions" });
+    const more = within(card).getByRole("button", { name: "Load more" });
+    expect(filters.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

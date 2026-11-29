@@ -1,27 +1,36 @@
+import { ChevronDown, FileText, Pencil, Trash2 } from "lucide-react";
 import type { TransactionListItem } from "@/api/generated";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate, formatMoney, formatPrice, formatShares } from "@/lib/format";
+import { DASH } from "./HoldingsTable";
 import { SOURCE_LABELS, TYPE_LABELS } from "./transactions";
-
-const DASH = "–";
-const HEADINGS = [
-  "Date",
-  "Type",
-  "Symbol",
-  "Quantity",
-  "Price",
-  "Amount",
-  "Fees",
-  "Source",
-  "Actions",
-] as const;
-const RIGHT = new Set<string>(["Quantity", "Price", "Amount", "Fees"]);
-const num = "py-3 pr-4 text-right tabular-nums";
 
 /** What a screen reader hears for a row's actions: "Delete buy of <Symbol> on <date>". */
 const describe = (tx: TransactionListItem) =>
   `${TYPE_LABELS[tx.type].toLowerCase()}${tx.symbol_name ? ` of ${tx.symbol_name}` : ""} on ${formatDate(tx.trade_date)}`;
+
+const isTrade = (tx: TransactionListItem) => tx.type === "buy" || tx.type === "sell";
+
+/** D05: Buy and Sell outline, Dividend and Fee secondary. */
+const TypeBadge = ({ tx }: { tx: TransactionListItem }) => (
+  <Badge variant={isTrade(tx) ? "outline" : "secondary"}>{TYPE_LABELS[tx.type]}</Badge>
+);
+
+/** D05: an import is a secondary badge with a file icon; Manual is outline with a pen. */
+const SourceBadge = ({ tx }: { tx: TransactionListItem }) =>
+  tx.source === "manual" ? (
+    <Badge variant="outline">
+      <Pencil aria-hidden="true" />
+      {SOURCE_LABELS.manual}
+    </Badge>
+  ) : (
+    <Badge variant="secondary">
+      <FileText aria-hidden="true" />
+      {SOURCE_LABELS[tx.source]}
+    </Badge>
+  );
 
 function Row({
   tx,
@@ -33,55 +42,72 @@ function Row({
   onDelete: (tx: TransactionListItem) => void;
 }) {
   return (
-    <tr className="border-b">
-      <td className="py-3 pr-4">{formatDate(tx.trade_date)}</td>
-      <td className="py-3 pr-4">
-        <Badge variant={tx.type === "sell" || tx.type === "fee" ? "outline" : "secondary"}>
-          {TYPE_LABELS[tx.type]}
-        </Badge>
-      </td>
-      <td className="py-3 pr-4">
-        {tx.symbol_name ? (
-          <>
-            {tx.symbol_name}
-            {tx.ticker && <div className="text-xs text-muted-foreground">{tx.ticker}</div>}
-          </>
-        ) : (
-          DASH
-        )}
-      </td>
-      <td className={num}>{tx.quantity === null ? DASH : formatShares(tx.quantity)}</td>
-      <td className={num}>{tx.price === null ? DASH : formatPrice(tx.price)}</td>
-      <td className={num}>{formatMoney(tx.amount)}</td>
-      <td className={num}>{formatMoney(tx.fees)}</td>
-      <td className="py-3 pr-4">{SOURCE_LABELS[tx.source]}</td>
-      <td className="py-3">
-        <div className="flex justify-end gap-2">
+    <TableRow>
+      <TableCell>{formatDate(tx.trade_date)}</TableCell>
+      <TableCell>
+        <TypeBadge tx={tx} />
+      </TableCell>
+      <TableCell>{tx.symbol_name ?? DASH}</TableCell>
+      <TableCell align="right">{tx.quantity === null ? DASH : formatShares(tx.quantity)}</TableCell>
+      <TableCell align="right">{tx.price === null ? DASH : formatPrice(tx.price)}</TableCell>
+      <TableCell align="right">{formatMoney(tx.amount)}</TableCell>
+      <TableCell align="right">{isTrade(tx) ? formatMoney(tx.fees) : DASH}</TableCell>
+      <TableCell>
+        <SourceBadge tx={tx} />
+      </TableCell>
+      <TableCell align="right">
+        <span className="inline-flex gap-0.5">
           <Button
-            variant="outline"
-            className="h-8 px-3"
+            variant="ghost"
+            size="icon"
             disabled={!onEdit}
             aria-label={`Edit ${describe(tx)}`}
             onClick={() => onEdit?.(tx)}
           >
-            Edit
+            <Pencil aria-hidden="true" />
           </Button>
           <Button
-            variant="outline"
-            className="h-8 px-3"
+            variant="ghost"
+            size="icon"
             aria-label={`Delete ${describe(tx)}`}
             onClick={() => onDelete(tx)}
           >
-            Delete
+            <Trash2 aria-hidden="true" />
           </Button>
-        </div>
-      </td>
-    </tr>
+        </span>
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/** The header row; the no-match state keeps it too. Date is the fixed newest-first order. */
+export function TransactionsHeader() {
+  return (
+    <TableHeader>
+      <TableRow>
+        <TableHead aria-sort="descending">
+          <span className="inline-flex items-center gap-1">
+            Date
+            <ChevronDown aria-hidden="true" className="size-3.5" />
+          </span>
+        </TableHead>
+        <TableHead>Type</TableHead>
+        <TableHead>Symbol</TableHead>
+        <TableHead align="right">Quantity</TableHead>
+        <TableHead align="right">Price</TableHead>
+        <TableHead align="right">Amount</TableHead>
+        <TableHead align="right">Fees</TableHead>
+        <TableHead>Source</TableHead>
+        <TableHead align="right">
+          <span className="sr-only">Actions</span>
+        </TableHead>
+      </TableRow>
+    </TableHeader>
   );
 }
 
 /** D05: one row per Transaction, newest first. Every figure is the API's value, formatted. */
-export function TransactionsTable({
+export function TransactionsRows({
   items,
   onEdit,
   onDelete,
@@ -91,26 +117,10 @@ export function TransactionsTable({
   onDelete: (tx: TransactionListItem) => void;
 }) {
   return (
-    <table className="w-full text-left text-sm">
-      <caption className="sr-only">Transactions, newest first</caption>
-      <thead>
-        <tr className="border-b text-xs text-muted-foreground">
-          {HEADINGS.map((heading) => (
-            <th
-              key={heading}
-              scope="col"
-              className={`pb-2 font-medium ${RIGHT.has(heading) || heading === "Actions" ? "pr-4 text-right" : "pr-4"}`}
-            >
-              {heading}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((tx) => (
-          <Row key={tx.id} tx={tx} onEdit={onEdit} onDelete={onDelete} />
-        ))}
-      </tbody>
-    </table>
+    <TableBody>
+      {items.map((tx) => (
+        <Row key={tx.id} tx={tx} onEdit={onEdit} onDelete={onDelete} />
+      ))}
+    </TableBody>
   );
 }

@@ -33,12 +33,13 @@ test("box 3 journey: buy last year, enter rates, read the estimate, edit, see it
   await page.goto("/wallet");
   await page.getByRole("button", { name: "Add transaction" }).click();
   const sheet = page.getByRole("dialog", { name: "Add transaction" });
-  await sheet.getByLabel("Type").selectOption({ label: "Buy" });
+  await sheet.getByRole("radio", { name: "Buy" }).click();
   await sheet.getByLabel("Date").fill(BUY_DATE);
-  await sheet.getByLabel("Symbol").selectOption({ label: FUND });
+  await sheet.getByRole("combobox", { name: "Symbol" }).click();
+  await page.getByRole("option", { name: new RegExp(`^${FUND}`) }).click();
   await sheet.getByLabel("Quantity").fill("10");
   await sheet.getByLabel("Price").fill("100");
-  await sheet.getByRole("button", { name: "Save" }).click();
+  await sheet.getByRole("button", { name: "Add transaction" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 
   // Synthetic rates for this year: deemed return 6 %, allowance 500, rate 36 %, no partner.
@@ -70,7 +71,7 @@ test("box 3 journey: buy last year, enter rates, read the estimate, edit, see it
     .click();
   const edit = page.getByRole("dialog", { name: "Edit transaction" });
   await edit.getByLabel("Quantity").fill("20");
-  await edit.getByRole("button", { name: "Save" }).click();
+  await edit.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("link", { name: "Box 3 estimate" }).click();
   await expect(calculation).toContainText(/Value on 1 January\s*€?\s*2\.000,00/);
@@ -81,6 +82,6 @@ test("box 3 journey: buy last year, enter rates, read the estimate, edit, see it
   await page
     .getByRole("button", { name: new RegExp(`^Delete buy of ${FUND} on 3 jun ${THIS_YEAR - 1}`) })
     .click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete transaction" }).click();
   await expect(page.getByRole("alertdialog")).toBeHidden();
 });

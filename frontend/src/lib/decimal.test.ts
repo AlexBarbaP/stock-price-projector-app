@@ -1,4 +1,4 @@
-import { parseDecimalInput } from "./decimal";
+import { compareDecimal, parseDecimalInput } from "./decimal";
 
 describe("parseDecimalInput", () => {
   it.each([
@@ -40,5 +40,20 @@ describe("parseDecimalInput", () => {
     "1e3",
   ])("refuses %j", (text) => {
     expect(parseDecimalInput(text)).toBeNull();
+  });
+});
+
+describe("compareDecimal", () => {
+  it.each([
+    ["900.00", "250.00", 1],
+    ["250.00", "900.00", -1],
+    ["10.00", "9.99", 1],
+    ["0.50", "0.5", 0],
+    ["-5.00", "50.00", -1],
+    ["-5.00", "-50.00", 1],
+    ["-0.00", "0.00", 0],
+    ["1234567.89", "999999.99", 1],
+  ])("compares %s with %s exactly", (a, b, expected) => {
+    expect(Math.sign(compareDecimal(a, b))).toBe(expected);
   });
 });

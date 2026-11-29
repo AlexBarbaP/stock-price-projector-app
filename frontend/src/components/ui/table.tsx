@@ -15,6 +15,10 @@ type TableProps = Omit<React.ComponentProps<"table">, "title"> & {
   titleIsHeading?: boolean;
   /** Toolbar content on the right of the title bar (filters, DataAgeBadge, a small button). */
   actions?: React.ReactNode;
+  /** A band under the title bar on the card fill (the Transactions filters). */
+  toolbar?: React.ReactNode;
+  /** Inside the card under the table: "Load more", a filtered-empty state, an error. */
+  below?: React.ReactNode;
   /** Inside a card that already frames it: no border or rounding, no rule under the last row. */
   bare?: boolean;
 };
@@ -29,6 +33,8 @@ function Table({
   title,
   titleIsHeading = true,
   actions,
+  toolbar,
+  below,
   bare = false,
   children,
   ...props
@@ -38,7 +44,7 @@ function Table({
   return (
     <div
       data-slot="table-container"
-      className={cn("w-full overflow-x-auto", !bare && "rounded-lg border border-border bg-card")}
+      className={cn("w-full min-w-0", !bare && "rounded-lg border border-border bg-card")}
     >
       {(hasTitle || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
@@ -55,18 +61,30 @@ function Table({
           {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
         </div>
       )}
-      <table
-        data-slot="table"
-        aria-labelledby={hasTitle ? titleId : undefined}
-        className={cn(
-          "tnum w-full border-collapse text-small",
-          bare && "[&_tbody_tr:last-child_td]:border-b-0",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </table>
+      {toolbar && (
+        <div
+          data-slot="table-toolbar"
+          className="flex flex-wrap items-center gap-2 border-b border-border bg-card p-3"
+        >
+          {toolbar}
+        </div>
+      )}
+      {/* Only the table scrolls sideways, so a toolbar's popover is never clipped. */}
+      <div data-slot="table-scroll" className="w-full overflow-x-auto last:rounded-b-lg">
+        <table
+          data-slot="table"
+          aria-labelledby={hasTitle ? titleId : undefined}
+          className={cn(
+            "tnum w-full border-collapse text-small",
+            bare && "[&_tbody_tr:last-child_td]:border-b-0",
+            className,
+          )}
+          {...props}
+        >
+          {children}
+        </table>
+      </div>
+      {below}
     </div>
   );
 }

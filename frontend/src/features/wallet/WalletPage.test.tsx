@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -37,6 +37,7 @@ const totals = {
 };
 
 type Holdings = {
+  held_count?: number;
   rows: unknown[];
   totals: typeof totals;
   prices_as_of: string | null;
@@ -57,12 +58,41 @@ const filled: Holdings = {
     }),
   ],
   totals,
+  held_count: 2,
   prices_as_of: "2026-11-24T10:00:00Z",
   data_age_seconds: 10_800,
   incomplete: false,
 };
 
-function stubApi(holdings: Holdings | Response, refreshed: unknown[] | Response = []) {
+const empty: Holdings = {
+  rows: [],
+  held_count: 0,
+  totals: { ...totals, cost_basis: "0.00" },
+  prices_as_of: null,
+  data_age_seconds: null,
+  incomplete: false,
+};
+
+const fee = {
+  id: "tx-1",
+  type: "fee",
+  trade_date: "2026-10-31",
+  symbol_id: null,
+  symbol_name: null,
+  ticker: null,
+  quantity: null,
+  price: null,
+  amount: "4.50",
+  fees: "0.00",
+  source: "degiro_import",
+  external_reference: null,
+};
+
+function stubApi(
+  holdings: Holdings | Response | "never",
+  refreshed: unknown[] | Response = [],
+  transactions: unknown[] = [],
+) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -77,7 +107,10 @@ function stubApi(holdings: Holdings | Response, refreshed: unknown[] | Response 
       if (key === "POST /api/v1/symbols/quotes/refresh")
         return refreshed instanceof Response ? refreshed : json(refreshed);
       if (key === "GET /api/v1/symbols") return json({ items: [], next_cursor: null });
-      if (key === "GET /api/v1/transactions") return json({ items: [], next_cursor: null });
+      if (key === "GET /api/v1/transactions") {
+        if (holdings === "never") return new Promise<Response>(() => {});
+        return json({ items: transactions, next_cursor: null });
+      }
       if (key === "GET /api/v1/performance")
         return json({
           points: [],
@@ -87,6 +120,7 @@ function stubApi(holdings: Holdings | Response, refreshed: unknown[] | Response 
           missing_prices: [],
         });
       if (key === "GET /api/v1/holdings") {
+        if (holdings === "never") return new Promise<Response>(() => {});
         return holdings instanceof Response ? holdings : json(holdings);
       }
       throw new Error(`unexpected request ${key}`);
@@ -101,14 +135,38 @@ function renderWallet() {
   return router;
 }
 
+const main = () => within(screen.getByRole("main"));
+const holdingsTable = async () => within(await screen.findByRole("table", { name: "Holdings" }));
+
+describe("Wallet page: header", () => {
+  it("counts the held Symbols from the API and offers Box 3, Import CSV and Add transaction", async () => {
+    stubApi({ ...filled, held_count: 3 });
+    renderWallet();
+    await screen.findByRole("main");
+
+    expect(await main().findByText("3 symbols")).toBeVisible();
+    expect(main().getByRole("link", { name: "Box 3 estimate" })).toHaveAttribute("href", "/box3");
+    expect(main().getByRole("link", { name: "Import CSV" })).toHaveAttribute("href", "/import");
+    expect(main().getByRole("button", { name: "Add transaction" })).toBeVisible();
+    expect(main().queryByRole("link", { name: /manage symbols/i })).toBeNull();
+  });
+
+  it("says 1 symbol for one held Symbol", async () => {
+    stubApi({ ...filled, held_count: 1 });
+    renderWallet();
+    await screen.findByRole("main");
+
+    expect(await main().findByText("1 symbol")).toBeVisible();
+  });
+});
+
 describe("Wallet page: holdings", () => {
   it("renders each row and the totals row with the API values", async () => {
     stubApi(filled);
     renderWallet();
 
-    const first = (await screen.findByText("Example S&P 500 UCITS ETF (Acc)")).closest(
-      "tr",
-    ) as HTMLElement;
+    const table = await holdingsTable();
+    const first = table.getByRole("row", { name: /Example S&P 500/ });
     expect(within(first).getByText("IE00FAKE0001")).toBeVisible();
     expect(within(first).getByText("40")).toBeVisible();
     expect(within(first).getByText("€ 80,00")).toBeVisible();
@@ -120,7 +178,7 @@ describe("Wallet page: holdings", () => {
     expect(within(first).getByText("€ 12,50")).toBeVisible();
     expect(within(first).getByText("€ 4,00")).toBeVisible();
 
-    const total = screen.getByRole("row", { name: /^Total/ });
+    const total = table.getByRole("row", { name: /^Total/ });
     expect(within(total).getByText("€ 5.200,00")).toBeVisible();
     expect(within(total).getByText("€ 6.100,00")).toBeVisible();
     expect(within(total).getByText("+€ 900,00")).toBeVisible();
@@ -128,14 +186,92 @@ describe("Wallet page: holdings", () => {
     expect(within(total).getByText("€ 9,00")).toBeVisible();
   });
 
-  it("links each Symbol to its screen and the page to /symbols", async () => {
+  it("colours gains green and losses red, in the rows and the totals", async () => {
+    stubApi({
+      ...filled,
+      rows: [holding({ unrealized_gain: "-431.60", unrealized_gain_pct: "-2.09" })],
+    });
+    renderWallet();
+
+    const table = await holdingsTable();
+    const row = table.getByRole("row", { name: /Example S&P 500/ });
+    expect(within(row).getByText("\u2212€ 431,60")).toHaveClass("text-loss");
+    expect(within(row).getByText("\u22122,1%")).toHaveClass("text-loss");
+    expect(within(row).getByText("+€ 150,25")).toHaveClass("text-gain");
+    const total = table.getByRole("row", { name: /^Total/ });
+    expect(within(total).getByText("+€ 900,00")).toHaveClass("text-gain");
+  });
+
+  it("shows a dash for no dividends", async () => {
+    stubApi({ ...filled, rows: [holding({ dividends: "0.00" })] });
+    renderWallet();
+
+    const row = (await holdingsTable()).getByRole("row", { name: /Example S&P 500/ });
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[8]).toHaveTextContent("\u2014");
+  });
+
+  it("sorts by Value, highest first, and re-sorts by Symbol or Unrealized € on request", async () => {
+    stubApi({
+      ...filled,
+      rows: [
+        holding({
+          symbol_id: "a",
+          name: "Alpha ETF",
+          current_value: "100.00",
+          unrealized_gain: "50.00",
+        }),
+        holding({
+          symbol_id: "c",
+          name: "Charlie ETF",
+          current_value: "900.00",
+          unrealized_gain: "-5.00",
+        }),
+        holding({
+          symbol_id: "b",
+          name: "Bravo ETF",
+          current_value: "250.00",
+          unrealized_gain: "70.00",
+        }),
+      ],
+    });
+    renderWallet();
+    const table = await holdingsTable();
+    const names = () =>
+      table
+        .getAllByRole("row")
+        .slice(1, 4)
+        .map((r) => within(r).getByRole("link").textContent);
+
+    expect(table.getByRole("columnheader", { name: /Value/ })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+    expect(names()).toEqual(["Charlie ETF", "Bravo ETF", "Alpha ETF"]);
+
+    fireEvent.click(table.getByRole("button", { name: /Symbol/ }));
+    expect(table.getByRole("columnheader", { name: /Symbol/ })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
+    expect(table.getByRole("columnheader", { name: /^Value/ })).toHaveAttribute(
+      "aria-sort",
+      "none",
+    );
+    expect(names()).toEqual(["Alpha ETF", "Bravo ETF", "Charlie ETF"]);
+
+    fireEvent.click(table.getByRole("button", { name: /Unrealized €/ }));
+    expect(names()).toEqual(["Bravo ETF", "Alpha ETF", "Charlie ETF"]);
+    fireEvent.click(table.getByRole("button", { name: /Unrealized €/ }));
+    expect(names()).toEqual(["Charlie ETF", "Alpha ETF", "Bravo ETF"]);
+  });
+
+  it("links each Symbol to its screen", async () => {
     stubApi(filled);
     renderWallet();
 
     const link = await screen.findByRole("link", { name: "Example Tech Sector UCITS ETF" });
     expect(link).toHaveAttribute("href", "/symbols/sym-2");
-    const main = within(screen.getByRole("main"));
-    expect(main.getByRole("link", { name: /manage symbols/i })).toHaveAttribute("href", "/symbols");
   });
 
   it("warns that prices are stale when the refresh answers stale for a held Symbol", async () => {
@@ -153,7 +289,7 @@ describe("Wallet page: holdings", () => {
     await waitFor(() => expect(screen.queryByText(/^Stale: prices from/)).toBeNull());
   });
 
-  it("shows the data-age badge in the section header", async () => {
+  it("shows the data-age badge in the Holdings title bar", async () => {
     stubApi(filled);
     renderWallet();
 
@@ -176,11 +312,10 @@ describe("Wallet page: holdings", () => {
     });
     renderWallet();
 
-    const row = (await screen.findByText("Example S&P 500 UCITS ETF (Acc)")).closest(
-      "tr",
-    ) as HTMLElement;
+    const table = await holdingsTable();
+    const row = table.getByRole("row", { name: /Example S&P 500/ });
     expect(within(row).getByText("\u2212€ 20,50")).toBeVisible();
-    const total = screen.getByRole("row", { name: /^Total/ });
+    const total = table.getByRole("row", { name: /^Total/ });
     expect(within(total).getAllByText("€ 0,00").length).toBeGreaterThan(0);
   });
 
@@ -204,8 +339,8 @@ describe("Wallet page: holdings", () => {
     renderWallet();
 
     expect(await screen.findByText(/has no price yet/i)).toBeVisible();
-    const row = screen.getByText("Example S&P 500 UCITS ETF (Acc)").closest("tr") as HTMLElement;
-    expect(within(row).getAllByText("–").length).toBe(3);
+    const row = (await holdingsTable()).getByRole("row", { name: /Example S&P 500/ });
+    expect(within(row).getAllByText("\u2014").length).toBe(3);
   });
 
   it("shows no incomplete note when every price is known", async () => {
@@ -216,29 +351,22 @@ describe("Wallet page: holdings", () => {
     expect(screen.queryByText(/has no price yet/i)).toBeNull();
   });
 
-  it("points an empty wallet to Import and Add transaction", async () => {
-    stubApi({
-      rows: [],
-      totals: { ...totals, cost_basis: "0.00" },
-      prices_as_of: null,
-      data_age_seconds: null,
-      incomplete: false,
-    });
+  it("says nothing is held yet when only transactions without a Symbol exist", async () => {
+    stubApi(empty, [], [fee]);
     renderWallet();
 
-    expect(
-      await screen.findByText(
-        "Import your history from DEGIRO or Interactive Brokers, or add a transaction by hand.",
-      ),
-    ).toBeVisible();
-    expect(screen.queryByRole("table")).toBeNull();
+    const holdingsCard = await screen.findByRole("table", { name: "Holdings" });
+    expect(holdingsCard).toBeVisible();
+    expect(await screen.findByText("Nothing held yet")).toBeVisible();
+    expect(screen.getByRole("table", { name: "Transactions" })).toBeVisible();
   });
 
-  it("shows an error when the holdings cannot load", async () => {
-    stubApi(json({ type: "about:blank", title: "x", status: 500, detail: "boom" }, 500));
+  it("shows an error in the Holdings card when the holdings cannot load", async () => {
+    stubApi(json({ type: "about:blank", title: "x", status: 500, detail: "boom" }, 500), [], [fee]);
     renderWallet();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load holdings.");
+    expect(screen.getByRole("heading", { name: "Holdings" })).toBeVisible();
   });
 
   it("refreshes the quotes on open and makes one holdings request", async () => {
@@ -249,5 +377,57 @@ describe("Wallet page: holdings", () => {
     await waitFor(() => expect(calls).toContain("POST /api/v1/symbols/quotes/refresh"));
     expect(calls.filter((c) => c === "GET /api/v1/holdings").length).toBeGreaterThanOrEqual(1);
     expect(calls.filter((c) => c.includes("/holdings/")).length).toBe(0);
+  });
+});
+
+describe("Wallet page: empty and loading", () => {
+  it("is one card pointing to Import CSV and Add transaction when nothing is recorded", async () => {
+    stubApi(empty);
+    renderWallet();
+    await screen.findByRole("main");
+
+    const card = await main().findByRole("region", { name: "No transactions yet" });
+    expect(
+      within(card).getByText(
+        "Import your history from DEGIRO or Interactive Brokers, or add a transaction by hand.",
+      ),
+    ).toBeVisible();
+    expect(within(card).getByRole("link", { name: "Import CSV" })).toHaveAttribute(
+      "href",
+      "/import",
+    );
+    expect(within(card).getByRole("button", { name: "Add transaction" })).toBeVisible();
+    expect(main().getByText("Nothing recorded yet")).toBeVisible();
+    expect(main().queryByRole("table")).toBeNull();
+    expect(main().queryByRole("link", { name: "Box 3 estimate" })).toBeNull();
+    expect(main().getAllByRole("button", { name: "Add transaction" })).toHaveLength(1);
+    expect(main().queryByRole("heading", { name: "Performance" })).toBeNull();
+  });
+
+  it("opens the add sheet from the empty card", async () => {
+    stubApi(empty);
+    renderWallet();
+    await screen.findByRole("main");
+
+    fireEvent.click(await main().findByRole("button", { name: "Add transaction" }));
+
+    expect(await screen.findByRole("dialog", { name: "Add transaction" })).toBeVisible();
+  });
+
+  it("shows the page's shape in skeletons while loading", async () => {
+    stubApi("never");
+    renderWallet();
+    await screen.findByRole("main");
+
+    expect(await main().findByRole("region", { name: "Holdings loading" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(main().getByRole("region", { name: "Transactions loading" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(main().queryByRole("button", { name: "Add transaction" })).toBeNull();
+    expect(main().queryByText(/Loading/)).toBeNull();
   });
 });

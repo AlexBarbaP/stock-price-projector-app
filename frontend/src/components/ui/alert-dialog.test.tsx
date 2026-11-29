@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import * as React from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ConfirmDialog } from "./alert-dialog";
 
 function DeleteTransaction({ onConfirm = () => {} }: { onConfirm?: () => void }) {
@@ -15,6 +16,23 @@ function DeleteTransaction({ onConfirm = () => {} }: { onConfirm?: () => void })
 }
 
 describe("ConfirmDialog", () => {
+  it("puts an icon before the action's label when given one", () => {
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={() => {}}
+        title="Delete this transaction?"
+        description="Buy · 6 nov 2026."
+        confirmLabel="Delete transaction"
+        confirmIcon={<svg data-testid="bin" aria-hidden="true" />}
+        onConfirm={() => {}}
+      />,
+    );
+
+    const confirm = screen.getByRole("button", { name: "Delete transaction" });
+    expect(confirm.firstElementChild).toBe(screen.getByTestId("bin"));
+  });
+
   it("asks the question as an alert dialog with what is affected", () => {
     render(<DeleteTransaction />);
 
@@ -79,5 +97,41 @@ describe("ConfirmDialog", () => {
     );
 
     expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
+  });
+});
+
+describe("ConfirmDialog opened without a trigger", () => {
+  function Opener() {
+    const [open, setOpen] = React.useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Delete
+        </button>
+        {open && (
+          <ConfirmDialog
+            open
+            onOpenChange={setOpen}
+            title="Delete this transaction?"
+            description="Buy · 6 nov 2026."
+            confirmLabel="Delete transaction"
+            onConfirm={() => {}}
+          />
+        )}
+      </>
+    );
+  }
+
+  it("gives focus back to the button that opened it", async () => {
+    render(<Opener />);
+    const opener = screen.getByRole("button", { name: "Delete" });
+    opener.focus();
+    fireEvent.click(opener);
+    await screen.findByRole("alertdialog");
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(opener).toHaveFocus();
   });
 });

@@ -1,15 +1,13 @@
 import type { TransactionSource, TransactionType } from "@/api/generated";
 
-/** The Transactions filters and page, kept in the URL search params of the Wallet. */
+/** The Transactions filters, kept in the URL search params of the Wallet. Pages are not: the
+ * list grows with "Load more" (spec 14 G8). */
 export type TransactionSearch = {
   symbol?: string;
   type?: TransactionType;
   source?: TransactionSource;
   from?: string;
   to?: string;
-  cursor?: string;
-  /** The cursors of the pages before this one, nearest last; "" is the first page. */
-  prev?: string[];
 };
 
 /** How the Wallet changes its search: from the current value, so no change is lost. */
@@ -40,10 +38,17 @@ export function validateTransactionSearch(search: Record<string, unknown>): Tran
     source: oneOf(search.source, SOURCE_LABELS),
     from: text(search.from),
     to: text(search.to),
-    cursor: text(search.cursor),
-    prev:
-      Array.isArray(search.prev) && search.prev.every((c) => typeof c === "string")
-        ? (search.prev as string[])
-        : undefined,
   };
 }
+
+/** True when any filter is set. */
+export const isFiltered = (search: TransactionSearch) =>
+  Boolean(search.symbol || search.type || search.source || search.from || search.to);
+
+export const NO_FILTERS: TransactionSearch = {
+  symbol: undefined,
+  type: undefined,
+  source: undefined,
+  from: undefined,
+  to: undefined,
+};
