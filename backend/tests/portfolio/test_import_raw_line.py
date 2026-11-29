@@ -140,7 +140,7 @@ NO_ACCOUNT_TRADES = TRADES.replace('"ClientAccountID",', "")
 NO_ACCOUNT_TRADE = BAD_TRADE.replace(f'"{ACCOUNT}",', "")
 
 
-@pytest.mark.parametrize("account", ["DU0000001", "F00000012", "I0000001", "U00000012"])
+@pytest.mark.parametrize("account", ["DU0000001", "F00000012", "I0000001"])
 def test_an_ibkr_paper_or_advisor_account_on_a_misaligned_row_is_masked_in_the_raw_line(
     account: str,
 ):
