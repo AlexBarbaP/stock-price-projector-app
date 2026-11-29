@@ -366,7 +366,7 @@ export function TransactionFormSheet({
         }}
         footer={
           <>
-            <Button type="button" variant="secondary" onClick={onClose}>
+            <Button type="button" variant={recordSale ? "outline" : "secondary"} onClick={onClose}>
               Cancel
             </Button>
             <Button

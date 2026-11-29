@@ -5,19 +5,26 @@ import { formatSignedMoney } from "@/lib/format";
 import { toPlainNumber } from "@/lib/plainNumber";
 import { cssToken } from "@/lib/tokens";
 import { useEchart } from "@/lib/useEchart";
-import { monthSpan } from "./text";
+import { isYearInProgress, monthSpan } from "./text";
 
 /** A year with no comparison has a null difference: no bar, never a zero one. */
 const plainOrNull = (value: string | null) => (value === null ? null : toPlainNumber(value));
 
-const isPartial = (y: BaselineYearResponse) => y.last_month < 12;
-
 /** "2025", or "2026 (Jan–Nov)" for the year in progress. */
-const axisLabel = (y: BaselineYearResponse) =>
-  isPartial(y) ? `${y.year} (${monthSpan(y.first_month, y.last_month)})` : String(y.year);
+const axisLabel = (y: BaselineYearResponse, currentYear: number) =>
+  isYearInProgress(y.year, currentYear)
+    ? `${y.year} (${monthSpan(y.first_month, y.last_month)})`
+    : String(y.year);
 
 /** D09 Main: the difference against the baseline per year in chart-5; the year in progress hatched. */
-export default function BaselineChart({ years }: { years: BaselineYearResponse[] }) {
+export default function BaselineChart({
+  years,
+  currentYear,
+}: {
+  years: BaselineYearResponse[];
+  /** The plan year: the one in progress. */
+  currentYear: number;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useEchart(host);
 
@@ -45,7 +52,7 @@ export default function BaselineChart({ years }: { years: BaselineYearResponse[]
         trigger: "axis",
         valueFormatter: (value: number) => formatSignedMoney(String(value)),
       },
-      xAxis: { type: "category", data: ordered.map(axisLabel) },
+      xAxis: { type: "category", data: ordered.map((y) => axisLabel(y, currentYear)) },
       yAxis: { type: "value", axisLabel: { formatter: euroAxisLabel } },
       series: [
         {
@@ -65,12 +72,14 @@ export default function BaselineChart({ years }: { years: BaselineYearResponse[]
           },
           data: ordered.map((y) => ({
             value: plainOrNull(y.totals.difference),
-            ...(isPartial(y) ? { itemStyle: hatched } : { itemStyle: { color: bar } }),
+            ...(isYearInProgress(y.year, currentYear)
+              ? { itemStyle: hatched }
+              : { itemStyle: { color: bar } }),
           })),
         },
       ],
     });
-  }, [years, chart]);
+  }, [years, currentYear, chart]);
 
   return (
     <div

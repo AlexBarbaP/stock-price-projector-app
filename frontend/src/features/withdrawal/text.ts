@@ -100,3 +100,6 @@ export function recordedDaysText(recorded: RecordedSaleResponse[]): string {
   const last = days.pop();
   return `(${days.join(", ")} and ${last} ${formatMonthName(dates[0])})`;
 }
+
+/** The baseline year still in progress is the plan year, whichever month it has reached. */
+export const isYearInProgress = (year: number, planYear: number) => year === planYear;

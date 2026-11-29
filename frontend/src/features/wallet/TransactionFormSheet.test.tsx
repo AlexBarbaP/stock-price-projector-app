@@ -150,7 +150,7 @@ describe("TransactionFormSheet, add", () => {
     const sheet = screen.getByRole("dialog", { name: "Add transaction" });
     expect(sheet).toHaveAccessibleDescription("Choose the type first; the fields change with it.");
     expect(within(sheet).getByRole("button", { name: "Close" })).toBeVisible();
-    expect(within(sheet).getByRole("button", { name: "Cancel" })).toBeVisible();
+    expect(within(sheet).getByRole("button", { name: "Cancel" })).toHaveClass("bg-secondary");
     const types = within(sheet).getByRole("radiogroup", { name: "Transaction type" });
     expect(
       within(types)
@@ -819,6 +819,14 @@ describe("TransactionFormSheet, Record sale (a suggested sale from the plan)", (
     const button = screen.getByRole("button", { name: "Record sale" });
     expect(button.querySelector("svg")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+  });
+
+  it("draws Cancel as an outline button here (WP-68), secondary in the other forms", async () => {
+    stubApi();
+    renderSale();
+
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass("bg-card", "border-input");
+    expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveClass("bg-secondary");
   });
 
   it("refuses an oversell under Shares with the alert icon, keeping the button enabled", async () => {

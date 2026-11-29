@@ -127,6 +127,19 @@ describe("BaselinePanel", () => {
     expect(card).not.toHaveTextContent("Nov–Nov");
   });
 
+  it("still reads the plan year as in progress in December, and an earlier short year as done", async () => {
+    stub([
+      year({ year: 2026, first_month: 1, last_month: 12 }),
+      year({ year: 2025, first_month: 1, last_month: 10 }),
+    ]);
+    renderPanel();
+    const card = await panel();
+
+    expect(await within(card).findByText("2026 · Jan–Dec so far")).toBeVisible();
+    expect(within(card).getByText("2025 · Jan–Oct")).toBeVisible();
+    expect(within(card).queryByText("2025 · Jan–Oct so far")).toBeNull();
+  });
+
   it("sits at seven of twelve columns beside the Longevity panel", async () => {
     stub([year()]);
     renderPanel();

@@ -29,7 +29,7 @@ import { formatMoney, formatSignedMoney, formatSignedPercent } from "@/lib/forma
 import { problemDetailOr } from "@/lib/problem";
 import { signTone } from "@/lib/tone";
 import { cn } from "@/lib/utils";
-import { monthName, monthSpan } from "./text";
+import { isYearInProgress, monthName, monthSpan } from "./text";
 
 const BaselineChart = lazy(() => import("./BaselineChart"));
 
@@ -53,18 +53,18 @@ const orDash = (value: string | null, format: (v: string) => string) =>
 /** "Jan–Nov": the months a year's comparison covers. */
 const monthRange = (year: BaselineYearResponse) => monthSpan(year.first_month, year.last_month);
 
-const isPartial = (year: BaselineYearResponse) => year.last_month < 12;
 const hasComparison = (year: BaselineYearResponse) => year.status !== "no-comparison";
 
 /** "2025 · full year", "2026 · Jan–Nov so far" (the design's caption). */
-function caption(year: BaselineYearResponse): string {
-  if (isPartial(year)) return `${year.year} · ${monthRange(year)} so far`;
-  return year.first_month === 1 ? `${year.year} · full year` : `${year.year} · ${monthRange(year)}`;
+function caption(year: BaselineYearResponse, planYear: number): string {
+  if (isYearInProgress(year.year, planYear)) return `${year.year} · ${monthRange(year)} so far`;
+  const full = year.first_month === 1 && year.last_month === 12;
+  return full ? `${year.year} · full year` : `${year.year} · ${monthRange(year)}`;
 }
 
-function subLine(year: BaselineYearResponse): string {
+function subLine(year: BaselineYearResponse, planYear: number): string {
   if (!hasComparison(year)) return "no ETF had closes to compare";
-  if (isPartial(year)) return "partial year";
+  if (isYearInProgress(year.year, planYear)) return "partial year";
   const tone = signTone(year.totals.difference);
   if (tone === "text-gain") return "more than the baseline";
   if (tone === "text-loss") return "less than the baseline";
@@ -72,14 +72,14 @@ function subLine(year: BaselineYearResponse): string {
 }
 
 /** WP-41: one figure per year: the difference against the baseline and its percent. */
-function YearFigure({ year }: { year: BaselineYearResponse }) {
+function YearFigure({ year, planYear }: { year: BaselineYearResponse; planYear: number }) {
   const t = year.totals;
   const tone = signTone(t.difference);
   return (
     <KpiTile
       variant="figure"
       headingLevel={3}
-      label={caption(year)}
+      label={caption(year, planYear)}
       value={
         t.difference === null ? (
           DASH
@@ -94,13 +94,13 @@ function YearFigure({ year }: { year: BaselineYearResponse }) {
           </>
         )
       }
-      sub={<span>{subLine(year)}</span>}
+      sub={<span>{subLine(year, planYear)}</span>}
     />
   );
 }
 
 /** WP-43 (decision 21: no year-level average price): proceeds actual and baseline, the difference. */
-function YearsTable({ years }: { years: BaselineYearResponse[] }) {
+function YearsTable({ years, planYear }: { years: BaselineYearResponse[]; planYear: number }) {
   return (
     <Table aria-label="Baseline by year">
       <TableHeader>
@@ -119,7 +119,7 @@ function YearsTable({ years }: { years: BaselineYearResponse[] }) {
           <TableRow key={y.year}>
             <TableCell>
               {y.year}
-              {isPartial(y) && (
+              {isYearInProgress(y.year, planYear) && (
                 <Badge variant="secondary" className="ml-2">
                   {monthRange(y)}
                 </Badge>
@@ -322,20 +322,20 @@ export function BaselinePanel({ names, year }: { names: Names; year: number }) {
         <>
           <div className="flex flex-wrap gap-x-8 gap-y-3">
             {[...years].reverse().map((y) => (
-              <YearFigure key={y.year} year={y} />
+              <YearFigure key={y.year} year={y} planYear={year} />
             ))}
           </div>
           {view === "chart" && (
             <figure className="flex flex-col gap-2">
               <Suspense fallback={<Skeleton className="h-64 w-full" />}>
-                <BaselineChart years={years} />
+                <BaselineChart years={years} currentYear={year} />
               </Suspense>
               <figcaption className="text-small text-muted-foreground">
                 Difference in proceeds against the baseline. Hatched: year in progress.
               </figcaption>
             </figure>
           )}
-          <YearsTable years={years} />
+          <YearsTable years={years} planYear={year} />
           <p className="text-small text-muted-foreground">
             Sales come from the wallet: recorded here, added by hand or imported. Dividends are left
             out of both sides.
