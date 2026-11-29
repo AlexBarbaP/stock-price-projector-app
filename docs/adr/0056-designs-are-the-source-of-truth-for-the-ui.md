@@ -20,3 +20,10 @@ The design source and a rendered image of every artboard are committed under `do
 - States with no design are built from design-system patterns and listed in the plan's decision log, so the owner can review them.
 - The design files in the repository can drift from the artifacts if a design is edited without updating them; the artifact links in D00–D09 stay the origin, and the committed copy is what the build follows.
 - Older spec lines that the exceptions or the designs contradict were amended with spec 14 (00a, 07, 10, D00, D04, D06, D08).
+
+## Update 2026-11-29 (spec 14 cleanup task 29): tokens and the lint bans
+
+- Size tokens are also Tailwind theme spacing values (`--spacing-*` in `index.css`): `w-sidebar-width`, `h-control-height`, `h-control-height-sm`, `h-table-row-height`, `min-h-header-height`, `w-auth-panel-width`, `max-w-content-max`, `w-sheet-width` and `w-dialog-width`. They are registered with tailwind-merge in `lib/utils.ts`, so a caller's class overrides them through `cn()` instead of both staying in the class list.
+- `text-[13px]` and `text-[14px]` are banned in feature and route code in favour of `text-small` and `text-body`.
+- The raw-palette ban now also covers `inset-shadow`, `drop-shadow` and `inset-ring` utilities, class names split over a string concatenation or a template, and named CSS colours (`"red"`) as the value of a colour style property.
+- `noInlineConfig` is on for `src/features` and `src/routes` (tests excluded): no inline ESLint directive can switch these rules off in feature code.
