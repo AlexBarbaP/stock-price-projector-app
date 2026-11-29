@@ -4,12 +4,13 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import Time, delete, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.marketdata.adapters.outbound.tables import PriceDailyRow, QuoteRow
 from app.marketdata.application.ports.outbound.price_reader import PriceReading
+from app.marketdata.domain.latest_price import SESSION_CLOSE
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
 from app.marketdata.domain.symbol import EUR
@@ -112,3 +113,21 @@ class SqlPriceReader:
                 None if day is None else PriceBar(day, closing),
             )
         return found
+
+    async def oldest_as_of(self) -> datetime | None:
+        # A close counts as of the session close in Amsterdam (`newest` in the domain); the newer
+        # of quote and close is `greatest` (it skips NULLs); the list age is the oldest of those.
+        closes = (
+            select(
+                PriceDailyRow.symbol_id.label("symbol_id"),
+                func.max(PriceDailyRow.day).label("day"),
+            )
+            .group_by(PriceDailyRow.symbol_id)
+            .subquery()
+        )
+        closed_at = func.timezone("Europe/Amsterdam", closes.c.day + literal(SESSION_CLOSE, Time))
+        newest_as_of = func.greatest(QuoteRow.as_of, closed_at)
+        stmt = select(func.min(newest_as_of)).select_from(
+            closes.outerjoin(QuoteRow, QuoteRow.symbol_id == closes.c.symbol_id, full=True)
+        )
+        return (await self._session.execute(stmt)).scalar_one()

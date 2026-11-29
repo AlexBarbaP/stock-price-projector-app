@@ -9,6 +9,7 @@ from typing import cast
 from uuid import UUID
 
 from app.marketdata.application.errors import InvalidCursorError
+from app.marketdata.application.ports.outbound.price_reader import PriceReader
 from app.marketdata.application.ports.outbound.symbol_reader import SymbolCursor, SymbolReader
 from app.marketdata.application.queries.latest_prices import GetLatestPrices
 from app.marketdata.application.queries.views import SymbolView, latest_price_view
@@ -44,20 +45,21 @@ class SymbolPage:
 
 
 class ListSymbols:
-    def __init__(self, reader: SymbolReader, latest: GetLatestPrices) -> None:
+    def __init__(self, reader: SymbolReader, latest: GetLatestPrices, prices: PriceReader) -> None:
         self._reader = reader
         self._latest = latest
+        self._prices = prices
 
     async def __call__(self, *, cursor: str | None, limit: int) -> SymbolPage:
         after = None if cursor is None else decode_cursor(cursor)
         rows = await self._reader.page(after=after, limit=limit + 1)
         shown = rows[:limit]
-        # One batched read of every Symbol's last price: the page rows and the list-level age.
-        latest = await self._latest(await self._reader.all_ids())
+        # The page's last prices in one batched read; the list-level age is one aggregate read.
+        latest = await self._latest([SymbolId(row.id) for row in shown])
         items = [
             row.model_copy(update={"latest_price": latest_price_view(latest.get(SymbolId(row.id)))})
             for row in shown
         ]
         has_more = len(rows) > limit
-        prices_as_of = min((price.as_of for price in latest.values()), default=None)
+        prices_as_of = await self._prices.oldest_as_of()
         return SymbolPage(items, encode_cursor(items[-1]) if has_more else None, prices_as_of)

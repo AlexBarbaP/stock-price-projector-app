@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 from app.marketdata.domain.price import PriceBar
@@ -19,4 +20,9 @@ class PriceReading:
 class PriceReader(Protocol):
     async def readings(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, PriceReading]:
         """One query for any number of Symbols; a Symbol with neither is absent."""
+        ...
+
+    async def oldest_as_of(self) -> datetime | None:
+        """One aggregate query: the oldest, over every Symbol that has a price, of the as-of time
+        of its newer of quote and close; `None` when no Symbol has a price."""
         ...

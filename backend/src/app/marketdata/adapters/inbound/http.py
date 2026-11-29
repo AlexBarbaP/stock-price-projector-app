@@ -114,7 +114,7 @@ def _remove(request: Request, session: DbSession) -> RemoveSymbol:
 
 
 def _list(session: DbSession, latest: Annotated[GetLatestPrices, Depends(_latest)]) -> ListSymbols:
-    return ListSymbols(SqlSymbolReader(session), latest)
+    return ListSymbols(SqlSymbolReader(session), latest, SqlPriceReader(session))
 
 
 def _get(session: DbSession, latest: Annotated[GetLatestPrices, Depends(_latest)]) -> GetSymbol:

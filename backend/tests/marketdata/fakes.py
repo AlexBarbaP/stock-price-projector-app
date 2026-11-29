@@ -23,6 +23,7 @@ from app.marketdata.application.ports.outbound.symbol_reader import SymbolCursor
 from app.marketdata.application.ports.outbound.symbol_units import SymbolScope
 from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.job_run import JobRun, JobRunStatus
+from app.marketdata.domain.latest_price import newest
 from app.marketdata.domain.listing import Listing, ListingKey
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.quote import Quote
@@ -275,9 +276,25 @@ class InMemoryPriceReader:
         self._quotes = quotes
         self._prices = prices
         self.reads = 0
+        self.read_ids: list[list[SymbolId]] = []
+        self.oldest_reads = 0
+
+    async def oldest_as_of(self) -> datetime | None:
+        self.oldest_reads += 1
+        ids = {i for i, _ in self._prices.rows} | set(self._quotes.rows)
+        found = await self.readings(sorted(ids, key=lambda i: i.value))
+        self.reads -= 1
+        self.read_ids.pop()
+        stamps = [
+            r.as_of
+            for r in (newest(x.quote, x.close, EUR) for x in found.values())
+            if r is not None
+        ]
+        return min(stamps, default=None)
 
     async def readings(self, symbol_ids: Sequence[SymbolId]) -> Mapping[SymbolId, PriceReading]:
         self.reads += 1
+        self.read_ids.append(list(symbol_ids))
         found: dict[SymbolId, PriceReading] = {}
         for symbol_id in symbol_ids:
             days = [day for (sid, day) in self._prices.rows if sid == symbol_id]
