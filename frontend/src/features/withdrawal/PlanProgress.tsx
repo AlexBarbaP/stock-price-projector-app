@@ -74,13 +74,19 @@ export function PlanProgress({
           of {formatMoney(s.target)} ({plan.year})
         </span>
       </p>
-      <Progress
-        aria-label="Withdrawn this year"
-        className="h-3"
-        value={toPlainNumber(s.withdrawn_so_far)}
-        projected={toPlainNumber(s.projected_year_end)}
-        max={toPlainNumber(s.target)}
-      />
+      {s.progress != null && (
+        <Progress
+          aria-label="Withdrawn this year"
+          className="h-3"
+          max={100}
+          value={toPlainNumber(toPercent(s.progress))}
+          projected={
+            s.projected_progress == null
+              ? undefined
+              : toPlainNumber(toPercent(s.projected_progress))
+          }
+        />
+      )}
       <div className="grid grid-cols-4 gap-4">
         <Figure
           caption="Withdrawn"

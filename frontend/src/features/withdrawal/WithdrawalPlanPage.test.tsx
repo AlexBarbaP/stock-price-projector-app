@@ -411,14 +411,33 @@ describe("Yearly progress", () => {
     ).toBeVisible();
     expect(flat(progress)).toContain("Withdrawn € 14.200,00 of € 24.000,00 (2026)");
     const bar = within(progress).getByRole("progressbar", { name: "Withdrawn this year" });
-    expect(bar).toHaveAttribute("aria-valuenow", "14200");
-    expect(bar).toHaveAttribute("aria-valuemax", "24000");
+    // The API's shares (0 to 100), as the Dashboard tile draws them; never amounts.
+    expect(bar).toHaveAttribute("aria-valuenow", "59.17");
+    expect(bar).toHaveAttribute("aria-valuemax", "100");
     const figure = (caption: string) =>
       flat(within(progress).getByText(caption).parentElement as HTMLElement);
     expect(figure("Withdrawn")).toBe("Withdrawn€ 14.200,00incl. dividends € 250,00");
     expect(figure("Still planned")).toBe("Still planned€ 7.843,20nov + dec");
     expect(figure("Projected year-end")).toBe("Projected year-end€ 22.043,2092% of target");
     expect(figure("Short of target")).toBe("Short of target€ 1.956,80not carried into 2027");
+  });
+
+  it("draws the hatched segment up to the API's projected share", async () => {
+    stubApi(plan());
+    renderPlan();
+    const progress = await card();
+    const bar = within(progress).getByRole("progressbar", { name: "Withdrawn this year" });
+    const segment = bar.querySelector('[data-segment="projected"]') as HTMLElement;
+    expect(segment.style.left).toBe("59.17%");
+    expect(segment.style.width).toBe("32.68%");
+  });
+
+  it("draws no bar when the API gives no share (target 0)", async () => {
+    const summary = { ...plan().summary, progress: null, projected_progress: null };
+    stubApi(plan({ summary }));
+    renderPlan();
+    const progress = await card();
+    expect(within(progress).queryByRole("progressbar")).toBeNull();
   });
 
   it("says still planned is at today's labels when nothing is planned", async () => {
