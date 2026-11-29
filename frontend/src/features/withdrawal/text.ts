@@ -5,7 +5,7 @@ import type {
   ProjectedLifetimeResponse,
   SkipReason,
 } from "@/api/generated";
-import { formatMonthName, formatShortDate, formatYears } from "@/lib/format";
+import { formatMonthName, formatShortDate, formatWholeYears } from "@/lib/format";
 
 /** One readable sentence per reason the API gives for a month with no sale. */
 export const NOTHING_TO_SELL_TEXT: Record<NothingToSellReason, string> = {
@@ -80,11 +80,11 @@ export function openMonthsText(months: number[]): string {
 /** Whole years of a horizon in months; a part year is dropped, so "50.5+" is never shown. */
 export const horizonYears = (horizonMonths: number) => Math.floor(horizonMonths / 12);
 
-/** "50+ years" beyond the horizon, else the API's years to one decimal. */
-export function lifetimeText(lifetime: ProjectedLifetimeResponse, horizonMonths: number) {
+/** "19 years" (whole years, as a sentence says it); "50+ years" beyond the horizon. */
+export function wholeLifetimeText(lifetime: ProjectedLifetimeResponse, horizonMonths: number) {
   return lifetime.beyond_horizon
     ? `${horizonYears(horizonMonths)}+ years`
-    : `${formatYears(lifetime.years)} years`;
+    : `${formatWholeYears(lifetime.years)} years`;
 }
 
 /** The days of a month's recorded sales: "on 3 nov", "(3 and 21 nov)"; "" with none. */

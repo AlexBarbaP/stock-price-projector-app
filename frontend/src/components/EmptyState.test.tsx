@@ -75,4 +75,19 @@ describe("EmptyState", () => {
       "text-status-success-text",
     );
   });
+
+  it("puts a small note under the actions", () => {
+    render(
+      <EmptyState
+        title="Set a target"
+        actions={<Button>Set yearly target</Button>}
+        note="Opens Settings. You can change it any time."
+      />,
+    );
+
+    const note = screen.getByText("Opens Settings. You can change it any time.");
+    expect(note).toHaveClass("text-small", "text-muted-foreground");
+    const button = screen.getByRole("button", { name: "Set yearly target" });
+    expect(button.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

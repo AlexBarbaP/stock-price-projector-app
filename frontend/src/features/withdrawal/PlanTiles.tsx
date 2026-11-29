@@ -23,7 +23,7 @@ import {
 import { toPlainNumber } from "@/lib/plainNumber";
 import { isZero } from "@/lib/tone";
 import { NothingToSell, SETTINGS_LINK } from "./PlanBits";
-import { sheetValues, useRecordSale } from "./useRecordSale";
+import { useRecordSale } from "./useRecordSale";
 
 /** Both plan tiles read the same query, so one request serves them. */
 const usePlan = () => useSuspenseQuery(getWithdrawalPlanOptions()).data;
@@ -171,7 +171,7 @@ export function MonthPlanTile() {
   const recording = useRecordSale();
   const name = (id: string) => symbols.find((s) => s.id === id)?.name ?? id;
   const month = plan.months?.find((m) => m.kind === "current");
-  const selling = recording.selling;
+  const sheet = recording.sheet;
   const title = "This month's plan";
 
   if (plan.status === "no-target") {
@@ -214,7 +214,7 @@ export function MonthPlanTile() {
                 sale={sale}
                 name={name(sale.symbol_id)}
                 first={i === 0}
-                onRecord={recording.start}
+                onRecord={(s) => recording.start(s, month.month)}
               />
             ))}
           </ul>
@@ -222,11 +222,11 @@ export function MonthPlanTile() {
         </>
       )}
       <AdviceNotice className="mt-auto" />
-      {selling && (
+      {sheet && (
         <TransactionFormSheet
           mode="add"
           lockedType="sell"
-          initialValues={sheetValues(selling)}
+          {...sheet}
           onSubmit={recording.submit}
           onClose={recording.close}
         />

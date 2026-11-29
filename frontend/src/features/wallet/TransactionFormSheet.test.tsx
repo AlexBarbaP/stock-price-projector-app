@@ -674,3 +674,139 @@ describe("TransactionFormSheet, plain field errors (behaviour fixes)", () => {
     expect(sent).toEqual([]);
   });
 });
+
+describe("TransactionFormSheet, Record sale (a suggested sale from the plan)", () => {
+  const SALE_VALUES = {
+    type: "sell" as const,
+    symbol_id: "sym-1",
+    quantity: "12",
+    price: "98.40",
+    fees: "0.00",
+    trade_date: "2026-11-21",
+  };
+  const RECORD = {
+    month: "November",
+    suggestion: { shares: "12.000000", limit_price: "98.4000", amount: "1180.80" },
+  };
+  const sheet = () => screen.getByRole("dialog", { name: "Record sale" });
+  const flat = (el: HTMLElement) => (el.textContent ?? "").replaceAll(" ", " ");
+
+  function renderSale(over: Partial<React.ComponentProps<typeof TransactionFormSheet>> = {}) {
+    return renderSheet({
+      lockedType: "sell",
+      initialValues: SALE_VALUES,
+      recordSale: RECORD,
+      ...over,
+    });
+  }
+
+  it("is titled Record sale with the month's help line", async () => {
+    stubApi();
+    renderSale();
+
+    expect(sheet()).toHaveAccessibleDescription(
+      "Prefilled from the November plan. Change what differs from your broker's fill.",
+    );
+  });
+
+  it("shows the suggestion in a box with the advice notice", async () => {
+    stubApi();
+    renderSale();
+
+    const box = screen.getByTestId("suggestion");
+    expect(flat(box)).toBe(
+      "Suggested: sell 12 shares at limit € 98,40 ≈ € 1.180,80Estimates based on historical prices, not investment advice.",
+    );
+    expect(within(box).getByText("12 shares").tagName).toBe("B");
+    expect(within(box).getByText("€ 98,40").tagName).toBe("B");
+  });
+
+  it("says one share, not one shares", async () => {
+    stubApi();
+    renderSale({
+      recordSale: { ...RECORD, suggestion: { ...RECORD.suggestion, shares: "1.000000" } },
+    });
+
+    expect(screen.getByTestId("suggestion")).toHaveTextContent("sell 1 share at limit");
+  });
+
+  it("has no Type and no Amount, and lays the fields out as the design does", async () => {
+    stubApi();
+    renderSale();
+
+    expect(screen.queryByRole("radiogroup", { name: "Transaction type" })).toBeNull();
+    expect(screen.queryByLabelText("Amount")).toBeNull();
+    const labels = ["Symbol", "Shares", "Price per share", "Date", "Fees"].map((n) =>
+      n === "Symbol" ? symbolSelect(n) : field(n),
+    );
+    for (let i = 1; i < labels.length; i++) {
+      expect(
+        labels[i - 1].compareDocumentPosition(labels[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(field("Shares").closest(".grid")).toBe(field("Price per share").closest(".grid"));
+    expect(field("Date").closest(".grid")).toBe(field("Fees").closest(".grid"));
+    expect(field("Shares").closest(".grid")).not.toBe(field("Date").closest(".grid"));
+  });
+
+  it("prefills clean values: whole shares, the price and fees at 2 decimals", async () => {
+    stubApi();
+    renderSale();
+
+    expect(field("Shares")).toHaveValue("12");
+    expect(field("Price per share")).toHaveValue("98,40");
+    expect(field("Fees")).toHaveValue("0,00");
+  });
+
+  it("explains each field and what is held", async () => {
+    stubApi();
+    renderSale();
+
+    await waitFor(() =>
+      expect(field("Shares")).toHaveAccessibleDescription("Suggested 12. You hold 40."),
+    );
+    expect(field("Price per share")).toHaveAccessibleDescription(
+      expect.stringContaining("The limit price. Enter the actual fill price if it differs."),
+    );
+    expect(field("Fees")).toHaveAccessibleDescription(
+      expect.stringContaining("Broker costs for this order."),
+    );
+    expect(symbolSelect("Symbol")).not.toHaveAccessibleDescription(/You hold/);
+  });
+
+  it("closes with what the sale does to the wallet and the plan", async () => {
+    stubApi();
+    renderSale();
+
+    expect(
+      screen.getByText(
+        "Saved as a sell transaction in your wallet. Net proceeds after fees count toward your yearly target, and the plan recalculates.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("ends with Cancel and a Record sale button carrying a check", async () => {
+    stubApi();
+    renderSale();
+
+    const button = screen.getByRole("button", { name: "Record sale" });
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+  });
+
+  it("refuses an oversell under Shares with the alert icon, keeping the button enabled", async () => {
+    const sent = stubApi();
+    renderSale({ initialValues: { ...SALE_VALUES, quantity: "55" } });
+
+    await waitFor(() =>
+      expect(field("Shares")).toHaveAccessibleDescription("You hold 40 shares; you can't sell 55."),
+    );
+    expect(field("Shares")).toBeInvalid();
+    expect(
+      screen.getByText("You hold 40 shares; you can't sell 55.").querySelector("svg"),
+    ).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Record sale" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Record sale" }));
+    expect(sent).toEqual([]);
+  });
+});

@@ -60,6 +60,15 @@ export const formatSignedMoney = (amount: string, currency = "EUR") =>
 export const formatMoneyWhole = (amount: string, currency = "EUR") =>
   withCurrency(amount, currency, "negative", 0, 0);
 
+/** Display only: a chart tick in thousands for a wide range, "€ 200k", "€ 1.500k" ("€ 750" below 1.000). */
+export function formatMoneyCompact(amount: string, currency = "EUR"): string {
+  const n = Number(amount);
+  if (Math.abs(n) < 1000) return withCurrency(amount, currency, "negative", 0, 0);
+  const thousands = numberFormat(0).format(Math.abs(n) / 1000);
+  const symbol = currency === "EUR" ? "\u20ac" : currency;
+  return `${n < 0 ? MINUS : ""}${symbol}\u00a0${thousands}k`;
+}
+
 const shares = new Intl.NumberFormat(LOCALE, {
   minimumFractionDigits: 0,
   maximumFractionDigits: 6,
@@ -272,6 +281,12 @@ const yearsFormat = new Intl.NumberFormat(LOCALE, {
 
 /** Display only: years the API already worked out to 1 decimal ("12.3" becomes "12,3"). */
 export const formatYears = (years: string) => yearsFormat.format(Number(years));
+
+/** Display only: the API's years as a whole number for a sentence ("19.3" is "19"). */
+export const formatWholeYears = (years: string) => numberFormat(0).format(Number(years));
+
+/** The year of an ISO calendar date, "2006". */
+export const formatYearOf = (isoDate: string) => isoDate.slice(0, 4);
 
 /** Display only: a valuation score (-100..+100) with its sign, "+47", "\u221212", "0". */
 export const formatScore = (score: number) => {

@@ -9,7 +9,10 @@ import {
   formatFraction,
   formatInstantDate,
   formatMoney,
+  formatMoneyCompact,
   formatMoneyWhole,
+  formatWholeYears,
+  formatYearOf,
   formatMonth,
   formatMonthName,
   formatMultiplier,
@@ -302,5 +305,29 @@ describe("formatFileSize", () => {
     expect(plain(formatFileSize(512))).toBe("512 B");
     expect(plain(formatFileSize(54 * 1024 + 100))).toBe("54 KB");
     expect(plain(formatFileSize(1536 * 1024))).toBe("1,5 MB");
+  });
+});
+
+describe("formatMoneyCompact", () => {
+  it("writes chart ticks in thousands: € 0, € 200k, € 1.500k", () => {
+    expect(plain(formatMoneyCompact("0"))).toBe("€ 0");
+    expect(plain(formatMoneyCompact("200000"))).toBe("€ 200k");
+    expect(plain(formatMoneyCompact("1500000"))).toBe("€ 1.500k");
+    expect(plain(formatMoneyCompact("750"))).toBe("€ 750");
+    expect(plain(formatMoneyCompact("-200000"))).toBe("\u2212€ 200k");
+  });
+});
+
+describe("formatWholeYears", () => {
+  it("rounds the API's years to whole years for a sentence", () => {
+    expect(formatWholeYears("19.3")).toBe("19");
+    expect(formatWholeYears("12.5")).toBe("12");
+    expect(formatWholeYears("0.0")).toBe("0");
+  });
+});
+
+describe("formatYearOf", () => {
+  it("gives the year of an ISO calendar date", () => {
+    expect(formatYearOf("2006-03-14")).toBe("2006");
   });
 });

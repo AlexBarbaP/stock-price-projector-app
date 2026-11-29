@@ -19,35 +19,64 @@ vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
 
 const { default: BaselineChart } = await import("./BaselineChart");
 
-const year = (y: number, actual: string, baseline: string) =>
+const year = (y: number, difference: string | null, last = 12) =>
   ({
     year: y,
     first_month: 1,
-    last_month: 12,
+    last_month: last,
     symbols: [],
     totals: {
       compared_symbol_ids: [],
-      actual_proceeds: actual,
-      baseline_proceeds: baseline,
-      difference: "0.00",
+      actual_proceeds: difference === null ? null : "5000.00",
+      baseline_proceeds: difference === null ? null : "4800.00",
+      difference,
       difference_percent: null,
     },
   }) as BaselineYearResponse;
 
+const lastOption = () => setOption.mock.calls[setOption.mock.calls.length - 1][0];
+const plain = (text: string) => text.replaceAll("\u00a0", " ");
+
 describe("BaselineChart", () => {
-  it("draws the years oldest first with the actual and baseline totals as bars", () => {
-    render(
-      <BaselineChart
-        years={[year(2026, "5000.00", "4800.00"), year(2025, "3940.00", "3840.00")]}
-      />,
-    );
-    const option = setOption.mock.calls[0][0];
-    expect(option.yAxis.axisLabel.formatter(3940).replaceAll("\u00a0", " ")).toBe("€ 3.940");
-    expect(option.xAxis.data).toEqual(["2025", "2026"]);
-    expect(option.series.map((s: { name: string; data: number[] }) => [s.name, s.data])).toEqual([
-      ["Actual proceeds", [3940, 5000]],
-      ["Baseline proceeds", [3840, 4800]],
+  it("draws one difference bar per year, oldest first, as the API's totals", () => {
+    render(<BaselineChart years={[year(2026, "118.70", 11), year(2025, "412.00")]} />);
+    const option = lastOption();
+    expect(option.series).toHaveLength(1);
+    expect(option.series[0].type).toBe("bar");
+    expect(option.series[0].data.map((d: { value: number }) => d.value)).toEqual([412, 118.7]);
+    expect(option.legend).toBeUndefined();
+  });
+
+  it("labels the axis years, adding the months of the year in progress", () => {
+    render(<BaselineChart years={[year(2026, "118.70", 11), year(2025, "412.00")]} />);
+    expect(lastOption().xAxis.data).toEqual(["2025", "2026 (Jan–Nov)"]);
+  });
+
+  it("hatches only the year in progress", () => {
+    render(<BaselineChart years={[year(2026, "118.70", 11), year(2025, "412.00")]} />);
+    const [full, partial] = lastOption().series[0].data;
+    expect(full.itemStyle.decal).toBeUndefined();
+    expect(partial.itemStyle.decal).toBeDefined();
+  });
+
+  it("writes each value above its bar as a signed amount, and the axis in euros", () => {
+    render(<BaselineChart years={[year(2025, "412.00"), year(2024, "-87.15")]} />);
+    const option = lastOption();
+    const label = (i: number) => plain(option.series[0].label.formatter({ dataIndex: i }));
+    expect(label(0)).toBe("−€ 87,15");
+    expect(label(1)).toBe("+€ 412,00");
+    expect(plain(option.yAxis.axisLabel.formatter(250))).toBe("€ 250");
+    expect(plain(option.tooltip.valueFormatter(412))).toBe("+€ 412,00");
+  });
+
+  it("draws no bar for a year with no comparison", () => {
+    render(<BaselineChart years={[year(2025, "412.00"), year(2023, null)]} />);
+    const option = lastOption();
+    expect(option.xAxis.data).toEqual(["2023", "2025"]);
+    expect(option.series[0].data.map((d: { value: number | null }) => d.value)).toEqual([
+      null,
+      412,
     ]);
-    expect(option.tooltip.valueFormatter(3940).replaceAll("\u00a0", " ")).toBe("€ 3.940,00");
+    expect(option.series[0].label.formatter({ dataIndex: 0 })).toBe("");
   });
 });

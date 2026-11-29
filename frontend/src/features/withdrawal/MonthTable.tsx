@@ -36,7 +36,7 @@ import { NOTHING_TO_SELL_CLAUSE, SKIP_TEXT, monthLongName, monthName } from "./t
 
 export type SymbolInfo = { name: string; isin: string | null };
 export type SymbolOf = (symbolId: string) => SymbolInfo;
-export type OnRecord = (sale: SuggestedSaleResponse) => void;
+export type OnRecord = (sale: SuggestedSaleResponse, month: number) => void;
 
 const SUB = "block text-small text-muted-foreground";
 const MUTED_DASH = "text-muted-foreground";
@@ -118,7 +118,7 @@ function SaleCells({
   symbol: SymbolInfo;
   current: boolean;
   emphasis: Emphasis;
-  onRecord: OnRecord | undefined;
+  onRecord: ((sale: SuggestedSaleResponse) => void) | undefined;
 }) {
   const strong = current ? "font-semibold" : undefined;
   return (
@@ -365,7 +365,7 @@ function saleLines({
           symbol={symbolOf(s.symbol_id)}
           current={current}
           emphasis={emphasis}
-          onRecord={onRecord}
+          onRecord={onRecord && ((sale) => onRecord(sale, month.month))}
         />
       ),
     });

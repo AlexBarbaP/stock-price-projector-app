@@ -1,4 +1,4 @@
-import { compareDecimal, parseDecimalInput } from "./decimal";
+import { compareDecimal, trimDecimal, parseDecimalInput } from "./decimal";
 
 describe("parseDecimalInput", () => {
   it.each([
@@ -56,4 +56,20 @@ describe("compareDecimal", () => {
   ])("compares %s with %s exactly", (a, b, expected) => {
     expect(Math.sign(compareDecimal(a, b))).toBe(expected);
   });
+});
+
+describe("trimDecimal", () => {
+  it.each([
+    ["200.000000", 0, "200"],
+    ["12.500000", 0, "12.5"],
+    ["98.4000", 2, "98.40"],
+    ["61.2051", 2, "61.2051"],
+    ["100", 2, "100.00"],
+    ["0.00", 2, "0.00"],
+  ])(
+    "writes %s with at least %i decimals and no trailing zeros beyond them",
+    (value, min, shown) => {
+      expect(trimDecimal(value, min)).toBe(shown);
+    },
+  );
 });

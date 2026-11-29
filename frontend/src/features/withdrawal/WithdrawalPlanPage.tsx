@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { Settings } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { CalendarDays, Settings } from "lucide-react";
 import type { PlanMonthResponse, PlanResponse } from "@/api/generated";
 import {
   getWithdrawalPlanOptions,
@@ -8,11 +8,14 @@ import {
   getWithdrawalYearOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
+import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { showToast } from "@/components/ui/sonner";
+import { formatShares } from "@/lib/format";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
 import { BaselinePanel } from "./BaselinePanel";
@@ -22,7 +25,7 @@ import { SETTINGS_LINK } from "./PlanBits";
 import { PlanHistory } from "./PlanHistory";
 import { PlanProgress } from "./PlanProgress";
 import { WhyAmount } from "./WhyAmount";
-import { sheetValues, useRecordSale } from "./useRecordSale";
+import { useRecordSale } from "./useRecordSale";
 import { monthLongName } from "./text";
 
 /** WP-01 to WP-03: the year, the rolling-plan note and the prices' age; history and settings. */
@@ -63,18 +66,37 @@ function PlanHeader({ plan }: { plan: PlanResponse | undefined }) {
   );
 }
 
+/** WP-72: no yearly target, so no plan; the only thing below the header. */
 function NoTarget() {
   return (
     <Card>
-      <CardContent>
-        <p className="font-medium">Set a yearly withdrawal target to get a plan.</p>
-        <p className="mt-2 text-sm">
-          <Link {...SETTINGS_LINK} className="text-primary underline">
-            Set a target in Settings
-          </Link>
-        </p>
-      </CardContent>
+      <EmptyState
+        icon={CalendarDays}
+        title="Set a yearly withdrawal target to get a plan"
+        description="The plan spreads your yearly target over the months left in the year, scales each month by valuation and suggests which ETFs to sell, how many shares and at what limit price."
+        actions={
+          <Button asChild>
+            <Link {...SETTINGS_LINK}>Set yearly target</Link>
+          </Button>
+        }
+        note="Opens Settings › Withdrawal. You can change the target any time."
+        className="py-16"
+      />
     </Card>
+  );
+}
+
+/** WP-38: the outcomes heading over the baseline and longevity cards. */
+function OutcomesHeading() {
+  return (
+    <div className="col-span-12 mt-2 flex flex-col gap-1">
+      <h2 id="outcomes-heading" className="text-section-title">
+        Plan outcomes
+      </h2>
+      <p className="text-[13px] text-muted-foreground">
+        Is the approach working, and how long will the money last?
+      </p>
+    </div>
   );
 }
 
@@ -122,20 +144,40 @@ export function WithdrawalPlanPage() {
     enabled: ok,
   });
   const current = plan?.months?.find((m) => m.kind === "current");
-  const recording = useRecordSale();
-  const selling = recording.selling;
-  const notice = recording.notice;
+  const navigate = useNavigate();
+  /** WP-70: the toast says what was saved and links to the wallet. */
+  const announce = (sale: { symbol_id: string; shares: string }, pending: boolean) =>
+    showToast({
+      tone: "success",
+      closable: true,
+      title: pending
+        ? "Sale recorded. The plan will update shortly."
+        : "Sale recorded. Plan updated.",
+      description: (
+        <>
+          {formatShares(sale.shares)} × {names(sale.symbol_id)} added to your wallet as a sell
+          transaction.{" "}
+          <a
+            href="/wallet"
+            className="mt-1 block text-primary underline underline-offset-2"
+            onClick={(event) => {
+              event.preventDefault();
+              void navigate({ to: "/wallet" });
+            }}
+          >
+            View in wallet
+          </a>
+        </>
+      ),
+    });
+  const recording = useRecordSale({ onRecorded: announce });
+  const sheet = recording.sheet;
 
   return (
     <>
       <PlanHeader plan={plan} />
       {query.isPending && <PlanSkeleton />}
       {query.isError && <Alert tone="error">Could not load the plan.</Alert>}
-      {notice && (
-        <p role="status" className="mb-4 rounded-md border bg-card p-3 text-sm">
-          {notice}
-        </p>
-      )}
       {plan?.status === "no-target" && <NoTarget />}
       {ok && current?.nothing_to_sell === "portfolio-underpriced" && (
         <SkipThisMonth plan={plan} month={current} />
@@ -146,15 +188,16 @@ export function WithdrawalPlanPage() {
           {current && <WhyAmount plan={plan} month={current} scaling={settings.data?.scaling} />}
           <MonthTable plan={plan} symbolOf={symbolOf} onRecord={recording.start} />
           <PlanHistory symbolOf={symbolOf} />
+          <OutcomesHeading />
+          <BaselinePanel names={names} year={plan.year} />
+          <LongevityPanel />
         </div>
       )}
-      {plan && <BaselinePanel names={names} year={plan.year} />}
-      {plan && <LongevityPanel />}
-      {selling && (
+      {sheet && (
         <TransactionFormSheet
           mode="add"
           lockedType="sell"
-          initialValues={sheetValues(selling)}
+          {...sheet}
           onSubmit={recording.submit}
           onClose={recording.close}
         />

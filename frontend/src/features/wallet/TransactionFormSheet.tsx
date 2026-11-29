@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   editTransaction,
@@ -9,6 +9,7 @@ import {
   type TransactionType,
 } from "@/api/generated";
 import { getHoldingOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { AdviceNotice } from "@/components/AdviceNotice";
 import { Field, FormField } from "@/components/FormField";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ import {
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { todayInput } from "@/lib/dateInput";
 import { showDecimalInput } from "@/lib/decimal";
-import { formatAmount, formatShares } from "@/lib/format";
+import { formatAmount, formatMoney, formatPrice, formatShares } from "@/lib/format";
 import { refreshLedgerViews } from "./ledgerViews";
 import {
   draftErrors,
@@ -97,21 +98,59 @@ function usePreview(draft: Draft, editingId: string | undefined): Preview {
   return ready && answer.key === key ? answer : NO_PREVIEW;
 }
 
-/** "You hold 640 shares." for the chosen Symbol, from its Holding; nothing when none is held. */
-function useHeldHelp(symbolId: string): string | undefined {
+/** The shares held of the chosen Symbol, from its Holding ("640"); nothing when none is held. */
+function useHeldShares(symbolId: string): string | undefined {
   const holding = useQuery({
     ...getHoldingOptions({ path: { symbol_id: symbolId } }),
     enabled: symbolId !== "",
     retry: false,
   });
   if (symbolId === "" || !holding.data) return undefined;
-  const shares = formatShares(holding.data.shares);
-  return `You hold ${shares} ${shares === "1" ? "share" : "shares"}.`;
+  return formatShares(holding.data.shares);
+}
+
+/** "You hold 640 shares." under the Symbol of an add or edit sheet. */
+const heldSentence = (shares: string | undefined) =>
+  shares === undefined ? undefined : `You hold ${shares} ${shares === "1" ? "share" : "shares"}.`;
+
+/** What a suggested sale from the plan tells the sheet: its month and the sale as suggested. */
+export type RecordSaleContext = {
+  /** The plan month's name, "November". */
+  month: string;
+  suggestion: { shares: string; limit_price: string; amount: string };
+};
+
+const SALE_FOOTNOTE =
+  "Saved as a sell transaction in your wallet. Net proceeds after fees count toward your yearly target, and the plan recalculates.";
+
+/** D09 Record-sale: the suggestion the form was prefilled from, with the advice notice. */
+function SuggestionBox({ suggestion }: { suggestion: RecordSaleContext["suggestion"] }) {
+  const shares = formatShares(suggestion.shares);
+  return (
+    <div
+      data-testid="suggestion"
+      className="flex flex-col gap-2 rounded-md bg-muted p-3 text-[13px]"
+    >
+      <p>
+        <span className="text-muted-foreground">Suggested:</span> sell{" "}
+        <b>
+          {shares} {shares === "1" ? "share" : "shares"}
+        </b>{" "}
+        at limit <b>{formatPrice(suggestion.limit_price)}</b>{" "}
+        <span className="text-muted-foreground">≈ {formatMoney(suggestion.amount)}</span>
+      </p>
+      <AdviceNotice variant="inline" />
+    </div>
+  );
 }
 
 type Wording = { title: string; subtitle: string; submit: string };
 
-function wordingOf(mode: "add" | "edit", lockedType: TransactionType | undefined): Wording {
+function wordingOf(
+  mode: "add" | "edit",
+  lockedType: TransactionType | undefined,
+  recordSale: RecordSaleContext | undefined,
+): Wording {
   if (mode === "edit") {
     // Undrawn (W15): the edit sheet.
     return {
@@ -123,7 +162,9 @@ function wordingOf(mode: "add" | "edit", lockedType: TransactionType | undefined
   if (lockedType) {
     return {
       title: "Record sale",
-      subtitle: "Change what differs from your broker's fill.",
+      subtitle: recordSale
+        ? `Prefilled from the ${recordSale.month} plan. Change what differs from your broker's fill.`
+        : "Change what differs from your broker's fill.",
       submit: "Record sale",
     };
   }
@@ -227,6 +268,7 @@ function bindField(
 export function TransactionFormSheet({
   mode,
   lockedType,
+  recordSale,
   initialValues,
   onSaved,
   onSubmit,
@@ -234,6 +276,8 @@ export function TransactionFormSheet({
 }: {
   mode: "add" | "edit";
   lockedType?: TransactionType;
+  /** A suggested sale from the plan: the sheet is laid out as the designed Record sale. */
+  recordSale?: RecordSaleContext;
   initialValues?: TransactionFormValues;
   /** Called after every save; `saved` is undefined when `onSubmit` made the save. */
   onSaved?: (saved: TransactionResponse | undefined) => void;
@@ -281,7 +325,7 @@ export function TransactionFormSheet({
     ...(preview.oversell ? { quantity: preview.oversell } : {}),
   };
   const blocked = Object.keys(fieldErrors).length > 0;
-  const heldHelp = useHeldHelp(draft.symbol_id);
+  const held = useHeldShares(draft.symbol_id);
 
   const submit = () => {
     attempt();
@@ -289,7 +333,7 @@ export function TransactionFormSheet({
     save.mutate(toBody(draft));
   };
   const bind = (name: FieldName) => bindField(draft, name, fieldErrors, set, leave);
-  const wording = wordingOf(mode, lockedType);
+  const wording = wordingOf(mode, lockedType, recordSale);
   const typeLocked = mode === "edit" || !!lockedType;
 
   return (
@@ -309,7 +353,12 @@ export function TransactionFormSheet({
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="button" disabled={save.isPending || blocked} onClick={submit}>
+            <Button
+              type="button"
+              disabled={save.isPending || (blocked && !recordSale)}
+              onClick={submit}
+            >
+              {recordSale && <Check aria-hidden="true" />}
               {wording.submit}
             </Button>
           </>
@@ -325,49 +374,123 @@ export function TransactionFormSheet({
           }}
         >
           {refused.form && <Alert tone="error">{refused.form}</Alert>}
-          <TypeField value={draft.type} disabled={typeLocked} onChange={(type) => set({ type })} />
-          <FormField
-            label="Date"
-            type="date"
-            prefix={<CalendarDays aria-hidden="true" className="size-4" />}
-            {...bind("trade_date")}
-          />
-          <SymbolField
-            draft={draft}
-            disabled={mode === "edit"}
-            error={fieldErrors.symbol_id}
-            help={heldHelp}
-            onChange={(symbol_id) => {
-              leave("symbol_id");
-              set({ symbol_id });
-            }}
-          />
-          {isTrade(draft.type) ? (
-            <div className="grid grid-cols-2 items-start gap-4">
-              <FormField
-                label="Quantity"
-                numeric
-                inputMode="decimal"
-                placeholder="0"
-                {...bind("quantity")}
-              />
-              <FormField label="Price" placeholder="0,00" {...euro(bind("price"))} />
-              <FormField label="Fees" placeholder="0,00" hint="Optional." {...euro(bind("fees"))} />
-              <FormField
-                label="Amount"
-                prefix="€"
-                numeric
-                disabled
-                hint="Calculated by the server from quantity and price."
-                value={preview.amount === null ? DASH : formatAmount(preview.amount)}
-              />
-            </div>
+          {recordSale ? (
+            <RecordSaleFields
+              recordSale={recordSale}
+              draft={draft}
+              bind={bind}
+              held={held}
+              symbolError={fieldErrors.symbol_id}
+              onSymbol={(symbol_id) => {
+                leave("symbol_id");
+                set({ symbol_id });
+              }}
+            />
           ) : (
-            <FormField label="Amount" hint={amountHelp(draft.type)} {...euro(bind("amount"))} />
+            <>
+              <TypeField
+                value={draft.type}
+                disabled={typeLocked}
+                onChange={(type) => set({ type })}
+              />
+              <FormField
+                label="Date"
+                type="date"
+                prefix={<CalendarDays aria-hidden="true" className="size-4" />}
+                {...bind("trade_date")}
+              />
+              <SymbolField
+                draft={draft}
+                disabled={mode === "edit"}
+                error={fieldErrors.symbol_id}
+                help={heldSentence(held)}
+                onChange={(symbol_id) => {
+                  leave("symbol_id");
+                  set({ symbol_id });
+                }}
+              />
+              {isTrade(draft.type) ? (
+                <div className="grid grid-cols-2 items-start gap-4">
+                  <FormField
+                    label="Quantity"
+                    numeric
+                    inputMode="decimal"
+                    placeholder="0"
+                    {...bind("quantity")}
+                  />
+                  <FormField label="Price" placeholder="0,00" {...euro(bind("price"))} />
+                  <FormField
+                    label="Fees"
+                    placeholder="0,00"
+                    hint="Optional."
+                    {...euro(bind("fees"))}
+                  />
+                  <FormField
+                    label="Amount"
+                    prefix="€"
+                    numeric
+                    disabled
+                    hint="Calculated by the server from quantity and price."
+                    value={preview.amount === null ? DASH : formatAmount(preview.amount)}
+                  />
+                </div>
+              ) : (
+                <FormField label="Amount" hint={amountHelp(draft.type)} {...euro(bind("amount"))} />
+              )}
+            </>
           )}
         </form>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** D09 Record-sale: Symbol, Shares and Price per share, Date and Fees, then what saving does. */
+function RecordSaleFields({
+  recordSale,
+  draft,
+  bind,
+  held,
+  symbolError,
+  onSymbol,
+}: {
+  recordSale: RecordSaleContext;
+  draft: Draft;
+  bind: (name: FieldName) => ReturnType<typeof bindField>;
+  held: string | undefined;
+  symbolError: string | undefined;
+  onSymbol: (symbolId: string) => void;
+}) {
+  const suggested = `Suggested ${formatShares(recordSale.suggestion.shares)}.`;
+  return (
+    <>
+      <SuggestionBox suggestion={recordSale.suggestion} />
+      <SymbolField draft={draft} disabled={false} error={symbolError} onChange={onSymbol} />
+      <div className="grid grid-cols-2 items-start gap-4">
+        <FormField
+          label="Shares"
+          numeric
+          inputMode="decimal"
+          hint={held === undefined ? suggested : `${suggested} You hold ${held}.`}
+          {...bind("quantity")}
+        />
+        <FormField
+          label="Price per share"
+          hint="The limit price. Enter the actual fill price if it differs."
+          {...euro(bind("price"))}
+        />
+      </div>
+      <div className="grid grid-cols-2 items-start gap-4">
+        <FormField
+          label="Date"
+          type="date"
+          prefix={<CalendarDays aria-hidden="true" className="size-4" />}
+          {...bind("trade_date")}
+        />
+        <FormField label="Fees" hint="Broker costs for this order." {...euro(bind("fees"))} />
+      </div>
+      <p className="border-t border-border pt-3 text-xs text-muted-foreground">{SALE_FOOTNOTE}</p>
+    </>
   );
 }
 

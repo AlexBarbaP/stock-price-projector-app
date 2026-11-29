@@ -11,6 +11,8 @@ type EmptyStateProps = {
   description?: ReactNode;
   /** One primary and optionally one outline action. */
   actions?: ReactNode;
+  /** A small line under the actions ("Opens Settings. You can change it any time."). */
+  note?: ReactNode;
   /** A filtered table: no icon tile and less padding. */
   compact?: boolean;
   /** A 14px heading (ep-h3) instead of the section-title size, keeping the icon tile. */
@@ -27,6 +29,7 @@ export function EmptyState({
   title,
   description,
   actions,
+  note,
   compact = false,
   smallTitle = false,
   headingLevel = 2,
@@ -65,6 +68,7 @@ export function EmptyState({
       )}
       {description && <p className="max-w-[420px] text-muted-foreground">{description}</p>}
       {actions && <div className="flex flex-wrap justify-center gap-2">{actions}</div>}
+      {note && <p className="text-small text-muted-foreground">{note}</p>}
     </div>
   );
 }

@@ -127,13 +127,12 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
     // which is a valid date; the API offers the server's year and month but no day).
     await record.click();
     const sheet = page.getByRole("dialog");
-    await expect(sheet.getByRole("radio", { name: "Sell" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    await expect(sheet.getByRole("heading", { name: "Record sale" })).toBeVisible();
+    await expect(sheet.getByTestId("suggestion")).toContainText("Suggested: sell");
     await expect(sheet.getByLabel("Symbol")).toContainText(FUND);
     await sheet.getByRole("button", { name: "Record sale" }).click();
-    await expect(page.getByRole("status").filter({ hasText: /Sale recorded\./ })).toBeVisible();
+    await expect(page.getByText(/^Sale recorded\./)).toBeVisible();
+    await expect(page.getByRole("link", { name: "View in wallet" })).toBeVisible();
     await expect(sheet).toBeHidden();
 
     // The sale counts as withdrawn and the month's suggestion changes.

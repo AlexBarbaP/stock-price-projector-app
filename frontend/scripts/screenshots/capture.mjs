@@ -363,18 +363,18 @@ export async function capture({ baseUrl, outDir }) {
   async function withdrawalStates() {
     await step("withdrawal-tables", async () => {
       await go("/withdrawal-plan");
-      const toggle = page.getByRole("button", { name: "Show as table" });
+      const toggle = page.getByRole("radio", { name: "Show as table" });
       await toggle.first().waitFor();
       await page.waitForTimeout(1500);
-      for (let n = 0; n < 5 && (await toggle.count()) > 0; n++) {
-        await toggle.first().click();
-        await page.waitForTimeout(400);
+      for (const radio of await toggle.all()) {
+        if (await radio.isEnabled()) await radio.click();
       }
+      await page.waitForTimeout(400);
       await shot("state-withdrawal-plan-tables");
     });
     await step("withdrawal-what-if", async () => {
-      await page.getByLabel(/What-if yearly target/).fill("30000");
-      await page.getByRole("button", { name: "Try target" }).click();
+      await page.getByLabel("Try another yearly target").fill("30000");
+      await page.getByRole("button", { name: "Project" }).click();
       await page.waitForTimeout(3000);
       await shot("state-withdrawal-plan-what-if");
     });
@@ -426,9 +426,9 @@ export async function capture({ baseUrl, outDir }) {
       const sheet = page.getByRole("dialog");
       await sheet.waitFor();
       await shot("state-withdrawal-record-sale", { full: false });
-      await sheet.getByLabel("Quantity").fill("999999");
+      await sheet.getByLabel("Shares").fill("999999");
       await page.waitForTimeout(1500);
-      // Refused under Quantity from the preview; the button stays disabled.
+      // Refused under Shares from the preview; the button stays enabled, as in the design.
       await shot("state-withdrawal-record-sale-oversell", { full: false });
     });
     await step("withdrawal-sale-recorded", async () => {

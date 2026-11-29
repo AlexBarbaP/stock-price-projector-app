@@ -265,14 +265,20 @@ describe("Dashboard plan tiles", () => {
         "Example S&P 500",
       ),
     );
-    expect(within(sheet).getByLabelText("Quantity")).toHaveValue("20");
+    expect(within(sheet).getByLabelText("Shares")).toHaveValue("20");
     fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-20" } });
     fireEvent.click(within(sheet).getByRole("button", { name: "Record sale" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(planCalls).toBe(2));
     expect(sent).toEqual([
-      { symbol_id: "sym-1", trade_date: "2026-11-20", quantity: "20", price: "98.4000", fees: "0" },
+      {
+        symbol_id: "sym-1",
+        trade_date: "2026-11-20",
+        quantity: "20",
+        price: "98.40",
+        fees: "0.00",
+      },
     ]);
     expect(await screen.findByText("Sale recorded. Plan updated.")).toBeVisible();
   });

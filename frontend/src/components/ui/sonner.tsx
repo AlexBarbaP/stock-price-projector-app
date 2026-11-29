@@ -1,4 +1,5 @@
 import { AlertCircle, CheckCircle2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { toast, Toaster as Sonner, type ToasterProps } from "sonner";
 
 /**
@@ -43,7 +44,7 @@ function showToast({
 }: {
   tone: ToastTone;
   title: string;
-  description?: string;
+  description?: ReactNode;
   /** Show the ghost Close button; always on for an error. */
   closable?: boolean;
 }) {

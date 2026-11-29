@@ -67,3 +67,16 @@ export function compareDecimal(a: string, b: string): number {
         x.f.padEnd(y.f.length, "0").localeCompare(y.f.padEnd(x.f.length, "0"));
   return x.negative ? -magnitude : magnitude;
 }
+
+/**
+ * An API decimal string without the zeros the API pads it with, keeping at least `minDecimals`
+ * ("200.000000" is "200", "98.4000" with 2 is "98.40"). The digits are the API's; none are added
+ * or rounded away.
+ */
+export function trimDecimal(value: string, minDecimals = 0): string {
+  const [integer = "", fraction = ""] = value.trim().split(".");
+  let end = fraction.length;
+  while (end > minDecimals && fraction[end - 1] === "0") end--;
+  const kept = fraction.slice(0, end).padEnd(minDecimals, "0");
+  return kept === "" ? integer : `${integer}.${kept}`;
+}
