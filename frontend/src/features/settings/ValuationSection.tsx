@@ -41,10 +41,7 @@ const text = (value: number) => String(value).replace(".", ",");
 
 function toForm(s: ValuationSettingsResponse): Form {
   const numbers: Record<string, string> = {};
-  // D02: Monte Carlo gives targets only, so its weight in the score is always shown as 0.
-  for (const [k, v] of Object.entries(s.weights)) {
-    numbers[`weights.${k}`] = k === "monte_carlo" ? "0" : text(v);
-  }
+  for (const [k, v] of Object.entries(s.weights)) numbers[`weights.${k}`] = text(v);
   for (const [k, v] of Object.entries(s.min_points)) numbers[`min_points.${k}`] = text(v);
   numbers["thresholds.lower"] = text(s.thresholds.lower);
   numbers["thresholds.upper"] = text(s.thresholds.upper);
@@ -237,7 +234,6 @@ function ValuationForm({ settings }: { settings: ValuationSettingsResponse }) {
                 `weights.${m.id}`,
                 `Weight ${m.name}`,
                 m.id === "monte_carlo" ? "Targets only, weight 0 in the score" : undefined,
-                m.id === "monte_carlo",
               ),
             )}
           </div>

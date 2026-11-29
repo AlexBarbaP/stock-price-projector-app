@@ -37,7 +37,10 @@ const SETTINGS = {
   min_points: { trend_channel: 30, monte_carlo: 30, record_high: 30, technical: 60 },
 };
 
-function renderSection(put: (body: unknown) => Response = () => json(SETTINGS)) {
+function renderSection(
+  put: (body: unknown) => Response = () => json(SETTINGS),
+  stored: typeof SETTINGS = SETTINGS,
+) {
   const puts: unknown[] = [];
   vi.stubGlobal(
     "fetch",
@@ -46,7 +49,7 @@ function renderSection(put: (body: unknown) => Response = () => json(SETTINGS)) 
       const key = `${request.method} ${new URL(request.url).pathname}`;
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/system/status") return json({ status: "ok" });
-      if (key === "GET /api/v1/valuation/settings") return json(SETTINGS);
+      if (key === "GET /api/v1/valuation/settings") return json(stored);
       if (key === "GET /api/v1/valuation/labels") return json({ items: [], next_cursor: null });
       if (key === "GET /api/v1/valuation/suggested-period") {
         return json({ period: "1Y" });
@@ -120,15 +123,14 @@ describe("Valuation settings section", () => {
     ]);
   });
 
-  it("shows the Monte Carlo weight as 0, not editable, and sends 0", async () => {
-    const { puts } = renderSection();
-    const weight = await screen.findByLabelText("Weight Monte Carlo");
-    expect(weight).toHaveValue("0");
-    expect(weight).toBeDisabled();
+  it("keeps the stored Monte Carlo weight when saving", async () => {
+    const stored = { ...SETTINGS, weights: { ...SETTINGS.weights, monte_carlo: 25 } };
+    const { puts } = renderSection(() => json(stored), stored);
+    await screen.findByLabelText("Weight Monte Carlo");
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Settings saved");
-    expect((puts[0] as { weights: { monte_carlo: number } }).weights.monte_carlo).toBe(0);
+    expect((puts[0] as { weights: { monte_carlo: number } }).weights.monte_carlo).toBe(25);
   });
 
   it("adds and removes suggested-period steps", async () => {
