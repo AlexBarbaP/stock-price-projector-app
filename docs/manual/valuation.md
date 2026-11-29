@@ -58,41 +58,60 @@ After each daily price update (and each settings change) the app precomputes eve
 
 ## On the Symbol page
 
-Open a Symbol from the Symbols list. The valuation sits under the price chart. Every figure comes from the projection endpoint above; the screen computes nothing itself. All four models (trend channel, Monte Carlo, record high and technical) have values today.
+Open a Symbol from the Symbols list. The valuation sits under the Symbol header, in this order: the inputs card (with its alerts), the "Valuation score" card beside the "Suggested limit sell price" card, the "Price and targets" chart and the "Model comparison" card. Every figure comes from the projection endpoint above; the screen computes nothing itself. All four models (trend channel, Monte Carlo, record high and technical) have values today. Prices keep up to 4 decimals.
 
-### Sell within and analysis period
+### Inputs
 
-- **Sell within**: type a whole number, pick weeks, months or years, or press a preset (1M, 3M, 6M, 1Y, 2Y, 5Y). The default is 1 month. The window runs from 1 week to 5 years (the number is from 1 to 260).
-- **Analysis period**: presets 6M, 1Y, 3Y, 5Y, 10Y and Max. A hint under the buttons says which period is suggested for the window (for example "Suggested for a 1-month window: 1Y"). Until you pick one yourself, the suggested period applies and its button is pressed. Changing the window drops your choice and goes back to the suggestion.
-- **Custom**: opens From and To dates; press Apply. Both dates are needed. If the period ends after the last price date or holds no closes, the screen shows the error from the API. With a Custom period that ends before the last price date, the score still compares today's price (the last close) with the trend, and the bands start at today's price.
+- **Sell within**: type a whole number and pick weeks, months or years. The default is **3 months**. The window runs from 1 week to 5 years (the number is from 1 to 260). Next to it the card shows when the window **ends** ("ends 28 feb 2027") and the line "Counted from today. Targets apply to the end date."
+- **Analysis period**: presets 6M, 1Y, 3Y, 5Y, 10Y and Max, and Custom. The suggested period carries a small blue dot, and a line under the buttons says "Suggested for a 3-month window: 1Y". Until you pick one yourself, the suggested period applies and is selected. When you pick another one, the line adds "You chose 5Y." and a **Use 1Y** button that goes back to the suggestion. Changing the window drops your choice and goes back to the suggestion.
+- **Custom** opens From and To dates; press Apply. Both dates are needed. If the period ends after the last price date or holds no closes, the screen shows the error from the API. With a Custom period that ends before the last price date, the score still compares today's price (the last close) with the trend, and the bands start at today's price.
 
-While new numbers load, the previous ones stay in place and the summary, chart and table show a placeholder.
+#### Alerts in the inputs card
 
-### Summary
+- **Too few data** (amber): "Only 120 daily closes in the 1Y period: too few for Trend channel" (or "two models", "three models"). The body says what each model needs ("Trend channel and Record high need 250, Technical needs 200"), whether the targets are still shown ("Its targets are shown but may be unstable.") or may be missing, and, when you chose a period other than the suggested one, "Choose 1Y or longer for a reliable result." with a **Use 1Y** button (the suggested period).
+- **Fallback** (blue): "Default model gives no value for this window; showing the consensus instead." (or "gives no score ... the consensus score instead"). The body names your default model and the reason, says whether targets, score or both come from the consensus of the other models, and links to the Valuation settings.
 
-- A **label** (Overpriced, On price or Underpriced) with the Valuation score (a minus sign for negative values) and a gauge from -100 (cheap) to +100 (expensive). The two ticks mark your stored Label thresholds (the projection's `thresholds`), and the numbers under the gauge show them. The label badge and the score marker use the label's colour, one for Overpriced, On price and Underpriced; the text always names the label. With no score the label reads "No label" in plain text.
-- **Suggested limit sell price**: the High target, with "by" the end of the sell window, then the Fair and Low targets. If the targets have no value you see "No targets for this window".
-- **Source line** under it: "Default model: <name>" when the Default model gave the targets, or "Consensus of N models" when they come from the Consensus. When the Default model had no value the line reads "Consensus of N models (fallback from <model>)", and a warning explains why.
+#### Recalculating
 
-### Comparison table
+While new numbers load, the previous ones are not shown as if current: the inputs card says "Updating targets, score and accuracy for 5Y…", the alerts above are hidden, and the score card, the limit card, the chart and the comparison card turn into grey skeleton blocks shaped like their content (the advice notice under the limit card stays). The first load shows the same skeletons.
 
-One row per model with Low, Fair, High and Score, and a final highlighted row for the source of the targets.
+### Score and limit cards
 
-- A model with no value shows "No value" and the reason, for example "have 4, need 250".
-- "adds targets only" under a model name means it gives targets to the Consensus but no score.
-- Monte Carlo shows targets and "Chance to touch high", never a score. Low, fair and high are the 10th, 50th and 90th percentiles of many simulated prices at the window end. The chance is the share of simulated paths that reach the High target at some step after today (today's price does not count). The same inputs always give the same numbers.
+- **Valuation score** (left, 5 of 12 columns): a gauge from -100 (cheap) to +100 (expensive) with the label badge (Overpriced, On price or Underpriced, filled in the label's colour; the text always names the label) and the score (a minus sign for negative values). The two ticks mark your stored Label thresholds and the numbers under the gauge show them. With no score it reads "No label" and "No score for this window.". The footer sentence names the target source and the high-target rule: "Score of the target source (Consensus). Above 50 is overpriced: the price is high compared with its own history, a good moment to sell." (the number is your upper threshold).
+- **Suggested limit sell price** (right, 7 of 12 columns): the High target, with "by" the end of the sell window, a ratio sentence for how far it sits from the last close ("+6,60% above the last close of € 98,31 (21 nov)", "1,20% below ..."), then Fair ("expected price") and Low. The ⓘ explains that a limit sell order at this price fills if the price reaches the high before the window ends. If the targets have no value you see "No targets for this window". The source line reads "Default model: <name>" or "Consensus of N models", and "(fallback from <model>)" after a fallback.
+
+### Price and targets chart
+
+One chart replaces the old price chart: the price history of the analysis period, then from "Today" (a marker at the last price date) projected bands to the end of the window: a shaded low-to-high range and a dashed fair line per model. The Target source band is drawn in the foreground colour. The price axis shows prices with 2 to 4 decimals and Dutch grouping, the time axis shows month names, and the chart uses the shared chart look.
+
+- **Legend**: a Price entry and one toggle button per model, each with its colour; press one to hide or show its band (it also leaves the table). A model with no targets is disabled and says "no targets". The last chip is the Target source, tagged "target".
+- **Sell window**: the part of the chart from today to the window end is shaded.
+- **End labels**: at the right edge each band is labelled Low, Fair and High with its price; the chart keeps room for them.
+- **Zoom**: the slider under the chart spans the analysis period, and scrolling over the chart zooms too. The first view keeps at least the last three months of history.
+- **Chart or table**: the **Chart** / **Show as table** switch swaps the chart for two tables: the targets per model (Low, Fair, High) and the closes of the period, newest first, with **Show more** for older ones.
+- The caption under the chart explains the shading and the dashed line and gives the end date.
+
+### Model comparison
+
+One row per model with Low, Fair, High, a Range vs last close bar and the Score, and a final highlighted row for the Target source (tagged "target", with the API's one-sentence summary under its name). The card's description names the end date, the window and the analysis period.
+
+- **Score cell**: the label badge with the score (for example "Overpriced 62"). Each model has its own label and score, not only the Target source.
+- **"—" with the reason**: a model with no value shows "—" in every number cell and, under its name, the reason ("have 4, need 250"), plus "· your default model" when it is your Default model.
+- **Too few data**: an amber badge under the model name, "Too few data: 120 of 250 closes needed". The row still shows targets if the model gave them.
+- **Targets only**: Monte Carlo shows "—" for its score with "adds targets only" under it; it gives targets to the Consensus but never a score. Under its name, "Chance to touch the high within 3 months: 18%" is the share of simulated paths that reach the High target after today. Low, fair and high are the 10th, 50th and 90th percentiles of many simulated prices at the window end. The same inputs always give the same numbers.
+- The technical model shows no targets for windows over 3 months and says so.
 
 #### Accuracy columns
 
-After Score the table has three columns, **Hit rate**, **Median error** and **Samples**, on every model row and on the final row for the source of the targets. They show how well the model would have done on the Symbol's own past for the chosen window length. The figures come from the API; the screen computes nothing.
+After Score the table has three columns, **Hit rate**, **Median error** and **Samples**, on every model row and on the final row for the Target source. They show how well the model would have done on the Symbol's own past for the chosen window length. The figures come from the API; the screen computes nothing.
 
-- **Hit rate**: the share of past dates where the high target was reached within a window of the same length, shown as a Dutch percentage with one decimal, for example "66,7%".
-- **Median error**: the typical signed distance between the fair target and the actual price at the window end, with a sign and a true minus sign, for example "−2,8%". The value opens a tooltip with "Median absolute error" as a percentage: hover it, tab to it (keyboard focus) or tap it; Escape closes it.
+- **Hit rate**: the share of past dates where the high target was reached within a window of the same length, as a Dutch percentage, for example "67%".
+- **Median error**: the typical signed distance between the fair target and the actual price at the window end, with a true minus sign, for example "−2,8%".
 - **Samples**: how many past dates the two figures rest on.
-- **Not enough history (N)**: fewer than 20 samples (N is the number found) is too few to trust. The three cells merge into this text instead of showing figures.
-- **n/a**: the model has no accuracy for this window, with the reason under it. For the technical model this is the case for windows over 3 months; the reason shows once, in the row's targets cells, not again in the accuracy cells.
-- The **ⓘ** icon next to "Hit rate" explains both measures; it opens by hover, keyboard focus or tap (a click or tap pins it open or closed, Escape closes it): "Hit rate: share of past dates where the high was reached within the same window length. Median error: typical distance between the fair target and the actual price at window end (below zero: the fair target was too high)."
-- The values refresh when you change the sell window or the analysis period, like the rest of the table.
+- **Not enough history**: fewer than 20 samples is too few to trust. Hit rate reads "Not enough history", median error "—", and Samples shows "have of need", for example **13 of 20**.
+- **n/a**: the model has no accuracy for this window (the technical model for windows over 3 months). Hit rate and median error read "n/a" and Samples "—".
+- The **ⓘ** next to "Hit rate" explains both measures; it opens by hover, keyboard focus or tap (Escape closes it).
+- The values refresh when you change the sell window or the analysis period.
 
 ### Trend channel model
 
@@ -113,16 +132,6 @@ In plain words: it simulates many possible price paths from the period's drift a
 ### Technical model
 
 The technical model gives Bollinger-band targets for windows up to 3 months; for longer windows it shows "No targets for windows over 3 months". Its score combines the distance from the 200-day average, %B and RSI. It needs 20 closes for targets and 200 (the moving average length) for the score; with 20 to 199 closes it adds targets only and warns that there is too little data for a score. Its minimum points setting must be at least that score floor, and the API refuses a lower value. Today's close counts as the newest value. If the lower Bollinger band is 0 or below, it gives no targets.
-
-### Chart
-
-The price history of the analysis period, then from "Today" (a vertical marker at the last price date) projected bands to the end of the window: a shaded low-to-high range and a dashed fair line per model. The price axis shows prices with 2 to 4 decimals and Dutch grouping ("€ 12.000,00"), and the chart uses the shared chart look. The Target source band is drawn in the foreground colour. The legend above the chart has one checkbox per model, each with its colour; untick one to hide its band (it also leaves the table below). **Show as table** swaps the chart for a table of the same bands (band, from, to, start price, low, fair, high); press it again to go back.
-
-### Warnings and data age
-
-- While new numbers are being recalculated, the previous data age and warnings are hidden; they return with the new numbers.
-- Amber boxes above the summary list warnings: notices about the Target source (such as the fallback) and each model's own warnings.
-- A badge shows "Last close" with its age. It also shows **Stale** when the price data is stale, the same flag the Symbol header uses (see [Symbol screen](symbol-screen.md)); the screen applies no rule of its own.
 
 ### Not investment advice
 

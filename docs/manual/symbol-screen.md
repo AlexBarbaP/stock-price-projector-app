@@ -1,6 +1,6 @@
 # Symbol screen
 
-The Symbol screen shows one tracked ETF listing: who it is, its delayed price, how fresh that price is, and its price history as a chart. Open it by clicking a Symbol's name on the [Symbols page](symbols.md), or go to `/symbols/<id>`. An unknown Symbol shows the error message from the API. While the Symbol and its chart load you see grey placeholder blocks (header and chart) instead of "Loading" text.
+The Symbol screen shows one tracked ETF listing: who it is, its delayed price, how fresh that price is, and, under it, the valuation with its "Price and targets" chart. Open it by clicking a Symbol's name on the [Symbols page](symbols.md), or go to `/symbols/<id>`. An unknown Symbol shows the error message from the API. While the Symbol loads you see grey placeholder blocks instead of "Loading" text; the valuation area has its own skeletons while it calculates.
 
 ## Header
 
@@ -15,20 +15,22 @@ The same badge as on the Symbols page and the Wallet: "Prices as of 21 nov, 18:3
 
 ## Stale data
 
-When the provider is unavailable or returns an error, the screen keeps working on stored data. An amber warning appears under the header, titled "Market data unavailable", with the body "Showing prices from 20 nov. They update when the provider is back." (the date is the Amsterdam date of the stored price, so a price stamped late in the evening UTC shows the next day). The price, the badge and the chart stay on what is stored. Opening the screen again later tries the provider again.
+When the provider is unavailable or returns an error, the screen keeps working on stored data. An amber warning appears under the header, titled "Market data unavailable", with the body "Showing prices from 20 nov. Targets, score and accuracy use the close of 20 nov 2026 and update when the provider is back." (the date is the Amsterdam date of the stored price, so a price stamped late in the evening UTC shows the next day). The price, the badge and the chart stay on what is stored. Opening the screen again later tries the provider again.
 
 ## Backfilling
 
-A newly added Symbol has no history yet. While its history is being downloaded (state Pending or Backfilling) the screen shows a blue notice "Loading full price history..." ("Prices back to the fund's first trading day are loading in the background. The chart fills in when they are ready; you can leave this page.") and, in place of the chart, a **Price history** card: disabled Range and View controls, a grey placeholder chart with the box "Loading full price history..." and "Daily closes from <first trading date> to today" (without the date when the provider gave none yet). The valuation area below stays visible meanwhile. The screen checks every 3 seconds; when the history is complete the card is replaced by the chart by itself, and you need not reload.
+A newly added Symbol has no history yet. While its history is being downloaded (state Pending or Backfilling) the screen shows a blue notice "Loading full price history..." ("Prices back to the fund's first trading day are loading in the background. The chart fills in when they are ready; you can leave this page.") and, in place of the chart, a **Price history** card: disabled Range and View controls, a grey placeholder chart with the box "Loading full price history..." and "Daily closes from <first trading date> to today" (without the date when the provider gave none yet). The valuation area below stays visible meanwhile. The screen checks every 3 seconds; when the history is complete the card is replaced by the valuation area by itself, and you need not reload.
 
-If the download failed you see "The price history could not be loaded." It is retried when the app starts (see [Symbols](symbols.md): "Price history and backfill"). If the prices cannot be read you see the error message instead of the chart.
+If the download failed you see "The price history could not be loaded." It is retried when the app starts (see [Symbols](symbols.md): "Price history and backfill"). If the prices cannot be read you see the error message instead of the valuation.
 
-## Price chart
+## Price and targets
 
-The chart shows the Symbol's adjusted daily closing prices over its whole history, as one line. Hover (or touch) the line to see the date and the closing price of that day. The price axis shows prices with 2 to 4 decimals and Dutch grouping ("€ 12.000,00"), so narrow price ranges stay readable. Every chart in the app shares one look (colours, fonts, grid lines and tooltip come from the design tokens).
+The screen has no separate price chart. Under the header the [valuation](valuation.md#on-the-symbol-page) follows: the inputs card, the score and limit cards, the one "Price and targets" chart and the "Model comparison" card. The chart shows the adjusted daily closes of the analysis period and the projected bands together:
 
-- **Zoom.** Drag the slider under the chart (its ends or its middle), or scroll over the chart to zoom in and out and drag to move along it.
-- **Presets.** **1Y**, **5Y** and **Max** buttons above the chart set the zoom to the last year, the last five years or the whole history. The selected preset is filled in (and announced as pressed). A preset longer than the history shows everything. The chart opens on **Max**.
-- **Table view.** The button at the right, always labelled "Table view" (it shows as pressed while the table is on), swaps the chart for a table of date and close, newest first. It starts with the 30 most recent closing days; **Show more** adds 30 older days at a time until the whole history is listed. Use it for a plain, screen-reader-friendly view of the numbers. Switching back shows the chart at its full size, also after the window was resized meanwhile.
+- The **legend** has a Price entry and one toggle button per model (a model with no targets is disabled), and a chip for the target source.
+- The **sell window** (today to its end date) is shaded, and each band has **end labels** (Low, Fair, High with their prices) at the right edge.
+- The **month axis** names months; the price axis shows 2 to 4 decimals.
+- The **zoom slider** under the chart (or scrolling over it) zooms along the period; the first view keeps at least the last three months.
+- **Chart / Show as table** swaps the chart for tables of the targets and of the closes (newest first, **Show more** for older ones).
 
-Below the chart there is empty space; the valuation and projection tools of a later spec go there.
+Hovering the chart shows the date and price. Every chart in the app shares one look (colours, fonts, grid lines and tooltip come from the design tokens).

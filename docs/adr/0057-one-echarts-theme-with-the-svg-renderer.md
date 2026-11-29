@@ -21,3 +21,7 @@
 ## Update 2026-11-28: price axes use the price format
 
 Whole-euro labels collapsed narrow price ranges (29.5 to 30.5 all read "€ 30"). Price axes (Symbol price chart, valuation projection) now use `priceAxisLabel` (`formatPrice`, 2 to 4 decimals, so "€ 3.940,00"). Whole euros stay on portfolio-value axes (Performance, withdrawal baseline) via `euroAxisLabel`. The decision is otherwise unchanged.
+
+## Update 2026-11-29: the theme's dataZoom is one object
+
+ECharts merges the theme's `dataZoom` into each zoom component's option, so an array in the theme styled nothing. The theme now holds one object (slider look: height, colours, no detail text); each chart adds its own `{ type: "inside" }` and `{ type: "slider" }`. The recipe in `docs/designs/source/design-system/implementation.md` is corrected the same way. The decision is otherwise unchanged.
