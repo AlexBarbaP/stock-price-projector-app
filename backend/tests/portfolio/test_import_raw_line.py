@@ -134,3 +134,48 @@ async def test_an_ibkr_account_number_is_not_stored_or_returned(
     assert stored is not None
     assert ACCOUNT not in stored
     assert '"****"' in stored.replace('\\"', '"')
+
+
+NO_ACCOUNT_TRADES = TRADES.replace('"ClientAccountID",', "")
+NO_ACCOUNT_TRADE = BAD_TRADE.replace(f'"{ACCOUNT}",', "")
+
+
+@pytest.mark.parametrize("account", ["DU0000001", "F00000012", "I0000001", "U00000012"])
+def test_an_ibkr_paper_or_advisor_account_on_a_misaligned_row_is_masked_in_the_raw_line(
+    account: str,
+):
+    row = NO_ACCOUNT_TRADE.replace('"EUR","STK"', f'"EUR","{account}","STK"')
+
+    [error] = IbkrFlexParser().parse(f"{NO_ACCOUNT_TRADES}\n{row}\n").errors
+
+    assert error.raw is not None
+    assert account not in error.raw
+    assert '"EUR","****","STK"' in error.raw
+
+
+@pytest.mark.parametrize("account", [ACCOUNT, "DU0000001", "F0000001", "I0000001"])
+def test_an_account_value_in_the_asset_class_cell_is_masked_in_the_reason(account: str):
+    row = NO_ACCOUNT_TRADE.replace('"STK"', f'"{account}"')
+
+    [error] = IbkrFlexParser().parse(f"{NO_ACCOUNT_TRADES}\n{row}\n").errors
+
+    assert error.reason == "Asset class **** is not supported (stocks and ETFs only)."
+    assert account not in (error.raw or "")
+
+
+def test_an_account_value_named_in_the_file_is_masked_in_a_reason():
+    named = GOOD_TRADE.replace(f'"{ACCOUNT}"', '"ACCOUNT-A"')
+    swapped = BAD_TRADE.replace(f'"{ACCOUNT}"', '"ACCOUNT-A"').replace('"BUY"', '"ACCOUNT-A"')
+    swapped = swapped.replace('"1","20260310"', '"2","20260310"')
+
+    [error] = IbkrFlexParser().parse(f"{TRADES}\n{named}\n{swapped}\n").errors
+
+    assert error.reason == "Unknown Buy/Sell value: ****."
+
+
+def test_an_ordinary_value_in_a_reason_is_not_masked():
+    row = NO_ACCOUNT_TRADE.replace('"BUY"', '"HOLD"')
+
+    [error] = IbkrFlexParser().parse(f"{NO_ACCOUNT_TRADES}\n{row}\n").errors
+
+    assert error.reason == "Unknown Buy/Sell value: HOLD."

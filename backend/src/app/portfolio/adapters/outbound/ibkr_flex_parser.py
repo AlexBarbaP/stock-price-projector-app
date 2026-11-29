@@ -256,16 +256,17 @@ ACCOUNT_MASK: Final = "****"
 _ACCOUNT_BOUNDARIES: Final = frozenset({"BOF", "BOA", "EOA"})
 """Boundary lines whose second cell is the account (IBKR writes it there)."""
 _ACCOUNT_COLUMN: Final = "ClientAccountID"
-_IBKR_ACCOUNT: Final = re.compile(r"\bU\d{7,8}\b")
-"""An IBKR account number as text: the backstop for one the file never named in a column."""
+_IBKR_ACCOUNT: Final = re.compile(r"\b(?:DU|[UFI])\d{7,8}\b")
+"""An IBKR account number as text (live U, paper DU, advisor F and I): the backstop for one the
+file never named in a column."""
 
 
 def _with_masked_raw(
     content: str, errors: list[RowError], accounts: set[str]
 ) -> tuple[RowError, ...]:
-    """Every Row error with its file line as `raw` and each account value of the file (whole
-    values, longest first) and anything shaped like an IBKR account number replaced by
-    `ACCOUNT_MASK`, so no account number is stored or returned."""
+    """Every Row error with its file line as `raw`; in `raw` and in the reason each account value
+    of the file (whole values, longest first) and anything shaped like an IBKR account number is
+    replaced by `ACCOUNT_MASK`, so no account number is stored or returned."""
     if not errors:
         return ()
     lines = file_lines(content)
@@ -273,7 +274,11 @@ def _with_masked_raw(
     out: list[RowError] = []
     for e in errors:
         raw = line_at(lines, e.line)
-        out.append(RowError(e.line, e.reason, None if raw is None else _masked(raw, ordered)))
+        out.append(
+            RowError(
+                e.line, _masked(e.reason, ordered), None if raw is None else _masked(raw, ordered)
+            )
+        )
     return tuple(out)
 
 
