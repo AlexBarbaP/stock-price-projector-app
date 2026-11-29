@@ -32,15 +32,19 @@ Past days use Quoted closes and today uses the Latest price, so the step from ye
 
 ## The Performance section on the Wallet
 
-The **Performance** section sits at the top of the [Wallet](wallet.md), above the holdings table. It shows two lines, **Portfolio value** and **Net invested**, one point per day.
+The **Performance** card sits at the top of the [Wallet](wallet.md), above the holdings table. It shows the portfolio against what you put in, one point per day.
 
-- **Look**: the value axis (Portfolio value) shows whole euros with Dutch grouping ("€ 12.000"). The chart uses the shared chart look; Portfolio value and Net invested take the design's first and axis chart colours.
+- **Tiles**: three figures for the last day, which also work as the legend: **Portfolio value** (with the date), **Net invested** ("Buys minus sales, fees included") and **Difference** (signed, in the gain or loss colour, with the percentage "on net invested" when the API gives one). They stay in both the chart and the table view.
+- **Period buttons**: 6M, 1Y, 3Y and Max set the zoom from the last day back that many calendar months (Max: from the first day). Exactly one is pressed. Pressing the pressed one again resets the zoom to that period. Dragging the slider does not move the pressed button.
+- **Lines**: Portfolio value is a smooth line; Net invested is a stepped line, since it changes only on a Transaction. Between them the area is filled green where value is above Net invested and red where it is below. Which side applies comes from the API `difference`, not from a sum on screen. A legend under the chart names both fills.
+- **Axes**: month labels like the [valuation chart](valuation.md#chart) (month names, with the year on January; fewer labels on a long view). The value axis shows whole euros with Dutch grouping ("€ 12.000").
+- **End annotation**: dots on the last two values joined by a bracket labelled with the last difference and its percentage.
 - **Zoom**: drag the slider under the chart, or zoom inside the chart (scroll wheel or pinch).
-- **Tooltip**: hover a day to see the date, both values, and the difference between them in euros and as a percentage. The percentage is left out when Net invested is zero or below.
-- **Table view**: the "Table view" toggle swaps the chart for a table of the same days, newest first. "Show more" adds older days until the whole series is listed. Toggle back for the chart.
+- **Tooltip**: hover a day to see the date, both values, and the difference in euros and as a percentage (left out when Net invested is zero or below). A dashed pointer and hollow markers show the day.
+- **Table view**: "Show as table" swaps the chart for a table of the same days (Date, Portfolio value, Net invested). Weekends and holidays, and days priced from an older close, carry a "carried forward" mark beside the date. It lists 10 days per load, newest first; **Load more** adds 10 more until the whole series is listed. The Date header sorts oldest or newest first (display order only). "Show as chart" goes back.
 - **Data-age badge**: shows when the prices were last updated. It turns stale only when the price refresh failed for a Symbol you hold today; a failed refresh for a Symbol you already sold does not count (the same flag as the badge on the holdings table), not simply because the price is a day old.
-- **Missing prices**: if a held Symbol has no price on some days, a line says "No price for <Symbols> on some days, so it adds nothing to those days." The sentence says "it" for one Symbol and "they" for several.
-- **Empty state**: with no Transactions you see "No transactions yet", with **Add a transaction** (opens the transaction panel) and a link to [Import](import.md).
-- While loading it says "Loading performance…"; if it fails, "Could not load performance."
+- **Missing prices**: if a held Symbol has no price on some days, a warning in the card says "No price for <Symbols> on some days, so it adds nothing to those days." The sentence says "it" for one Symbol and "they" for several.
+- **Loading**: the card keeps its title and shows grey placeholders for the buttons, the tiles and the chart. If it fails, "Could not load performance."
+- **Empty states**: with no Transactions you see "No transactions yet", with **Add a transaction** (opens the transaction panel) and a link to [Import](import.md). With holdings but no day to draw (for example only fees, or no prices), the card keeps its title and says "Nothing to chart yet. The chart starts at your first buy."
 
 The series refreshes after you add, edit or delete a Transaction, after an import, and after the Wallet's quote refresh on opening.

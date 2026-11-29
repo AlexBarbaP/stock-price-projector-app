@@ -31,19 +31,24 @@ How to use it:
 The screen shows the estimate for one year.
 
 - Reach it from the **Box 3 estimate** link at the top of the [Wallet](wallet.md), or go to `/box3?year=2025` (any year). With no `year` it opens the current year.
-- The year picker runs from the first year (your earliest holding movement) to the current year. The year you opened is always in the list. With no holdings yet, only the current year is offered.
-- The holdings on 1 January: one row per Symbol with its shares, the last Quoted close on or before 1 January, that price's date and the value. A Symbol with no price shows "No price" and "—".
-- The calculation card, with no fiscal partner: Value on 1 January, Allowance, Box 3 base, Deemed return, Rate and one **Estimated tax** row.
-- With a fiscal partner: **Allowance × 2 (fiscal partner)**, **Estimated household tax** and **Your estimated share (x%)**, where x is your allocation.
+- **Header**: the trail "Wallet / Box 3 estimate" (Wallet links back), the title with an **Estimate** badge, and a line under it: "Holdings on 1 jan YYYY · Prices: last close on or before that date". Without rates it reads "Tax year YYYY · No rates set"; while 1 January is ahead, "Tax year YYYY · 1 jan YYYY is still ahead".
+- **Notice**: "This is an estimate, not a tax assessment" (it uses your rates, covers this portfolio only, and leaves out savings, debts and a fiscal partner's own assets). It shows while loading and whenever rates exist.
+- **Tax year** picker: runs from the first year (your earliest holding movement) to the API's `last_year` (next year). The year you opened is always in the list. With no holdings yet, only that year is offered.
+- **Holdings table** ("Value = shares × price used"): one row per Symbol with its name, ticker and ISIN, its shares, the last close on or before 1 Jan with that price's date, and the value. A Symbol with no price shows "No price" and "—".
+- **Rates for {year}**: Deemed return, Tax-free allowance and Tax rate, each "Not set" when the year has no rates, and a link "Edit rates for {year} in Settings" (or "Add rates for {year} in Settings").
+- **Calculation**: numbered steps, each with its working and result: 1 Value on 1 jan YYYY (the holdings total), 2 Subtract the tax-free allowance (Base, never below 0), 3 Apply the deemed return, 4 Apply the tax rate (Tax). They end in a box, **Estimated tax {year}** with an Estimate badge, showing the amount. A "Check by hand" line below spells out the sum; steps are shown rounded and the tax is rounded once at the end.
+- **Fiscal partner**: the Rates card adds **Fiscal partner Yes** and **Your allocation** and labels the allowance "Tax-free allowance (each)". Step 2 reads "(you and your fiscal partner)" with the household allowance; step 4 is captioned "Household tax"; a fifth step **Your share** (household tax × your allocation, captioned "Your tax") gives the amount in the result box, which is your share.
 - Rates show with a decimal comma and at least two decimals ("36,00%", "6,04%"); extra digits you entered are kept (6,045% stays 6,045%).
-- While another year loads, the view shows "Loading estimate…" and not the previous year's figures.
+- While another year loads, the view shows grey placeholders and not the previous year's figures.
 - A `year` in the address below 2000 or after next year is ignored, and the view opens the current year.
 - It is an estimate, never an assessment.
 
 ### When something is missing
 
-- A price is missing: an alert names the Symbols, the total in the holdings table is marked "(incomplete)" because it adds only the priced Symbols, and no tax is shown. If rates exist, the calculation card still shows Value on 1 January, Deemed return and Rate (and Your allocation with a fiscal partner), without the allowance, base and tax rows, plus the "Edit rates for YYYY in Settings" link.
-- No rates for the year: there is no calculation card. A note says "No Box 3 rates for YYYY yet" with an "add them in Settings" link to the Taxation section (see "Taxation section in Settings" above). If a price is also missing, the alert shows as well.
+- **1 January is still ahead**: the holdings card says "No value for 1 jan YYYY yet" (the holdings and prices appear once the date has passed). Step 1 shows "—" with "Not available yet", the later steps wait, the result reads "No estimate / Available once 1 jan YYYY has passed", and no tax is shown. If rates exist there is no warning and the Rates card shows them.
+- **No rates for the year**: a warning "No Box 3 rates for YYYY yet — add them in Settings" with an **Add rates for YYYY** button to the Taxation section (see "Taxation section in Settings" above). Rates read "Not set", steps 2 to 4 say "Needs the YYYY rates" and the result is "No estimate". The warning is shown whenever rates are missing, also when 1 January is ahead.
+- **A price is missing**: a warning names the Symbols ("No price for X on or before 1 jan YYYY, so the total on 1 jan YYYY is incomplete and no tax is shown"). The row says "No price", the total is marked "(incomplete)" because it adds only the priced Symbols, steps 2 to 4 say "Needs a price for every holding" and the result reads "No estimate".
+- **Nothing held on 1 January**: the holdings card says "No holdings on 1 jan YYYY".
 
 ### Refreshing
 
@@ -95,6 +100,7 @@ What your Box 3 tax would be for a year. Always an estimate, never an assessment
 | --- | --- |
 | `year`, `is_estimate`, `value_date` | The year, `true` (always present, never `false`), and 1 January of that year. |
 | `first_year` | The year of your earliest holding movement (first buy or sell). Null when there is none. |
+| `last_year` | The last year to offer in a year picker: next year by the server's clock. |
 | `value_on_1_january` | The value in EUR. |
 | `lines` | One per Symbol held: `symbol_id`, `isin`, `name`, `ticker`, `shares`, `price`, `price_date`, `value`. `isin` is the Symbol's ISIN. `name` and `ticker` are null for a Symbol Market Data does not know. Price, date and value are null when no price was found. |
 | `rates` | The rates used, or null. |
@@ -104,7 +110,7 @@ What your Box 3 tax would be for a year. Always an estimate, never an assessment
 
 ## When 1 January is not reached
 
-Next year is a valid year, so asking for it is not an error. While 1 January of the year is still ahead, the response has `value_date_reached: false`, `no_tax_reason: date_not_reached`, no `lines`, a `value_on_1_january` of 0.00 (it means "no value yet", not "worth nothing") and no tax figures. The year's `rates` are still returned if you have entered them. No holdings or prices are read. Show the value as unavailable, not as 0. The Box 3 view does not handle this state yet; it is updated in a later design task.
+Next year is a valid year, so asking for it is not an error. While 1 January of the year is still ahead, the response has `value_date_reached: false`, `no_tax_reason: date_not_reached`, no `lines`, a `value_on_1_january` of 0.00 (it means "no value yet", not "worth nothing") and no tax figures. The year's `rates` are still returned if you have entered them. No holdings or prices are read. Show the value as unavailable, not as 0. The Box 3 view shows it as described under "When something is missing".
 
 ## When a price is missing
 
