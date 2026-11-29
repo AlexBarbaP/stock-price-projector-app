@@ -4,6 +4,13 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "./EmptyState";
 
 describe("EmptyState", () => {
+  it("renders a muted sentence with no heading when it has no title", () => {
+    render(<EmptyState compact description="Nothing matches." />);
+
+    expect(screen.getByText("Nothing matches.")).toHaveClass("text-muted-foreground");
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
   it("says what is missing, why, and offers the next step", () => {
     render(
       <EmptyState

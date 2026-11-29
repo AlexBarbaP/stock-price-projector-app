@@ -6,7 +6,7 @@ type EmptyStateProps = {
   /** The lucide icon in the muted tile; left out in the compact form. */
   icon?: LucideIcon;
   /** What is missing: "No transactions yet". */
-  title: string;
+  title?: string;
   /** One sentence: why, and what to do. */
   description?: ReactNode;
   /** One primary and optionally one outline action. */
@@ -50,9 +50,11 @@ export function EmptyState({
           <Icon className="size-5" />
         </span>
       )}
-      <Heading className={compact || smallTitle ? "text-card-title" : "text-section-title"}>
-        {title}
-      </Heading>
+      {title && (
+        <Heading className={compact || smallTitle ? "text-card-title" : "text-section-title"}>
+          {title}
+        </Heading>
+      )}
       {description && <p className="max-w-[420px] text-muted-foreground">{description}</p>}
       {actions && <div className="flex flex-wrap justify-center gap-2">{actions}</div>}
     </div>
