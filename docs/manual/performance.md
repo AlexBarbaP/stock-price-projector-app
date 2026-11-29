@@ -12,6 +12,7 @@ How the portfolio did over time: one **Portfolio value** and one **Net invested*
 | `points[].date` | The day. |
 | `points[].value` | Portfolio value that day. |
 | `points[].net_invested` | Net invested that day: buys (price times quantity plus fees) minus sale proceeds after fees. Dividends do not count, and neither does any fee Transaction (a fee on its own, whether or not it belongs to an account); only the fees recorded on a buy or sale count. |
+| `points[].carried_forward` | True when the day's value uses a close carried forward from an earlier day for at least one held Symbol: a weekend or holiday, or today when a held Symbol's Latest price is dated before today (Amsterdam) or missing. False on a day with nothing held. |
 | `points[].difference` | The rounded `value` minus the rounded `net_invested`, so the figures shown always agree. |
 | `points[].difference_pct` | The difference as a percentage of Net invested, 2 decimals, worked out from the same rounded figures. Empty when Net invested is zero or below, because there is no meaningful base (for example after you withdrew more than you put in). |
 | `latest_price_date` | Amsterdam date of the oldest Latest price among the Symbols you hold today; empty when you hold nothing. |

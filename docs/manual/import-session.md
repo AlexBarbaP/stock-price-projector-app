@@ -7,21 +7,21 @@ An **Import** is the first step of bringing a broker CSV export (DEGIRO or Inter
 `POST /api/v1/imports` with `{"filename": "...", "content": "..."}`, where `content` is the file as text. Unknown fields are refused.
 
 - **Size limit.** Up to 5 MB of content; larger answers `413`. A request whose declared `Content-Length` is above 31 MB (6 x 5 MB plus 1 MB: the most a 5 MB file can take once JSON-escaped) is refused with `413` before the body is read or parsed; the exact 5 MB check on the file still runs on what is read, so a file of exactly 5 MB is accepted.
-- **Format detection.** The app asks each supported parser whether it recognises the file. Exactly one must claim it. If none or several do, the answer is `422` with type `unrecognised-format`, and nothing is stored.
-- **The file is not kept.** It is parsed and dropped when the request ends. Only the parsed rows are stored, and the content is never logged.
+- **Format detection.** The app asks each supported parser whether it recognises the file. Exactly one must claim it. If none or several do, the answer is `422` with type `unrecognised-format`, and nothing is stored. The problem also carries `closest_format` (`degiro-transactions`, `degiro-account` or `ibkr-flex`: the format whose header columns the file has the largest share of; the first registered on a tie) and `missing_columns` (that format's header columns the file lacks, as its export writes them). Both are empty (`null` and `[]`) when several formats claim the file, since a column list only makes sense against one format. An empty or unrelated file still names the first format with all its columns missing.
+- **The file is not kept.** It is parsed and dropped when the request ends. What is stored with the Import is the parsed rows, the ignored lines, and the Row errors, each with the text of its line (`raw`, below). That text can include broker identifiers such as an IBKR `ClientAccountID`. It is deleted with the Import on confirm, cancel or expiry (24 hours), and the content is never logged.
 - Answers `201` with the preview.
 
 ## Preview
 
 `GET /api/v1/imports/{id}` returns the same preview, also after a page reload:
 
-- `rows`: every line turned into a transaction (`line`, kind, trade date, product, quantity, price, amount, fees, `currency`, `fees_currency`) with a `status`, `new` or `duplicate` (see below);
+- `rows`: every line turned into a transaction (`line`, kind, trade date, product, quantity, price, amount, fees, `currency`, `fees_currency`) with a `status`, `new` or `duplicate` (see below), and `imported_on` (see [Duplicates](#duplicates));
 - `ignored`: lines that are not wallet transactions (deposits, interest, and so on), each with its reason; they do not block;
-- `errors`: lines that could not be read, each with line number and reason. `line` is the 1-based line of the file, counting the header as line 1, and is the same on each row. The `reason` does not repeat the line; read it from `line`. A row that breaks the sign rules (buy and sell need a positive quantity and price and fees of zero or more; a fee or dividend needs an amount above zero and no fees; a dividend needs a product), or whose value rounds to zero (money to 2 decimals, prices to 4, quantities to 6), is a row error. So is a row with a NUL character in any cell (the error names its line; where a reason quotes the cell, the NUL shows as U+FFFD), a quantity, price, amount or fee at or above 10^12, a number that is not finite (NaN, Infinity), a field of the wrong type, or a price and amount in different currencies. Parsing never fails with a server error on such input; it is a Row error;
+- `errors`: lines that could not be read, each with line number, reason and `raw`, the line as found in the file (at most 1,000 characters, a NUL shown as U+FFFD; `null` when the line is past the end of the file; for a record spanning several physical lines, only the first line). It is stored with the Import until confirm, cancel or expiry, so GET returns what POST did. `line` is the 1-based line of the file, counting the header as line 1, and is the same on each row. The `reason` does not repeat the line; read it from `line`. A row that breaks the sign rules (buy and sell need a positive quantity and price and fees of zero or more; a fee or dividend needs an amount above zero and no fees; a dividend needs a product), or whose value rounds to zero (money to 2 decimals, prices to 4, quantities to 6), is a row error. So is a row with a NUL character in any cell (the error names its line; where a reason quotes the cell, the NUL shows as U+FFFD), a quantity, price, amount or fee at or above 10^12, a number that is not finite (NaN, Infinity), a field of the wrong type, or a price and amount in different currencies. Parsing never fails with a server error on such input; it is a Row error;
 - Currencies: `currency` is that of price and amount; `fees_currency` is that of the fees. They can differ, since DEGIRO charges EUR fees on a trade in another currency, and the preview shows each in its own currency.
 - `counts` of `rows` (all readable rows), `new`, `duplicate`, `ignored` and `errors`, `created_at` and `expires_at`;
-- `products`: the securities in the file, each with its match (see below);
-- `can_confirm` and `reasons`: false, with the reasons, while any row error exists, while a product is unmatched (`ambiguous` or `missing`) or while a product is non-EUR, or while any row has money outside EUR. The latter gives one reason per row, "Line N: amounts in USD; only EUR amounts can be imported."; a row of a non-EUR product gets only its product's reason.
+- `products`: the securities in the file, each with its match and its counts (see below);
+- `can_confirm` and `reasons`: false, with the reasons, while any row error exists, while a product is unmatched (`ambiguous` or `missing`) or while a product is non-EUR, or while any row has money outside EUR, or when there is nothing new to import (no row is `new`, including an empty file): the reason is "Nothing new to import.", listed last. The latter gives one reason per row, "Line N: amounts in USD; only EUR amounts can be imported."; a row of a non-EUR product gets only its product's reason.
 
 ## Products and matching
 
@@ -33,6 +33,8 @@ The preview lists each security in the file once, as a **product**: name, ISIN, 
 | `ambiguous` | You must choose: several tracked Symbols have the ISIN, or there is one but on another exchange, or the broker's exchange code is not known to the app. |
 | `missing` | No tracked Symbol has the ISIN. Ask for a [listing suggestion](#listing-suggestions), or add one on the Symbols page, then read the preview again. |
 | `non-eur` | The product trades in another currency. It cannot be imported. |
+
+Each product also has `transaction_count` (its rows in this import), `new_count` and `duplicate_count`, and `listing`: the chosen listing (the same shape as a candidate: `symbol_id`, `ticker`, `name`, `exchange`, `exchange_name`, `currency`), `null` until matched. Each candidate carries its `currency` and the venue name (`exchange_name`).
 
 An unmatched (`ambiguous` or `missing`) or `non-eur` product keeps `can_confirm` false, with one reason per product.
 
@@ -62,7 +64,9 @@ Expired and unknown imports answer `410` and `404` as before.
 
 ## Duplicates
 
-Each row has a fingerprint. A row whose fingerprint is already stored on a transaction of the same broker format is a **duplicate**: it was imported before, so confirm skips it. The preview shows it as `duplicate`, all others as `new`. A row repeated inside one file counts as a duplicate of its first occurrence. Duplicates never block confirming. Statuses are worked out again on every read.
+Each row has a fingerprint. A row whose fingerprint is already stored on a transaction of the same broker format is a **duplicate**: it was imported before, so confirm skips it. The preview shows it as `duplicate`, all others as `new`. A row repeated inside one file counts as a duplicate of its first occurrence. Duplicates never block confirming, unless every row is one (see [Confirm](#confirm)). Statuses are worked out again on every read.
+
+A duplicate row carries `imported_on`: the date (Europe/Amsterdam) the Transaction it matches was first imported. It is `null` for a new row, for a repeat of an earlier row of the same file, and for a Transaction written before the app kept this date. Editing a Transaction keeps its date.
 
 ## DEGIRO Transactions
 
@@ -122,13 +126,13 @@ The Interactive Brokers Flex Query CSV is read by its own parser (`ibkr-flex`). 
 
 ## Confirm
 
-`POST /api/v1/imports/{id}/confirm` (no body) writes every `new` row as a transaction, with source `DEGIRO import` or `IBKR import` and its fingerprint, and then deletes the import. It is all or nothing: if any row is refused, nothing is written and the import stays. The same rules as adding a transaction by hand apply (for example a sale cannot take a holding below zero). Fees without a product are written with no Symbol. Writing is one insert however many rows there are (no row limit from the database's parameter limit). Answers `200` with `{"written": n, "skipped": m}` (`skipped` is the duplicates). If every row was a duplicate, `written` is 0 and the import is still deleted.
+`POST /api/v1/imports/{id}/confirm` (no body) writes every `new` row as a transaction (an import with no `new` row cannot be confirmed; see Refusals), with source `DEGIRO import` or `IBKR import` and its fingerprint, and then deletes the import. It is all or nothing: if any row is refused, nothing is written and the import stays. The same rules as adding a transaction by hand apply (for example a sale cannot take a holding below zero). Fees without a product are written with no Symbol. Writing is one insert however many rows there are (no row limit from the database's parameter limit). Answers `200` with `{"written": n, "skipped": m}` (`skipped` is the duplicates). If every row was a duplicate, `written` is 0 and the import is still deleted.
 
 ### Refusals
 
 | Status | Type | Meaning |
 | --- | --- | --- |
-| 409 | `import-not-confirmable` | Nothing was written and the import is kept. `reasons` lists why: the preview's reasons while `can_confirm` is false, or a transaction or holding rule refused rows (for example a sale below zero, or a matched Symbol no longer tracked). `reasons` name file lines ("Line N (...)"), while `rows` gives the positions, from 1, of those rows in the preview's `rows`, so the two numberings differ. Match them with the `line` field of each preview row. `rows` is empty for preview-level reasons. Every refusal reason starts with its rows: "Line N (what on date) and K more row(s): ..." names the first row and counts the rest. Confirm collects all refusals (rows a transaction rule refuses, untracked Symbols, and holding rules) before answering, so one answer lists them all. |
+| 409 | `import-not-confirmable` | Nothing was written and the import is kept. `reasons` lists why: the preview's reasons while `can_confirm` is false, or there is nothing new to import (reason "Nothing new to import."; before, this answered 200 with `written: 0`), or a transaction or holding rule refused rows (for example a sale below zero, or a matched Symbol no longer tracked). `reasons` name file lines ("Line N (...)"), while `rows` gives the positions, from 1, of those rows in the preview's `rows`, so the two numberings differ. Match them with the `line` field of each preview row. `rows` is empty for preview-level reasons. Every refusal reason starts with its rows: "Line N (what on date) and K more row(s): ..." names the first row and counts the rest. Confirm collects all refusals (rows a transaction rule refuses, untracked Symbols, and holding rules) before answering, so one answer lists them all. |
 | 409 | | "The wallet changed meanwhile; nothing was written. Try again." Another change touched the same Symbol or wallet at the same time. Confirm again; rows written by the other change are then skipped as duplicates. |
 | 410 / 404 | | Expired or unknown import, as above. |
 

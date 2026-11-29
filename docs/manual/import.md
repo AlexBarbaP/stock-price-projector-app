@@ -44,7 +44,7 @@ Each new step moves keyboard focus to its heading. Adding a symbol on this step 
 
 ## 4. Duplicates
 
-A row you imported before is a duplicate and is skipped, so uploading the same export twice, or an export that overlaps an earlier one, does not double anything. This step lists the rows that will be skipped. If none were imported before, it says "No row was imported before." If every row is a duplicate it says "Nothing new to import".
+A row you imported before is a duplicate and is skipped, so uploading the same export twice, or an export that overlaps an earlier one, does not double anything. This step lists the rows that will be skipped. If none were imported before, it says "No row was imported before." If every row is a duplicate it says "Nothing new to import". The API now also refuses to confirm such an import (409, reason "Nothing new to import."); the screen is brought in line by a later ticket.
 
 ## 5. Confirm
 
