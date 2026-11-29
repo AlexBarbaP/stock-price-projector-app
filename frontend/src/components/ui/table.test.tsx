@@ -180,4 +180,16 @@ describe("Table bands", () => {
     expect(filters.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(table.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it("shows an empty state under its title bar instead of the table when `empty` is given", () => {
+    render(
+      <Table title="Value on 1 jan 2027" titleSize="section" empty={<p>Still ahead</p>}>
+        <TableBody />
+      </Table>,
+    );
+
+    expect(screen.getByRole("heading", { level: 2, name: "Value on 1 jan 2027" })).toBeVisible();
+    expect(screen.getByText("Still ahead")).toBeVisible();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
 });

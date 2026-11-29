@@ -21,6 +21,8 @@ type TableProps = Omit<React.ComponentProps<"table">, "title"> & {
   toolbar?: React.ReactNode;
   /** Inside the card under the table: "Load more", a filtered-empty state, an error. */
   below?: React.ReactNode;
+  /** Shown in place of the table (a state with nothing to list); the title bar stays. */
+  empty?: React.ReactNode;
   /** Inside a card that already frames it: no border or rounding, no rule under the last row. */
   bare?: boolean;
 };
@@ -38,6 +40,7 @@ function Table({
   actions,
   toolbar,
   below,
+  empty,
   bare = false,
   children,
   ...props
@@ -79,20 +82,24 @@ function Table({
         </div>
       )}
       {/* Only the table scrolls sideways, so a toolbar's popover is never clipped. */}
-      <div data-slot="table-scroll" className="w-full overflow-x-auto last:rounded-b-lg">
-        <table
-          data-slot="table"
-          aria-labelledby={hasTitle ? titleId : undefined}
-          className={cn(
-            "tnum w-full border-collapse text-small",
-            bare && "[&_tbody_tr:last-child_td]:border-b-0",
-            className,
-          )}
-          {...props}
-        >
-          {children}
-        </table>
-      </div>
+      {empty !== undefined ? (
+        empty
+      ) : (
+        <div data-slot="table-scroll" className="w-full overflow-x-auto last:rounded-b-lg">
+          <table
+            data-slot="table"
+            aria-labelledby={hasTitle ? titleId : undefined}
+            className={cn(
+              "tnum w-full border-collapse text-small",
+              bare && "[&_tbody_tr:last-child_td]:border-b-0",
+              className,
+            )}
+            {...props}
+          >
+            {children}
+          </table>
+        </div>
+      )}
       {below}
     </div>
   );

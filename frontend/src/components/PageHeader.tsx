@@ -6,6 +6,8 @@ type PageHeaderProps = {
   title: string;
   /** Meta nodes in a 13px muted row: counts, an ISIN in mono, exchange · ticker, a DataAgeBadge. */
   meta?: ReactNode;
+  /** A status badge on the title's line, after the h1 (the Estimate badge on Box 3). */
+  titleAdornment?: ReactNode;
   /** Only for screens below a nav item; the last crumb is the current page. */
   breadcrumb?: ReactNode[];
   /** At most one default button, plus outline or ghost secondaries. */
@@ -17,7 +19,14 @@ type PageHeaderProps = {
  * D00 PageHeader (bundle.css .ep-pagehead): breadcrumb, page-title h1 and meta line on the left,
  * actions on the right, bottom-aligned; at least 64px high, 24px above the first section.
  */
-export function PageHeader({ title, meta, breadcrumb, actions, className }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  titleAdornment,
+  meta,
+  breadcrumb,
+  actions,
+  className,
+}: PageHeaderProps) {
   return (
     <header className={cn("mb-6 flex min-h-16 items-end justify-between gap-4", className)}>
       <div className="flex min-w-0 flex-col">
@@ -36,7 +45,14 @@ export function PageHeader({ title, meta, breadcrumb, actions, className }: Page
             </ol>
           </nav>
         )}
-        <h1 className="text-page-title">{title}</h1>
+        {titleAdornment ? (
+          <div className="flex items-center gap-3">
+            <h1 className="text-page-title">{title}</h1>
+            {titleAdornment}
+          </div>
+        ) : (
+          <h1 className="text-page-title">{title}</h1>
+        )}
         {meta && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
             {meta}

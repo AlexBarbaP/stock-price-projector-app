@@ -7,8 +7,6 @@ import { createAppRouter } from "@/router";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-const thisYear = new Date().getFullYear();
-
 const rates = (over: Record<string, unknown> = {}) => ({
   year: 2025,
   deemed_return: "0.0500",
@@ -23,6 +21,7 @@ const line = (over: Record<string, unknown> = {}) => ({
   symbol_id: "sym-1",
   name: "Example World ETF",
   ticker: "EXWD",
+  isin: "IE00FAKE0001",
   shares: "10.000000",
   price: "50.0000",
   price_date: "2024-12-31",
@@ -33,7 +32,9 @@ const line = (over: Record<string, unknown> = {}) => ({
 const estimate = (over: Record<string, unknown> = {}) => ({
   year: 2025,
   value_date: "2025-01-01",
+  value_date_reached: true,
   first_year: 2023,
+  last_year: 2026,
   is_estimate: true,
   lines: [
     line(),
@@ -41,6 +42,7 @@ const estimate = (over: Record<string, unknown> = {}) => ({
       symbol_id: "sym-2",
       name: "Example Bond ETF",
       ticker: "EXBD",
+      isin: "IE00FAKE0002",
       value: "300.00",
       price: "30.0000",
       shares: "10.000000",
@@ -49,6 +51,7 @@ const estimate = (over: Record<string, unknown> = {}) => ({
   value_on_1_january: "800.00",
   household_allowance: "100.00",
   base: "700.00",
+  deemed_return_amount: "35.00",
   household_tax: "10.50",
   owners_share: "10.50",
   no_tax_reason: null,
@@ -92,6 +95,25 @@ function renderBox3(year = 2025) {
   render(<App router={router} />);
 }
 
+const NO_TAX = {
+  household_allowance: null,
+  base: null,
+  deemed_return_amount: null,
+  household_tax: null,
+  owners_share: null,
+};
+
+const unpriced = line({
+  symbol_id: "sym-2",
+  name: "Example Bond ETF",
+  ticker: "EXBD",
+  price: null,
+  price_date: null,
+  value: null,
+});
+
+const calculation = () => screen.findByRole("region", { name: "Calculation" });
+
 describe("Box 3 estimate page", () => {
   it("shows the problem's detail when a Symbol is not quoted in EUR", async () => {
     stubApi({
@@ -117,39 +139,108 @@ describe("Box 3 estimate page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the estimate.");
   });
 
-  it("shows the holdings on 1 January, the total and the calculation, marked as an estimate", async () => {
+  it("has the Wallet / Box 3 estimate trail, the Estimate badge on the title and the state's meta line", async () => {
     stubApi({ 2025: estimate() });
     renderBox3();
 
-    expect(await screen.findByRole("heading", { name: /Box 3 estimate/ })).toBeVisible();
-    const table = await screen.findByRole("table", { name: /holdings on 1 January/i });
-    expect(screen.getAllByText("Estimate")).toHaveLength(2);
-    expect(within(table).getByText("Last close on or before 1 Jan")).toBeVisible();
-    expect(within(table).getByText("EXWD")).toBeVisible();
-    expect(within(table).getByText("Example World ETF")).toBeVisible();
-    expect(within(table).getByText("€ 500,00")).toBeVisible();
-    expect(within(table).getAllByText("31 dec 2024")).toHaveLength(2);
-    expect(within(table).getByText("€ 800,00")).toBeVisible();
+    const trail = await screen.findByRole("navigation", { name: "Breadcrumb" });
+    expect(within(trail).getByRole("link", { name: "Wallet" })).toHaveAttribute("href", "/wallet");
+    expect(within(trail).getByText("Box 3 estimate")).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByText("Back to the Wallet")).toBeNull();
+    const title = screen.getByRole("heading", { level: 1, name: "Box 3 estimate" });
+    expect(title.nextElementSibling).toHaveTextContent("Estimate");
+    expect(await screen.findByText("Holdings on 1 jan 2025")).toBeVisible();
+    expect(screen.getByText("Prices: last close on or before that date")).toBeVisible();
+  });
 
-    const card = screen.getByRole("region", { name: /calculation/i });
-    expect(within(card).getByText("€ 700,00")).toBeVisible();
-    expect(within(card).getByText("5,00%")).toBeVisible();
-    expect(within(card).getByText("30,00%")).toBeVisible();
-    expect(within(card).getByText("€ 10,50")).toBeVisible();
-    // No partner: no household or share lines.
-    expect(within(card).queryByText(/Household tax/)).toBeNull();
-    expect(within(card).queryByText(/Your (estimated )?share/)).toBeNull();
-    expect(screen.getByRole("link", { name: "Edit rates for 2025 in Settings" })).toHaveAttribute(
-      "href",
-      "/settings?section=taxation",
+  it("explains in a note that this is an estimate", async () => {
+    stubApi({ 2025: estimate() });
+    renderBox3();
+
+    const note = await screen.findByRole("note");
+    expect(note).toHaveTextContent("This is an estimate, not a tax assessment");
+    expect(note).toHaveTextContent(
+      "It uses the rates you entered in Settings and covers this portfolio only. Savings, debts and a fiscal partner are not included, so the amount you actually owe can differ.",
     );
   });
 
-  it("shows the doubled allowance, the household tax and your share with a fiscal partner", async () => {
+  it("lists the holdings with name, ISIN, price and the day of the close, and the value", async () => {
+    stubApi({ 2025: estimate() });
+    renderBox3();
+
+    const table = await screen.findByRole("table", { name: "Value on 1 jan 2025" });
+    expect(screen.getByRole("heading", { level: 2, name: "Value on 1 jan 2025" })).toBeVisible();
+    expect(screen.getByText("Value = shares × price used")).toBeVisible();
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Symbol", "Shares", "Last close on or before 1 Jan", "Value"]);
+    expect(within(table).getByRole("link", { name: "Example World ETF" })).toHaveAttribute(
+      "href",
+      "/symbols/sym-1",
+    );
+    expect(within(table).getByText("IE00FAKE0001")).toBeVisible();
+    expect(within(table).getByText("€ 50,00")).toBeVisible();
+    expect(within(table).getAllByText("close 31 dec 2024")).toHaveLength(2);
+    expect(within(table).getByText("€ 500,00")).toBeVisible();
+    const footer = within(table).getAllByRole("row").at(-1) as HTMLElement;
+    expect(footer).toHaveTextContent("Value on 1 jan 2025");
+    expect(footer).toHaveTextContent("€ 800,00");
+  });
+
+  it("shows the rates for the year with two decimals and a link to edit them", async () => {
+    stubApi({ 2025: estimate({ rates: rates({ allowance_per_person: "51396.00" }) }) });
+    renderBox3();
+
+    const card = await screen.findByRole("region", { name: "Rates for 2025" });
+    expect(within(card).getByText("Entered by you in Settings, one set per year.")).toBeVisible();
+    expect(within(card).getByText("Deemed return").nextElementSibling).toHaveTextContent("5,00%");
+    expect(within(card).getByText("Tax-free allowance").nextElementSibling).toHaveTextContent(
+      "€ 51.396,00",
+    );
+    expect(within(card).getByText("Tax rate").nextElementSibling).toHaveTextContent("30,00%");
+    expect(
+      within(card).getByRole("link", { name: "Edit rates for 2025 in Settings" }),
+    ).toHaveAttribute("href", "/settings?section=taxation");
+  });
+
+  it("walks the calculation in numbered steps with the API's figures and ends in the estimated tax", async () => {
+    stubApi({ 2025: estimate() });
+    renderBox3();
+
+    const card = await calculation();
+    expect(
+      within(card).getByText(
+        "(Value on 1 jan − tax-free allowance, at least € 0) × deemed return × rate",
+      ),
+    ).toBeVisible();
+    const steps = within(card).getAllByRole("listitem");
+    expect(steps).toHaveLength(4);
+    const text = steps.map((s) => (s.textContent ?? "").replace(/\u00a0/g, " "));
+    expect(text[0]).toBe("1Value on 1 jan 2025Total of the holdings table€ 800,00Value");
+    expect(text[1]).toBe(
+      "2Subtract the tax-free allowance€ 800,00 − € 100,00, never below € 0€ 700,00Base",
+    );
+    expect(text[2]).toBe("3Apply the deemed return€ 700,00 × 5,00%€ 35,00Deemed return");
+    expect(text[3]).toBe("4Apply the tax rate€ 35,00 × 30,00%€ 10,50Tax");
+    const result = within(card).getByRole("group", { name: /Estimated tax 2025/ });
+    expect(within(result).getByText("Estimate")).toBeVisible();
+    expect(result).toHaveTextContent("Estimate only, not an assessment");
+    expect(result).toHaveTextContent("€ 10,50");
+    expect(
+      within(card).getByText(
+        "Check by hand: (800,00 − 100,00) × 5,00% × 30,00% = 10,50. Steps are shown rounded to cents; the tax is rounded once, at the end.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("fits a fiscal partner in: the doubled allowance, the household tax and your share as a fifth step", async () => {
     stubApi({
       2025: estimate({
         household_allowance: "2000.00",
         base: "0.00",
+        deemed_return_amount: "0.00",
         household_tax: "20.00",
         owners_share: "12.00",
         rates: rates({ fiscal_partner: true, owners_allocation: "0.6" }),
@@ -157,145 +248,175 @@ describe("Box 3 estimate page", () => {
     });
     renderBox3();
 
-    const card = await screen.findByRole("region", { name: /calculation/i });
-    expect(within(card).getByText(/Allowance × 2/)).toBeVisible();
-    expect(within(card).getByText("€ 2.000,00")).toBeVisible();
-    expect(within(card).getByText("Estimated household tax")).toBeVisible();
-    expect(within(card).getByText("€ 20,00")).toBeVisible();
-    expect(within(card).getByText("Your estimated share (60,00%)")).toBeVisible();
-    expect(within(card).getByText("€ 12,00")).toBeVisible();
+    const card = await calculation();
+    const steps = within(card).getAllByRole("listitem");
+    expect(steps).toHaveLength(5);
+    const text = steps.map((s) => (s.textContent ?? "").replace(/\u00a0/g, " "));
+    expect(text[1]).toContain("Subtract the tax-free allowance (you and your fiscal partner)");
+    expect(text[1]).toContain("€ 800,00 − € 2.000,00, never below € 0");
+    expect(text[3]).toContain("Household tax");
+    expect(text[3]).toContain("€ 20,00");
+    expect(text[4]).toBe("5Your share€ 20,00 × 60,00%€ 12,00Your tax");
+    expect(within(card).getByRole("group", { name: /Estimated tax 2025/ })).toHaveTextContent(
+      "€ 12,00",
+    );
+    const rates_ = screen.getByRole("region", { name: "Rates for 2025" });
+    expect(rates_).toHaveTextContent("Fiscal partnerYes");
+    expect(rates_).toHaveTextContent("Your allocation60,00%");
+    expect(rates_).toHaveTextContent("Tax-free allowance (each)");
   });
 
-  it("shows the value and no tax, with a link to Settings, when the year has no rates", async () => {
+  it("warns that there are no rates, keyed on the rates and not on the reason, with Add rates", async () => {
     stubApi({
-      2025: estimate({
+      2025: estimate({ rates: null, no_tax_reason: "no_rates", ...NO_TAX }),
+      2026: estimate({
+        year: 2026,
         rates: null,
-        no_tax_reason: "no_rates",
-        household_allowance: null,
-        base: null,
-        household_tax: null,
-        owners_share: null,
+        no_tax_reason: "date_not_reached",
+        value_date_reached: false,
+        value_date: "2026-01-01",
+        lines: [],
+        value_on_1_january: "0.00",
+        ...NO_TAX,
       }),
     });
     renderBox3();
 
-    expect(await screen.findByText(/No Box 3 rates for 2025 yet/)).toBeVisible();
-    expect(screen.getByRole("link", { name: /add them in Settings/ })).toHaveAttribute(
+    const warning = await screen.findByText("No Box 3 rates for 2025 yet — add them in Settings");
+    const alert = warning.closest("[data-slot=alert]") as HTMLElement;
+    expect(alert).toHaveAttribute("data-tone", "warning");
+    expect(alert).toHaveTextContent(
+      "The app never reuses another year's rates, so there is no estimate until you add the deemed return, tax-free allowance and rate for 2025.",
+    );
+    expect(within(alert).getByRole("link", { name: "Add rates for 2025" })).toHaveAttribute(
       "href",
       "/settings?section=taxation",
     );
-    expect(screen.getByText("€ 500,00")).toBeVisible();
-    expect(screen.queryByRole("region", { name: /calculation/i })).toBeNull();
+    expect(screen.getByText("Tax year 2025")).toBeVisible();
+    expect(screen.getByText("No rates set")).toBeVisible();
+    expect(screen.queryByText("This is an estimate, not a tax assessment")).toBeNull();
+    // Rates card with every value Not set.
+    const rates_ = screen.getByRole("region", { name: "Rates for 2025" });
+    expect(within(rates_).getAllByText("Not set")).toHaveLength(3);
+    expect(
+      within(rates_).getByRole("link", { name: "Add rates for 2025 in Settings" }),
+    ).toBeVisible();
+    // The calculation in its no-rates form, and the value that is known.
+    const card = await calculation();
+    expect(card).toHaveTextContent("Needs the 2025 rates");
+    expect(card).toHaveTextContent("No estimate");
+    expect(card).toHaveTextContent("Add the 2025 rates to get one");
+    expect(card).toHaveTextContent("No tax is shown for a year without rates.");
+    expect(within(card).getAllByText("—")).toHaveLength(3);
+    expect(screen.getByRole("table", { name: "Value on 1 jan 2025" })).toBeVisible();
   });
 
-  it("marks the row, says the total is incomplete and shows no tax when a price is missing", async () => {
+  it("shows the empty 'No value yet' card and a dash when 1 January is still ahead, rates or not", async () => {
+    const ahead = {
+      year: 2026,
+      value_date: "2026-01-01",
+      value_date_reached: false,
+      lines: [],
+      value_on_1_january: "0.00",
+      no_tax_reason: "date_not_reached",
+      ...NO_TAX,
+    };
+    stubApi({ 2026: estimate({ ...ahead, rates: rates({ year: 2026 }) }) });
+    renderBox3(2026);
+
+    expect(await screen.findByText("No value for 1 jan 2026 yet")).toBeVisible();
+    expect(
+      screen.getByText(
+        "1 jan 2026 is still ahead. The holdings and their prices appear here once that date has passed.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("table", { name: /Value on 1 jan/ })).toBeNull();
+    // Rates are there, so no warning: the estimate waits for the date.
+    expect(screen.queryByText(/No Box 3 rates for/)).toBeNull();
+    const card = await calculation();
+    expect(card).not.toHaveTextContent("€ 0,00");
+    expect(within(card).getAllByText("—")).toHaveLength(4);
+    expect(card).toHaveTextContent("Not available yet");
+    expect(card).toHaveTextContent("No estimate");
+    expect(card).toHaveTextContent("Available once 1 jan 2026 has passed");
+    expect(screen.getByRole("region", { name: "Rates for 2026" })).toHaveTextContent("5,00%");
+  });
+
+  it("explains an empty table when 1 January has passed and nothing was held", async () => {
+    stubApi({
+      2025: estimate({ lines: [], value_on_1_january: "0.00", ...NO_TAX, no_tax_reason: null }),
+    });
+    renderBox3();
+
+    expect(await screen.findByText("No holdings on 1 jan 2025")).toBeVisible();
+    expect(screen.queryByRole("table", { name: /Value on 1 jan/ })).toBeNull();
+  });
+
+  it("marks the row, says the total is incomplete in a warning and shows no tax when a price is missing", async () => {
     stubApi({
       2025: estimate({
-        lines: [
-          line(),
-          line({
-            symbol_id: "sym-2",
-            name: "Example Bond ETF",
-            ticker: "EXBD",
-            price: null,
-            price_date: null,
-            value: null,
-          }),
-        ],
+        lines: [line(), unpriced],
         value_on_1_january: "500.00",
-        household_allowance: null,
-        base: null,
-        household_tax: null,
-        owners_share: null,
+        ...NO_TAX,
         no_tax_reason: "price_missing",
       }),
     });
     renderBox3();
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/total on 1 January is incomplete/i);
-    expect(alert).toHaveTextContent(/no tax is shown/i);
-    expect(alert).toHaveTextContent("EXBD");
-    const table = await screen.findByRole("table", { name: /holdings on 1 January/i });
+    const warning = await screen.findByText(/No price for EXBD on or before 1 jan 2025/);
+    const alert = warning.closest("[data-slot=alert]") as HTMLElement;
+    expect(alert).toHaveAttribute("data-tone", "warning");
+    expect(alert).toHaveTextContent(/total on 1 jan 2025 is incomplete and no tax is shown/i);
+    const table = await screen.findByRole("table", { name: "Value on 1 jan 2025" });
     expect(within(table).getByText("No price")).toBeVisible();
-    expect(screen.queryByText("€ 10,50")).toBeNull();
-    const card = screen.getByRole("region", { name: /calculation/i });
-    expect(within(card).getByText("5,00%")).toBeVisible();
-    expect(within(card).getByText("30,00%")).toBeVisible();
-    expect(
-      within(card).getByRole("link", { name: "Edit rates for 2025 in Settings" }),
-    ).toBeVisible();
-    expect(within(card).queryByText(/Estimated tax/)).toBeNull();
+    expect(within(table).getAllByRole("row").at(-1)).toHaveTextContent(/incomplete/i);
+    const card = await calculation();
+    expect(card).toHaveTextContent("Needs a price for every holding");
+    expect(card).toHaveTextContent("No tax is shown while a price is missing.");
+    expect(within(card).queryByText("€ 10,50")).toBeNull();
+    expect(screen.getByRole("region", { name: "Rates for 2025" })).toHaveTextContent("5,00%");
   });
 
-  it("says the total is incomplete when the year has no rates and a price is missing", async () => {
-    stubApi({
-      2025: estimate({
-        lines: [
-          line({
-            symbol_id: "sym-2",
-            name: "Example Bond ETF",
-            ticker: "EXBD",
-            price: null,
-            price_date: null,
-            value: null,
-          }),
-        ],
-        value_on_1_january: "0.00",
-        rates: null,
-        no_tax_reason: "no_rates",
-        household_allowance: null,
-        base: null,
-        household_tax: null,
-        owners_share: null,
-      }),
-    });
-    renderBox3();
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/total on 1 January is incomplete/i);
-    expect(alert).toHaveTextContent("EXBD");
-    expect(screen.getByText(/No Box 3 rates for 2025 yet/)).toBeVisible();
-    expect(screen.getByText(/Total on 1 January/).closest("tr")).toHaveTextContent(/incomplete/i);
-  });
-
-  it("marks the partner tax rows as estimated", async () => {
-    stubApi({
-      2025: estimate({
-        household_tax: "20.00",
-        owners_share: "12.00",
-        rates: rates({ fiscal_partner: true, owners_allocation: "0.6" }),
-      }),
-    });
-    renderBox3();
-
-    const card = await screen.findByRole("region", { name: /calculation/i });
-    expect(within(card).getByText("Estimated household tax")).toBeVisible();
-    expect(within(card).getByText("Your estimated share (60,00%)")).toBeVisible();
-  });
-
-  it("offers years from the first transaction's year to now and loads the one picked", async () => {
+  it("offers years from the first one to next year as the API says, and loads the one picked", async () => {
     const calls = stubApi({
       2025: estimate(),
       2024: estimate({ year: 2024, rates: rates({ year: 2024 }), value_on_1_january: "400.00" }),
-      [thisYear]: estimate({ year: thisYear, rates: rates({ year: thisYear }) }),
     });
     renderBox3();
 
-    const picker = await screen.findByLabelText("Year");
-    await screen.findByRole("table", { name: /holdings on 1 January/i });
-    const options = within(picker)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
-    expect(options).toEqual(
-      Array.from({ length: thisYear - 2023 + 1 }, (_, i) => String(2023 + i)),
-    );
+    const picker = await screen.findByRole("combobox", { name: "Tax year" });
+    await screen.findByRole("table", { name: /Value on 1 jan 2025/ });
+    expect(picker).toHaveTextContent("2025");
+    fireEvent.keyDown(picker, { key: "Enter" });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "2023",
+      "2024",
+      "2025",
+      "2026",
+    ]);
+    fireEvent.click(screen.getByRole("option", { name: "2024" }));
 
-    fireEvent.change(picker, { target: { value: "2024" } });
     expect(
       await screen.findByRole("link", { name: "Edit rates for 2024 in Settings" }),
     ).toBeVisible();
     await waitFor(() => expect(calls).toContain("GET /api/v1/box3/estimates/2024"));
+  });
+
+  it("shows skeletons in the final shape while loading, with the header and the note in place", async () => {
+    stubApi({ 2025: new Promise(() => {}) });
+    renderBox3();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Box 3 estimate" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Tax year" })).toBeVisible();
+    expect(screen.getByText("This is an estimate, not a tax assessment")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Value on 1 jan loading" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(screen.getByRole("region", { name: "Rates loading" })).toBeVisible();
+    const card = screen.getByRole("region", { name: "Calculation loading" });
+    expect(within(card).getByRole("heading", { name: "Calculation" })).toBeVisible();
+    expect(screen.queryByText("Loading estimate…")).toBeNull();
   });
 
   it("does not show the previous year's figures while a new year loads", async () => {
@@ -305,19 +426,22 @@ describe("Box 3 estimate page", () => {
       2024: new Promise((resolve) => (release = resolve)),
     });
     renderBox3();
-    await screen.findByRole("table", { name: /holdings on 1 January 2025/i });
+    await screen.findByRole("table", { name: "Value on 1 jan 2025" });
 
-    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2024" } });
-    await waitFor(() => expect(screen.getByLabelText("Year")).toHaveValue("2024"));
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Tax year" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: "2024" }));
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Tax year" })).toHaveTextContent("2024"),
+    );
 
-    expect(screen.queryByRole("table", { name: /holdings on 1 January 2025/i })).toBeNull();
-    release(estimate({ year: 2024, rates: rates({ year: 2024 }) }));
-    expect(await screen.findByRole("table", { name: /holdings on 1 January 2024/i })).toBeVisible();
+    expect(screen.queryByRole("table", { name: "Value on 1 jan 2025" })).toBeNull();
+    release(estimate({ year: 2024, value_date: "2024-01-01", rates: rates({ year: 2024 }) }));
+    expect(await screen.findByRole("table", { name: "Value on 1 jan 2024" })).toBeVisible();
   });
 
   it("ignores a year beyond next year in the URL", async () => {
     const calls = stubApi({
-      [thisYear]: estimate({ year: thisYear, rates: rates({ year: thisYear }) }),
+      [new Date().getFullYear()]: estimate({ year: new Date().getFullYear() }),
     });
     renderBox3(9999);
 

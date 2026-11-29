@@ -55,4 +55,12 @@ describe("PageHeader", () => {
 
     expect(screen.queryByRole("navigation")).toBeNull();
   });
+
+  it("puts an adornment (a status badge) on the title's line, after the h1", () => {
+    render(<PageHeader title="Box 3 estimate" titleAdornment={<span>Estimate</span>} />);
+
+    const title = screen.getByRole("heading", { level: 1, name: "Box 3 estimate" });
+    expect(title.nextElementSibling).toHaveTextContent("Estimate");
+    expect(title.parentElement).toHaveClass("flex", "items-center", "gap-3");
+  });
 });
