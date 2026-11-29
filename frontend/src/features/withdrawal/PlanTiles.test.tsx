@@ -280,6 +280,17 @@ describe("Dashboard plan tiles", () => {
         fees: "0.00",
       },
     ]);
-    expect(await screen.findByText("Sale recorded. Plan updated.")).toBeVisible();
+    // The same toast as on the Plan page, not a status line in the tile.
+    const title = await screen.findByText("Sale recorded. Plan updated.");
+    const toast = title.closest("[data-sonner-toast]") as HTMLElement;
+    expect(toast).not.toBeNull();
+    expect(within(toast).getByRole("link", { name: "View in wallet" })).toHaveAttribute(
+      "href",
+      "/wallet",
+    );
+    expect(within(toast).getByText(/20 × Example S&P 500 added to your wallet/)).toBeVisible();
+    expect(
+      within(screen.getByRole("region", { name: /^This month's plan/ })).queryByRole("status"),
+    ).toBeNull();
   });
 });

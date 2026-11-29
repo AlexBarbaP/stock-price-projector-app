@@ -193,6 +193,11 @@ function amsterdamDay(date: Date): number {
   return Date.UTC(Number(part.year), Number(part.month) - 1, Number(part.day)) / DAY;
 }
 
+/** True in the first minute after `iso`: what `formatRelative` writes as "just now". */
+export function isJustNow(iso: string, now: Date = new Date()): boolean {
+  return now.getTime() - new Date(iso).getTime() < MINUTE;
+}
+
 /** A past instant as the designs write it: "just now", "10 min ago", "2 h ago", "Yesterday", "3 days ago", "2 weeks ago". */
 export function formatRelative(iso: string, now: Date = new Date()): string {
   const then = new Date(iso);
@@ -274,17 +279,9 @@ export const formatRate = (value: string) => {
   return `${whole},${fraction.padEnd(2, "0")}%`;
 };
 
-const yearsFormat = new Intl.NumberFormat(LOCALE, {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-  roundingMode: "halfEven",
-});
-
-/** Display only: years the API already worked out to 1 decimal ("12.3" becomes "12,3"). */
-export const formatYears = (years: string) => yearsFormat.format(Number(years));
-
-/** Display only: the API's years as a whole number for a sentence ("19.3" is "19"). */
-export const formatWholeYears = (years: string) => numberFormat(0).format(Number(years));
+/** Display only: the API's years cut down to a whole number, as the horizon is ("19.6" is "19"). */
+export const formatWholeYears = (years: string) =>
+  numberFormat(0).format(Math.floor(Number(years)));
 
 /** The year of an ISO calendar date, "2006". */
 export const formatYearOf = (isoDate: string) => isoDate.slice(0, 4);

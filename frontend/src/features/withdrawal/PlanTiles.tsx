@@ -24,6 +24,7 @@ import { toPlainNumber } from "@/lib/plainNumber";
 import { isZero } from "@/lib/tone";
 import { NothingToSell, SETTINGS_LINK } from "./PlanBits";
 import { useRecordSale } from "./useRecordSale";
+import { useSaleToast } from "./useSaleToast";
 
 /** Both plan tiles read the same query, so one request serves them. */
 const usePlan = () => useSuspenseQuery(getWithdrawalPlanOptions()).data;
@@ -168,8 +169,8 @@ function SaleRow({
 export function MonthPlanTile() {
   const plan = usePlan();
   const symbols = useAllSymbols();
-  const recording = useRecordSale();
   const name = (id: string) => symbols.find((s) => s.id === id)?.name ?? id;
+  const recording = useRecordSale({ onRecorded: useSaleToast(name) });
   const month = plan.months?.find((m) => m.kind === "current");
   const sheet = recording.sheet;
   const title = "This month's plan";
@@ -206,7 +207,6 @@ export function MonthPlanTile() {
               <DataAgeBadge asOf={plan.prices_as_of} stale />
             )}
           </div>
-          {recording.notice && <p role="status">{recording.notice}</p>}
           <ul className="flex flex-col gap-3">
             {month.sales.map((sale, i) => (
               <SaleRow

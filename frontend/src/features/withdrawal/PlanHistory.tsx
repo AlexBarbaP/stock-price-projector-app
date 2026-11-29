@@ -17,7 +17,7 @@ import {
   formatMoney,
   formatMultiplier,
   formatPrice,
-  formatRelative,
+  isJustNow,
   formatShares,
 } from "@/lib/format";
 import { parseIntegerInput } from "@/lib/integer";
@@ -160,7 +160,7 @@ function HistoryEntry({
             </Button>
           </>
         )}
-        {formatRelative(item.created_at) === "just now" && (
+        {isJustNow(item.created_at) && (
           <>
             {" "}
             <Badge variant="info">Just now</Badge>

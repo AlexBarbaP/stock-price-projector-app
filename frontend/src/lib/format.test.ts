@@ -22,9 +22,9 @@ import {
   formatRate,
   formatRatio,
   formatRelative,
+  isJustNow,
   formatShares,
   formatShortDate,
-  formatYears,
   formatSignedMoney,
   formatSignedPercent,
   formatSignedRatio,
@@ -188,13 +188,6 @@ describe("formatRatio and formatSignedRatio", () => {
   });
 });
 
-describe("formatYears", () => {
-  it("shows the API years with one decimal in Dutch", () => {
-    expect(formatYears("12.3")).toBe("12,3");
-    expect(formatYears("10")).toBe("10,0");
-  });
-});
-
 describe("dates and times", () => {
   it("writes the Dutch lowercase month abbreviation", () => {
     expect(formatDate("2026-03-05")).toBe("5 mrt 2026");
@@ -234,6 +227,13 @@ describe("formatRelative", () => {
     [21 * DAY, "3 weeks ago"],
   ])("writes %s ms ago as %s", (elapsed, shown) => {
     expect(formatRelative(ago(elapsed), now)).toBe(shown);
+  });
+
+  it("is just now for the first minute only, the same threshold formatRelative uses", () => {
+    expect(isJustNow(ago(0), now)).toBe(true);
+    expect(isJustNow(ago(MIN - 1), now)).toBe(true);
+    expect(isJustNow(ago(MIN), now)).toBe(false);
+    expect(isJustNow(ago(10 * MIN), now)).toBe(false);
   });
 
   it("falls back to the short date after a month", () => {
@@ -323,9 +323,10 @@ describe("formatMoneyCompact", () => {
 });
 
 describe("formatWholeYears", () => {
-  it("rounds the API's years to whole years for a sentence", () => {
+  it("cuts the API's years down to whole years, like the horizon, never rounding up", () => {
     expect(formatWholeYears("19.3")).toBe("19");
-    expect(formatWholeYears("12.5")).toBe("12");
+    expect(formatWholeYears("19.6")).toBe("19");
+    expect(formatWholeYears("49.9")).toBe("49");
     expect(formatWholeYears("0.0")).toBe("0");
   });
 });

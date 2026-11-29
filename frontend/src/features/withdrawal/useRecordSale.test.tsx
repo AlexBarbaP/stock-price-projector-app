@@ -105,3 +105,37 @@ describe("useRecordSale, onRecorded", () => {
     unmount();
   });
 });
+
+describe("useRecordSale, the plan refresh", () => {
+  it("asks for no lifetime snapshots, which nothing on the page shows any more", async () => {
+    const fetched: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(String(input), init);
+        fetched.push(`${request.method} ${new URL(request.url).pathname}`);
+        if (request.method === "POST") return json({ plan_pending: false }, 201);
+        return json({ items: [], next_cursor: null });
+      }),
+    );
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result, unmount } = renderHook(() => useRecordSale(), { wrapper });
+
+    await act(() =>
+      result.current.submit({
+        type: "sell",
+        symbol_id: "sym-1",
+        trade_date: "2026-11-20",
+        quantity: "20",
+        price: "98.4000",
+        fees: "0",
+      } as never),
+    );
+
+    expect(fetched).toEqual(["POST /api/v1/withdrawal/sales"]);
+    unmount();
+  });
+});

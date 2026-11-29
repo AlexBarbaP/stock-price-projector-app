@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { CalendarDays, Settings } from "lucide-react";
 import type { PlanMonthResponse, PlanResponse } from "@/api/generated";
 import {
@@ -14,8 +14,6 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { showToast } from "@/components/ui/sonner";
-import { formatShares } from "@/lib/format";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
 import { BaselinePanel } from "./BaselinePanel";
@@ -26,6 +24,7 @@ import { PlanHistory } from "./PlanHistory";
 import { PlanProgress } from "./PlanProgress";
 import { WhyAmount } from "./WhyAmount";
 import { useRecordSale } from "./useRecordSale";
+import { useSaleToast } from "./useSaleToast";
 import { monthLongName } from "./text";
 
 /** WP-01 to WP-03: the year, the rolling-plan note and the prices' age; history and settings. */
@@ -144,33 +143,7 @@ export function WithdrawalPlanPage() {
     enabled: ok,
   });
   const current = plan?.months?.find((m) => m.kind === "current");
-  const navigate = useNavigate();
-  /** WP-70: the toast says what was saved and links to the wallet. */
-  const announce = (sale: { symbol_id: string; shares: string }, pending: boolean) =>
-    showToast({
-      tone: "success",
-      closable: true,
-      title: pending
-        ? "Sale recorded. The plan will update shortly."
-        : "Sale recorded. Plan updated.",
-      description: (
-        <>
-          {formatShares(sale.shares)} × {names(sale.symbol_id)} added to your wallet as a sell
-          transaction.{" "}
-          <a
-            href="/wallet"
-            className="mt-1 block text-primary underline underline-offset-2"
-            onClick={(event) => {
-              event.preventDefault();
-              void navigate({ to: "/wallet" });
-            }}
-          >
-            View in wallet
-          </a>
-        </>
-      ),
-    });
-  const recording = useRecordSale({ onRecorded: announce });
+  const recording = useRecordSale({ onRecorded: useSaleToast(names) });
   const sheet = recording.sheet;
 
   return (

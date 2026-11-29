@@ -215,15 +215,6 @@ const longevity = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const snapshot = (year: number, median: string, pessimistic: string, target = "24000.00") => ({
-  year,
-  target,
-  horizon_months: 600,
-  computed_at: "2026-11-01T10:00:00Z",
-  median: lifetime(median),
-  pessimistic: lifetime(pessimistic),
-});
-
 const scalingSettings = {
   scaling: { overpriced: "1.50", on_price: "0.75", underpriced: "0.00" },
   effects: {
@@ -237,9 +228,6 @@ const snapshotOf = (id: string) => ({ ...plan(), snapshot_id: id, detail: detail
 
 interface Outcomes {
   longevity?: (target: string | null) => unknown;
-  snapshots?: unknown[];
-  snapshotsOlder?: unknown[];
-  snapshotsFail?: boolean;
   baselineProblem?: unknown;
 }
 
@@ -282,16 +270,6 @@ function stubApi(
       if (key === "GET /api/v1/withdrawal/longevity") {
         const target = new URL(request.url).searchParams.get("target");
         return json((outcomes.longevity ?? (() => longevity()))(target));
-      }
-      if (key === "GET /api/v1/withdrawal/lifetime-snapshots") {
-        if (outcomes.snapshotsFail) return json({ title: "boom" }, 500);
-        const cursor = new URL(request.url).searchParams.get("cursor");
-        if (cursor === "s2")
-          return json({ items: outcomes.snapshotsOlder ?? [], next_cursor: null });
-        return json({
-          items: outcomes.snapshots ?? [],
-          next_cursor: outcomes.snapshotsOlder ? "s2" : null,
-        });
       }
       if (key === "GET /api/v1/withdrawal/plan/history") {
         if ((history as unknown) === "fail") return json({ title: "boom" }, 500);
@@ -1079,75 +1057,6 @@ describe("Record sale", () => {
     await waitFor(() => expect(planGets()).toBeGreaterThan(before));
     await waitFor(() => expect(baselineGets()).toBeGreaterThan(baselineBefore));
     await waitFor(() => expect(longevityGets()).toBeGreaterThan(longevityBefore));
-  });
-
-  describe("snapshot polling after a sale", () => {
-    const POLL_MS = 1000;
-    const MAX_MS = 10_000;
-    const snapshotGets = () =>
-      vi
-        .mocked(fetch)
-        .mock.calls.filter(
-          ([r]) =>
-            r instanceof Request &&
-            r.method === "GET" &&
-            r.url.includes("/withdrawal/lifetime-snapshots"),
-        ).length;
-
-    async function sell(outcomes: Outcomes) {
-      stubApi(plan(), [], [], () => json(recorded({ plan_pending: true }), 201), [], [], outcomes);
-      const rendered = renderPlan();
-      fireEvent.click(
-        (await screen.findAllByRole("button", { name: "Record sale of Example S&P 500" }))[0],
-      );
-      const sheet = await screen.findByRole("dialog");
-      await waitFor(() =>
-        expect(within(sheet).getByRole("combobox", { name: "Symbol" })).toHaveTextContent(
-          "Example S&P 500",
-        ),
-      );
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-11-20" } });
-      fireEvent.click(within(sheet).getByRole("button", { name: "Record sale" }));
-      await screen.findByText("Sale recorded. The plan will update shortly.");
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      return rendered;
-    }
-
-    afterEach(() => vi.useRealTimers());
-
-    it("polls about once a second and stops once a newer snapshot appears", async () => {
-      const outcomes: Outcomes = { snapshots: [snapshot(2025, "30.5", "21.0")] };
-      await sell(outcomes);
-      await vi.advanceTimersByTimeAsync(POLL_MS * 2 + 100);
-      const whileWaiting = snapshotGets();
-
-      outcomes.snapshots = [snapshot(2026, "31.0", "22.0"), snapshot(2025, "30.5", "21.0")];
-      await vi.advanceTimersByTimeAsync(POLL_MS + 100);
-      const afterFound = snapshotGets();
-      expect(afterFound).toBeGreaterThan(whileWaiting);
-
-      await vi.advanceTimersByTimeAsync(MAX_MS);
-      expect(snapshotGets()).toBe(afterFound);
-    });
-
-    it("gives up after 10 seconds without a new snapshot", async () => {
-      await sell({ snapshots: [snapshot(2025, "30.5", "21.0")] });
-      await vi.advanceTimersByTimeAsync(MAX_MS + 100);
-      const atGiveUp = snapshotGets();
-      await vi.advanceTimersByTimeAsync(MAX_MS);
-      expect(snapshotGets()).toBe(atGiveUp);
-    });
-
-    it("stops polling when the page unmounts", async () => {
-      const rendered = await sell({ snapshots: [snapshot(2025, "30.5", "21.0")] });
-      await vi.advanceTimersByTimeAsync(POLL_MS * 2 + 100);
-      rendered.unmount();
-      await vi.advanceTimersByTimeAsync(100);
-      const atUnmount = snapshotGets();
-      await vi.advanceTimersByTimeAsync(MAX_MS);
-      expect(snapshotGets()).toBe(atUnmount);
-    });
   });
 
   it("says the plan will update shortly when it is pending", async () => {
