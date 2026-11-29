@@ -8,7 +8,7 @@ You manage Symbols on the **Symbols page** (next section) or through the API (th
 
 Open it from the **Search symbols** button on the Dashboard header, the **Search symbols** entry in the sidebar, or at `/symbols`.
 
-**Header.** The title "Symbols" and, beside it, the data-age badge "Prices as of 21 nov, 18:35": the newest last-price time over all added symbols (from `prices_as_of` of `GET /api/v1/symbols`, so it does not depend on how many pages are loaded). It turns amber ("Stale: prices from ...") when the opening refresh marked any symbol stale. With no added symbols, or none with a price, the badge is left out. There is no symbol count.
+**Header.** The title "Symbols" and, beside it, the data-age badge "Prices as of 21 nov, 18:35": the oldest Latest price as-of over all added symbols (from `prices_as_of` of `GET /api/v1/symbols`, so it does not depend on how many pages are loaded). It turns amber ("Stale: prices from ...") when the opening refresh marked any symbol stale. With no added symbols, or none with a price, the badge is left out. There is no symbol count.
 
 **Quotes refresh when you open the page.** Opening it refreshes every symbol's quote once (see "Refreshing quotes" below; symbols inside the minimum quote interval are not fetched again). The list shows at once; when the refresh answers, the list is read again, so the prices shown are always the list's own (the refresh only tells which symbols are stale). A failed refresh keeps the stored price and marks that row **Stale**.
 
@@ -72,7 +72,7 @@ One ISIN on two exchanges shows as two results, each with its own status. An ISI
 
 ## Looking at symbols
 
-- `GET /api/v1/symbols` lists the added symbols sorted by name (then ID), in pages (`limit`, `cursor`; a cursor from before this change is refused as invalid). Each symbol carries `exchange_name` beside `exchange`. The answer also has `prices_as_of` beside the cursor page: the newest `latest_price.as_of` over all added symbols (not just the page), or `null` when none has a price. The Symbols page header shows it.
+- `GET /api/v1/symbols` lists the added symbols sorted by name (then ID), in pages (`limit`, `cursor`; a cursor from before this change is refused as invalid). Each symbol carries `exchange_name` beside `exchange`. The answer also has `prices_as_of` beside the cursor page: the oldest `latest_price.as_of` (Latest price as-of) over all added symbols (not just the page), or `null` when none has a price. The Symbols page header shows it.
 - `GET /api/v1/symbols/{id}` shows one; an unknown ID gives 404 "Symbol not found."
 
 Both show the symbol's **latest price** (see "Latest price and quotes" below).
