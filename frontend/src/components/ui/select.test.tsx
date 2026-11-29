@@ -79,4 +79,32 @@ describe("Select", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it("draws one down chevron by default and the up-down pair when asked", () => {
+    const { container, rerender } = render(
+      <Select value="a">
+        <SelectTrigger aria-label="One">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="a">A</SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+    expect(container.querySelector("svg.lucide-chevron-down")).not.toBeNull();
+    expect(container.querySelector("svg.lucide-chevrons-up-down")).toBeNull();
+
+    rerender(
+      <Select value="a">
+        <SelectTrigger aria-label="One" icon="chevrons">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="a">A</SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+    expect(container.querySelector("svg.lucide-chevrons-up-down")).not.toBeNull();
+    expect(container.querySelector("svg.lucide-chevron-down")).toBeNull();
+  });
 });

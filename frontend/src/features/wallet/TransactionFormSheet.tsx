@@ -237,7 +237,7 @@ function SymbolField({
           disabled={disabled}
           onValueChange={(value) => onChange(value === NO_SYMBOL ? "" : value)}
         >
-          <SelectTrigger {...control}>
+          <SelectTrigger {...control} icon="chevrons">
             <SelectValue placeholder={fee ? "None" : "Choose a symbol"} />
           </SelectTrigger>
           <SelectContent>

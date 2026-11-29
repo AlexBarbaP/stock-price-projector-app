@@ -273,6 +273,14 @@ describe("TransactionFormSheet, add", () => {
     await waitFor(() => expect(field("Amount")).toHaveValue("1.234,57"));
   });
 
+  it("draws the Symbol select with the up-down chevrons of the design", () => {
+    stubApi();
+    renderSheet();
+    const trigger = symbolSelect("Symbol");
+    expect(trigger.querySelector("svg.lucide-chevrons-up-down")).not.toBeNull();
+    expect(trigger.querySelector("svg.lucide-chevron-down")).toBeNull();
+  });
+
   it("asks the preview to leave out the Transaction being edited, and only then", async () => {
     stubApi();
     renderSheet({ mode: "edit", initialValues: { ...SELL_VALUES, id: "tx-9" } });

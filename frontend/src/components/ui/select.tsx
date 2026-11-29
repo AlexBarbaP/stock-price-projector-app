@@ -1,5 +1,5 @@
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronsUpDown } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -15,8 +15,13 @@ const SelectValue = SelectPrimitive.Value;
 function SelectTrigger({
   className,
   children,
+  icon = "chevron",
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+}: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
+  /** "chevrons" is the up-down pair the form sheets draw; filters keep the single down chevron. */
+  icon?: "chevron" | "chevrons";
+}) {
+  const Icon = icon === "chevrons" ? ChevronsUpDown : ChevronDown;
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
@@ -28,7 +33,7 @@ function SelectTrigger({
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+        <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );

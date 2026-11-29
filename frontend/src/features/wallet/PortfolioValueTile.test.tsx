@@ -139,6 +139,20 @@ describe("PortfolioValueTile", () => {
     expect(screen.getByText("4 ETFs")).toBeVisible();
   });
 
+  it("leaves a zero gain uncoloured: neither green nor red", async () => {
+    stubApi({
+      ...filled,
+      totals: { ...totals, unrealized_gain: "0.00", unrealized_gain_pct: "0.00" },
+    });
+    renderDashboard();
+
+    const tile = within(await screen.findByRole("region", { name: "Portfolio value" }));
+    const gain = await tile.findByText(/€ 0,00$/);
+    expect(gain).not.toHaveClass("text-gain");
+    expect(gain).not.toHaveClass("text-loss");
+    expect(tile.getByText(/^[+−]?0,0%$/)).not.toHaveClass("text-gain");
+  });
+
   it("warns that prices are stale when the refresh answers stale for a held Symbol", async () => {
     stubApi(filled, [
       { symbol_id: "sym-1", latest_price: null, stale: true },
