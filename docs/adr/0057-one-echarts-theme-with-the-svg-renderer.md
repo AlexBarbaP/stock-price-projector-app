@@ -25,3 +25,7 @@ Whole-euro labels collapsed narrow price ranges (29.5 to 30.5 all read "€ 30")
 ## Update 2026-11-29: the theme's dataZoom is one object
 
 ECharts merges the theme's `dataZoom` into each zoom component's option, so an array in the theme styled nothing. The theme now holds one object (slider look: height, colours, no detail text); each chart adds its own `{ type: "inside" }` and `{ type: "slider" }`. The recipe in `docs/designs/source/design-system/implementation.md` is corrected the same way. The decision is otherwise unchanged.
+
+## Update 2026-11-29: CustomChart in the one list, compact money axis for Longevity
+
+`CustomChart` (the Longevity fan chart's 10th to 90th band is a custom polygon series, so the frontend subtracts no percentiles) is registered in the single registration list in `lib/echartsTheme.ts`, not inside the lazy chart; a first attempt registered it in `LongevityChart` and was rejected in review. The Longevity value axis uses a third axis format, `formatMoneyCompact` ("€ 200k", "€ 1.500k"; plain whole euros below 1.000), because its range runs from a few thousand to millions. Price axes keep `priceAxisLabel`; the other portfolio-value axes keep `euroAxisLabel`. The decision is otherwise unchanged.

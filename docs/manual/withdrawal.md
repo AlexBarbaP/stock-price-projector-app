@@ -14,7 +14,7 @@ The [Dashboard](app-shell.md#dashboard) also has two tiles for the plan, **Yearl
 
 ### No target yet
 
-When the year has no target, the screen shows "Set a yearly withdrawal target to get a plan." and a link, **Set a target in Settings**, that opens Settings on the Withdrawal section (see [Withdrawal settings](#withdrawal-settings)).
+When the year has no target, the screen shows an empty state below the header: "Set a yearly withdrawal target to get a plan", a sentence on what the plan does (it spreads the target over the months left, scales each month by valuation and suggests which ETFs to sell, how many shares and at what limit price), a **Set yearly target** button that opens Settings on the Withdrawal section (see [Withdrawal settings](#withdrawal-settings)) and the note "Opens Settings › Withdrawal. You can change the target any time."
 
 ### Yearly progress
 
@@ -63,11 +63,18 @@ An ETF left out of the plan appears as "Skipped — <reason>" with one of four r
 
 ### Record a suggested sale
 
-Press **Record sale** on a suggested sale. The same sheet as the Wallet's opens, locked to **sell** (the type cannot be changed) and prefilled with the ETF as the Symbol, the suggested whole shares, the limit price as the price, and today's date. Change any value you need, then press **Save**. The sale is recorded through `POST /api/v1/withdrawal/sales` (see [Record a sale](#record-a-sale)).
+Press **Record sale** on a suggested sale. A side panel titled "Record sale" opens, with the line "Prefilled from the <Month> plan. Change what differs from your broker's fill." It is the Wallet's transaction sheet laid out for a sale, and the type is fixed to sell. The [Dashboard](app-shell.md#dashboard) tile's **Record sale** opens the same sheet. From top to bottom:
 
-- When the plan was recalculated, a status line reads "Sale recorded. Plan updated." The plan, Progress and Plan history refresh, and the sell shows in the Wallet.
-- When the sale is recorded but the plan could not be recalculated just now, it reads "Sale recorded. The plan will update shortly." The plan catches up on its own.
-- If you sell more shares than you held on the date, the sheet stays open and says "You hold N shares on <date>; you can't sell M." Nothing is recorded.
+- A grey box, "Suggested: sell N shares at limit P ≈ € A", with the advice notice inside it.
+- **Symbol**, prefilled with the ETF.
+- **Shares** (the suggested whole shares, help "Suggested N. You hold M." when you hold the Symbol) and **Price per share** (the limit price, help "The limit price. Enter the actual fill price if it differs.").
+- **Date** (a date field with a calendar, today) and **Fees** ("Broker costs for this order.").
+- The footnote "Saved as a sell transaction in your wallet. Net proceeds after fees count toward your yearly target, and the plan recalculates."
+
+Change any value you need, then press **Save** (with a tick). The sale is recorded through `POST /api/v1/withdrawal/sales` (see [Record a sale](#record-a-sale)).
+
+- A **Sale recorded** toast appears at the bottom right, with a close button. When the plan was recalculated it reads "Sale recorded. Plan updated."; when the sale is recorded but the plan could not be recalculated just now, it reads "Sale recorded. The plan will update shortly." and the plan catches up on its own. Under the title it says "N × <ETF> added to your wallet as a sell transaction." with a **View in wallet** link that opens the [Wallet](wallet.md). The plan, Plan history, Baseline comparison and Longevity refresh behind it. (The Dashboard tile keeps its status line instead of the toast.)
+- If you sell more shares than you held on the date, the sheet stays open and says "You hold N shares on <date>; you can't sell M." under Shares. **Save** stays enabled; nothing is recorded until the quantity is fixed.
 
 ### Nothing to sell this month
 
@@ -99,6 +106,10 @@ Sales and target changes have a filled dot. An entry made seconds ago carries a 
 With none the card says "No earlier plans this year." Press **Show older changes** for older entries. If the history cannot be loaded it shows "Could not load the plan history."
 
 A **Prices updated** entry is made by the daily price update, at most one per plan month and only when the plan changed. After a few days offline you get one entry per month covered, not one per day. The first one of a new month also raises a "New plan month" [notification](notifications.md#new-plan-month-alert).
+
+### Plan outcomes
+
+Below the month table a heading, **Plan outcomes** ("Is the approach working, and how long will the money last?"), introduces two cards side by side: [Baseline comparison](#baseline-comparison-panel) and [Longevity](#longevity-panel). They appear whether or not a target is set only where noted below.
 
 ### Advice notice
 
@@ -228,18 +239,21 @@ Because the closes are the ones quoted at the time, a later split or distributio
 
 ### Baseline comparison panel
 
-The Withdrawal plan screen shows the comparison under the plan, as a "Baseline comparison" panel. It appears whether or not a yearly target is set, because the baseline compares your recorded sales and does not use the target. All figures come from the API; the screen calculates nothing.
+The left card of Plan outcomes is **Baseline comparison**. It appears whether or not a yearly target is set, because the baseline compares your recorded sales and does not use the target. All figures come from the API; the screen calculates nothing.
 
-- A chart at the top shows, per year, your total proceeds next to the baseline proceeds. Its amount axis shows whole euros with Dutch grouping ("€ 12.000"). "Show as table" swaps it for a table of the same totals; "Show as chart" swaps back.
-- Below it, each year has its own table, with a visible caption "Baseline <year>", and one row per ETF: actual and baseline average price, actual and baseline proceeds, the difference in euros and in percent, and a Total row. A positive difference means your timing beat the baseline. A value that does not exist is shown as an em dash.
-- The current year is partial: its heading reads for example "Mar to Nov 2026 (so far)", and only the months up to now count.
-- A month without a first-trading-day close is flagged under the year's table, naming the ETF and the month: "not yet" for the current month before its first trading day, or "no close" for a past month the stored prices do not cover.
-- An ETF with no close at all in the range shows its actual figures and dashes for the baseline, and is left out of the Total row.
-- Under the table, when an ETF has no closes, the note "Totals cover compared ETFs only; an ETF without closes is left out." appears.
-- With no sales at all the panel says "No sales yet, so there is nothing to compare." If earlier years have sales but the current year has none, a line "<year>: no sales yet, so there is nothing to compare." appears above the earlier years.
-- If the baseline cannot be loaded, the panel shows the problem's message (for a Symbol quoted in another currency: "<Symbol> is quoted in <CUR>; the app handles EUR only."), or "Could not load the baseline comparison." when there is none.
-- The panel loads the latest years first; "Earlier years" loads the next page.
-- Recording a sale on this screen refreshes the panel together with the plan and history.
+- Under the heading, "Your actual sales against selling the same total in equal monthly amounts, at each month's first trading-day close, from the same ETFs in the same proportions." A switch beside the heading, **Chart** and **Show as table**, picks the view.
+- One figure per year, oldest first, captioned "2025 · full year", "2026 · Jan–Nov so far" or "2024 · Mar–Dec". Its value is your proceeds minus the baseline proceeds in euros and percent (green when you beat the baseline, red when not), with "more than the baseline", "less than the baseline", "same as the baseline" or, for the year in progress, "partial year".
+- **Chart** view: a bar chart of that difference per year (axis in whole euros with Dutch grouping, "€ 12.000"). The year in progress is hatched; the caption says "Hatched: year in progress." **Show as table** drops the chart and keeps the figures and the tables.
+- A year table, "Baseline by year": per year the proceeds actual · baseline and the difference in euros and percent. A partial year carries a month-range badge.
+- A year with sales but no ETF with closes to compare shows "No comparison" with a dash, a dash for its figure with "no ETF had closes to compare", and no bar. The screen never shows € 0,00 for it.
+- Per-ETF blocks stay under both views, one per year ("<year> by ETF"): ETF, actual and baseline price, actual and baseline proceeds, the difference in euros and percent, and a Total row. Average prices show 2 decimals. A positive difference means your timing beat the baseline. A value that does not exist is an em dash.
+- A month without a first-trading-day close is flagged under the year's blocks, naming the ETF and the month: "first trading day not reached yet" for the current month, or "no close stored" for a past month the stored prices do not cover.
+- An ETF with no close at all in the range shows its actual figures, dashes for the baseline and "No closes in this range, so no comparison", and is left out of the Total row, with the note "Totals cover compared ETFs only; an ETF without closes is left out."
+- "Sales come from the wallet: recorded here, added by hand or imported. Dividends are left out of both sides."
+- With no sales at all the card says **No sales yet** with a sentence on what it will compare after your first recorded sale and a **Go to this month's plan** button that jumps to the Month by month heading. If earlier years have sales but the current year has none, a line "<year>: no sales yet, so there is nothing to compare." appears above them.
+- While loading, grey blocks named "Loading baseline comparison" appear. If the baseline cannot be loaded, the card shows the problem's message (for a Symbol quoted in another currency: "<Symbol> is quoted in <CUR>; the app handles EUR only."), or "Could not load the baseline comparison." when there is none.
+- The card loads the latest years first; **Earlier years** loads the next page.
+- Recording a sale on this screen refreshes the card together with the plan and history.
 - The advice notice sits at the bottom: the comparison is information, not advice.
 
 ## Longevity
@@ -261,14 +275,15 @@ How long your current holdings can pay a yearly target, as equal monthly withdra
 
 ### Longevity panel
 
-The Withdrawal plan screen shows a "Portfolio longevity" panel under the Baseline comparison. All figures come from the API; the screen calculates nothing.
+The right card of Plan outcomes is **Longevity**. All figures come from the API; the screen calculates nothing. The "lifetime at each year's saved target" snapshots are no longer shown on this screen (the API for them stays).
 
-- The result sentence reads, for example, "At €30.000,00 a year, the portfolio is projected to last about 31,4 years (median), 18,2 years (pessimistic, 10th percentile)." Years have one decimal. When the holdings still pay at the end of the 50-year horizon, the figure reads "50+ years".
-- Under it, an assumptions line names the number of simulated paths, the Max period of price history (first date to last price date), the horizon in years, and the annual drift and volatility. It is left out when there is no history to show, such as with nothing held.
-- The "What-if yearly target (€)" field tries another target without saving it. Type the amount the Dutch way (`30.000`, `30000` or `30000,50`; the same reader as the Settings fields); more than 2 decimals or a negative amount is refused with a message under the field. "Try target" shows the answer for that amount with the line "What-if, not saved."; the yearly target in Settings does not change and no snapshot is made. "Use saved target" appears while a what-if is active and returns to the saved target.
-- "Lifetime at each year's saved target" shows the yearly lifetime snapshots, latest year first, as a chart of median and pessimistic years per year (the axis counts years, not euros). Each year is a marked point, so a single saved year still shows as two dots. "Show as table" swaps it for a table with year, target, median and pessimistic ("50+ years" beyond the horizon); "Show as chart" swaps back. "Earlier years" loads the next page.
-- States: with no yearly target saved for the current year, the panel links to Settings with "Set a yearly target"; with fewer than 3 shared days of price history it says there is not enough price history; with nothing held the result is 0,0 years for both and the assumptions line is hidden; with no snapshots it says "No yearly snapshots yet."; a failed load shows an error line ("Could not load the longevity projection." or "Could not load the yearly snapshots.") for that part only.
-- Recording a sale on this screen refreshes the panel and the snapshots together with the plan, history and baseline. The lifetime snapshot list is then checked about once a second and refreshes as soon as a newer snapshot appears, for at most 10 seconds (best effort), because the snapshot is stored just after the plan; leaving the screen stops the checking. The horizon is shown in whole years.
+- The result sentence reads, for example, "At €30.000,00 a year, the portfolio is projected to last about **19 years** (median), **12 years** (pessimistic, 10th percentile)." Years are whole numbers, rounded half to even. When the holdings still pay at the end of the 50-year horizon, the figure reads "50+ years".
+- Two boxes repeat the figures: **Median** and **Pessimistic (10th percentile)**, each with "until about <year>" unless the lifetime is beyond the horizon.
+- **Chart** view (the switch beside the heading, **Chart** and **Show as table**): a fan chart of the projected portfolio value, the 10th to 90th percentile as a shaded band and the median as a line. The value axis uses thousands ("€ 200k", "€ 1.500k"). The year axis is named "Years counted from this month": a point labelled with a calendar year is the value after that many full years from this month. Two chips above the chart, **Median** and **10th–90th percentile**, show or hide each. **Show as table** swaps the chart for a table, "Projected portfolio value": Year, 10th percentile, Median and 90th percentile.
+- The field **Try another yearly target**, with the help "Doesn't change your plan or settings.", tries another target without saving it. It starts with the saved target. Type the amount the Dutch way (`30.000`, `30000` or `30000,50`; the same reader as the Settings fields); more than 2 decimals or a negative amount shows "Enter a valid amount, for example 30000 or 30000,50." **Project** shows the answer for that amount with the line "What-if, not saved."; the yearly target in Settings does not change and no snapshot is made. **Use saved target** appears while a what-if is active and returns to the saved target.
+- Under the card, an **Assumptions:** line names the number of simulated paths over the Max period of price history (first and last year), the monthly withdrawal, the current holdings, the horizon in years and "no inflation adjustment". It is left out when there is no history to show, such as with nothing held.
+- States: with no yearly target saved for the current year, the card links to Settings with "Set a yearly target"; with fewer than 3 shared days of price history it says there is not enough price history; with nothing held the result is 0 years for both; while loading, grey blocks named "Loading longevity" appear; a failed load shows "Could not load the longevity projection."
+- Recording a sale on this screen refreshes the card together with the plan, history and baseline.
 - The advice notice sits at the bottom: the projection is information, not advice.
 
 ## Problems

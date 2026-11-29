@@ -80,7 +80,7 @@ The server can refuse and the dialog stays open with a red message. If removing 
 
 ## Adding and editing transactions
 
-**Add transaction** (in the header) opens a form in a side panel titled "Add transaction". The pen on a row opens the same panel titled "Edit transaction", filled with that transaction, with the line "The type and symbol stay as recorded; change the rest." and a **Save changes** button. **Esc** or the close button closes the panel without saving. Tab stays inside the panel, and closing it puts the focus back on the button that opened it. After a save the list and the holdings reload and the panel closes. (The [Withdrawal plan](withdrawal.md) opens this panel as **Record sale**, with the type fixed to Sell.)
+**Add transaction** (in the header) opens a form in a side panel titled "Add transaction". The pen on a row opens the same panel titled "Edit transaction", filled with that transaction, with the line "The type and symbol stay as recorded; change the rest." and a **Save changes** button. **Esc** or the close button closes the panel without saving. Tab stays inside the panel, and closing it puts the focus back on the button that opened it. After a save the list and the holdings reload and the panel closes. (The [Withdrawal plan](withdrawal.md#record-a-suggested-sale) and the Dashboard tile open this panel as **Record sale**, with the type fixed to Sell and its own layout: a suggestion box, **Shares** and **Price per share**, Date and Fees. After saving, the plan screen shows a "Sale recorded. Plan updated." toast with a **View in wallet** link here.)
 
 The fields:
 
