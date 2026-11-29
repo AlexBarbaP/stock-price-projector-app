@@ -72,6 +72,48 @@ async def test_the_labels_list_is_paginated_with_names(
     assert -100 <= item["score"] <= 100
 
 
+async def test_the_page_summarises_the_whole_board_not_just_its_page(
+    logged_in_client: AsyncClient, engine: AsyncEngine, migrated_app: FastAPI
+) -> None:
+    ids = await _five(engine, migrated_app)
+    ordered = sorted(ids, key=lambda s: str(s.value))
+    async with engine.begin() as conn:
+        # The oldest close and the odd period belong to the last Symbol, outside a page of two.
+        await conn.execute(
+            text(
+                "UPDATE valuation.label_board SET last_price_date = '2025-11-03', period = '3Y' "
+                "WHERE symbol_id = :i"
+            ),
+            {"i": ordered[-1].value},
+        )
+
+    page = (await logged_in_client.get(URL, params={"limit": 2})).json()
+
+    assert page["oldest_last_price_date"] == "2025-11-03"
+    assert page["shared_period"] is None
+    assert len(page["items"]) == 2
+
+
+async def test_the_summary_names_the_period_every_label_shares(
+    logged_in_client: AsyncClient, engine: AsyncEngine, migrated_app: FastAPI
+) -> None:
+    await _five(engine, migrated_app)
+
+    page = (await logged_in_client.get(URL, params={"limit": 2})).json()
+
+    assert page["shared_period"] == "1Y"
+    assert page["oldest_last_price_date"] == "2025-12-31"
+
+
+async def test_an_empty_board_has_no_summary(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+) -> None:
+    page = (await logged_in_client.get(URL)).json()
+
+    assert page["items"] == []
+    assert (page["oldest_last_price_date"], page["shared_period"]) == (None, None)
+
+
 async def test_an_invalid_cursor_and_an_oversized_limit_are_422(
     logged_in_client: AsyncClient, engine: AsyncEngine
 ) -> None:

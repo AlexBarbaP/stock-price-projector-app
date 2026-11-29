@@ -562,20 +562,6 @@ export type CursorPageBaselineYearResponse = {
 };
 
 /**
- * CursorPage[LabelResponse]
- */
-export type CursorPageLabelResponse = {
-    /**
-     * Items
-     */
-    items: Array<LabelResponse>;
-    /**
-     * Next Cursor
-     */
-    next_cursor?: string | null;
-};
-
-/**
  * CursorPage[LifetimeSnapshotItem]
  */
 export type CursorPageLifetimeSnapshotItem = {
@@ -1049,6 +1035,27 @@ export type ImportSuggestionsResponse = {
      * Products
      */
     products: Array<ListingSuggestionResponse>;
+};
+
+/**
+ * LabelPageResponse
+ *
+ * A page of labels, with what the whole board says so the page need not read every entry.
+ */
+export type LabelPageResponse = {
+    /**
+     * Items
+     */
+    items: Array<LabelResponse>;
+    /**
+     * Next Cursor
+     */
+    next_cursor?: string | null;
+    /**
+     * Oldest Last Price Date
+     */
+    oldest_last_price_date?: string | null;
+    shared_period?: PeriodPreset | null;
 };
 
 /**
@@ -4808,7 +4815,7 @@ export type ListLabelsResponses = {
     /**
      * Successful Response
      */
-    200: CursorPageLabelResponse;
+    200: LabelPageResponse;
 };
 
 export type ListLabelsResponse = ListLabelsResponses[keyof ListLabelsResponses];

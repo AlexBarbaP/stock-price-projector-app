@@ -79,7 +79,12 @@ describe("LabelsTile", () => {
   });
 
   it("keeps the Score caption and shows the sell-window footnote, not the advice notice", async () => {
-    stubApi({ items: [entry("sym-1", "Example World ETF", "underpriced", 42)], next_cursor: null });
+    stubApi({
+      items: [entry("sym-1", "Example World ETF", "underpriced", 42)],
+      next_cursor: null,
+      shared_period: "1Y",
+      oldest_last_price_date: "2026-11-24",
+    });
     renderDashboard();
 
     const tile = within(await screen.findByRole("region", { name: "Valuation labels" }));
@@ -99,11 +104,33 @@ describe("LabelsTile", () => {
         { ...entry("sym-2", "Example Bond ETF", "overpriced", 7), period: "3Y" },
       ],
       next_cursor: null,
+      shared_period: null,
+      oldest_last_price_date: "2026-11-24",
     });
     renderDashboard();
 
     expect(
       await screen.findByText("For a 1-month sell window. Open an ETF for its targets and models."),
+    ).toBeVisible();
+  });
+
+  it("takes the period and the oldest close from the API's summary of the whole board, not from the rows shown", async () => {
+    // Both rows say 1Y and 24 nov; the board behind the page says otherwise (more entries).
+    stubApi({
+      items: [
+        entry("sym-1", "Example World ETF", "underpriced", 42),
+        entry("sym-2", "Example Bond ETF", "overpriced", 7),
+      ],
+      next_cursor: "more",
+      shared_period: "3Y",
+      oldest_last_price_date: "2026-10-02",
+    });
+    renderDashboard();
+
+    expect(
+      await screen.findByText(
+        "For a 1-month sell window (3Y analysis period). Open an ETF for its targets and models.",
+      ),
     ).toBeVisible();
   });
 

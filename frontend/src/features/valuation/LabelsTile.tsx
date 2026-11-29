@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { DashboardCard } from "@/features/dashboard/DashboardCard";
 import { useDashboardFreshness } from "@/features/dashboard/freshness";
 import { formatShortDate } from "@/lib/format";
-import { PERIOD_PRESETS } from "./labels";
+import { periodLabel } from "./labels";
 
 /** The most the API returns per page; the board holds one entry per Symbol, so one page is all of them. */
 const LIMIT = 100;
@@ -48,13 +48,9 @@ export function LabelsTile() {
       </DashboardCard>
     );
   }
-  const periods = [...new Set(data.items.map((item) => item.period))];
-  const analysis =
-    periods.length === 1
-      ? ` (${PERIOD_PRESETS.find((p) => p.value === periods[0])?.label ?? periods[0]} analysis period)`
-      : "";
-  // ISO dates sort as text, so the oldest close is the smallest.
-  const oldestClose = data.items.map((item) => item.last_price_date).sort()[0];
+  // The API summarises the whole board: the period every label shares and the oldest close.
+  const { shared_period: shared, oldest_last_price_date: oldestClose } = data;
+  const analysis = shared ? ` (${periodLabel(shared)} analysis period)` : "";
   return (
     <DashboardCard title={TITLE} aside={CAPTION} className="gap-2">
       <Table bare className="table-auto">

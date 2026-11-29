@@ -171,6 +171,9 @@ describe("Dashboard", () => {
           },
         ],
         next_cursor: null,
+        // The board behind the page has an older close than the two entries shown.
+        oldest_last_price_date: "2026-11-17",
+        shared_period: "1Y",
       }),
     });
 
@@ -180,7 +183,7 @@ describe("Dashboard", () => {
     );
     expect(
       await screen.findByText(
-        "Based on closes up to 18 nov. For a 1-month sell window (1Y analysis period).",
+        "Based on closes up to 17 nov. For a 1-month sell window (1Y analysis period).",
       ),
     ).toBeVisible();
   });

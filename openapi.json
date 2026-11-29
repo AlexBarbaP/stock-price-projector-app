@@ -993,33 +993,6 @@
         "title": "CursorPage[BaselineYearResponse]",
         "type": "object"
       },
-      "CursorPage_LabelResponse_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/LabelResponse"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "title": "CursorPage[LabelResponse]",
-        "type": "object"
-      },
       "CursorPage_LifetimeSnapshotItem_": {
         "properties": {
           "items": {
@@ -1828,6 +1801,56 @@
           "products"
         ],
         "title": "ImportSuggestionsResponse",
+        "type": "object"
+      },
+      "LabelPageResponse": {
+        "description": "A page of labels, with what the whole board says so the page need not read every entry.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LabelResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "oldest_last_price_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Last Price Date"
+          },
+          "shared_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "LabelPageResponse",
         "type": "object"
       },
       "LabelResponse": {
@@ -8630,7 +8653,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CursorPage_LabelResponse_"
+                  "$ref": "#/components/schemas/LabelPageResponse"
                 }
               }
             },

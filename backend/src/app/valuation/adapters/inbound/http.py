@@ -429,6 +429,15 @@ class LabelResponse(BaseModel):
         )
 
 
+class LabelPageResponse(CursorPage[LabelResponse]):
+    """A page of labels, with what the whole board says so the page need not read every entry."""
+
+    oldest_last_price_date: dt.date | None = None
+    """The oldest close any label of the whole board rests on; null for an empty board."""
+    shared_period: PeriodPreset | None = None
+    """The analysis period every label of the whole board uses; null when they differ."""
+
+
 def _list_labels(request: Request, session: DbSession) -> ListLabels:
     return ListLabels(
         SqlLabelBoardReader(session), MarketdataSymbolCatalog(request.app.state.marketdata_api)
@@ -443,12 +452,15 @@ async def list_labels(
     query: Annotated[ListLabels, Depends(_list_labels)],
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-) -> CursorPage[LabelResponse]:
+) -> LabelPageResponse:
     """The label board: each added Symbol's current label and score, with its name."""
     try:
         page = await query(cursor=cursor, limit=limit)
     except InvalidCursorError as e:
         raise invalid_cursor_problem() from e
-    return CursorPage[LabelResponse](
-        items=[LabelResponse.of(i) for i in page.items], next_cursor=page.next_cursor
+    return LabelPageResponse(
+        items=[LabelResponse.of(i) for i in page.items],
+        next_cursor=page.next_cursor,
+        oldest_last_price_date=page.oldest_last_price_date,
+        shared_period=page.shared_period,
     )
