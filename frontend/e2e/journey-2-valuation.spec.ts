@@ -30,15 +30,17 @@ async function trackFund(page: Page): Promise<void> {
   }
 }
 
-/** Waits for the projection of the current choices: summary and table drawn, not recalculating. */
+/** Waits for the projection of the current choices: cards and table drawn, not recalculating. */
 async function settled(page: Page): Promise<{ summary: string; table: string; gauge: string }> {
-  await expect(page.getByRole("group", { name: "Recalculating valuation" })).toBeHidden();
-  const summary = page.getByRole("region", { name: "Valuation summary" });
-  const table = page.getByRole("table", { name: "Model comparison" });
-  const gauge = summary.getByRole("meter", { name: "Valuation score" });
+  await expect(page.getByText(/^Updating targets, score and accuracy/)).toBeHidden();
+  const score = page.getByRole("region", { name: "Valuation score" });
+  const limit = page.getByRole("region", { name: "Suggested limit sell price" });
+  const table = page.getByRole("region", { name: "Model comparison" }).getByRole("table");
+  const gauge = score.getByRole("meter", { name: "Valuation score" });
+  await expect(gauge).toBeVisible();
   await expect(table).toBeVisible();
   return {
-    summary: await summary.innerText(),
+    summary: `${await score.innerText()}\n${await limit.innerText()}`,
     table: await table.innerText(),
     gauge: (await gauge.getAttribute("aria-valuetext")) ?? "",
   };
@@ -62,18 +64,21 @@ test("valuation journey: choose a window, see the suggested period, change it, s
   await row.getByRole("link", { name: FUND }).click();
   await expect(page.getByRole("heading", { name: FUND, level: 1 })).toBeVisible();
 
-  // A 3-month window suggests 3 years of history, which applies until the owner picks another.
-  await page
-    .getByRole("group", { name: "Sell window presets" })
-    .getByRole("button", { name: "3M" })
+  // A 3-month window (the default) suggests 3 years of history, which applies until the owner
+  // picks another.
+  const inputs = page.getByRole("region", { name: "Valuation inputs" });
+  await inputs.getByLabel("Number of weeks, months or years").fill("3");
+  await inputs
+    .getByRole("radiogroup", { name: "Unit" })
+    .getByRole("radio", { name: "months" })
     .click();
-  await expect(page.getByText("Suggested for a 3-month window: 3Y")).toBeVisible();
-  const periods = page.getByRole("group", { name: "Analysis period" });
-  await expect(periods.getByRole("button", { name: "3Y" })).toHaveAttribute("aria-pressed", "true");
+  await expect(inputs.getByText("Suggested for a 3-month window: 3Y")).toBeVisible();
+  const periods = inputs.getByRole("radiogroup", { name: "Analysis period" });
+  await expect(periods.getByRole("radio", { name: "3Y" })).toHaveAttribute("aria-checked", "true");
   const suggested = await settled(page);
 
   // Every model is listed, a limit sell price is suggested and the gauge carries score and label.
-  const table = page.getByRole("table", { name: "Model comparison" });
+  const table = page.getByRole("region", { name: "Model comparison" }).getByRole("table");
   for (const model of MODELS) {
     await expect(table.getByRole("row").filter({ hasText: model })).toBeVisible();
   }
@@ -82,26 +87,29 @@ test("valuation journey: choose a window, see the suggested period, change it, s
   for (const column of ["Hit rate", "Median error", "Samples"]) {
     await expect(table.getByRole("columnheader", { name: new RegExp(column) })).toBeVisible();
   }
-  await expect(table.getByRole("row").filter({ hasText: MODELS[0] })).toContainText(/\d+,\d%/);
-  const summary = page.getByRole("region", { name: "Valuation summary" });
-  await expect(summary).toContainText("Suggested limit sell price");
-  await expect(summary).toContainText(/Overpriced|On price|Underpriced/);
-  expect(suggested.gauge).toMatch(/(Overpriced|On price|Underpriced)$/);
+  await expect(table.getByRole("row").filter({ hasText: MODELS[0] })).toContainText(/\d+%/);
+  await expect(page.getByRole("region", { name: "Suggested limit sell price" })).toContainText(
+    /by \d+ \w+ \d{4}/,
+  );
+  await expect(page.getByRole("region", { name: "Valuation score" })).toContainText(
+    /Overpriced|On price|Underpriced/,
+  );
+  expect(suggested.gauge).toMatch(/(overpriced|on price|underpriced)$/);
 
   // The whole history instead: the models learn from other data, so the figures move.
-  await periods.getByRole("button", { name: "Max" }).click();
-  await expect(periods.getByRole("button", { name: "Max" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await periods.getByRole("radio", { name: "Max" }).click();
+  await expect(periods.getByRole("radio", { name: "Max" })).toHaveAttribute("aria-checked", "true");
+  await expect(
+    inputs.getByText("Suggested for a 3-month window: 3Y. You chose Max."),
+  ).toBeVisible();
   await expect(table).not.toHaveText(suggested.table);
   const changed = await settled(page);
   for (const model of MODELS) {
     await expect(table.getByRole("row").filter({ hasText: model })).toBeVisible();
   }
   expect(changed.summary).not.toEqual(suggested.summary);
-  await expect(table.getByRole("row").filter({ hasText: MODELS[0] })).toContainText(/\d+,\d%/);
-  expect(changed.gauge).toMatch(/(Overpriced|On price|Underpriced)$/);
+  await expect(table.getByRole("row").filter({ hasText: MODELS[0] })).toContainText(/\d+%/);
+  expect(changed.gauge).toMatch(/(overpriced|on price|underpriced)$/);
 
   // Clean up: remove the Symbol (and its stored prices) so a rerun starts from nothing.
   await page.goto("/symbols");

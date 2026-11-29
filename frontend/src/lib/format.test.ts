@@ -10,6 +10,7 @@ import {
   formatMoney,
   formatMoneyWhole,
   formatMonth,
+  formatMonthName,
   formatMultiplier,
   formatNumber,
   formatPercent,
@@ -170,6 +171,13 @@ describe("formatRatio and formatSignedRatio", () => {
     expect(formatRatio(v)).toBe(plain);
     expect(formatSignedRatio(v)).toBe(signed);
   });
+
+  it("takes the decimals each design shows: a whole hit rate, a two-decimal gap to the close", () => {
+    expect(formatRatio("0.4100", 0)).toBe("41%");
+    expect(formatRatio("0.1923", 0)).toBe("19%");
+    expect(formatSignedRatio("0.0660", 2)).toBe("+6,60%");
+    expect(formatSignedRatio("-0.0125", 2)).toBe("\u22121,25%");
+  });
 });
 
 describe("formatYears", () => {
@@ -186,6 +194,8 @@ describe("dates and times", () => {
     expect(formatDate("2026-10-05")).toBe("5 okt 2026");
     expect(formatShortDate("2026-11-21")).toBe("21 nov");
     expect(formatMonth("2026-12-01")).toBe("dec 2026");
+    expect(formatMonthName("2026-12-01")).toBe("dec");
+    expect(formatMonthName("2026-03-01")).toBe("mrt");
   });
 
   it("shows a data age as day, month and Amsterdam time, without the year", () => {

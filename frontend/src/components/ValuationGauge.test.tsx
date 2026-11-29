@@ -5,9 +5,7 @@ const thresholds = { lower: -33, upper: 33 };
 
 describe("ValuationGauge", () => {
   it("is a meter from −100 to +100 at the score, with the score and label in words", () => {
-    render(
-      <ValuationGauge score={47} label="overpriced" thresholds={thresholds} period="3Y period" />,
-    );
+    render(<ValuationGauge score={47} label="overpriced" thresholds={thresholds} period="3Y" />);
 
     const meter = screen.getByRole("meter");
     expect(meter).toHaveAttribute("aria-valuemin", "-100");
@@ -16,14 +14,21 @@ describe("ValuationGauge", () => {
     expect(meter).toHaveAttribute("aria-valuetext", "+47, overpriced");
   });
 
-  it("shows the period caption, the badge and the score in the kpi style", () => {
-    render(
-      <ValuationGauge score={47} label="overpriced" thresholds={thresholds} period="3Y period" />,
-    );
+  it("shows the title with the period, the badge and the score in the kpi style", () => {
+    render(<ValuationGauge score={47} label="overpriced" thresholds={thresholds} period="3Y" />);
 
-    expect(screen.getByText("3Y period")).toBeVisible();
-    expect(screen.getByText("Overpriced")).toBeVisible();
+    expect(screen.getByText("Valuation score · 3Y")).toBeVisible();
+    expect(screen.getByText("Overpriced").closest("[data-label]")).toHaveAttribute(
+      "data-solid",
+      "true",
+    );
     expect(screen.getByText("+47", { selector: "[data-kpi]" })).toHaveClass("text-kpi", "tnum");
+  });
+
+  it("fills only an Overpriced badge solid; the other labels keep the subtle badge", () => {
+    render(<ValuationGauge score={0} label="on_price" thresholds={thresholds} period="3Y" />);
+
+    expect(screen.getByText("On price").closest("[data-label]")).not.toHaveAttribute("data-solid");
   });
 
   it("has three zones sized by the thresholds, the one holding the score filled solid", () => {
@@ -32,7 +37,7 @@ describe("ValuationGauge", () => {
         score={-60}
         label="underpriced"
         thresholds={{ lower: -20, upper: 50 }}
-        period="1Y period"
+        period="1Y"
       />,
     );
 
@@ -48,18 +53,14 @@ describe("ValuationGauge", () => {
   });
 
   it("puts the marker at the score's place on the scale", () => {
-    render(
-      <ValuationGauge score={50} label="overpriced" thresholds={thresholds} period="3Y period" />,
-    );
+    render(<ValuationGauge score={50} label="overpriced" thresholds={thresholds} period="3Y" />);
 
     const marker = screen.getByRole("meter").querySelector("[data-marker]") as HTMLElement;
     expect(marker.style.left).toBe("75%");
   });
 
   it("labels the scale with −100, the thresholds, 0, +100 and the end words", () => {
-    render(
-      <ValuationGauge score={0} label="on_price" thresholds={thresholds} period="3Y period" />,
-    );
+    render(<ValuationGauge score={0} label="on_price" thresholds={thresholds} period="3Y" />);
 
     for (const tick of ["−100", "−33", "0", "+33", "+100"]) {
       expect(screen.getByText(tick, { selector: "[data-tick]" })).toBeInTheDocument();
@@ -69,7 +70,7 @@ describe("ValuationGauge", () => {
   });
 
   it("shows no marker and says so when there is no score", () => {
-    render(<ValuationGauge score={null} label={null} thresholds={thresholds} period="3Y period" />);
+    render(<ValuationGauge score={null} label={null} thresholds={thresholds} period="3Y" />);
 
     const meter = screen.getByRole("meter");
     expect(meter).toHaveAttribute("aria-valuetext", "No score");

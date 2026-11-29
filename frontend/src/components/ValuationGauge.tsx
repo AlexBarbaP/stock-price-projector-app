@@ -36,14 +36,15 @@ type ValuationGaugeProps = {
   label: ValuationLabel | null;
   /** The configured label thresholds from the API (default ±33). */
   thresholds: { lower: number; upper: number };
-  /** The analysis period caption ("3Y period"). */
+  /** The analysis period of the score ("3Y"), shown in the title "Valuation score · 3Y". */
   period: string;
   className?: string;
 };
 
 /**
- * D00 ValuationGauge (bundle.css .ep-gauge*): plain HTML, no chart library and no gradient. A
- * caption, the badge and the score, a three-zone track sized by the thresholds, a dark marker at
+ * D00 ValuationGauge (bundle.css .ep-gauge*): plain HTML, no chart library and no gradient. The
+ * title "Valuation score · {period}" with the badge (solid only for Overpriced, the one call-out;
+ * bundle.css has no solid style for the others), the score as a kpi, a three-zone track sized by the thresholds, a dark marker at
  * the score and a scale with −100, the thresholds, 0, +100 and the end words.
  */
 export function ValuationGauge({
@@ -62,14 +63,16 @@ export function ValuationGauge({
       : `${formatScore(score)}, ${label ? LABEL_TEXT[label].toLowerCase() : "no label"}`;
   return (
     <div data-slot="valuation-gauge" className={cn("flex flex-col gap-2", className)}>
-      <p className="text-caption text-muted-foreground">{period}</p>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-caption text-muted-foreground">Valuation score · {period}</span>
+        {score !== null && label && (
+          <ValuationLabelBadge label={label} solid={label === "overpriced"} />
+        )}
+      </div>
       {score !== null && (
-        <div className="flex items-center gap-3">
-          {label && <ValuationLabelBadge label={label} />}
-          <span data-kpi className="tnum text-kpi">
-            {formatScore(score)}
-          </span>
-        </div>
+        <span data-kpi className="tnum text-kpi">
+          {formatScore(score)}
+        </span>
       )}
       <div
         role="meter"

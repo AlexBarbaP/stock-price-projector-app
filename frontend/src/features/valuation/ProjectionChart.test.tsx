@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 const setOption = vi.fn();
@@ -9,6 +9,7 @@ vi.mock("echarts/components", () => ({
   DataZoomComponent: {},
   GridComponent: {},
   LegendComponent: {},
+  MarkAreaComponent: {},
   MarkLineComponent: {},
   TooltipComponent: {},
 }));
@@ -16,67 +17,144 @@ vi.mock("echarts/renderers", () => ({ SVGRenderer: {} }));
 
 const { default: ProjectionChart } = await import("./ProjectionChart");
 
-const band = (model: "trend_channel" | "monte_carlo" | null) => ({
+type Model = "trend_channel" | "monte_carlo" | null;
+const band = (model: Model) => ({
   model,
-  start_date: "2026-11-20",
+  start_date: "2026-11-21",
   end_date: "2027-02-22",
   start_price: "98.3100",
-  low: "92.1000",
-  fair: "98.5000",
+  low: "90.0800",
+  fair: "97.7500",
   high: "104.8000",
 });
-const names = { trend_channel: "Trend", monte_carlo: "Monte Carlo" };
-const history = [{ date: "2026-11-20", close: "98.3100" }];
+const history = [
+  { date: "2023-11-22", close: "80.0000" },
+  { date: "2026-11-21", close: "98.3100" },
+];
 
-const seriesNames = () =>
-  (setOption.mock.calls.at(-1)?.[0].series as { name: string }[]).map((s) => s.name);
+type Series = {
+  name: string;
+  data: [number, number][];
+  areaStyle?: { opacity: number };
+  lineStyle?: { width?: number; opacity?: number; type?: unknown };
+  endLabel?: { show: boolean; formatter: () => string };
+  markLine?: { data: { xAxis: number }[]; label: { formatter: string } };
+  markArea?: { data: [{ xAxis: number }, { xAxis: number }][]; label: { formatter: string } };
+  label?: { formatter: () => string };
+};
+const option = () => setOption.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+const series = () => option().series as Series[];
+const named = (name: string) => series().find((s) => s.name === name);
+const plain = (text: string | undefined) => text?.replace(/\u00a0/g, " ");
+
+function draw(
+  bands = [band(null), band("trend_channel"), band("monte_carlo")],
+  periodStart = "2023-11-22",
+) {
+  render(
+    <ProjectionChart
+      label="Price over the 3Y analysis period"
+      history={history}
+      bands={bands}
+      hidden={["monte_carlo"]}
+      windowEnd="2027-02-22"
+      periodStart={periodStart}
+      targetName="Consensus of 4 models"
+      currency="EUR"
+    />,
+  );
+}
 
 describe("ProjectionChart", () => {
-  it("draws price, the target source band and each visible model band as SVG on the shared theme", () => {
-    render(
-      <ProjectionChart
-        history={history}
-        bands={[band(null), band("trend_channel"), band("monte_carlo")]}
-        hidden={["monte_carlo"]}
-        modelNames={names}
-      />,
-    );
+  it("draws the price, the target source band and each visible model band as SVG on the shared theme", () => {
+    draw();
     expect(init).toHaveBeenCalledWith(expect.anything(), "etfPlanner", { renderer: "svg" });
-    const drawn = seriesNames();
-    expect(drawn).toContain("Price");
-    expect(drawn).toContain("Target source fair");
-    expect(drawn).toContain("Trend range");
-    expect(drawn.some((n) => n.startsWith("Monte Carlo"))).toBe(false);
+    expect(screen.getByRole("img", { name: "Price over the 3Y analysis period" })).toBeVisible();
+    const names = series().map((s) => s.name);
+    expect(names).toContain("Price");
+    expect(names).toContain("Consensus of 4 models fair");
+    expect(names).toContain("Log-linear trend channel high");
+    expect(names.some((n) => n.startsWith("Monte Carlo"))).toBe(false);
   });
 
-  it("marks today, the last price date, on the price line", () => {
-    render(
-      <ProjectionChart history={history} bands={[band(null)]} hidden={[]} modelNames={names} />,
-    );
-    const price = (
-      setOption.mock.calls.at(-1)?.[0].series as {
-        name: string;
-        markLine?: { data: { xAxis: string }[] };
-      }[]
-    ).find((s) => s.name === "Price");
-    expect(price?.markLine?.data).toEqual([expect.objectContaining({ xAxis: "2026-11-20" })]);
+  it("fans each band out from today's close along the square root of time", () => {
+    draw();
+    const high = named("Consensus of 4 models high")?.data ?? [];
+    expect(high).toHaveLength(21);
+    expect(high[0]).toEqual([Date.parse("2026-11-21"), 98.31]);
+    expect(high[20]).toEqual([Date.parse("2027-02-22"), 104.8]);
+    // A quarter of the way along, the band has opened half of its width: 98.31 + 6.49 × 0.5.
+    expect(high[5]?.[1]).toBeCloseTo(101.555, 6);
   });
 
-  it("fills the target source band at 0.20 and a model band at 0.08", () => {
-    render(
-      <ProjectionChart
-        history={history}
-        bands={[band(null), band("trend_channel")]}
-        hidden={[]}
-        modelNames={names}
-      />,
-    );
-    const series = setOption.mock.calls.at(-1)?.[0].series as {
-      name: string;
-      areaStyle?: { opacity: number };
-    }[];
-    const opacity = (n: string) => series.find((s) => s.name === n)?.areaStyle?.opacity;
-    expect(opacity("Target source range")).toBe(0.2);
-    expect(opacity("Trend range")).toBe(0.08);
+  it("fills and strokes the target source band strongest and gives each model its own fair dash", () => {
+    draw();
+    expect(named("Consensus of 4 models range")?.areaStyle?.opacity).toBe(0.2);
+    expect(named("Log-linear trend channel range")?.areaStyle?.opacity).toBe(0.08);
+    expect(named("Consensus of 4 models high")?.lineStyle).toMatchObject({ width: 2, opacity: 1 });
+    expect(named("Log-linear trend channel high")?.lineStyle).toMatchObject({
+      width: 1,
+      opacity: 0.6,
+    });
+    expect(named("Consensus of 4 models fair")?.lineStyle).toMatchObject({
+      width: 2.5,
+      type: [8, 4],
+    });
+    expect(named("Log-linear trend channel fair")?.lineStyle).toMatchObject({
+      width: 2,
+      type: [6, 4],
+    });
+  });
+
+  it("marks today, shades the sell window up to its end date and labels the last close", () => {
+    draw();
+    const price = named("Price");
+    expect(price?.markLine?.data).toEqual([{ xAxis: Date.parse("2026-11-21") }]);
+    expect(price?.markLine?.label.formatter).toBe("Today");
+    expect(price?.markArea?.data).toEqual([
+      [{ xAxis: Date.parse("2026-11-21") }, { xAxis: Date.parse("2027-02-22") }],
+    ]);
+    expect(price?.markArea?.label.formatter).toBe("22 feb 2027");
+    expect(plain(named("Last close")?.label?.formatter())).toBe("€ 98,31");
+  });
+
+  it("writes the target source's high, fair and low at the right, with room kept for them", () => {
+    draw();
+    expect(plain(named("Consensus of 4 models high")?.endLabel?.formatter())).toBe("High € 104,80");
+    expect(plain(named("Consensus of 4 models fair")?.endLabel?.formatter())).toBe("Fair € 97,75");
+    expect(plain(named("Consensus of 4 models low")?.endLabel?.formatter())).toBe("Low € 90,08");
+    expect(named("Log-linear trend channel high")?.endLabel).toBeUndefined();
+    expect(option().grid).toMatchObject({ right: 112 });
+  });
+
+  it("opens zoomed to three windows before today, and never before the period start", () => {
+    draw();
+    const zoom = option().dataZoom as { type: string; startValue: number; endValue: number }[];
+    expect(zoom.map((z) => z.type)).toEqual(["inside", "slider"]);
+    // 93 days to 22 feb 2027, three times over: 279 days before 21 nov 2026.
+    expect(zoom[0]).toMatchObject({
+      startValue: Date.parse("2026-02-15"),
+      endValue: Date.parse("2027-02-22"),
+    });
+    setOption.mockClear();
+    draw(undefined, "2026-05-21");
+    const short = option().dataZoom as { startValue: number }[];
+    expect(short[1]?.startValue).toBe(Date.parse("2026-05-21"));
+  });
+
+  it("names the x-axis months in lower case, with the year in January and on the first tick", () => {
+    draw();
+    const formatter = (
+      option().xAxis as { axisLabel: { formatter: (v: number, i: number) => string } }
+    ).axisLabel.formatter;
+    expect(formatter(Date.parse("2026-03-01"), 2)).toBe("mrt");
+    expect(formatter(Date.parse("2027-01-01"), 5)).toBe("jan 2027");
+    expect(formatter(Date.parse("2026-03-01"), 0)).toBe("mrt 2026");
+  });
+
+  it("writes the slider's span under it: the period start and the window end", () => {
+    draw();
+    expect(screen.getByText("22 nov 2023")).toBeVisible();
+    expect(screen.getByText("22 feb 2027")).toBeVisible();
   });
 });

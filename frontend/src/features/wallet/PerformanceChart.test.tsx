@@ -9,6 +9,7 @@ vi.mock("echarts/components", () => ({
   DataZoomComponent: {},
   GridComponent: {},
   LegendComponent: {},
+  MarkAreaComponent: {},
   MarkLineComponent: {},
   TooltipComponent: {},
 }));

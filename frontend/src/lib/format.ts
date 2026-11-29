@@ -115,6 +115,12 @@ const calendarDate = (isoDate: string) => {
   return new Date(Date.UTC(year, month - 1, day, 12));
 };
 
+const monthNameFormat = new Intl.DateTimeFormat(LOCALE, { month: "short", timeZone: TIME_ZONE });
+
+/** The month of an ISO calendar date alone, "dec", "mrt" (chart axis ticks between years). */
+export const formatMonthName = (isoDate: string) =>
+  monthNameFormat.format(calendarDate(isoDate)).replace(".", "");
+
 /** An ISO calendar date ("2026-11-21") as "21 nov 2026"; not shifted by any time zone. */
 export const formatDate = (isoDate: string) => dateFormat.format(calendarDate(isoDate));
 
@@ -211,28 +217,36 @@ export const toPercent = (fraction: string) => shift(fraction, 2);
 /** Display only: a fraction the API sent ("0.060450") shown exactly as a percentage ("6,045%"). */
 export const formatFraction = (value: string) => `${toPercent(value).replace(".", ",")}%`;
 
-const ratioFormat = (signDisplay: "negative" | "exceptZero") =>
-  new Intl.NumberFormat(LOCALE, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-    signDisplay,
-    roundingMode: "halfEven",
-  });
-const ratioPercent = ratioFormat("negative");
-const signedRatioPercent = ratioFormat("exceptZero");
+const ratioFormats = new Map<string, Intl.NumberFormat>();
+const ratioFormat = (signDisplay: "negative" | "exceptZero", decimals: number) => {
+  const key = `${signDisplay}-${decimals}`;
+  let format = ratioFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(LOCALE, {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+      signDisplay,
+      roundingMode: "halfEven",
+    });
+    ratioFormats.set(key, format);
+  }
+  return format;
+};
 
-/** A ratio ("0.6667") as one-decimal percentage text ("66,7%"): shifted on the text, no float. */
+/** A ratio ("0.6667") as percentage text ("66,7%"): shifted on the text, no float. */
 const ratioText = (value: string, format: Intl.NumberFormat) => {
   const trimmed = value.trim();
   const magnitude = Number(shift(trimmed.replace(/^[-+]/, ""), 2));
   return `${minus(format.format(trimmed.startsWith("-") ? -magnitude : magnitude))}%`;
 };
 
-/** Display only: a ratio the API sent ("0.6667") as a percentage with one decimal ("66,7%"). */
-export const formatRatio = (value: string) => ratioText(value, ratioPercent);
+/** Display only: a ratio the API sent ("0.6667") as a percentage, one decimal by default ("66,7%"; 0 gives "67%"). */
+export const formatRatio = (value: string, decimals = 1) =>
+  ratioText(value, ratioFormat("negative", decimals));
 
-/** Display only: a signed ratio ("-0.0280") as a signed percentage ("−2,8%"). */
-export const formatSignedRatio = (value: string) => ratioText(value, signedRatioPercent);
+/** Display only: a signed ratio ("-0.0280") as a signed percentage ("−2,8%"; 2 decimals give "+6,60%"). */
+export const formatSignedRatio = (value: string, decimals = 1) =>
+  ratioText(value, ratioFormat("exceptZero", decimals));
 
 /** Display only: a withdrawal multiplier the API sent ("1.5") with two decimals, "1,50" (glossary: Valuation scaling). */
 export const formatMultiplier = (value: string) => numberFormat(2).format(Number(value));

@@ -1,33 +1,18 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef } from "react";
-import {
-  getSymbolOptions,
-  getSymbolPricesOptions,
-  refreshQuoteMutation,
-} from "@/api/generated/@tanstack/react-query.gen";
+import { useEffect, useRef } from "react";
+import { getSymbolOptions, refreshQuoteMutation } from "@/api/generated/@tanstack/react-query.gen";
 import { Link } from "@tanstack/react-router";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatInstantShortDate, formatPrice } from "@/lib/format";
+import { formatInstantDate, formatInstantShortDate, formatPrice } from "@/lib/format";
 import { problemDetail } from "@/lib/problem";
 import { ValuationSection } from "@/features/valuation/ValuationSection";
 import { BackfillingCard } from "./BackfillingCard";
 import { exchangeText } from "./format";
 import { POLL_MS } from "./poll";
-
-const loadChart = () => import("./PriceChart");
-const PriceChart = lazy(loadChart);
-
-function ChartSkeleton() {
-  return (
-    <div role="group" aria-label="Loading chart">
-      <Skeleton className="h-96 w-full" />
-    </div>
-  );
-}
 
 function HeaderSkeleton() {
   return (
@@ -36,7 +21,7 @@ function HeaderSkeleton() {
       <Skeleton className="h-8 w-80" />
       <Skeleton className="h-4 w-48" />
       <Skeleton className="h-10 w-64" />
-      <ChartSkeleton />
+      <Skeleton className="h-96 w-full" />
     </div>
   );
 }
@@ -47,7 +32,7 @@ const symbolsCrumb = (
   </Link>
 );
 
-/** D04 Symbol screen with the D08 valuation section below the price chart. */
+/** D04 Symbol screen: the header, then the D08 valuation area with its one "Price and targets" chart. */
 export function SymbolPage() {
   const { symbolId } = useParams({ from: "/authenticated/symbols/$symbolId" });
   const path = { symbol_id: symbolId };
@@ -58,10 +43,6 @@ export function SymbolPage() {
       return state === "pending" || state === "backfilling" ? POLL_MS : false;
     },
   });
-  // Start fetching the chart code now: it overlaps the symbol and price requests.
-  useEffect(() => {
-    void loadChart();
-  }, []);
   const refresh = useMutation(refreshQuoteMutation());
   const refreshed = useRef<string | null>(null);
   const { mutate } = refresh;
@@ -70,12 +51,6 @@ export function SymbolPage() {
     refreshed.current = symbolId;
     mutate({ path: { symbol_id: symbolId } });
   }, [symbolId, mutate]);
-
-  const complete = symbol.data?.backfill_state === "complete";
-  const prices = useQuery({
-    ...getSymbolPricesOptions({ path }),
-    enabled: complete,
-  });
 
   if (symbol.isError) {
     return (
@@ -90,6 +65,7 @@ export function SymbolPage() {
   const s = symbol.data;
   const quote = refresh.data?.latest_price ?? s.latest_price;
   const stale = refresh.data?.stale ?? false;
+  const complete = s.backfill_state === "complete";
   const backfilling = s.backfill_state === "pending" || s.backfill_state === "backfilling";
 
   return (
@@ -125,8 +101,8 @@ export function SymbolPage() {
 
       {stale && quote && (
         <Alert tone="warning" title="Market data unavailable">
-          Showing prices from {formatInstantShortDate(quote.as_of)}. They update when the provider
-          is back.
+          Showing prices from {formatInstantShortDate(quote.as_of)}. Targets, score and accuracy use
+          the close of {formatInstantDate(quote.as_of)} and update when the provider is back.
         </Alert>
       )}
 
@@ -144,16 +120,9 @@ export function SymbolPage() {
           The latest price could not be refreshed. {problemDetail(refresh.error)}
         </Alert>
       )}
-      {prices.isError && <Alert tone="error">{problemDetail(prices.error)}</Alert>}
       {backfilling && <BackfillingCard firstTradingDate={s.first_trading_date} />}
-      {complete && prices.isPending && <ChartSkeleton />}
-      {prices.data && (
-        <Suspense fallback={<ChartSkeleton />}>
-          <PriceChart dates={prices.data.dates} closes={prices.data.closes} name={s.name} />
-        </Suspense>
-      )}
 
-      {(complete || backfilling) && <ValuationSection symbolId={symbolId} stale={stale} />}
+      {(complete || backfilling) && <ValuationSection symbolId={symbolId} />}
     </div>
   );
 }

@@ -176,12 +176,34 @@ export async function capture({ baseUrl, outDir }) {
     });
     await step("valuation-windows", async () => {
       await go(`/symbols/${growth.id}`);
-      const presets = page.getByRole("group", { name: "Sell window presets" }).getByRole("button");
-      await presets.first().waitFor();
-      await presets.last().click();
+      const inputs = page.getByRole("region", { name: "Valuation inputs" });
+      const amount = inputs.getByLabel("Number of weeks, months or years");
+      const unit = (name) =>
+        inputs.getByRole("radiogroup", { name: "Unit" }).getByRole("radio", { name });
+      const settle = () =>
+        page.getByRole("meter", { name: "Valuation score" }).waitFor({ timeout: 30_000 });
+      await amount.waitFor();
+      await amount.fill("5");
+      await unit("years").click();
+      await settle();
+      await page.waitForTimeout(1500);
       await shot("state-valuation-long-window");
-      await presets.first().click();
+      await amount.fill("1");
+      await unit("months").click();
+      await settle();
+      await page.waitForTimeout(1500);
       await shot("state-valuation-short-window");
+      const chart = page.getByRole("region", { name: "Price and targets" });
+      await chart.getByRole("radio", { name: "Show as table" }).click();
+      await shot("state-valuation-table-view");
+      await chart.getByRole("radio", { name: "Chart" }).click();
+      await inputs
+        .getByRole("radiogroup", { name: "Analysis period" })
+        .getByRole("radio", { name: "6M" })
+        .click();
+      await settle();
+      await page.waitForTimeout(1500);
+      await shot("state-valuation-period-overridden");
     });
   }
 

@@ -8,9 +8,6 @@ vi.mock("./poll", () => ({ POLL_MS: 20 }));
 vi.mock("@/features/valuation/ValuationSection", () => ({
   ValuationSection: () => <div data-testid="valuation" />,
 }));
-vi.mock("./PriceChart", () => ({
-  default: ({ dates }: { dates: string[] }) => <div data-testid="chart">{dates.length} points</div>,
-}));
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -73,8 +70,6 @@ function stub(opts: {
           stale: opts.stale ?? false,
         });
       }
-      if (key === "GET /api/v1/symbols/a/prices")
-        return json({ dates: ["2010-01-04", "2010-01-05"], closes: ["50.0", "51.0"] });
       throw new Error(`unexpected request ${key}`);
     }),
   );
@@ -101,15 +96,17 @@ describe("Symbol screen", () => {
     expect(await screen.findByText("€ 98,31")).toBeVisible();
     expect(screen.getByText("(delayed)")).toBeVisible();
     expect(screen.getByText(/Prices as of 20 nov, 17:00/)).toBeVisible();
-    expect(await screen.findByTestId("chart")).toHaveTextContent("2 points");
+    // One chart on the page: the valuation area's "Price and targets"; the D04 chart is gone.
+    expect(await screen.findByTestId("valuation")).toBeVisible();
+    expect(screen.queryByRole("img", { name: /Price history chart/ })).toBeNull();
     expect(calls.filter((c) => c === "POST /api/v1/symbols/a/quote/refresh")).toHaveLength(1);
-    expect(calls.filter((c) => c === "GET /api/v1/symbols/a/prices")).toHaveLength(1);
+    expect(calls.filter((c) => c === "GET /api/v1/symbols/a/prices")).toHaveLength(0);
     expect(screen.queryByText("Loading full price history…")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Range" })).toBeNull();
   });
 
-  it("shows the backfilling alert, the loading card and the valuation area, then the chart", async () => {
+  it("shows the backfilling alert, the loading card and the valuation area, then drops the card", async () => {
     stub({ states: ["backfilling", "complete"] });
     open();
     const alert = await screen.findByText("Loading full price history…", { selector: "p" });
@@ -133,9 +130,7 @@ describe("Symbol screen", () => {
     ).toEqual(["1M", "6M", "1Y", "5Y", "10Y", "Max"]);
     expect(within(card).getByRole("radiogroup", { name: "View" })).toBeVisible();
     expect(screen.getByTestId("valuation")).toBeVisible();
-    expect(screen.queryByTestId("chart")).toBeNull();
 
-    expect(await screen.findByTestId("chart")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole("region", { name: "Price history" })).toBeNull());
     expect(screen.getByTestId("valuation")).toBeVisible();
   });
@@ -158,7 +153,9 @@ describe("Symbol screen", () => {
     const warning = await screen.findByText("Market data unavailable");
     expect(warning.closest("[data-tone]")).toHaveAttribute("data-tone", "warning");
     expect(
-      screen.getByText("Showing prices from 20 nov. They update when the provider is back."),
+      screen.getByText(
+        "Showing prices from 20 nov. Targets, score and accuracy use the close of 20 nov 2026 and update when the provider is back.",
+      ),
     ).toBeVisible();
     expect(screen.getByText("Stale: prices from 20 nov")).toBeVisible();
   });
@@ -167,7 +164,9 @@ describe("Symbol screen", () => {
     stub({ stale: true, asOf: "2026-11-20T23:30:00Z" });
     open();
     expect(
-      await screen.findByText("Showing prices from 21 nov. They update when the provider is back."),
+      await screen.findByText(
+        "Showing prices from 21 nov. Targets, score and accuracy use the close of 21 nov 2026 and update when the provider is back.",
+      ),
     ).toBeVisible();
   });
 
