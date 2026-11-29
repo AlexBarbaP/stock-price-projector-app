@@ -98,10 +98,20 @@ function usePreview(draft: Draft, editingId: string | undefined): Preview {
   return ready && answer.key === key ? answer : NO_PREVIEW;
 }
 
-/** The shares held of the chosen Symbol, from its Holding ("640"); nothing when none is held. */
-function useHeldShares(symbolId: string): string | undefined {
+/**
+ * The shares held of the chosen Symbol on the trade date, from its Holding ("640"), without the
+ * Transaction being edited: the holding the oversell refusal names. Nothing when none is held.
+ */
+function useHeldShares(
+  symbolId: string,
+  tradeDate: string,
+  editingId: string | undefined,
+): string | undefined {
   const holding = useQuery({
-    ...getHoldingOptions({ path: { symbol_id: symbolId } }),
+    ...getHoldingOptions({
+      path: { symbol_id: symbolId },
+      query: { on: tradeDate || undefined, leaving_out: editingId },
+    }),
     enabled: symbolId !== "",
     retry: false,
   });
@@ -325,7 +335,11 @@ export function TransactionFormSheet({
     ...(preview.oversell ? { quantity: preview.oversell } : {}),
   };
   const blocked = Object.keys(fieldErrors).length > 0;
-  const held = useHeldShares(draft.symbol_id);
+  const held = useHeldShares(
+    draft.symbol_id,
+    draft.trade_date,
+    mode === "edit" ? initialValues?.id : undefined,
+  );
 
   const submit = () => {
     attempt();

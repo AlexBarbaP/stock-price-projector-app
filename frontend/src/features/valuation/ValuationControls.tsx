@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import type { PeriodPreset, WindowUnitParam } from "@/api/generated";
+import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -103,6 +104,7 @@ export function ValuationControls({
     const amount = parseIntegerInput(value);
     if (amount !== null && amount >= 1) changeWindow({ amount, unit: window.unit });
   };
+  const fromAfterTo = from !== "" && to !== "" && from > to;
   const pressed: PeriodSegment =
     customOpen || choice?.kind === "custom"
       ? "custom"
@@ -164,17 +166,22 @@ export function ValuationControls({
           <PeriodHint window={window} suggested={suggested} choice={choice} onChoice={onChoice} />
           {customOpen && (
             <div className="flex items-end gap-2">
-              <label className="flex flex-col gap-1 text-xs">
-                From
-                <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-              </label>
-              <label className="flex flex-col gap-1 text-xs">
-                To
-                <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-              </label>
+              <FormField
+                label="From"
+                type="date"
+                value={from}
+                error={fromAfterTo ? "From must be on or before To." : undefined}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+              <FormField
+                label="To"
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+              />
               <Button
                 size="sm"
-                disabled={from === "" || to === ""}
+                disabled={from === "" || to === "" || fromAfterTo}
                 onClick={() => onChoice({ kind: "custom", from, to })}
               >
                 Apply

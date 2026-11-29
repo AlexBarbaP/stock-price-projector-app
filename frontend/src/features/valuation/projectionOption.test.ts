@@ -25,6 +25,12 @@ const input = (windowEnd: string, periodStart: string): ProjectionInput => ({
   windowEnd,
   periodStart,
   targetName: "Consensus of 4 models",
+  modelNames: {
+    trend_channel: "Log-linear trend channel",
+    monte_carlo: "Monte Carlo (GBM)",
+    record_high: "Record high / drawdown",
+    technical: "Technical indicators",
+  },
   currency: "EUR",
 });
 

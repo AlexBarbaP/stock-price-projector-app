@@ -48,6 +48,9 @@ type Sent = { method: string; path: string; body: unknown };
 /** The preview requests of the last `stubApi`, kept apart from the saves in `sent`. */
 let previews: Sent[] = [];
 
+/** The query strings of the Holding requests of the last `stubApi`. */
+let holdingQueries: string[] = [];
+
 /** When set, the Symbols come in two pages instead of one. */
 let pagedSymbols = false;
 
@@ -59,6 +62,7 @@ const SYMBOLS = [
 function stubApi(answer?: (sent: Sent) => Response) {
   const sent: Sent[] = [];
   previews = [];
+  holdingQueries = [];
   pagedSymbols = false;
   vi.stubGlobal(
     "fetch",
@@ -82,6 +86,7 @@ function stubApi(answer?: (sent: Sent) => Response) {
         return json({ items: SYMBOLS, next_cursor: null });
       }
       if (request.method === "GET" && url.pathname === "/api/v1/holdings/sym-1") {
+        holdingQueries.push(url.search);
         return json({ symbol_id: "sym-1", shares: "40.000000" });
       }
       if (request.method === "GET" && url.pathname.startsWith("/api/v1/holdings/")) {
@@ -219,6 +224,20 @@ describe("TransactionFormSheet, add", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(symbolSelect("Symbol")).not.toHaveAccessibleDescription();
+  });
+
+  it("asks for the shares held on the trade date, the one the oversell refusal uses", async () => {
+    stubApi();
+    renderSheet({ lockedType: "sell", initialValues: SELL_VALUES });
+
+    await waitFor(() => expect(holdingQueries).toContain("?on=2026-03-01"));
+  });
+
+  it("asks for the shares held without the Transaction being edited", async () => {
+    stubApi();
+    renderSheet({ mode: "edit", initialValues: { ...SELL_VALUES, id: "tx-9" } });
+
+    await waitFor(() => expect(holdingQueries).toContain("?on=2026-03-01&leaving_out=tx-9"));
   });
 
   it("shows the amount the server previews in the read-only Amount field", async () => {

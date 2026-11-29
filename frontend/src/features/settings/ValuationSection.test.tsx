@@ -69,6 +69,12 @@ const SETTINGS: ValuationSettingsResponse = {
     longer: "Longer than 6 months",
   },
   min_points: { trend_channel: 250, monte_carlo: 60, record_high: 250, technical: 200 },
+  model_names: {
+    trend_channel: "Log-linear trend channel",
+    monte_carlo: "Monte Carlo (GBM)",
+    record_high: "Record high / drawdown",
+    technical: "Technical indicators",
+  },
 };
 
 const DEFAULTS: ValuationSettingsResponse = {
@@ -198,6 +204,35 @@ describe("Valuation settings section", () => {
     );
   });
 
+  it("names every model as the API names it", async () => {
+    renderSection({
+      stored: {
+        ...SETTINGS,
+        model_names: { ...SETTINGS.model_names, technical: "Technical (from the API)" },
+      },
+    });
+
+    expect(await screen.findByLabelText("Weight for Technical (from the API)")).toBeVisible();
+    expect(screen.getAllByText("Technical (from the API)").length).toBeGreaterThan(1);
+    expect(screen.queryByText("Technical indicators")).toBeNull();
+  });
+
+  it("says the shares apply on save only while a weight is being edited", async () => {
+    renderSection();
+    fireEvent.change(await screen.findByLabelText("Weight for Monte Carlo (GBM)"), {
+      target: { value: "10" },
+    });
+
+    expect(await screen.findByText("Applies when you save.")).toBeVisible();
+  });
+
+  it("shows no apply hint while no weight is edited", async () => {
+    renderSection();
+    await screen.findByLabelText("Weight for Monte Carlo (GBM)");
+
+    expect(screen.queryByText("Applies when you save.")).toBeNull();
+  });
+
   it("keeps the stored Monte Carlo weight when saving", async () => {
     const stored = {
       ...SETTINGS,
@@ -280,9 +315,10 @@ describe("Valuation settings section", () => {
       weight_share_total: _total,
       weight_total: _weightTotal,
       period_rule_labels: _labels,
+      model_names: _names,
       ...body
     } = SETTINGS;
-    void [_version, _shares, _total, _weightTotal, _labels];
+    void [_version, _shares, _total, _weightTotal, _labels, _names];
     expect(puts).toEqual([
       {
         ...body,

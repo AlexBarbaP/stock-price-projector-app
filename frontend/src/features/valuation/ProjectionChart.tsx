@@ -21,6 +21,7 @@ export default function ProjectionChart({
   windowEnd,
   periodStart,
   targetName,
+  modelNames,
   currency,
   className,
 }: ProjectionChartProps) {
@@ -29,10 +30,19 @@ export default function ProjectionChart({
   useEffect(() => {
     const instance = chart.current;
     if (!instance) return;
-    const input = { history, bands, hidden, windowEnd, periodStart, targetName, currency };
+    const input = {
+      history,
+      bands,
+      hidden,
+      windowEnd,
+      periodStart,
+      targetName,
+      modelNames,
+      currency,
+    };
     instance.setOption(projectionOption(input), true);
     return followZoom(instance, input);
-  }, [history, bands, hidden, windowEnd, periodStart, targetName, currency, chart]);
+  }, [history, bands, hidden, windowEnd, periodStart, targetName, modelNames, currency, chart]);
 
   return (
     <div className="flex flex-col gap-1">

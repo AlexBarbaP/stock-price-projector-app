@@ -6,6 +6,8 @@ The ledger rows come from the read model in one query and are replayed by the pu
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from datetime import date
+from uuid import UUID
 
 from app.portfolio.application.errors import HoldingNotFoundError
 from app.portfolio.application.ports.outbound.latest_prices import LatestPrices, MarketPrice
@@ -124,9 +126,18 @@ class GetHoldings(_Valuer):
 
 
 class GetHolding(_Valuer):
-    async def __call__(self, symbol_id: SymbolId) -> HoldingRow:
-        """Raises `HoldingNotFoundError` when no Transaction references the Symbol."""
-        rows = await self._reader.ledger_rows(symbol_id)
+    async def __call__(
+        self, symbol_id: SymbolId, on: date | None = None, leaving_out: UUID | None = None
+    ) -> HoldingRow:
+        """The Holding after the Transactions up to and including trade date `on` (all when
+        `None`), without the Transaction `leaving_out` (the one an edit replaces): the shares an
+        order dated `on` is checked against. Raises `HoldingNotFoundError` when no Transaction
+        is left."""
+        rows = [
+            r
+            for r in await self._reader.ledger_rows(symbol_id)
+            if (on is None or r.trade_date <= on) and r.id != leaving_out
+        ]
         if not rows:
             raise HoldingNotFoundError
         view = await self._view(rows)

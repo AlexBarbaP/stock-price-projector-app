@@ -54,14 +54,6 @@ export const MODEL_TOKEN: Record<ModelId, string> = {
 /** The target source's colour token. */
 export const TARGET_TOKEN = "model-consensus";
 
-/** Each model's name as the backend writes it (`ModelId.display_name`; Grill Decision 20). */
-export const MODEL_NAME: Record<ModelId, string> = {
-  trend_channel: "Log-linear trend channel",
-  monte_carlo: "Monte Carlo (GBM)",
-  record_high: "Record high / drawdown",
-  technical: "Technical indicators",
-};
-
 export { formatScore } from "@/lib/format";
 
 /**

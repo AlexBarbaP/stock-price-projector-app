@@ -168,6 +168,15 @@ class WeightSharesBody(BaseModel):
     technical: WeightShareBody
 
 
+class ModelNamesBody(BaseModel):
+    """Each model's display name, as the projection names it."""
+
+    trend_channel: str
+    monte_carlo: str
+    record_high: str
+    technical: str
+
+
 class PeriodRuleLabelsBody(BaseModel):
     """The Period step labels: one per step of `period_rule`, in order, and the longer step."""
 
@@ -186,6 +195,8 @@ class ValuationSettingsResponse(_SettingsFields):
     """The Weight share total: the shares summed before rounding (1 with any weight above 0)."""
     period_rule_labels: PeriodRuleLabelsBody
     """Each step of `period_rule` in words ("Up to 1 month", "Longer than 2 years")."""
+    model_names: ModelNamesBody
+    """The display name of each model, for the labels of the weights, parameters and minimums."""
 
 
 def _document(settings: ValuationSettingsView) -> ValuationSettingsResponse:
@@ -230,6 +241,7 @@ def _document(settings: ValuationSettingsView) -> ValuationSettingsResponse:
             steps=list(settings.period_rule_labels.steps),
             longer=settings.period_rule_labels.longer,
         ),
+        model_names=ModelNamesBody(**{m.value: m.display_name for m in ModelId}),
     )
 
 

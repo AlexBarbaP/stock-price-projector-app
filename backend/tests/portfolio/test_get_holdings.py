@@ -186,3 +186,32 @@ async def test_get_holding_of_a_symbol_without_transactions_is_not_found():
 
     with pytest.raises(HoldingNotFoundError):
         await GetHolding(reader, FakePrices({}), FakeCatalog(SYMBOL))(OTHER_SYMBOL)
+
+
+async def test_get_holding_on_a_trade_date_counts_the_shares_held_then():
+    reader = FixedReader(*_worked_example())
+    get = GetHolding(reader, FakePrices({SYMBOL: "125"}), FakeCatalog(SYMBOL))
+
+    between = await get(SYMBOL, on=date(2026, 2, 20))
+    on_the_sale = await get(SYMBOL, on=date(2026, 3, 5))
+
+    assert between.shares == Decimal("20")
+    assert on_the_sale.shares == Decimal("15")
+
+
+async def test_get_holding_on_a_date_before_the_first_buy_is_not_found():
+    reader = FixedReader(*_worked_example())
+
+    with pytest.raises(HoldingNotFoundError):
+        await GetHolding(reader, FakePrices({}), FakeCatalog(SYMBOL))(SYMBOL, on=date(2025, 12, 31))
+
+
+async def test_get_holding_leaving_out_a_transaction_counts_without_it():
+    sale = sell(date(2026, 3, 5), "5", "130", "1")
+    reader = FixedReader(buy(D, "10", "100", "2"), buy(date(2026, 2, 5), "10", "120", "2"), sale)
+
+    row = await GetHolding(reader, FakePrices({SYMBOL: "125"}), FakeCatalog(SYMBOL))(
+        SYMBOL, on=date(2026, 3, 10), leaving_out=sale.transaction_id
+    )
+
+    assert row.shares == Decimal("20")

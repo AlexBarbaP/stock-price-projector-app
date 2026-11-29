@@ -1403,6 +1403,30 @@ export type MissingMonthResponse = {
 export type ModelId = 'trend_channel' | 'monte_carlo' | 'record_high' | 'technical';
 
 /**
+ * ModelNamesBody
+ *
+ * Each model's display name, as the projection names it.
+ */
+export type ModelNamesBody = {
+    /**
+     * Monte Carlo
+     */
+    monte_carlo: string;
+    /**
+     * Record High
+     */
+    record_high: string;
+    /**
+     * Technical
+     */
+    technical: string;
+    /**
+     * Trend Channel
+     */
+    trend_channel: string;
+};
+
+/**
  * ModelProjectionResponse
  */
 export type ModelProjectionResponse = {
@@ -3190,6 +3214,7 @@ export type ValuationSettingsBody = {
 export type ValuationSettingsResponse = {
     default_model: ModelId | null;
     min_points: MinPointsBody;
+    model_names: ModelNamesBody;
     parameters: ParametersBody;
     period_rule: PeriodRuleBody;
     period_rule_labels: PeriodRuleLabelsBody;
@@ -3684,7 +3709,16 @@ export type GetHoldingData = {
          */
         symbol_id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * On
+         */
+        on?: string | null;
+        /**
+         * Leaving Out
+         */
+        leaving_out?: string | null;
+    };
     url: '/api/v1/holdings/{symbol_id}';
 };
 

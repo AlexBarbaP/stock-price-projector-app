@@ -233,6 +233,16 @@ async def test_one_holding_by_symbol(client: AsyncClient, portfolio_engine: Asyn
     assert r.json() == WORKED_ROW
 
 
+async def test_one_holding_on_a_trade_date_counts_the_shares_held_then(client: AsyncClient):
+    await _worked_example(client)
+
+    between = await client.get(f"{URL}/{SYMBOL_ID}", params={"on": "2026-02-20"})
+    before_any = await client.get(f"{URL}/{SYMBOL_ID}", params={"on": "2025-12-31"})
+
+    assert between.json()["shares"] == "20.000000"
+    assert before_any.status_code == 404
+
+
 async def test_a_symbol_without_transactions_is_404(client: AsyncClient):
     r = await client.get(f"{URL}/{OTHER_ID}")
 

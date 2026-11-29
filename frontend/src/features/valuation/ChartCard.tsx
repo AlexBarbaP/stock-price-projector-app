@@ -1,5 +1,5 @@
 import { LineChart, Table2 } from "lucide-react";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import type { ModelId, ProjectionResponse, TargetsResponse } from "@/api/generated";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -230,6 +230,10 @@ export function ChartCard({
   const end = formatDate(p.window_end);
   const period = periodText(p);
   const name = sourceName(p);
+  const modelNames = useMemo(
+    () => Object.fromEntries(p.models.map((m) => [m.model, m.model_name])),
+    [p.models],
+  );
   const high = p.target_source.targets?.high;
   const label =
     `Price over the ${period} analysis period, with low, fair and high bands per model from today to ${end}.` +
@@ -273,6 +277,7 @@ export function ChartCard({
                 windowEnd={p.window_end}
                 periodStart={p.period.start}
                 targetName={name}
+                modelNames={modelNames}
                 currency={p.currency}
               />
             </Suspense>

@@ -255,6 +255,27 @@ describe("ValuationSection controls", () => {
     expect(calls.at(-1)?.searchParams.get("period")).toBeNull();
   });
 
+  it("refuses a From after the To: the field says so and Apply stays off", async () => {
+    const calls = stub();
+    open();
+    await loaded();
+    const before = calls.length;
+    fireEvent.click(period("Custom"));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-20" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2024-01-02" } });
+
+    expect(screen.getByLabelText("From")).toHaveAccessibleDescription(
+      "From must be on or before To.",
+    );
+    expect(screen.getByLabelText("From")).toBeInvalid();
+    expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
+    expect(calls).toHaveLength(before);
+
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-20" } });
+    expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
+    expect(screen.getByLabelText("From")).not.toBeInvalid();
+  });
+
   it("goes back from custom dates to the suggested period and closes From and To", async () => {
     const calls = stub();
     open();

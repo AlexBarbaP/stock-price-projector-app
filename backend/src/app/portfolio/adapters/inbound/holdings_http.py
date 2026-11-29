@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
@@ -138,11 +138,16 @@ async def list_holdings(
     },
 )
 async def get_holding(
-    symbol_id: UUID, query: Annotated[GetHolding, Depends(_get_holding)]
+    symbol_id: UUID,
+    query: Annotated[GetHolding, Depends(_get_holding)],
+    on: date | None = None,
+    leaving_out: UUID | None = None,
 ) -> HoldingResponse:
-    """One Symbol's Holding at its Latest price, with data age."""
+    """One Symbol's Holding at its Latest price, with data age. `on` counts only Transactions
+    up to that trade date (the shares a new order on that date is checked against);
+    `leaving_out` leaves one Transaction out (the one an edit replaces)."""
     try:
-        row = await query(SymbolId(symbol_id))
+        row = await query(SymbolId(symbol_id), on, leaving_out)
     except HoldingNotFoundError as e:
         raise ProblemError(404, "No transactions for this Symbol.") from e
     return HoldingResponse.of(row)

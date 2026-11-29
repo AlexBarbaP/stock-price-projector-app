@@ -42,9 +42,17 @@ const series = () => option().series as Series[];
 const named = (name: string) => series().find((s) => s.name === name);
 const plain = (text: string | undefined) => text?.replace(/\u00a0/g, " ");
 
+const MODEL_NAMES = {
+  trend_channel: "Log-linear trend channel",
+  monte_carlo: "Monte Carlo (GBM)",
+  record_high: "Record high / drawdown",
+  technical: "Technical indicators",
+};
+
 function draw(
   bands = [band(null), band("trend_channel"), band("monte_carlo")],
   periodStart = "2023-11-22",
+  modelNames = MODEL_NAMES,
 ) {
   render(
     <ProjectionChart
@@ -55,6 +63,7 @@ function draw(
       windowEnd="2027-02-22"
       periodStart={periodStart}
       targetName="Consensus of 4 models"
+      modelNames={modelNames}
       currency="EUR"
     />,
   );
@@ -70,6 +79,13 @@ describe("ProjectionChart", () => {
     expect(names).toContain("Consensus of 4 models fair");
     expect(names).toContain("Log-linear trend channel high");
     expect(names.some((n) => n.startsWith("Monte Carlo"))).toBe(false);
+  });
+
+  it("names each model band as the API names the model", () => {
+    draw(undefined, undefined, { ...MODEL_NAMES, trend_channel: "Trend channel from the API" });
+    const names = series().map((s) => s.name);
+    expect(names).toContain("Trend channel from the API high");
+    expect(names).not.toContain("Log-linear trend channel high");
   });
 
   it("fans each band out from today's close along the square root of time", () => {

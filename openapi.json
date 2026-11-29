@@ -2427,6 +2427,35 @@
         "title": "ModelId",
         "type": "string"
       },
+      "ModelNamesBody": {
+        "description": "Each model's display name, as the projection names it.",
+        "properties": {
+          "monte_carlo": {
+            "title": "Monte Carlo",
+            "type": "string"
+          },
+          "record_high": {
+            "title": "Record High",
+            "type": "string"
+          },
+          "technical": {
+            "title": "Technical",
+            "type": "string"
+          },
+          "trend_channel": {
+            "title": "Trend Channel",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trend_channel",
+          "monte_carlo",
+          "record_high",
+          "technical"
+        ],
+        "title": "ModelNamesBody",
+        "type": "object"
+      },
       "ModelProjectionResponse": {
         "properties": {
           "accuracy": {
@@ -5847,6 +5876,9 @@
           "min_points": {
             "$ref": "#/components/schemas/MinPointsBody"
           },
+          "model_names": {
+            "$ref": "#/components/schemas/ModelNamesBody"
+          },
           "parameters": {
             "$ref": "#/components/schemas/ParametersBody"
           },
@@ -5888,7 +5920,8 @@
           "weight_shares",
           "weight_total",
           "weight_share_total",
-          "period_rule_labels"
+          "period_rule_labels",
+          "model_names"
         ],
         "title": "ValuationSettingsResponse",
         "type": "object"
@@ -6625,7 +6658,7 @@
     },
     "/api/v1/holdings/{symbol_id}": {
       "get": {
-        "description": "One Symbol's Holding at its Latest price, with data age.",
+        "description": "One Symbol's Holding at its Latest price, with data age. `on` counts only Transactions\nup to that trade date (the shares a new order on that date is checked against);\n`leaving_out` leaves one Transaction out (the one an edit replaces).",
         "operationId": "getHolding",
         "parameters": [
           {
@@ -6636,6 +6669,40 @@
               "format": "uuid",
               "title": "Symbol Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          },
+          {
+            "in": "query",
+            "name": "leaving_out",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Leaving Out"
             }
           }
         ],

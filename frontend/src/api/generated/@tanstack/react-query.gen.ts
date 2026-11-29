@@ -251,7 +251,9 @@ export const getHoldingQueryKey = (options: Options<GetHoldingData>) => createQu
 /**
  * Get Holding
  *
- * One Symbol's Holding at its Latest price, with data age.
+ * One Symbol's Holding at its Latest price, with data age. `on` counts only Transactions
+ * up to that trade date (the shares a new order on that date is checked against);
+ * `leaving_out` leaves one Transaction out (the one an edit replaces).
  */
 export const getHoldingOptions = (options: Options<GetHoldingData>) => queryOptions<GetHoldingResponse, GetHoldingError, GetHoldingResponse, ReturnType<typeof getHoldingQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

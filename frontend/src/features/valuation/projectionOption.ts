@@ -5,7 +5,7 @@ import { DAY, followMonthZoom, monthAxis } from "@/lib/monthAxis";
 import { priceAxisLabel } from "@/lib/echartsTheme";
 import { cssToken } from "@/lib/tokens";
 import { toPlainNumber } from "@/lib/plainNumber";
-import { MODEL_NAME, MODEL_TOKEN, TARGET_TOKEN } from "./labels";
+import { MODEL_TOKEN, TARGET_TOKEN } from "./labels";
 
 /** What the "Price and targets" chart draws. */
 export type ProjectionInput = {
@@ -19,6 +19,8 @@ export type ProjectionInput = {
   periodStart: string;
   /** The target source's name, for its series. */
   targetName: string;
+  /** Each model's display name, as the API gives it. */
+  modelNames: Partial<Record<ModelId, string>>;
   currency: string;
 };
 
@@ -120,7 +122,11 @@ function bandSeries(band: BandResponse, style: BandStyle, currency: string) {
   ];
 }
 
-function styleOf(band: BandResponse, targetName: string): BandStyle {
+function styleOf(
+  band: BandResponse,
+  targetName: string,
+  modelNames: Partial<Record<ModelId, string>>,
+): BandStyle {
   if (band.model === null) {
     return {
       name: targetName,
@@ -134,7 +140,7 @@ function styleOf(band: BandResponse, targetName: string): BandStyle {
     };
   }
   return {
-    name: MODEL_NAME[band.model],
+    name: modelNames[band.model] ?? band.model,
     colour: cssToken(MODEL_TOKEN[band.model]),
     fill: 0.08,
     edgeWidth: 1,
@@ -234,12 +240,13 @@ export const todayOf = (input: ProjectionInput) =>
 
 /** The whole ECharts option of the chart; drawing only, every figure comes from the API. */
 export function projectionOption(input: ProjectionInput) {
-  const { history, bands, hidden, windowEnd, periodStart, targetName, currency } = input;
+  const { history, bands, hidden, windowEnd, periodStart, targetName, modelNames, currency } =
+    input;
   const today = todayOf(input);
   const series: object[] = priceSeries(history, today, windowEnd, currency);
   for (const band of bands) {
     if (band.model !== null && hidden.includes(band.model)) continue;
-    series.push(...bandSeries(band, styleOf(band, targetName), currency));
+    series.push(...bandSeries(band, styleOf(band, targetName, modelNames), currency));
   }
   const span = {
     startValue: initialStart(today, at(windowEnd), at(periodStart)),

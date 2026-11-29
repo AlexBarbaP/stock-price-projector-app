@@ -34,7 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { MODEL_NAME, MODEL_TOKEN, PERIOD_PRESETS } from "@/features/valuation/labels";
+import { MODEL_TOKEN, PERIOD_PRESETS } from "@/features/valuation/labels";
 import { invalidateOperations } from "@/features/wallet/ledgerViews";
 import { parseDecimalInput } from "@/lib/decimal";
 import { formatNumber, formatRatio, formatScore } from "@/lib/format";
@@ -174,9 +174,11 @@ const DOCUMENT_LABELS: Record<string, string> = {
   thresholds: "Label thresholds",
   period_rule: "Suggested analysis period",
 };
-const labelOfField = (key: string) => {
+type ModelNames = ValuationSettingsResponse["model_names"];
+
+const labelOfField = (key: string, names: ModelNames) => {
   const [head = "", model = ""] = key.split(".");
-  if (head === "min_points") return `Minimum data points ${MODEL_NAME[model as ModelId] ?? model}`;
+  if (head === "min_points") return `Minimum data points ${names[model as ModelId] ?? model}`;
   return DOCUMENT_LABELS[head] ?? key.replace(/[._]/g, " ");
 };
 
@@ -222,13 +224,14 @@ function ValuationForm({
       showSettingsSaved("Valuation");
     },
   });
+  const names = settings.model_names;
   const api = problemMessages(save.error, "path");
   const liveApi = Object.fromEntries(
     Object.entries(api.fields).filter(([key]) => !edited.includes(key)),
   );
   const errorOf = (key: string) => (refused.includes(key) ? NUMBER_MESSAGE : liveApi[key]);
   const shown = new Set<string>(Object.keys(form.numbers));
-  const stray = strayMessages(liveApi, shown, labelOfField);
+  const stray = strayMessages(liveApi, shown, (key) => labelOfField(key, names));
   const fieldErrors = [...shown].filter((key) => errorOf(key) !== undefined).length;
   const formMessage = [api.form, ...stray].filter(Boolean).join(" ");
 
@@ -339,13 +342,13 @@ function ValuationForm({
                       <TableCell>
                         <span className="inline-flex items-center gap-2">
                           <Swatch model={m} />
-                          {MODEL_NAME[m]}
+                          {names[m]}
                         </span>
                       </TableCell>
                       <TableCell align="right" className="h-auto py-1.5 whitespace-normal">
                         <span className="inline-flex items-center gap-1.5">
                           <Input
-                            aria-label={`Weight for ${MODEL_NAME[m]}`}
+                            aria-label={`Weight for ${names[m]}`}
                             aria-invalid={error ? true : undefined}
                             aria-describedby={error ? `${key}-error` : undefined}
                             inputMode="decimal"
@@ -383,6 +386,13 @@ function ValuationForm({
                     {formatRatio(settings.weight_share_total.score)}
                   </TableCell>
                 </TableRow>
+                {weightsEdited && (
+                  <TableRow>
+                    <TableCell colSpan={4} align="right" className="h-auto py-1.5">
+                      <span className="text-xs text-muted-foreground">Applies when you save.</span>
+                    </TableCell>
+                  </TableRow>
+                )}
                 {weightsOff && (
                   <TableRow>
                     <TableCell colSpan={4} align="right" className="h-auto py-1.5">
@@ -407,7 +417,7 @@ function ValuationForm({
                   <SelectContent>
                     {MODELS.map((m) => (
                       <SelectItem key={m} value={m}>
-                        {MODEL_NAME[m]}
+                        {names[m]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -503,7 +513,7 @@ function ValuationForm({
         help="Defaults suit most ETFs. Change them only if you know what they do."
       >
         <div className="grid grid-cols-2 gap-4">
-          <ModelCard model="trend_channel">
+          <ModelCard name={names.trend_channel} model="trend_channel">
             {field(
               "parameters.trend_channel_k",
               "Band width k",
@@ -511,7 +521,7 @@ function ValuationForm({
               "max-w-[200px]",
             )}
           </ModelCard>
-          <ModelCard model="monte_carlo">
+          <ModelCard name={names.monte_carlo} model="monte_carlo">
             {field(
               "parameters.monte_carlo_paths",
               "Paths",
@@ -519,7 +529,7 @@ function ValuationForm({
               "max-w-[200px]",
             )}
           </ModelCard>
-          <ModelCard model="technical" className="col-span-2">
+          <ModelCard name={names.technical} model="technical" className="col-span-2">
             <div className="grid grid-cols-4 gap-4">
               {field("parameters.technical.bollinger_length", "Bollinger length (days)")}
               {field("parameters.technical.bollinger_width", "Bollinger width (σ)")}
@@ -528,7 +538,7 @@ function ValuationForm({
             </div>
           </ModelCard>
         </div>
-        <p className="text-xs text-muted-foreground">{MODEL_NAME.record_high} has no parameters.</p>
+        <p className="text-xs text-muted-foreground">{names.record_high} has no parameters.</p>
       </Fieldset>
 
       <Divider />
@@ -539,7 +549,7 @@ function ValuationForm({
       >
         <div className="grid grid-cols-4 gap-4">
           {MODELS.map((m) => (
-            <div key={m}>{field(`min_points.${m}`, MODEL_NAME[m])}</div>
+            <div key={m}>{field(`min_points.${m}`, names[m])}</div>
           ))}
         </div>
       </Fieldset>
@@ -558,10 +568,12 @@ function ValuationForm({
 
 function ModelCard({
   model,
+  name,
   className,
   children,
 }: {
   model: ModelId;
+  name: string;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -569,7 +581,7 @@ function ModelCard({
     <div className={`flex flex-col gap-3 rounded-lg border border-border p-4 ${className ?? ""}`}>
       <p className="inline-flex items-center gap-2 text-body-strong">
         <Swatch model={model} />
-        {MODEL_NAME[model]}
+        {name}
       </p>
       {children}
     </div>

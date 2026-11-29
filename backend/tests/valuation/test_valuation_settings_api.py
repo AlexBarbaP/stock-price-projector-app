@@ -15,7 +15,13 @@ from tests.support.events import clear_event_tables
 URL = "/api/v1/valuation/settings"
 PROJECTION = "/api/v1/valuation/symbols/{}/projection"
 PROBLEM = "application/problem+json"
-DERIVED = ("weight_shares", "weight_share_total", "weight_total", "period_rule_labels")
+DERIVED = (
+    "weight_shares",
+    "weight_share_total",
+    "weight_total",
+    "period_rule_labels",
+    "model_names",
+)
 
 
 @pytest.fixture
@@ -341,6 +347,19 @@ async def test_the_share_totals_are_summed_before_rounding(
     body = (await logged_in_client.get(URL)).json()
 
     assert body["weight_share_total"] == {"targets": "1.0000", "score": "1.0000"}
+
+
+async def test_every_model_is_named_as_the_projection_names_it(
+    logged_in_client: AsyncClient, engine: AsyncEngine
+):
+    body = (await logged_in_client.get(URL)).json()
+
+    assert body["model_names"] == {
+        "trend_channel": "Log-linear trend channel",
+        "monte_carlo": "Monte Carlo (GBM)",
+        "record_high": "Record high / drawdown",
+        "technical": "Technical indicators",
+    }
 
 
 async def test_the_period_rule_steps_are_named_by_their_sell_window(

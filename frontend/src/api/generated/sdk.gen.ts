@@ -119,7 +119,9 @@ export const listHoldings = <ThrowOnError extends boolean = false>(options?: Opt
 /**
  * Get Holding
  *
- * One Symbol's Holding at its Latest price, with data age.
+ * One Symbol's Holding at its Latest price, with data age. `on` counts only Transactions
+ * up to that trade date (the shares a new order on that date is checked against);
+ * `leaving_out` leaves one Transaction out (the one an edit replaces).
  */
 export const getHolding = <ThrowOnError extends boolean = false>(options: Options<GetHoldingData, ThrowOnError>): RequestResult<GetHoldingResponses, GetHoldingErrors, ThrowOnError> => (options.client ?? client).get<GetHoldingResponses, GetHoldingErrors, ThrowOnError>({ url: '/api/v1/holdings/{symbol_id}', ...options });
 
