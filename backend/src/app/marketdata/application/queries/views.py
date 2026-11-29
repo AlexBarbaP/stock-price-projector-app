@@ -61,13 +61,6 @@ class ListingView(BaseModel, frozen=True):
     symbol_id: UUID | None
 
 
-class PriceSeriesView(BaseModel, frozen=True):
-    """Two parallel arrays, sorted by date. Closes are adjusted closes (four decimal places)."""
-
-    dates: list[date]
-    closes: list[Decimal]
-
-
 def latest_price_view(latest: LatestPrice | None) -> LatestPriceView | None:
     if latest is None:
         return None

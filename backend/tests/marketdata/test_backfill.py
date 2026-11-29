@@ -1,4 +1,4 @@
-"""BackfillPriceHistory and GetPriceSeries against in-memory fakes (use-case seam)."""
+"""BackfillPriceHistory against in-memory fakes (use-case seam)."""
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -15,11 +15,8 @@ from app.marketdata.application.commands.backfill_price_history import (
 from app.marketdata.application.errors import (
     ProviderError,
     ProviderUnavailableError,
-    SymbolNotFoundError,
     UnavailableReason,
 )
-from app.marketdata.application.queries.get_price_series import GetPriceSeries
-from app.marketdata.application.queries.views import SymbolView
 from app.marketdata.domain.price import PriceBar
 from app.marketdata.domain.symbol import BackfillState, Symbol
 from app.marketdata.domain.trading_calendar import TradingCalendar
@@ -204,72 +201,6 @@ async def test_a_symbol_removed_while_queued_is_skipped():
 
     assert world.provider.history_requests == []
     assert world.publisher.events == []
-
-
-class _Reader:
-    def __init__(self, first_trading_date: date | None) -> None:
-        self._first = first_trading_date
-
-    async def get(self, symbol_id: SymbolId) -> SymbolView | None:
-        if symbol_id != SYMBOL_ID:
-            return None
-        return SymbolView(
-            id=SYMBOL_ID.value,
-            isin=FAKE_ISIN,
-            exchange="XETR",
-            exchange_name="XETRA",
-            ticker="FAKE.DE",
-            name="Fake World Fund",
-            currency="EUR",
-            first_trading_date=self._first,
-            backfill_state=BackfillState.COMPLETE,
-            backfill_finished_at=AT,
-        )
-
-
-async def _series(
-    start: date | None, end: date | None, first: date | None = date(2010, 5, 3)
-) -> tuple[list[date], list[Decimal]]:
-    prices = InMemoryPrices()
-    await prices.upsert(SYMBOL_ID, HISTORY)
-    view = await GetPriceSeries(_Reader(first), prices, FixedClock(AT))(  # pyright: ignore[reportArgumentType]
-        SYMBOL_ID, start, end
-    )
-    return view.dates, view.closes
-
-
-async def test_the_series_is_two_parallel_arrays_sorted_by_date():
-    dates, closes = await _series(None, None)
-
-    assert dates == [bar.day for bar in HISTORY]
-    assert closes == [bar.adjusted_close for bar in HISTORY]
-
-
-async def test_the_series_is_bounded_by_the_requested_range():
-    dates, _ = await _series(date(2010, 5, 4), date(2010, 12, 31))
-
-    assert dates == [date(2010, 5, 4)]
-
-
-async def test_the_range_is_clamped_to_the_first_trading_date_and_today():
-    dates, _ = await _series(date(1990, 1, 1), date(2099, 1, 1))
-
-    assert dates == [bar.day for bar in HISTORY]
-
-
-async def test_a_range_before_the_first_trading_date_is_empty():
-    assert await _series(date(1990, 1, 1), date(2000, 1, 1)) == ([], [])
-
-
-async def test_a_symbol_without_history_yet_has_an_empty_series():
-    assert await _series(None, None, first=None) == ([], [])
-
-
-async def test_the_series_of_an_unknown_symbol_is_refused():
-    with pytest.raises(SymbolNotFoundError):
-        await GetPriceSeries(_Reader(None), InMemoryPrices(), FixedClock(AT))(  # pyright: ignore[reportArgumentType]
-            SymbolId(UUID(int=9))
-        )
 
 
 async def test_a_backfill_during_trading_hours_stores_no_bar_for_the_unfinished_day():

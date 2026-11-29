@@ -100,7 +100,6 @@ describe("Symbol screen", () => {
     expect(await screen.findByTestId("valuation")).toBeVisible();
     expect(screen.queryByRole("img", { name: /Price history chart/ })).toBeNull();
     expect(calls.filter((c) => c === "POST /api/v1/symbols/a/quote/refresh")).toHaveLength(1);
-    expect(calls.filter((c) => c === "GET /api/v1/symbols/a/prices")).toHaveLength(0);
     expect(screen.queryByText("Loading full price history…")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Range" })).toBeNull();

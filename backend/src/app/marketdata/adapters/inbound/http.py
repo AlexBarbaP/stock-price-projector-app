@@ -1,6 +1,6 @@
 """HTTP adapter of the marketdata module: Symbols, their prices and quotes."""
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -31,14 +31,12 @@ from app.marketdata.application.errors import (
     SymbolNotFoundError,
 )
 from app.marketdata.application.ports.outbound.market_data_provider import MarketDataProvider
-from app.marketdata.application.queries.get_price_series import GetPriceSeries
 from app.marketdata.application.queries.get_symbol import GetSymbol
 from app.marketdata.application.queries.latest_prices import GetLatestPrices
 from app.marketdata.application.queries.list_symbols import ListSymbols
 from app.marketdata.application.queries.search_symbols import SearchSymbols
 from app.marketdata.application.queries.views import (
     ListingView,
-    PriceSeriesView,
     QuoteRefreshView,
     SymbolView,
     latest_price_view,
@@ -151,10 +149,6 @@ def _search(
     provider: Annotated[MarketDataProvider, Depends(get_market_data_provider)],
 ) -> SearchSymbols:
     return SearchSymbols(provider, SqlSymbolReadUnits(request.app.state.session_factory))
-
-
-def _series(request: Request, session: DbSession) -> GetPriceSeries:
-    return GetPriceSeries(SqlSymbolReader(session), SqlPriceStore(session), request.app.state.clock)
 
 
 def _not_found() -> ProblemError:
@@ -280,35 +274,6 @@ async def refresh_quote(
 async def get_symbol(symbol_id: UUID, query: Annotated[GetSymbol, Depends(_get)]) -> SymbolView:
     try:
         return await query(SymbolId(symbol_id))
-    except SymbolNotFoundError as e:
-        raise _not_found() from e
-
-
-@router.get(
-    "/{symbol_id}/prices",
-    responses={
-        404: {"model": ProblemDetails, "description": "No such Symbol"},
-        422: {"model": ValidationProblem, "description": "`from` is after `to`"},
-    },
-)
-async def get_symbol_prices(
-    symbol_id: UUID,
-    query: Annotated[GetPriceSeries, Depends(_series)],
-    from_: Annotated[date | None, Query(alias="from")] = None,
-    to: date | None = None,
-) -> PriceSeriesView:
-    """Adjusted closes as two parallel arrays (`dates`, `closes`), sorted by date.
-
-    The range is clamped to the Symbol's first trading date and today.
-    """
-    if from_ is not None and to is not None and from_ > to:
-        raise ProblemError(
-            422,
-            "Request validation failed.",
-            errors=[{"loc": ["query", "from"], "msg": "`from` is after `to`.", "type": "range"}],
-        )
-    try:
-        return await query(SymbolId(symbol_id), from_, to)
     except SymbolNotFoundError as e:
         raise _not_found() from e
 

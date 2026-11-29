@@ -375,43 +375,16 @@ async def _symbol_with_prices(client: AsyncClient, engine: AsyncEngine) -> str:
     return symbol_id
 
 
-async def test_prices_are_two_parallel_arrays_bounded_by_the_range(
+async def test_the_price_series_endpoint_is_gone(
     symbols_client: AsyncClient, marketdata_engine: AsyncEngine
 ):
     symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
 
-    everything = await symbols_client.get(f"/api/v1/symbols/{symbol_id}/prices")
-    bounded = await symbols_client.get(
-        f"/api/v1/symbols/{symbol_id}/prices", params={"from": "2010-05-04", "to": "2019-12-31"}
-    )
-
-    assert everything.status_code == 200
-    assert everything.json() == {
-        "dates": ["2010-05-03", "2010-05-04", "2020-01-02"],
-        "closes": ["10.0000", "10.5000", "20.1234"],
-    }
-    assert bounded.json() == {"dates": ["2010-05-04"], "closes": ["10.5000"]}
-
-
-async def test_prices_with_from_after_to_are_a_422_problem(
-    symbols_client: AsyncClient, marketdata_engine: AsyncEngine
-):
-    symbol_id = await _symbol_with_prices(symbols_client, marketdata_engine)
-
-    r = await symbols_client.get(
-        f"/api/v1/symbols/{symbol_id}/prices", params={"from": "2020-01-02", "to": "2010-05-03"}
-    )
-
-    assert r.status_code == 422
-    assert r.headers["content-type"].startswith(PROBLEM)
-    assert r.json()["errors"][0]["loc"] == ["query", "from"]
-
-
-async def test_prices_of_an_unknown_symbol_are_a_404_problem(symbols_client: AsyncClient):
-    r = await symbols_client.get("/api/v1/symbols/00000000-0000-0000-0000-000000000009/prices")
+    r = await symbols_client.get(f"/api/v1/symbols/{symbol_id}/prices")
+    paths = (await symbols_client.get("/openapi.json")).json()["paths"]
 
     assert r.status_code == 404
-    assert r.headers["content-type"].startswith(PROBLEM)
+    assert not [path for path in paths if path.endswith("/prices")]
 
 
 async def test_removing_a_symbol_deletes_its_prices(
