@@ -378,10 +378,26 @@ export async function capture({ baseUrl, outDir }) {
       await page.waitForTimeout(3000);
       await shot("state-withdrawal-plan-what-if");
     });
+    // The plan loads after the page does: wait for its month table (and the requests after it)
+    // before deciding a button is genuinely absent.
+    const planLoaded = async () => {
+      await page
+        .getByRole("table", { name: /^Withdrawal plan per month/ })
+        .first()
+        .waitFor({ timeout: 15000 });
+      await settle();
+    };
+    const appears = (locator) =>
+      locator
+        .first()
+        .waitFor({ timeout: 8000 })
+        .then(() => true)
+        .catch(() => false);
     await step("withdrawal-past-months", async () => {
       await go("/withdrawal-plan");
+      await planLoaded();
       const toggle = page.getByRole("button", { name: "Show past months" });
-      if ((await toggle.count()) === 0) {
+      if (!(await appears(toggle))) {
         console.log("no past months: skipped state-withdrawal-plan-past-months");
         return;
       }
@@ -390,8 +406,9 @@ export async function capture({ baseUrl, outDir }) {
     });
     await step("withdrawal-snapshot", async () => {
       await go("/withdrawal-plan");
+      await planLoaded();
       const view = page.getByRole("button", { name: "View snapshot" });
-      if ((await view.count()) === 0) {
+      if (!(await appears(view))) {
         console.log("no recalculation: skipped state-withdrawal-plan-snapshot");
         return;
       }
