@@ -115,7 +115,7 @@ class FakePortfolio:
         if self.unavailable:
             raise RuntimeError("portfolio unavailable (test)")
         totals = HoldingsTotals(_ZERO, _ZERO, _ZERO, None, _ZERO, _ZERO, _ZERO)
-        return HoldingsView(self.rows, totals, None, None, False)
+        return HoldingsView(self.rows, totals, None, None, False, len(self.rows))
 
     async def cash_flows(self, period: DateRange | None) -> Sequence[CashFlow]:
         self.cash_flow_periods.append(period)

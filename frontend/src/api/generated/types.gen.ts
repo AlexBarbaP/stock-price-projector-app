@@ -804,6 +804,10 @@ export type HoldingsResponse = {
      */
     data_age_seconds: number | null;
     /**
+     * Held Count
+     */
+    held_count: number;
+    /**
      * Incomplete
      */
     incomplete: boolean;

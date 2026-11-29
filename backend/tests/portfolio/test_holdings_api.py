@@ -144,6 +144,7 @@ async def test_the_worked_example_row_and_totals(
         "prices_as_of": "2026-11-20T16:30:00Z",
         "data_age_seconds": 720,
         "incomplete": False,
+        "held_count": 1,
     }
 
 
@@ -177,6 +178,7 @@ async def test_two_symbols_an_account_fee_and_a_data_age_per_row(
     assert body["prices_as_of"] == "2026-11-20T09:00:00Z"
     assert body["data_age_seconds"] == 7 * 3600 + 42 * 60
     assert body["incomplete"] is False
+    assert body["held_count"] == 2
 
 
 async def test_a_symbol_without_a_price_is_shown_without_value_and_marks_incomplete(
@@ -208,12 +210,14 @@ async def test_a_closed_position_stays_listed_with_its_realized_gain(client: Asy
     assert row["current_value"] == "0.00"
     assert row["realized_gain"] == "300.00"
     assert row["unrealized_gain_pct"] is None
+    assert (await client.get(URL)).json()["held_count"] == 0
 
 
 async def test_an_empty_wallet(client: AsyncClient, marketdata: CountingMarketdata):
     body = (await client.get(URL)).json()
 
     assert body["rows"] == []
+    assert body["held_count"] == 0
     assert body["incomplete"] is False
     assert marketdata.latest_calls == 0
 

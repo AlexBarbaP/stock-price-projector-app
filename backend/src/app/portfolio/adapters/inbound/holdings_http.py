@@ -102,6 +102,8 @@ class HoldingsResponse(BaseModel):
     """The age of the price at `prices_as_of`, in seconds; null when no held Symbol has a price."""
     incomplete: bool
     """True when a held Symbol has no price yet, so the totals miss its value."""
+    held_count: int
+    """How many Symbols have shares left; closed positions are not counted."""
 
 
 def _get_holdings(request: Request, session: DbSession) -> GetHoldings:
@@ -124,6 +126,7 @@ async def list_holdings(
         prices_as_of=view.prices_as_of,
         data_age_seconds=None if view.data_age is None else int(view.data_age.total_seconds()),
         incomplete=view.incomplete,
+        held_count=view.held_count,
     )
 
 

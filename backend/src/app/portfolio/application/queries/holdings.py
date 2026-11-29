@@ -112,6 +112,7 @@ class _Valuer:
                 None,
             ),
             incomplete=valued.incomplete,
+            held_count=sum(1 for r in holding_rows if r.shares > 0),
         )
 
 
