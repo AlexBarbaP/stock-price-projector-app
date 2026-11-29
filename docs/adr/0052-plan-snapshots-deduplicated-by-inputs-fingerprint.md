@@ -69,3 +69,9 @@ Four changes to how recalculation reads and keeps snapshots.
 - **Migration `0007`** (additive, `withdrawal` schema): nullable `sale_symbol_id`, `sale_shares` (18,6) and `sale_price` (14,4) on `plan_snapshot`. Existing rows keep null.
 - **One snapshot by id, any year.** `GetPlanSnapshot` (`application/get_plan_history.py`) reads a snapshot by id with its previous snapshot of the same year (`PlanSnapshotReader.find` and `previous`) and returns it with its Plan change (`withdrawal.domain.plan_change`, pure). `GET /api/v1/withdrawal/plan/history/{snapshot_id}` answers it (404 for an unknown id, 422 for a non-UUID). A past snapshot is shown as it was made: no live recorded sales, `prices_stale` null. A history page reads one snapshot more than it shows (the previous of its last entry), so the Plan changes need no read per entry.
 - The leftover about reaching earlier years is met by the by-id read and the list's `year` parameter.
+
+## Update 2026-11-29 (cleanup task 14-26, withdrawal tidy)
+
+- **The `prices_as_of` exception lives in the aggregate.** The forward-only rule (never backwards, timezone-aware) is `PlanSnapshot.with_prices_confirmed`; the repository port method is `save_prices_as_of(snapshot)` (it replaces the earlier use-case check). It is still the only change allowed to a stored snapshot.
+- **Known race, accepted.** The `TransactionRecorded` handler can still lose the year lock to the request and store the snapshot first (see ticket 12). A strict xfail test now reproduces it. It stays accepted; fixing it means amending this ADR.
+- **Pending-sale fallback.** `GetCurrentPlan.of` is public so `RecordSale`'s fallback can return the recorded sales and stale-prices state with the stored plan, best-effort: a failure there returns the bare snapshot, never a 5xx.
