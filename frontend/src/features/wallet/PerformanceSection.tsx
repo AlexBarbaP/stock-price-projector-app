@@ -185,15 +185,19 @@ export function PerformanceSkeleton() {
   );
   return (
     <Card aria-busy="true" aria-label="Performance loading">
-      <CardHeader className="items-start">
+      <CardHeader
+        className="items-start"
+        actions={
+          <>
+            <Skeleton className="h-6 w-[170px]" />
+            <Skeleton className="h-[34px] w-[176px]" />
+            <Skeleton className="h-8 w-[120px]" />
+          </>
+        }
+      >
         <CardTitle>Performance</CardTitle>
         <Skeleton className="mt-1.5 h-3.5 w-[280px]" />
       </CardHeader>
-      <div className="mx-5 mt-4 flex gap-3">
-        <Skeleton className="h-6 w-[170px]" />
-        <Skeleton className="h-[34px] w-[176px]" />
-        <Skeleton className="h-8 w-[120px]" />
-      </div>
       <div className="mx-5 mt-4 grid grid-cols-3 border-t border-border">
         {tile(110, 150, true)}
         {tile(90, 140, false)}
@@ -219,6 +223,8 @@ export function PerformanceSection({
   const symbols = useAllSymbols();
   const [table, setTable] = useState(false);
   const [period, setPeriod] = useState<Period>("max");
+  // Bumped on every press of a period button: pressing the pressed one restores its zoom.
+  const [zoomKey, setZoomKey] = useState(0);
   const data = performance.data;
   const first = data?.points[0];
   const last = data?.points.at(-1);
@@ -241,12 +247,14 @@ export function PerformanceSection({
                 asOf={data.prices_as_of}
                 stale={holdings !== undefined && anyHeldStale(refreshed, holdings)}
               />
-              <SegmentedControl
-                aria-label="Period"
-                options={PERIODS}
-                value={period}
-                onValueChange={setPeriod}
-              />
+              <span className="contents" onClickCapture={() => setZoomKey((k) => k + 1)}>
+                <SegmentedControl
+                  aria-label="Period"
+                  options={PERIODS}
+                  value={period}
+                  onValueChange={setPeriod}
+                />
+              </span>
               <Button
                 variant="ghost"
                 size="sm"
@@ -298,7 +306,7 @@ export function PerformanceSection({
           ) : (
             <div className="px-5 pt-3 pb-4">
               <Suspense fallback={<Skeleton className="h-[348px] w-full" />}>
-                <PerformanceChart points={data.points} period={period} />
+                <PerformanceChart points={data.points} period={period} zoomKey={zoomKey} />
               </Suspense>
             </div>
           )}

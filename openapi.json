@@ -467,6 +467,7 @@
             "type": "boolean"
           },
           "last_year": {
+            "default": 0,
             "title": "Last Year",
             "type": "integer"
           },
@@ -529,7 +530,6 @@
         "required": [
           "year",
           "first_year",
-          "last_year",
           "is_estimate",
           "value_date",
           "value_date_reached",

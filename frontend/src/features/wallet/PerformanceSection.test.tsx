@@ -7,10 +7,19 @@ import { createAppRouter } from "@/router";
 import { refreshLedgerViews } from "./ledgerViews";
 
 vi.mock("./PerformanceChart", () => ({
-  default: ({ points, period }: { points: { date: string }[]; period: string }) => (
+  default: ({
+    points,
+    period,
+    zoomKey,
+  }: {
+    points: { date: string }[];
+    period: string;
+    zoomKey: number;
+  }) => (
     <div
       data-testid="chart"
       data-period={period}
+      data-zoom-key={zoomKey}
       data-dates={points.map((p) => p.date).join(",")}
     />
   ),
@@ -155,6 +164,17 @@ describe("Wallet performance section", () => {
     expect(within(period).getByRole("radio", { name: "Max" })).toBeChecked();
     fireEvent.click(within(period).getByRole("radio", { name: "1Y" }));
     expect(screen.getByTestId("chart")).toHaveAttribute("data-period", "1Y");
+  });
+
+  it("lets the pressed period button be pressed again to restore its zoom", async () => {
+    stubApi(performance());
+    renderWallet();
+
+    const chart = await screen.findByTestId("chart");
+    const before = chart.getAttribute("data-zoom-key");
+    fireEvent.click(screen.getByRole("radio", { name: "Max" }));
+    expect(screen.getByTestId("chart").getAttribute("data-zoom-key")).not.toBe(before);
+    expect(screen.getByTestId("chart")).toHaveAttribute("data-period", "max");
   });
 
   it("switches between the chart and the table with a ghost button that names the other view", async () => {

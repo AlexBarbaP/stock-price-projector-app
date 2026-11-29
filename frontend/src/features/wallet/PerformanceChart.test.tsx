@@ -45,7 +45,7 @@ const nbsp = (text: string) => text.replace(/\u00a0/g, " ");
 
 function drawn(period: "6M" | "1Y" | "3Y" | "max" = "max") {
   setOption.mockClear();
-  render(<PerformanceChart points={points} period={period} />);
+  render(<PerformanceChart points={points} period={period} zoomKey={0} />);
   return setOption.mock.calls[0][0];
 }
 
@@ -171,6 +171,14 @@ describe("PerformanceChart", () => {
     const gain = nbsp(option.tooltip.formatter({ dataIndex: 2 }));
     expect(gain).toContain("+€ 400,00 (+44,44%)");
     expect(gain).toContain("color:#157a3e");
+  });
+
+  it("draws the period's zoom again when the zoom key changes, with the period unchanged", () => {
+    setOption.mockClear();
+    const { rerender } = render(<PerformanceChart points={points} period="max" zoomKey={0} />);
+    expect(setOption).toHaveBeenCalledTimes(1);
+    rerender(<PerformanceChart points={points} period="max" zoomKey={1} />);
+    expect(setOption).toHaveBeenCalledTimes(2);
   });
 
   it("leaves the percentage out when the API gives none", () => {

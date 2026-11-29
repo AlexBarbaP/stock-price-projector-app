@@ -47,7 +47,9 @@ export function KpiTile({
       aria-busy={loading ? "true" : undefined}
       data-slot="kpi-tile"
       className={cn(
-        "flex flex-col gap-2",
+        "flex flex-col",
+        // The figure variant stacks label, figure and caption with no gap, as the design does.
+        variant === "card" ? "gap-2" : "gap-0",
         variant === "card" &&
           "rounded-lg border border-border bg-card p-5 text-card-foreground shadow-sm",
         className,

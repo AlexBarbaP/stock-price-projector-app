@@ -207,7 +207,7 @@ class Box3EstimateResponse(BaseModel):
     year: int
     first_year: int | None
     """Year of the earliest holding movement; null when there is none."""
-    last_year: int
+    last_year: int = 0
     """Next year by the server's clock: the newest year the estimate accepts."""
     is_estimate: Literal[True]
     value_date: date

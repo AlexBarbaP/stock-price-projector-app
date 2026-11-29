@@ -257,7 +257,7 @@ export type Box3EstimateResponse = {
     /**
      * Last Year
      */
-    last_year: number;
+    last_year?: number;
     /**
      * Lines
      */

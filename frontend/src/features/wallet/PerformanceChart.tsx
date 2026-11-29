@@ -232,9 +232,12 @@ function LegendSwatch({ tone, label }: { tone: "gain" | "loss"; label: string })
 export default function PerformanceChart({
   points,
   period,
+  zoomKey = 0,
 }: {
   points: PerformancePointResponse[];
   period: Period;
+  /** Changes on every press of a period button, so the pressed period's zoom is drawn again. */
+  zoomKey?: number;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useEchart(host);
@@ -247,7 +250,7 @@ export default function PerformanceChart({
     const last = points.at(-1);
     if (!first || !last) return;
     return followMonthZoom(instance, [time(first.date), time(last.date)]);
-  }, [points, period, chart]);
+  }, [points, period, zoomKey, chart]);
 
   const first = points[0];
   const last = points.at(-1);
