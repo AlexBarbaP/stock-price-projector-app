@@ -29,9 +29,12 @@ export function periodStart(points: PerformancePointResponse[], period: Period):
   const first = time(points[0]?.date ?? "");
   const last = time(points.at(-1)?.date ?? "");
   if (period === "max") return first;
-  const start = new Date(last);
-  start.setUTCMonth(start.getUTCMonth() - PERIOD_MONTHS[period]);
-  return Math.max(first, start.getTime());
+  const back = new Date(last);
+  // Month arithmetic clamps the day: 31 Aug minus 6 months is 28 Feb, not the overflow into March.
+  const month = back.getUTCMonth() - PERIOD_MONTHS[period];
+  const daysThere = new Date(Date.UTC(back.getUTCFullYear(), month + 1, 0)).getUTCDate();
+  const start = Date.UTC(back.getUTCFullYear(), month, Math.min(back.getUTCDate(), daysThere));
+  return Math.max(first, start);
 }
 
 const swatch = (colour: string, width: number) =>
@@ -183,6 +186,7 @@ export function performanceOption(points: PerformancePointResponse[], period: Pe
         name: "Lower line",
         type: "line",
         stack: "gap",
+        step: "end",
         z: 1,
         data: points.map((p): [number, number] => [
           time(p.date),
@@ -194,6 +198,7 @@ export function performanceOption(points: PerformancePointResponse[], period: Pe
         name: "Gain",
         type: "line",
         stack: "gap",
+        step: "end",
         z: 1,
         data: band((p) => !negative(p.difference)),
         areaStyle: { color: cssToken("gain"), opacity: 0.16 },
@@ -203,6 +208,7 @@ export function performanceOption(points: PerformancePointResponse[], period: Pe
         name: "Loss",
         type: "line",
         stack: "gap",
+        step: "end",
         z: 1,
         data: band((p) => negative(p.difference)),
         areaStyle: { color: cssToken("loss"), opacity: 0.16 },

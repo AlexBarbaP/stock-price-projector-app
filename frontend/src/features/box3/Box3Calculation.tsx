@@ -3,6 +3,7 @@ import type { Box3EstimateResponse } from "@/api/generated";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatAmount, formatDate, formatMoney, formatMoneyWhole, formatRate } from "@/lib/format";
+import { isZero } from "@/lib/tone";
 import { missingOf, taxFigures, type Missing, type TaxFigures } from "./box3";
 
 type Step = { title: string; sub: string; amount: string | null; caption: string };
@@ -83,6 +84,9 @@ function resultNote(data: Box3EstimateResponse, missing: Missing | null) {
 function helpLine(data: Box3EstimateResponse, tax: TaxFigures | null, missing: Missing | null) {
   const { rates } = data;
   if (tax && rates) {
+    // Below the allowance the base is clamped to 0, so "(value − allowance) × ..." would not add up.
+    if (isZero(tax.base))
+      return `Check by hand: the value (${formatAmount(data.value_on_1_january)}) is not above the allowance (${formatAmount(tax.household_allowance)}), so the base is ${formatAmount(tax.base)} and the tax is ${formatAmount(tax.household_tax)}. Steps are shown rounded to cents; the tax is rounded once, at the end.`;
     return `Check by hand: (${formatAmount(data.value_on_1_january)} − ${formatAmount(tax.household_allowance)}) × ${formatRate(rates.deemed_return)} × ${formatRate(rates.rate)} = ${formatAmount(tax.household_tax)}. Steps are shown rounded to cents; the tax is rounded once, at the end.`;
   }
   if (missing === "rates") return "No tax is shown for a year without rates.";

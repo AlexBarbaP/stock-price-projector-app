@@ -148,6 +148,17 @@ describe("Wallet performance section", () => {
     expect(gap).not.toHaveTextContent("on net invested");
   });
 
+  it("leaves a zero Difference uncoloured, neither gain nor loss", async () => {
+    const last = { ...points[44], difference: "0.00", difference_pct: "0.00" };
+    stubApi(performance({ points: [...points.slice(0, 44), last] }));
+    renderWallet();
+
+    const gap = await screen.findByRole("region", { name: "Difference" });
+    const value = within(gap).getByText(/€ 0,00/);
+    expect(value).not.toHaveClass("text-gain");
+    expect(value).not.toHaveClass("text-loss");
+  });
+
   it("gives the chart the whole series and the period the buttons pick", async () => {
     stubApi(performance());
     renderWallet();

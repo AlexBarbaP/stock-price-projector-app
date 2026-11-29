@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDate, formatMoney, formatSignedMoney, formatSignedPercent } from "@/lib/format";
+import { signTone } from "@/lib/tone";
 import type { Period } from "./PerformanceChart";
 import { useAllSymbols } from "./useAllSymbols";
 import { anyHeldStale } from "./useRefreshQuotesOnOpen";
@@ -114,9 +115,13 @@ const Mark = ({ children }: { children: React.ReactNode }) => (
 
 /** The three figures of the last day; they are also the legend and stay in both views. */
 function Figures({ last }: { last: PerformancePointResponse }) {
-  const lossTone = last.difference.startsWith("-");
-  const tone = lossTone ? "text-loss" : "text-gain";
-  const mark = lossTone ? "var(--loss)" : "var(--gain)";
+  const tone = signTone(last.difference);
+  const mark =
+    tone === "text-loss"
+      ? "var(--loss)"
+      : tone === "text-gain"
+        ? "var(--gain)"
+        : "var(--muted-foreground)";
   return (
     <div className="mx-5 mt-4 grid grid-cols-3 border-t border-border">
       <KpiTile

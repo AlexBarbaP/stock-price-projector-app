@@ -7,7 +7,7 @@ vi.mock("echarts/charts", async () => (await import("@/test/echartsMock")).echar
 vi.mock("echarts/components", async () => (await import("@/test/echartsMock")).echartsComponents);
 vi.mock("echarts/renderers", async () => (await import("@/test/echartsMock")).echartsRenderers);
 
-const { default: PerformanceChart } = await import("./PerformanceChart");
+const { default: PerformanceChart, periodStart } = await import("./PerformanceChart");
 
 const point = (date: string, value: string, net: string, diff: string, pct: string | null) => ({
   date,
@@ -84,6 +84,13 @@ describe("PerformanceChart", () => {
     const base = seriesNamed(option, "Lower line");
     expect(base.data.map((d) => d[1])).toEqual([800, 900, 900, 1000]);
     expect([base.stack, gain.stack, loss.stack]).toEqual(["gap", "gap", "gap"]);
+  });
+
+  it("steps the fill like the Net invested line, so it follows the corner on a buy or sell day", () => {
+    const option = drawn();
+    for (const name of ["Lower line", "Gain", "Loss"]) {
+      expect(seriesNamed(option, name).step, name).toBe("end");
+    }
   });
 
   it("starts the y axis at zero in whole euros and labels the x axis by month with the year on January, not ISO dates", () => {
@@ -189,5 +196,30 @@ describe("PerformanceChart", () => {
     expect(screen.getByText("Drag the handles or use the period buttons to zoom")).toBeVisible();
     expect(screen.getByText("Value above net invested (gain)")).toBeVisible();
     expect(screen.getByText("Value below net invested (loss)")).toBeVisible();
+  });
+});
+
+describe("periodStart", () => {
+  const ending = (date: string) => [
+    point("2020-01-01", "1", "1", "0", null),
+    point(date, "1", "1", "0", null),
+  ];
+
+  it("keeps a month end in the earlier month, not the day after", () => {
+    // 31 August minus six months is the last day of February, not 3 March.
+    expect(periodStart(ending("2026-08-31"), "6M")).toBe(Date.UTC(2026, 1, 28));
+    expect(periodStart(ending("2024-08-31"), "6M")).toBe(Date.UTC(2024, 1, 29));
+    expect(periodStart(ending("2024-02-29"), "1Y")).toBe(Date.UTC(2023, 1, 28));
+    expect(periodStart(ending("2026-05-31"), "1Y")).toBe(Date.UTC(2025, 4, 31));
+  });
+
+  it("shows the whole series for Max and never starts before the first day", () => {
+    expect(periodStart(ending("2026-08-31"), "max")).toBe(Date.UTC(2020, 0, 1));
+    expect(
+      periodStart(
+        [point("2026-07-01", "1", "1", "0", null), point("2026-08-31", "1", "1", "0", null)],
+        "3Y",
+      ),
+    ).toBe(Date.UTC(2026, 6, 1));
   });
 });

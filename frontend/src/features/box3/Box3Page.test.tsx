@@ -236,6 +236,27 @@ describe("Box 3 estimate page", () => {
     ).toBeVisible();
   });
 
+  it("explains a value at or below the allowance instead of printing arithmetic that does not add up", async () => {
+    stubApi({
+      2025: estimate({
+        lines: [line()],
+        value_on_1_january: "500.00",
+        household_allowance: "1000.00",
+        base: "0.00",
+        deemed_return_amount: "0.00",
+        household_tax: "0.00",
+        owners_share: "0.00",
+      }),
+    });
+    renderBox3();
+    const card = await calculation();
+    const text = (card.textContent ?? "").replace(/\u00a0/g, " ");
+    expect(text).toContain(
+      "Check by hand: the value (500,00) is not above the allowance (1.000,00), so the base is 0,00 and the tax is 0,00. Steps are shown rounded to cents; the tax is rounded once, at the end.",
+    );
+    expect(text).not.toContain("(500,00 − 1.000,00)");
+  });
+
   it("fits a fiscal partner in: the doubled allowance, the household tax and your share as a fifth step", async () => {
     stubApi({
       2025: estimate({
