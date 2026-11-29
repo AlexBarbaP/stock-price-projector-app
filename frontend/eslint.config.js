@@ -17,9 +17,10 @@ const PALETTE_CLASS =
 // A class split over a string concatenation or a template: "bg-" + "red-500", "bg-red-" + "500", `${x} red-500`.
 const PALETTE_FRAGMENT =
   "^(\\s*(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}(?![\\w-])|.*(^|[\\s:!(])-?(bg|text|border|ring|fill|stroke|from|via|to|outline|divide|decoration|shadow|inset-shadow|drop-shadow|accent|caret|placeholder)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-$)";
-// A CSS colour name as the value of a colour style property: style={{ color: "red" }}.
+// A CSS colour name as the value of a colour style property: style={{ color: "red" }}. Compound names (darkblue, indianred)
+// list their prefixes, so ordinary words ending in red or green ("hovered", "required") do not match.
 const NAMED_COLOURS =
-  "^(aliceblue|aqua|beige|black|blue|brown|coral|crimson|cyan|fuchsia|gold|gray|grey|green|indigo|ivory|khaki|lavender|lime|magenta|maroon|navy|olive|orange|orchid|pink|plum|purple|red|salmon|silver|tan|teal|tomato|turquoise|violet|white|yellow|[a-z]*(blue|green|red|gray|grey|pink|orange))$";
+  "^(aliceblue|aqua|beige|black|blue|brown|coral|crimson|cyan|fuchsia|gold|gray|grey|green|indigo|ivory|khaki|lavender|lime|magenta|maroon|navy|olive|orange|orchid|pink|plum|purple|red|salmon|silver|tan|teal|tomato|turquoise|violet|white|yellow|(dark|light|medium|midnight|sky|steel|royal|deepsky|dodger|cadet|cornflower|slate|powder|alice|sea|lime|forest|spring|yellow|lawn|pale|darksea|lightsea|mediumsea|indian|orange|mediumviolet|paleviolet|dim|lightslate|darkslate|hot|deep)(blue|green|red|gray|grey|pink|orange))$";
 const COLOUR_PROPERTY =
   "^(color|background|backgroundColor|borderColor|borderTopColor|borderBottomColor|borderLeftColor|borderRightColor|outlineColor|fill|stroke|stopColor|caretColor|accentColor|textDecorationColor)$";
 // A raw font size where the type scale has a token: text-[13px] is text-small, text-[14px] is text-body.

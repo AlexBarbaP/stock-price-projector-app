@@ -71,6 +71,27 @@ describe("raw-palette ban in feature and route code", () => {
     expect(await lintAs(FEATURE_PATH, fixture)).not.toHaveLength(0);
   });
 
+  it.each(["hovered", "required", "covered", "tiered", "bluest", "redo", "greenish"])(
+    "does not mistake the word %s for a colour name",
+    async (word) => {
+      const code = `export const a = <div style={{ color: "${word}", background: "${word}" }} />;`;
+      expect(await lintAs(FEATURE_PATH, code)).toEqual([]);
+    },
+  );
+
+  it.each([
+    "darkblue",
+    "IndianRed",
+    "orangered",
+    "lightgray",
+    "deepskyblue",
+    "hotpink",
+    "seagreen",
+  ])("still reports the compound colour name %s", async (name) => {
+    const code = `export const a = <div style={{ color: "${name}" }} />;`;
+    expect(await lintAs(FEATURE_PATH, code)).toHaveLength(1);
+  });
+
   it("lets design tokens through", async () => {
     const tokens = [
       'export const a = "bg-sidebar text-gain border-border bg-status-warning-subtle text-status-warning-text";',

@@ -273,6 +273,21 @@ describe("TransactionFormSheet, add", () => {
     await waitFor(() => expect(field("Amount")).toHaveValue("1.234,57"));
   });
 
+  it("asks the preview to leave out the Transaction being edited, and only then", async () => {
+    stubApi();
+    renderSheet({ mode: "edit", initialValues: { ...SELL_VALUES, id: "tx-9" } });
+    await waitFor(() => expect(previews.length).toBeGreaterThan(0));
+    expect(previews.at(-1)?.path).toBe("/api/v1/transactions/preview?transaction_id=tx-9");
+  });
+
+  it("asks the preview about a new Transaction without a transaction_id", async () => {
+    stubApi();
+    renderSheet();
+    await fillBuy();
+    await waitFor(() => expect(previews.length).toBeGreaterThan(0));
+    expect(previews.at(-1)?.path).toBe("/api/v1/transactions/preview");
+  });
+
   it("clears the shown amount as soon as an input changes, until the new preview arrives", async () => {
     stubApi();
     renderSheet();
