@@ -20,3 +20,7 @@ Spec 14 task 23. [ADR 0046](0046-valuation-settings-document-and-no-op-update.md
 ## Consequences
 
 The weights read as the shares they produce, and a bad set is caught at the form and at the API. Relative shares and the Consensus are unchanged on upgrade, within the 2 dp rounding. A weight so small that it rounds to 0.00 next to another surviving non-Monte-Carlo weight is dropped to 0 by the migration (accepted; valid document, unlikely for real data). API clients that send weights above 100 or a set not totalling 100 now get a 422. Supersedes ADR 0046 on the weight range only; its other decisions stand.
+
+## Update 2026-11-29 (task 14-33)
+
+The Target source summary says "equal weights" when the non-zero weights differ by at most 0.01, so a rounded equal split such as 33,34/33,33/33,33 reads as equal. Any larger difference still reads as "your weights".

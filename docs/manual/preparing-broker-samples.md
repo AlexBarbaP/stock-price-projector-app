@@ -54,7 +54,7 @@ The tool fails closed: if it is unsure about anything, it writes nothing and exi
 - a later header row that holds anything other than known column names (the first header needs only two known names; a repeated one must be made of known names only);
 - a row whose cell count differs from the header, malformed quoting, or a row before any recognised header.
 
-The error names the line and the column (for example `line 12: column 'foo' is not understood ...`) but never the value. After writing, the tool also runs the fake-identifier scan on the output. If it still finds an e-mail, IBAN or account number, it deletes the output, names the line and the kind, and exits 1.
+The error names the line and the column (for example `line 12: column 'foo' is not understood ...`) but never the value. After writing, the tool also runs the fake-identifier scan on the output. If it still finds an e-mail, IBAN or account number (the scan flags U, DU, F and I account shapes), it deletes the output, names the line and the kind, and exits 1.
 
 ## When a real column is not listed
 
