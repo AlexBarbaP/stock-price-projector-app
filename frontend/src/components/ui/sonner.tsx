@@ -4,7 +4,8 @@ import { toast, Toaster as Sonner, type ToasterProps } from "sonner";
 /**
  * D00 Toast (shadcn Sonner, bundle.css .ep-toast): short confirmations bottom-right. Mount one
  * Toaster at the app root and call showToast. Success dismisses after 5 s; an error stays until
- * closed. Never put a figure the owner must act on only in a toast.
+ * closed. An error always has the Close button; a success has it when `closable` (Settings-saved
+ * draws one). Never put a figure the owner must act on only in a toast.
  */
 function Toaster(props: ToasterProps) {
   return (
@@ -13,6 +14,7 @@ function Toaster(props: ToasterProps) {
       position="bottom-right"
       toastOptions={{
         unstyled: true,
+        closeButtonAriaLabel: "Close",
         classNames: {
           toast:
             "flex w-[356px] items-start gap-3 rounded-lg border border-border bg-popover p-4 text-small text-popover-foreground shadow-md",
@@ -37,10 +39,13 @@ function showToast({
   tone,
   title,
   description,
+  closable = tone === "error",
 }: {
   tone: ToastTone;
   title: string;
   description?: string;
+  /** Show the ghost Close button; always on for an error. */
+  closable?: boolean;
 }) {
   const icon =
     tone === "success" ? (
@@ -52,7 +57,7 @@ function showToast({
     description,
     icon,
     duration: tone === "success" ? SUCCESS_DURATION_MS : Infinity,
-    closeButton: tone === "error",
+    closeButton: closable || tone === "error",
   });
 }
 

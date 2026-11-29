@@ -105,6 +105,7 @@ export function showSettingsSaved(section: string) {
     tone: "success",
     title: "Settings saved",
     description: `${section} settings are in effect.`,
+    closable: true,
   });
 }
 

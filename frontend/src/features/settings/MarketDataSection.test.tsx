@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -71,6 +71,18 @@ describe("Market data section", () => {
     expect(await screen.findByText("Settings saved")).toBeVisible();
     expect(screen.getByText("Market data settings are in effect.")).toBeVisible();
     expect(sent).toEqual({ min_quote_interval_minutes: 30, job_time: "07:45" });
+  });
+
+  it("gives the Settings saved toast a Close button, as in the design", async () => {
+    renderSection(() => json(CURRENT));
+
+    fireEvent.change(await interval(), { target: { value: "30" } });
+    save();
+
+    const toast = (await screen.findByText("Settings saved")).closest("[data-sonner-toast]");
+    fireEvent.click(within(toast as HTMLElement).getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(screen.queryByText("Settings saved")).toBeNull());
   });
 
   it.each([
