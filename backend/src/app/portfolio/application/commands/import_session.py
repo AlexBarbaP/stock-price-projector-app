@@ -7,11 +7,11 @@ from uuid import UUID
 
 from app.portfolio.application.errors import ImportNotFoundError, UnrecognisedFormatError
 from app.portfolio.application.import_review import ImportReview, ImportReviewer
+from app.portfolio.application.owner_zone import OWNER_ZONE
 from app.portfolio.application.ports.outbound.broker_statement_parser import (
     BrokerStatementParser,
 )
 from app.portfolio.application.ports.outbound.imports import ImportRepository
-from app.portfolio.application.queries.performance import OWNER_ZONE
 from app.portfolio.domain.imports import (
     IgnoredRow,
     Import,

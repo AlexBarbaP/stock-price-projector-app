@@ -6,8 +6,8 @@ one Latest-price call; the pure domain builds the series and this boundary round
 
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
+from app.portfolio.application.owner_zone import OWNER_ZONE
 from app.portfolio.application.ports.outbound.close_prices import ClosePrices, DailyClose
 from app.portfolio.application.ports.outbound.latest_prices import LatestPrices, MarketPrice
 from app.portfolio.application.ports.outbound.transaction_read_model import TransactionReadModel
@@ -29,12 +29,6 @@ from app.shared_kernel.rounding import round_money, round_percent
 from app.shared_kernel.symbol_id import SymbolId
 
 _TRADES = (TransactionType.BUY, TransactionType.SELL)
-# Portfolio's own alias of the zone marketdata defines (`trading_calendar.AMSTERDAM`): the
-# application layer may not import marketdata internals or `app.platform`, and the shared kernel
-# takes no new member without an ADR, so the zone name stays here, deliberately.
-OWNER_ZONE = ZoneInfo("Europe/Amsterdam")
-"""The owner's time zone: "today" and the price date are Amsterdam days, as the owner enters
-trade dates and the brokers export them (the Clock's `today()` is the UTC date)."""
 
 
 def _empty() -> PerformanceView:
