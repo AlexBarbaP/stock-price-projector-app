@@ -37,6 +37,19 @@ def test_planted_email_iban_and_broker_account_fail_naming_file_and_line(tmp_pat
     assert "fixtures/a.csv:2" in str(found[0])
 
 
+def test_paper_and_advisor_ibkr_accounts_are_flagged(tmp_path: Path):
+    _write(tmp_path, "d.csv", "DU1234567\nF12345678\nI1234567\nU1234567\nX1234567,FDU1234567\n")
+
+    found = scan_tree(tmp_path, allow=set(), globs=GLOB)
+
+    assert [(f.line, f.value) for f in found] == [
+        (1, "DU1234567"),
+        (2, "F12345678"),
+        (3, "I1234567"),
+        (4, "U1234567"),
+    ]
+
+
 def test_allowlisted_values_and_reserved_domains_pass(tmp_path: Path):
     _write(
         tmp_path,

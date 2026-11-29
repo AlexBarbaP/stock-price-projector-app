@@ -55,7 +55,8 @@ IBAN_PATTERN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1
 _LABELLED_ACCOUNT = re.compile(
     r"account[ _-]?(?:no|number|nr|id)?\W{1,3}(\d{6,})(?![\w-])", re.IGNORECASE
 )
-IBKR_ACCOUNT_PATTERN = re.compile(r"\bU\d{7,8}\b")
+IBKR_ACCOUNT_PATTERN = re.compile(r"\b(?:DU|[UFI])\d{7,8}\b")
+"""An IBKR account number: live U, paper DU, advisor F and I (as the IBKR parser masks them)."""
 
 FAKE_DOMAINS = {"example.com", "example.org", "example.net"}
 FAKE_TLDS = {"test", "invalid", "example", "localhost"}
