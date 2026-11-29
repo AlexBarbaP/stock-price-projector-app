@@ -1621,12 +1621,22 @@
           "rows": {
             "title": "Rows",
             "type": "integer"
+          },
+          "without_product_duplicate": {
+            "title": "Without Product Duplicate",
+            "type": "integer"
+          },
+          "without_product_new": {
+            "title": "Without Product New",
+            "type": "integer"
           }
         },
         "required": [
           "rows",
           "new",
           "duplicate",
+          "without_product_new",
+          "without_product_duplicate",
           "ignored",
           "errors",
           "lines"

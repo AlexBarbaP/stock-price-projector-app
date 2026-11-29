@@ -292,6 +292,10 @@ class ImportCounts(BaseModel):
     """Every parsed row: `new` + `duplicate`."""
     new: int
     duplicate: int
+    without_product_new: int
+    """The `new` rows that belong to no Product (an account fee): the rows of `products` plus
+    these add up to `new`."""
+    without_product_duplicate: int
     ignored: int
     errors: int
     """Unreadable rows."""
@@ -370,6 +374,8 @@ class ImportPreviewResponse(BaseModel):
                 rows=p.row_count,
                 new=p.new_count,
                 duplicate=p.duplicate_count,
+                without_product_new=p.without_product.new,
+                without_product_duplicate=p.without_product.duplicate,
                 ignored=p.ignored_count,
                 errors=p.error_count,
                 lines=p.line_count,

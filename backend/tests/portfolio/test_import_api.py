@@ -61,6 +61,8 @@ async def test_create_answers_201_with_the_preview(client: AsyncClient):
         "rows": 1,
         "new": 1,
         "duplicate": 0,
+        "without_product_new": 0,
+        "without_product_duplicate": 0,
         "ignored": 1,
         "errors": 0,
         "lines": 2,

@@ -38,6 +38,8 @@ class ImportPreview:
     products: tuple[ProductMatch, ...]
     product_counts: Mapping[str, ProductCounts]
     """Per Product key; a Product of `products` always has its entry."""
+    without_product: ProductCounts
+    """The rows with no Product (an account fee); with `product_counts` they cover every row."""
     statuses: tuple[RowStatus, ...]
     """One per row: `new` rows are written by confirm, `duplicate` ones skipped."""
     imported_on: tuple[date | None, ...]
@@ -69,6 +71,7 @@ def preview_of(imp: Import, review: ImportReview, now: datetime) -> ImportPrevie
         errors=imp.errors,
         products=review.matches,
         product_counts=imp.product_counts(review.statuses),
+        without_product=imp.without_product_counts(review.statuses),
         statuses=review.statuses,
         imported_on=tuple(
             None if at is None else at.astimezone(OWNER_ZONE).date() for at in review.recorded_at

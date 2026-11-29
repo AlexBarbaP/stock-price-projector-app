@@ -187,6 +187,8 @@ async def test_an_overlapping_import_flags_and_skips_the_rows_already_stored(
         "rows": 0,
         "new": 10,
         "duplicate": 10,
+        "without_product_new": 0,
+        "without_product_duplicate": 0,
         "ignored": 0,
         "errors": 0,
         "lines": 20,
@@ -217,6 +219,28 @@ async def test_each_product_counts_its_transactions_new_and_duplicate_with_its_l
         "currency": "EUR",
     }
     assert [p["transaction_count"] for p in second["products"]] == [4] * 5
+
+
+async def test_rows_without_a_product_are_counted_apart_so_the_totals_add_up(
+    client: AsyncClient, parser: SwappableParser
+):
+    first = await upload(client, parser, [account_fee("fp-fee-1")])
+    await client.post(f"{URL}/{first['id']}/confirm")
+
+    second = await upload(
+        client,
+        parser,
+        [*buys(), account_fee("fp-fee-1"), account_fee("fp-fee-2"), account_fee("fp-fee-3")],
+    )
+
+    counts = second["counts"]
+    assert (counts["new"], counts["duplicate"]) == (12, 1)
+    assert (counts["without_product_new"], counts["without_product_duplicate"]) == (2, 1)
+    assert sum(p["new_count"] for p in second["products"]) + counts["without_product_new"] == 12
+    assert (
+        sum(p["duplicate_count"] for p in second["products"]) + counts["without_product_duplicate"]
+        == 1
+    )
 
 
 async def test_a_product_with_no_symbol_has_no_listing(

@@ -406,6 +406,17 @@ class Import:
             tally[0 if status is RowStatus.NEW else 1] += 1
         return {key: ProductCounts(new + dup, new, dup) for key, (new, dup) in counts.items()}
 
+    def without_product_counts(self, statuses: Sequence[RowStatus]) -> ProductCounts:
+        """The rows without a Product (an account fee), counted like a Product's rows; `statuses`
+        has one entry per row. With `product_counts` they add up to every row."""
+        new = duplicate = 0
+        for row, status in zip(self.rows, statuses, strict=True):
+            if row.product is None:
+                new, duplicate = (
+                    (new + 1, duplicate) if status is RowStatus.NEW else (new, duplicate + 1)
+                )
+        return ProductCounts(new + duplicate, new, duplicate)
+
     def references(self) -> tuple[tuple[TransactionSource, str], ...]:
         """(source, fingerprint) of every row: the external references confirm would store."""
         return tuple(dict.fromkeys((row.source, row.fingerprint) for row in self.rows))

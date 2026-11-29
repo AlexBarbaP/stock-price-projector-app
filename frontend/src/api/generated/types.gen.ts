@@ -926,6 +926,14 @@ export type ImportCounts = {
      * Rows
      */
     rows: number;
+    /**
+     * Without Product Duplicate
+     */
+    without_product_duplicate: number;
+    /**
+     * Without Product New
+     */
+    without_product_new: number;
 };
 
 /**
