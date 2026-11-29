@@ -83,8 +83,8 @@ What your Box 3 tax would be for a year. Always an estimate, never an assessment
 
 - Holdings are the shares from trades dated before 1 January of the year (a trade on 1 January is not counted).
 - Each Symbol is priced at its last Quoted close (the price the exchange quoted that day, not the adjusted close) on 1 January or in the 7 days before it. A Symbol with no Quoted close in that window is "price missing". The sum is the value on 1 January.
-- On screen, the failed estimate shows that message in place of "Could not load the estimate.", for example "<Symbol> is quoted in <CUR>; the app handles EUR only."
 - A held Symbol quoted in a currency other than EUR is refused: the estimate returns a 422 `currency-not-supported` error (naming the Symbol and its currency) instead of an estimate, because the app handles EUR only.
+- On screen, the failed estimate shows that message in place of "Could not load the estimate.", for example "<Symbol> is quoted in <CUR>; the app handles EUR only."
 - Allowance: the tax-free allowance per person times 2 with a fiscal partner, else times 1. The base is the value minus the allowance, never below 0.
 - `household_tax` is base x deemed return x rate. `owners_share` also multiplies the base by your allocation.
 - Amounts are rounded once at the end (money 2 decimals, prices 4, shares 6).
