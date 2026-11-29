@@ -4,7 +4,11 @@ The withdrawal inputs are your Yearly target for each calendar year and the mult
 
 ## The Withdrawal plan screen
 
-Open **Withdrawal plan** in the menu (address `/withdrawal-plan`). The screen shows the current year's latest plan. Every figure comes from the API; the screen works nothing out itself. While the plan loads it says "Loading plan…"; if it cannot be loaded it shows "Could not load the plan."
+Open **Withdrawal plan** in the menu (address `/withdrawal-plan`). The screen shows the current year's latest plan. Every figure comes from the API; the screen works nothing out itself.
+
+The header shows the year and "rolling plan to December", the age of the prices (a stale chip, "Stale: prices from <date>", when the plan says its prices are stale), a **Plan history** link to the history card and **Withdrawal settings**, which opens Settings on the Withdrawal section.
+
+While the plan loads, grey cards in the shape of the page appear (named "Loading plan"). If it cannot be loaded the screen shows "Could not load the plan."
 
 The [Dashboard](app-shell.md#dashboard) also has two tiles for the plan, **Yearly progress** and **This month's plan**, with the same figures and the same **Record sale of <ETF name>** button.
 
@@ -12,28 +16,45 @@ The [Dashboard](app-shell.md#dashboard) also has two tiles for the plan, **Yearl
 
 When the year has no target, the screen shows "Set a yearly withdrawal target to get a plan." and a link, **Set a target in Settings**, that opens Settings on the Withdrawal section (see [Withdrawal settings](#withdrawal-settings)).
 
-### Progress
+### Yearly progress
 
-- A line "Withdrawn € X of € Y (year)": what you have withdrawn so far and the yearly target. The Dashboard tile has the same wording without the year.
-- A progress bar, "Progress towards the yearly target": withdrawn divided by target, never more than full. It is hidden when the target is 0.
-- **Projected year-end** and **Shortfall**, with the note "Soft target: a shortfall is spread over the remaining months, never forced."
+The top-left card:
+
+- "Withdrawn € X of € Y (year)": what you have withdrawn so far and the yearly target.
+- A progress bar, "Withdrawn this year". The solid segment is withdrawn divided by target and the hatched segment after it is the projected part (still planned), both taken from the API's shares and never more than full. The bar is hidden when there is no share (target 0).
+- Four figures: **Withdrawn** (with "incl. dividends € D" when the year counts dividends), **Still planned** (the months it covers, "nov + dec" or "mar – dec", or "at today's labels" when nothing is planned), **Projected year-end** ("N% of target") and **Short of target** ("not carried into <next year>").
+- The note "Soft target — a shortfall is spread over the remaining months, never forced.", plus "Dividends count toward the target (setting)." when the year's dividends setting is on.
+
+### Why card
+
+The top-right card is "Why <month>'s amount" for the current month (or "Why nothing in <month>" when no sale is suggested), with the portfolio label badge. Its lines, each from the API:
+
+- **Still to withdraw on 1 <mon>**, and under it "incl. carried in from <previous month>" when part of that is a shortfall carried in (above 0).
+- **÷ months left** (the months, for example "nov, dec" or "mar – dec"), **Base amount** and "× scaling for <label>".
+- **<Month> amount** (bold), then "− recorded on <days>" (the sales recorded that month, for example "on 3 nov" or "(3 and 21 nov)") and "− dividends" (counted dividends), each only when above 0. A stored snapshot without the sales/dividends split shows one "− withdrawn" line.
+- **Still to sell this month** (≈ for a sale, exact when nothing is sold).
+
+Below it, a help line shows the multipliers with a **Change** link to Settings. When nothing is sold because the portfolio is underpriced, it says "The holdings-weighted portfolio score is <score>. Underpriced ETFs are never sold."
 
 ### Month table
 
-One row per month of the year, with the columns **Month**, **Portfolio label**, **Suggested amount** and **Sales**.
+**Month by month** has one row per sale line; the month, label and amount cells span the month's lines. Columns: **Month**, **Portfolio label · scaling**, **Suggested amount**, **Sale**, **Shares**, **Limit price**, **≈ Value**, **Status** and the action.
 
-- The current month is highlighted (bold, grey background) and marked "This month".
-- A past month shows the amount withdrawn in it and the word "Withdrawn".
-- The current month and each future month show the portfolio label badge with its multiplier (for example "× 1,50", with a space after the sign and two decimals), the suggested amount, and the sales for that month.
-- The current month also shows under its amount "Withdrawn X, still to sell Y".
+- Past months fold into one summary row: "<first> – <last> <year> · N months · actual withdrawn € S in sales + € D dividends". Press **Show past months** to open them (the button then reads **Hide past months**). Each past month then shows its own label, multiplier and base, the amount withdrawn captioned "withdrawn", and its recorded sales as **Recorded** rows, or "No sale recorded".
+- The current month is highlighted, marked "This month" and shows under its amount "€ X recorded" (sales) and "€ D dividends" (when above 0), and "≈ € Y to sell".
+- A month with sales shows "€ N not covered (whole shares)" when whole shares leave part of its amount unsold.
+- A future month with no sale shows "at today's labels"; December is marked "last month".
+- A sale line that changed since the previous plan carries a "was N" badge with the earlier share count.
+- A future month that follows a month with nothing to sell, and has an amount carried in, shows **Shortfall spread into <month>** with a sentence on how the unsold amount moves into the month's base.
+- The footer says which months use today's labels and limit prices ("December uses today's labels and limit prices; it changes as prices, sales and settings change."; several months read "<First> to <Last> use ..."; omitted when the current month is December) and which ETFs are not needed this month because higher-scored ETFs cover the amount.
 
 ### Suggested sales
 
-Each sale line reads: the ETF's name, the whole number of shares, a limit price and the approximate amount, worded "N shares, limit P (≈ € A)", for example "10 shares, limit € 98,50 (≈ € 985,00)". The Dashboard tile uses the same wording. Sell at that price or better. When a Symbol closes at or above its limit price, a notification tells you; see [Limit price alert](notifications.md#limit-price-alert).
+Each sale line reads: the ETF's name and label, the whole number of shares, the limit price, the approximate value and the status **Planned**. Sell at that price or better. When a Symbol closes at or above its limit price, a notification tells you; see [Limit price alert](notifications.md#limit-price-alert). The Dashboard tile words a sale as "N shares, limit P (≈ € A)".
 
-Each sale line has a **Record sale of <ETF name>** button (for example "Record sale of Fake Steady Fund"). See [Record a suggested sale](#record-a-suggested-sale).
+Each sale line has a **Record sale** button (named "Record sale of <ETF name>" for screen readers); the first is primary, the rest outline or ghost. See [Record a suggested sale](#record-a-suggested-sale).
 
-An ETF left out of the plan appears as "Skipped: ..." with one of four reasons:
+An ETF left out of the plan appears as "Skipped — <reason>" with one of four reasons:
 
 - underpriced
 - no valuation
@@ -42,7 +63,7 @@ An ETF left out of the plan appears as "Skipped: ..." with one of four reasons:
 
 ### Record a suggested sale
 
-Press **Record sale of <ETF name>** on a suggested sale. The same sheet as the Wallet's opens, locked to **sell** (the type cannot be changed) and prefilled with the ETF as the Symbol, the suggested whole shares, the limit price as the price, and today's date. Change any value you need, then press **Save**. The sale is recorded through `POST /api/v1/withdrawal/sales` (see [Record a sale](#record-a-sale)).
+Press **Record sale** on a suggested sale. The same sheet as the Wallet's opens, locked to **sell** (the type cannot be changed) and prefilled with the ETF as the Symbol, the suggested whole shares, the limit price as the price, and today's date. Change any value you need, then press **Save**. The sale is recorded through `POST /api/v1/withdrawal/sales` (see [Record a sale](#record-a-sale)).
 
 - When the plan was recalculated, a status line reads "Sale recorded. Plan updated." The plan, Progress and Plan history refresh, and the sell shows in the Wallet.
 - When the sale is recorded but the plan could not be recalculated just now, it reads "Sale recorded. The plan will update shortly." The plan catches up on its own.
@@ -50,29 +71,38 @@ Press **Record sale of <ETF name>** on a suggested sale. The same sheet as the W
 
 ### Nothing to sell this month
 
-When no sale is suggested, the month shows **Nothing to sell this month** and one sentence:
+When no sale is suggested, the month shows **Nothing to sell this month** ("Nothing to sell" for a future month) and a clause after a dash. Recorded sales stay as **Recorded** rows with a **View in wallet** link, except when the portfolio is underpriced, where the clause names them ("Already recorded: 24 × <ETF> on 3 nov.").
 
-| Reason | Sentence on screen |
+| Reason | Clause on screen |
 | --- | --- |
-| `no-valuation` | No valuation is available for the ETFs you hold yet. |
-| `target-reached` | The yearly target is already reached (shown before `no-valuation`, so a reached target says so even with no valuation). |
-| `portfolio-underpriced` | The portfolio is underpriced and its multiplier is exactly 0, so selling waits for a better price. |
-| `scaled-to-zero` | The multiplier is exactly 0 for the portfolio label, so nothing is planned. |
-| `month-covered` | Nothing is left to sell this month: sales recorded this month already cover its amount, or only a remainder that rounds to €0.00 is left. |
-| `no-eligible-etf` | No ETF is eligible to sell this month. |
-| `below-one-share` | The amount is less than one share of any eligible ETF. |
+| `no-valuation` | no valuation is available for the ETFs you hold yet. |
+| `target-reached` | the yearly target is already reached (shown before `no-valuation`, so a reached target says so even with no valuation). |
+| `portfolio-underpriced` | every ETF is underpriced. The page also shows a **Skip this month** notice: nothing is forced, the amount not sold is spread over the months left, and anything short on 31 December is not carried into the next year. |
+| `scaled-to-zero` | the multiplier is 0 for the portfolio label. |
+| `month-covered` | sales recorded this month already cover its amount. |
+| `no-eligible-etf` | no ETF is eligible to sell. |
+| `below-one-share` | the amount is less than one share of any eligible ETF. |
 
 ### Plan history
 
-Under the table, **Plan history** lists the year's earlier plans, latest first: the date, why the plan was made (Sale recorded, Transactions changed, Target changed, Multipliers changed, Valuation settings changed, Daily update, or Plan calculated), the target, the projected year-end and the label with its multiplier. With none it says "No earlier plans this year." Press **Load more** to see older entries. If the history cannot be loaded it shows "Could not load the plan history."
+**Plan history** is a timeline of the year's recalculations, latest first: the date, then one sentence per entry.
 
-Each entry shows what the plan changed against the year's previous one: the sale that triggered it (ETF, shares and price, for "Sale recorded"), the previous target, label and multiplier when they changed, the current month's limit prices and what is still to sell, whether the month's suggestion is unchanged, and the share changes (month by month, "was N" to N, 0 meaning no sale). The year's first plan has no previous values and no share changes. A sale that could not be stored with the plan (a price or share count that rounds to 0, or a plan stored first by the transaction update) shows no sale.
+- Sale recorded: "Sale recorded: 10 × <ETF> @ € 98,50 · plan recalculated." followed by the share changes ("<ETF> 12 → 10 shares this month") or what is left for the month.
+- Prices updated (the daily update): "no change to the suggestion", or "plan recalculated. <Month> limit prices € P (<ETF>)".
+- Yearly target changed: "to € Y (was € X) · plan recalculated."
+- Valuation scaling changed: "<label> × a → × b" (with both labels when the label also moved).
+- Transactions changed, Valuation settings changed: "· plan recalculated."
+- Plan calculated: the year's first plan.
 
-A **Daily update** entry is made by the daily price update, at most one per plan month and only when the plan changed. After a few days offline you get one entry per month covered, not one per day. The first one of a new month also raises a "New plan month" [notification](notifications.md#new-plan-month-alert).
+Sales and target changes have a filled dot. An entry made seconds ago carries a **Just now** badge. Every entry except "no change to the suggestion" has **View snapshot**, which opens a wide sheet titled "Plan snapshot of <d mmm>" with the entry's sentence, "Withdrawn X of Y (year)" and that plan's month table, read-only (no Record sale buttons). If it cannot be loaded it shows "Could not load the snapshot."
+
+With none the card says "No earlier plans this year." Press **Show older changes** for older entries. If the history cannot be loaded it shows "Could not load the plan history."
+
+A **Prices updated** entry is made by the daily price update, at most one per plan month and only when the plan changed. After a few days offline you get one entry per month covered, not one per day. The first one of a new month also raises a "New plan month" [notification](notifications.md#new-plan-month-alert).
 
 ### Advice notice
 
-The screen ends with "Estimates based on historical prices, not investment advice."
+The page ends with "Estimates based on historical prices, not investment advice." (at the foot of the Month by month card).
 
 ## Withdrawal settings
 
