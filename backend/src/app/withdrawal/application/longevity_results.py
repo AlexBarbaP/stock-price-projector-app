@@ -9,6 +9,7 @@ from decimal import Decimal
 from enum import StrEnum
 
 from app.shared_kernel.money import Money
+from app.shared_kernel.rounding import round_money
 from app.withdrawal.application.history_stamp import HistoryStamp
 from app.withdrawal.domain.longevity import (
     PESSIMISTIC_PERCENTILE,
@@ -77,3 +78,12 @@ class LongevityProjection:
     def calendar_year(self, values: YearlyValues) -> int | None:
         """The calendar year of a point of the Value percentiles; None without `today`."""
         return None if self.today is None else self.today.year + values.years
+
+    def median_zero_year(self) -> int | None:
+        """The first calendar year of the Value percentiles whose median value shows as zero
+        (money rounding); None when it never does."""
+        for values in self.yearly_values:
+            year = self.calendar_year(values)
+            if year is not None and round_money(values.p50) == 0:
+                return year
+        return None

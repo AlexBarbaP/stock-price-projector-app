@@ -22,6 +22,7 @@ from app.withdrawal.adapters.inbound.wiring import project_longevity
 from app.withdrawal.adapters.outbound.longevity_cache import InProcessLongevityCache
 from app.withdrawal.application.longevity_results import LongevityProjection, LongevityStatus
 from app.withdrawal.application.project_longevity import ProjectLongevity
+from app.withdrawal.domain.longevity import YearlyValues
 from app.withdrawal.domain.withdrawal_year import WithdrawalYear
 from tests.withdrawal.fakes import A, B, FakeMarketdata, FakePortfolio, FakeValuation, holding
 
@@ -309,3 +310,27 @@ async def test_a_symbol_without_closes_has_no_history_and_reads_nothing_more(
 
     assert projection.status is LongevityStatus.NO_HISTORY
     assert h.marketdata.batch_calls == []
+
+
+def _projection_with_medians(*medians: str) -> LongevityProjection:
+    return LongevityProjection(
+        status=LongevityStatus.OK,
+        target=eur("12000"),
+        what_if=False,
+        today=date(2026, 10, 1),
+        yearly_values=tuple(
+            YearlyValues(years=i, p10=Decimal(0), p50=Decimal(m), p90=Decimal(m) + 100)
+            for i, m in enumerate(medians)
+        ),
+    )
+
+
+def test_the_median_zero_year_is_the_first_year_the_rounded_median_is_zero() -> None:
+    projection = _projection_with_medians("5000", "2000", "0.004", "0")
+
+    assert projection.median_zero_year() == 2028
+
+
+def test_there_is_no_median_zero_year_while_the_median_stays_positive() -> None:
+    assert _projection_with_medians("5000", "2000").median_zero_year() is None
+    assert _projection_with_medians().median_zero_year() is None

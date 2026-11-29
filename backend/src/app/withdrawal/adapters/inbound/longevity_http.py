@@ -141,7 +141,7 @@ class LongevityResponse(BaseModel):
             drift_annual=p.drift_annual,
             volatility_annual=p.volatility_annual,
             percentiles=percentiles,
-            median_zero_year=next((v.year for v in percentiles if v.p50 == 0), None),
+            median_zero_year=p.median_zero_year(),
             holdings_value=None
             if p.holdings_value is None
             else round_money(p.holdings_value.amount),
