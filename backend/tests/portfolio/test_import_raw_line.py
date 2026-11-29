@@ -1,6 +1,7 @@
 """The raw line an unreadable row keeps (spec 14 ticket 11, cleanup 27): cut, NUL-free and with
 the IBKR account number masked. Domain and parser seams, then the HTTP round trip."""
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -62,13 +63,58 @@ def test_an_ibkr_account_number_in_any_column_is_masked_by_header_name():
     assert error.raw.startswith('"EUR","****","STK"')
 
 
-def test_an_ibkr_file_without_an_account_column_leaves_the_line_to_quote_lines():
+def test_an_ibkr_file_without_an_account_column_keeps_its_line_as_written():
     header = TRADES.replace('"ClientAccountID",', "")
     row = BAD_TRADE.replace(f'"{ACCOUNT}",', "")
 
     result = quote_lines(IbkrFlexParser().parse(f"{header}\n{row}\n"), f"{header}\n{row}\n")
 
     assert [e.raw for e in result.errors] == [row]
+
+
+GOOD_TRADE = BAD_TRADE.replace('"n/a"', '"10"')
+
+
+@pytest.mark.parametrize("account", [ACCOUNT, "ACCOUNT-A"])
+def test_a_csv_fault_after_an_account_boundary_line_masks_its_account(account: str):
+    content = f'{TRADES}\n{GOOD_TRADE}\n"EOA","{account}"\n"x","{"y" * 140_000}"\n'
+
+    [error] = IbkrFlexParser().parse(content).errors
+
+    assert error.reason.startswith("The file cannot be read")
+    assert error.raw == '"EOA","****"'
+
+
+def test_a_row_with_an_extra_cell_masks_its_account_and_keeps_its_other_values():
+    misaligned = BAD_TRADE.replace(f'"{ACCOUNT}",', f'"EUR","{ACCOUNT}",') + ',"extra"'
+
+    [error] = IbkrFlexParser().parse(f"{TRADES}\n{misaligned}\n").errors
+
+    assert error.reason == "Expected 14 cells, got 16."
+    assert error.raw is not None
+    assert error.raw.startswith('"EUR","****","EUR","STK"')
+    assert error.raw.endswith('"-1.25","EUR","extra"')
+
+
+def test_an_account_in_a_section_without_transaction_ids_is_masked():
+    positions = '"Symbol","Position","ClientAccountID"\n"IWDA","10","ACCOUNT-A"\n'
+    content = f"{TRADES}\n{GOOD_TRADE}\n{positions}"
+
+    errors = IbkrFlexParser().parse(content).errors
+
+    assert [e.raw for e in errors] == [
+        '"Symbol","Position","ClientAccountID"',
+        '"IWDA","10","****"',
+    ]
+
+
+def test_an_account_value_named_in_one_row_is_masked_in_any_other_row():
+    named = GOOD_TRADE.replace(f'"{ACCOUNT}"', '"ACCOUNT-A"')
+    misaligned = '"x","ACCOUNT-A","EUR"'
+
+    [error] = IbkrFlexParser().parse(f"{TRADES}\n{named}\n{misaligned}\n").errors
+
+    assert error.raw == '"x","****","EUR"'
 
 
 async def test_an_ibkr_account_number_is_not_stored_or_returned(

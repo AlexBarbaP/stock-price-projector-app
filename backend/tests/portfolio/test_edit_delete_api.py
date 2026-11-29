@@ -278,7 +278,11 @@ async def test_an_edit_keeps_the_time_the_transaction_was_recorded(
     tx_id = await _create(client, BUY)
     async with portfolio_engine.begin() as conn:
         await conn.execute(
-            text("UPDATE portfolio.transaction SET recorded_at = '2020-01-02T03:04:05+00'")
+            text(
+                "UPDATE portfolio.transaction SET recorded_at = '2020-01-02T03:04:05+00'"
+                " WHERE id = CAST(:id AS uuid)"
+            ),
+            {"id": tx_id},
         )
 
     r = await client.put(f"{URL}/{tx_id}", json=BUY | {"quantity": "11"})

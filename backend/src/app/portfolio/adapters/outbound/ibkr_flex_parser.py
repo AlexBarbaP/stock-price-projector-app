@@ -233,7 +233,7 @@ class IbkrFlexParser:
             state.errors.append(RowError(max(state.last_line, 1), f"The file cannot be read: {e}"))
         if not state.seen_any and not state.errors:
             state.errors.append(RowError(1, "The file is empty."))
-        errors = _with_masked_raw(content, state.errors)
+        errors = _with_masked_raw(content, state.errors, state.accounts.values)
         return ParseResult(tuple(state.rows), tuple(state.ignored), errors)
 
     def market_exchange(self, broker_code: str) -> str | None:
@@ -252,39 +252,58 @@ def _rows(content: str) -> Iterator[tuple[int, list[str]]]:
 
 
 ACCOUNT_MASK: Final = "****"
-"""What replaces a ClientAccountID (a broker account number) in an unreadable row's raw line."""
+"""What replaces a broker account number in an unreadable row's raw line."""
+_ACCOUNT_BOUNDARIES: Final = frozenset({"BOF", "BOA", "EOA"})
+"""Boundary lines whose second cell is the account (IBKR writes it there)."""
+_ACCOUNT_COLUMN: Final = "ClientAccountID"
+_IBKR_ACCOUNT: Final = re.compile(r"\bU\d{7,8}\b")
+"""An IBKR account number as text: the backstop for one the file never named in a column."""
 
 
-def _with_masked_raw(content: str, errors: list[RowError]) -> tuple[RowError, ...]:
-    """Each Row error whose row has a ClientAccountID (found by the section header above it) with
-    its file line as `raw` and the number replaced by `ACCOUNT_MASK`, so it is never stored. The
-    other errors are left for `quote_lines`."""
+def _with_masked_raw(
+    content: str, errors: list[RowError], accounts: set[str]
+) -> tuple[RowError, ...]:
+    """Every Row error with its file line as `raw` and each account value of the file (whole
+    values, longest first) and anything shaped like an IBKR account number replaced by
+    `ACCOUNT_MASK`, so no account number is stored or returned."""
     if not errors:
         return ()
     lines = file_lines(content)
-    accounts = _accounts_by_line(content)
+    ordered = sorted(accounts, key=len, reverse=True)
     out: list[RowError] = []
     for e in errors:
         raw = line_at(lines, e.line)
-        account = accounts.get(e.line)
-        if raw is not None and account:
-            e = RowError(e.line, e.reason, raw.replace(account, ACCOUNT_MASK))
-        out.append(e)
+        out.append(RowError(e.line, e.reason, None if raw is None else _masked(raw, ordered)))
     return tuple(out)
 
 
-def _accounts_by_line(content: str) -> dict[int, str]:
-    accounts: dict[int, str] = {}
-    column: int | None = None
-    try:
-        for line, row in _rows(content):
-            if _is_header(row):
-                column = row.index("ClientAccountID") if "ClientAccountID" in row else None
-            elif column is not None and column < len(row):
-                accounts[line] = row[column]
-    except csv.Error, ValueError:
-        pass  # rows read before the fault keep their account
-    return accounts
+def _masked(raw: str, accounts: list[str]) -> str:
+    for account in accounts:
+        raw = raw.replace(account, ACCOUNT_MASK)
+    return _IBKR_ACCOUNT.sub(ACCOUNT_MASK, raw)
+
+
+class _Accounts:
+    """The account values a file names: the cells under any ClientAccountID column (on a row as
+    long as its header) and the account cell of each BOF, BOA and EOA line."""
+
+    def __init__(self) -> None:
+        self.values: set[str] = set()
+        self._header: list[str] | None = None
+
+    def take(self, row: list[str]) -> None:
+        if row[0] in _ACCOUNT_BOUNDARIES:
+            self._add(row[1] if len(row) > 1 else "")
+        elif _ACCOUNT_COLUMN in row:
+            self._header = row
+        elif self._header is not None and len(row) == len(self._header):
+            self._add(row[self._header.index(_ACCOUNT_COLUMN)])
+        elif _is_header(row):
+            self._header = None
+
+    def _add(self, value: str) -> None:
+        if value:
+            self.values.add(value)
 
 
 def _is_header(row: list[str]) -> bool:
@@ -304,10 +323,12 @@ class _Parse:
         self.ids: set[str] = set()
         self.seen_any = False
         self.last_line = 0
+        self.accounts = _Accounts()
 
     def take(self, line: int, row: list[str]) -> None:
         self.seen_any = True
         self.last_line = line
+        self.accounts.take(row)
         if _is_boundary(row):
             return
         if _is_header(row):
