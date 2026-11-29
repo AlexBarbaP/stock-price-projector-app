@@ -5,10 +5,12 @@ from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
+from uuid import uuid4
 
 from app.platform.clock import FixedClock
 from app.shared_kernel.symbol_id import SymbolId
 from app.withdrawal.application.get_current_plan import CurrentPlan, PlanStatus
+from app.withdrawal.application.ports.outbound.portfolio_reader import RecordedSaleView
 from app.withdrawal.application.ports.outbound.sale_recorder import SaleToRecord
 from app.withdrawal.application.record_sale import RecordSale
 from app.withdrawal.domain.plan_snapshot import PlanSnapshot
@@ -82,6 +84,11 @@ class _Snapshots:
         return self._snapshot
 
 
+_RECORDED = RecordedSaleView(
+    uuid4(), date(2026, 11, 2), SymbolId(A.value), Decimal(1), Decimal(10), Decimal(10)
+)
+
+
 class _CurrentPlan:
     """`of` adds the Recorded sales and prices_stale to a stored snapshot, or fails."""
 
@@ -92,7 +99,7 @@ class _CurrentPlan:
         if self._fails:
             raise RuntimeError("portfolio gone")
         return CurrentPlan(
-            snapshot.year, PlanStatus.OK, snapshot, recorded_sales=(), prices_stale=True
+            snapshot.year, PlanStatus.OK, snapshot, recorded_sales=(_RECORDED,), prices_stale=True
         )
 
 
@@ -120,6 +127,7 @@ async def test_a_pending_sale_answers_the_stored_plan_with_its_staleness() -> No
     assert recorded.plan_pending is True
     assert recorded.plan.snapshot == snapshot
     assert recorded.plan.prices_stale is True
+    assert recorded.plan.recorded_sales == (_RECORDED,)
 
 
 async def test_a_pending_sale_falls_back_to_the_bare_snapshot_when_the_extras_fail() -> None:

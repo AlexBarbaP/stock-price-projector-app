@@ -318,6 +318,7 @@ async def test_two_concurrent_recalculations_store_one_snapshot(
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason="L34: open leftover; a fix needs an ADR 0052 decision (see the task 14-26 leftover)",
 )
 async def test_a_transaction_recorded_handler_winning_the_year_lock_still_leaves_the_sale_stored(
