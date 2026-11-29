@@ -5,7 +5,10 @@ What you hold now, what it cost and what it is worth. Holdings are worked out fr
 ## Endpoints
 
 - `GET /api/v1/holdings` returns `rows` (one per Symbol that has Transactions), `totals`, `prices_as_of`, `incomplete` and `held_count`. Rows are sorted by name.
-- `GET /api/v1/holdings/{symbol_id}` returns one row.
+- `GET /api/v1/holdings/{symbol_id}` returns one row. Two optional query parameters answer a what-if question:
+  - `on` (a trade date) counts only Transactions up to and including that date.
+  - `leaving_out` (a Transaction ID) leaves that Transaction out, as an edit replaces it.
+  - A filtered replay never errors: a sell the remaining Transactions cannot cover sells what is held, so `shares` floors at 0. Only `shares` is meaningful for such a filtered row; do not read the cost or gain fields from it. `404` still applies when no Transaction is left.
 
 ## A row
 

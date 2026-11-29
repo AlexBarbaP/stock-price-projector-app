@@ -86,7 +86,7 @@ The fields:
 
 - **Type**: a toggle of Buy, Sell, Dividend and Fee. The other fields change with it.
 - **Date**: a date field with a calendar; it starts as today.
-- **Symbol**: a list showing "name · ISIN" for every Symbol you track. For a Fee it is **Symbol (optional)** with a "None" choice; a fee with no Symbol stays in your account ledger. Once you pick a Symbol you hold, a line says "You hold 640 shares." (nothing when you hold none).
+- **Symbol**: a list showing "name · ISIN" for every Symbol you track. For a Fee it is **Symbol (optional)** with a "None" choice; a fee with no Symbol stays in your account ledger. Once you pick a Symbol you hold, a line says "You hold 640 shares." (nothing when you hold none). The number is the holding on the trade date (`GET /holdings/{symbol_id}?on=...`); when you edit a sell, the edited sell is left out (`leaving_out`), because the edit replaces it. For a new sell the number is exact. For an edit it is an approximation: a sell on the same date recorded after the edited one, or a later sell on another date, can still make the server refuse with the oversell message.
 - **Buy** and **Sell**: **Quantity**, **Price** and **Fees** (optional), and a read-only **Amount**.
 - **Dividend** and **Fee**: **Amount**, with the help "The dividend amount received, in euro." or "The fee charged, in euro."
 
