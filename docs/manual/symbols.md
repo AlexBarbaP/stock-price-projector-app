@@ -8,7 +8,7 @@ You manage Symbols on the **Symbols page** (next section) or through the API (th
 
 Open it from the **Search symbols** button on the Dashboard header, the **Search symbols** entry in the sidebar, or at `/symbols`.
 
-**Header.** The title "Symbols" and, beside it, the data-age badge "Prices as of 21 nov, 18:35": the oldest Latest price as-of over all added symbols (from `prices_as_of` of `GET /api/v1/symbols`, so it does not depend on how many pages are loaded). It turns amber ("Stale: prices from ...") when the opening refresh marked any symbol stale. With no added symbols, or none with a price, the badge is left out. There is no symbol count.
+**Header.** The title "Symbols" and, beside it, the data-age badge "Prices as of 21 nov, 18:35": the oldest Latest price as-of over all added symbols; a symbol with no price does not count (from `prices_as_of` of `GET /api/v1/symbols`, so it does not depend on how many pages are loaded). It turns amber ("Stale: prices from ...") when the opening refresh marked any symbol stale. With no added symbols, or none with a price, the badge is left out. There is no symbol count.
 
 **Quotes refresh when you open the page.** Opening it refreshes every symbol's quote once (see "Refreshing quotes" below; symbols inside the minimum quote interval are not fetched again). The list shows at once; when the refresh answers, the list is read again, so the prices shown are always the list's own (the refresh only tells which symbols are stale). A failed refresh keeps the stored price and marks that row **Stale**.
 
@@ -72,7 +72,7 @@ One ISIN on two exchanges shows as two results, each with its own status. An ISI
 
 ## Looking at symbols
 
-- `GET /api/v1/symbols` lists the added symbols sorted by name (then ID), in pages (`limit`, `cursor`; a cursor from before this change is refused as invalid). Each symbol carries `exchange_name` beside `exchange`. The answer also has `prices_as_of` beside the cursor page: the oldest `latest_price.as_of` (Latest price as-of) over all added symbols (not just the page), or `null` when none has a price. The Symbols page header shows it.
+- `GET /api/v1/symbols` lists the added symbols sorted by name (then ID), in pages (`limit`, `cursor`; a cursor from before this change is refused as invalid). Each symbol carries `exchange_name` beside `exchange`. The answer also has `prices_as_of` beside the cursor page: the oldest `latest_price.as_of` (Latest price as-of) over all added symbols (not just the page; a symbol with no price does not count), or `null` when none has a price. It is one aggregate read (`PriceReader.oldest_as_of`). The Symbols page header shows it.
 - `GET /api/v1/symbols/{id}` shows one; an unknown ID gives 404 "Symbol not found."
 
 Both show the symbol's **latest price** (see "Latest price and quotes" below).
@@ -97,19 +97,6 @@ The backfill only stores completed trading days: it stops at the newest day whos
 Backfills start automatically after you add a symbol and at app start. One symbol is never backfilled twice at once.
 
 **Quoted closes after the upgrade.** Besides the adjusted close, the app now stores each day's Quoted close (the price as quoted that day, never adjusted afterwards). Days stored before this upgrade have none. When the app starts, it fills them by itself, before the daily catch-up: every symbol with a stored day that lacks a Quoted close is backfilled again, with one history download per symbol. It is reported like a backfill: the symbol goes from Complete to Backfilling history and back to Complete, or to Failed (with a Price update failed notification) if the download fails; the daily job then retries a Failed one. You do nothing. Until a day is filled, Box 3, the baseline and past Portfolio value show missing prices for it; the adjusted close never stands in. Once every stored day has its Quoted close, the fill downloads nothing. The app also remembers, per symbol, the newest day a fill covered (the newest day the provider returned). A day still without a Quoted close up to that day is one the provider cannot give, so a later start does not download that symbol again; only a day stored after it is tried. A symbol whose history the provider can no longer return at all (for example a delisted one) stays Complete with its stored days, with no Failed state and no notification, and is asked once. If that one download itself fails with a provider error, the symbol becomes Failed like any backfill.
-
-## Reading prices
-
-`GET /api/v1/symbols/{id}/prices?from=2024-01-01&to=2024-12-31` returns two parallel arrays, sorted by date:
-
-```json
-{"dates": ["2024-01-02", "2024-01-03"], "closes": ["101.2500", "101.8000"]}
-```
-
-- `closes` are adjusted closes, decimal strings with 4 decimal places.
-- `from` and `to` are optional. The range is clamped to the symbol's first trading date and today, so you never get days outside the stored history. A symbol with no history yet gives empty arrays.
-- `from` after `to` gives 422.
-- An unknown symbol ID gives 404 "Symbol not found."
 
 ## Latest price and quotes
 
