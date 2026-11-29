@@ -1,16 +1,6 @@
 import { ESLint } from "eslint";
 import fixture from "./fixtures/raw-palette.fixture.tsx?raw";
 
-const sources = import.meta.glob(["../features/**/*.{ts,tsx}", "../routes/**/*.{ts,tsx}"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
-
-/** A directive that switches no-restricted-syntax off (named, or a blanket disable with no rule list). */
-const DISABLES_THE_BAN =
-  /eslint-disable(?:-next-line|-line)?[ \t]*(?:\*\/|$)|eslint-disable(?:-next-line|-line)?[^\n]*no-restricted-syntax|eslint\s+no-restricted-syntax\s*:\s*(?:off|0)/m;
-
 const RULE = "no-restricted-syntax";
 const FEATURE_PATH = "src/features/demo/Fixture.tsx";
 
@@ -91,27 +81,28 @@ describe("raw-palette ban in feature and route code", () => {
     expect(await lintAs(FEATURE_PATH, tokens)).toEqual([]);
   });
 
-  it("recognises a directive that disables the ban", () => {
-    for (const comment of [
-      "// eslint-disable-next-line no-restricted-syntax",
-      "// eslint-disable-line react-hooks/exhaustive-deps, no-restricted-syntax",
-      "/* eslint-disable no-restricted-syntax */",
-      "/* eslint-disable */",
-      "// eslint-disable-next-line",
-      "/* eslint no-restricted-syntax: off */",
-    ]) {
-      expect(DISABLES_THE_BAN.test(comment), comment).toBe(true);
+  it.each([
+    "// eslint-disable-next-line no-restricted-syntax",
+    "// eslint-disable-next-line react-hooks/exhaustive-deps, no-restricted-syntax",
+    "// eslint-disable-next-line",
+    "// eslint-disable-next-line -- reason",
+    "/* eslint-disable no-restricted-syntax */",
+    "/* eslint-disable */",
+    "/* eslint-disable -- reason */",
+    "/* eslint no-restricted-syntax: off */",
+    '/* eslint no-restricted-syntax: "off" */',
+    '/* eslint no-restricted-syntax: ["off"] */',
+    "/* eslint no-restricted-syntax: 0 */",
+  ])("keeps the ban on under the directive %s", async (directive) => {
+    const code = `${directive}\nexport const a = "bg-red-500";\n`;
+    for (const filePath of [FEATURE_PATH, "src/routes/Demo.tsx"]) {
+      expect(await lintAs(filePath, code), filePath).toHaveLength(1);
     }
-    expect(DISABLES_THE_BAN.test("// eslint-disable-next-line react-hooks/exhaustive-deps")).toBe(
-      false,
-    );
   });
 
-  it("finds no directive that disables the ban in feature or route code", () => {
-    const names = Object.keys(sources);
-    expect(names.length).toBeGreaterThan(50);
-    const offenders = names.filter((name) => DISABLES_THE_BAN.test(sources[name] ?? ""));
-    expect(offenders).toEqual([]);
+  it("keeps the ban on under a same-line directive", async () => {
+    const code = 'export const a = "bg-red-500"; // eslint-disable-line -- reason\n';
+    expect(await lintAs(FEATURE_PATH, code)).toHaveLength(1);
   });
 
   it("keeps the fixture out of the normal lint run", async () => {

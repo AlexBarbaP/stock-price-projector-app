@@ -112,4 +112,11 @@ export default tseslint.config(
     ignores: ["src/routes/**/*.test.{ts,tsx}"],
     rules: { "no-restricted-syntax": ["error", ...paletteSelectors] },
   },
+  {
+    // No inline directive can switch the bans off in feature or route code, in any of ESLint's
+    // comment forms (eslint-disable with or without rules or a "-- reason", /* eslint rule: "off" */).
+    files: ["src/features/**/*.{ts,tsx}", "src/routes/**/*.{ts,tsx}"],
+    ignores: ["src/features/**/*.test.{ts,tsx}", "src/routes/**/*.test.{ts,tsx}"],
+    linterOptions: { noInlineConfig: true },
+  },
 );

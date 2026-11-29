@@ -75,14 +75,16 @@ function usePreview(draft: Draft, editingId: string | undefined): Preview {
     isTrade(draft.type) && Object.keys(draftErrors(draft)).length === 0 && draft.symbol_id !== "";
   // The answer belongs to the values it was asked for: while they change it no longer shows.
   const body = ready ? toBody(draft) : null;
-  const key = JSON.stringify([body, editingId]);
+  const key = JSON.stringify([body, editingId ?? null]);
   useEffect(() => {
-    if (!body) return;
+    // `key` stands for `body` and `editingId`: the effect reads them back from it.
+    const [asked, askedId] = JSON.parse(key) as [TransactionBody | null, string | null];
+    if (!asked) return;
     let current = true;
     const timer = setTimeout(async () => {
       const reply = await previewTransaction({
-        body,
-        query: editingId ? { transaction_id: editingId } : undefined,
+        body: asked,
+        query: askedId ? { transaction_id: askedId } : undefined,
       }).catch(() => undefined);
       if (!current) return;
       const oversell = oversellOf((reply?.error as Refusal | undefined) ?? null);
@@ -92,8 +94,6 @@ function usePreview(draft: Draft, editingId: string | undefined): Preview {
       current = false;
       clearTimeout(timer);
     };
-    // `key` stands for `body` and `editingId`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return ready && answer.key === key ? answer : NO_PREVIEW;
 }
