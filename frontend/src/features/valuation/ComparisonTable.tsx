@@ -52,7 +52,8 @@ function AccuracyCells({ accuracy: a }: { accuracy: AccuracyResponse }) {
   if (a.status === "not_enough_history") {
     return (
       <>
-        {cell("Not enough history", true, GROUP)}
+        {/* Wraps onto two lines, as in the design, so the Samples column stays in the card. */}
+        {cell("Not enough history", true, cn(GROUP, "whitespace-normal"))}
         {cell("—", true)}
         {cell(`${formatInteger(a.samples ?? 0)} of ${formatInteger(a.min_samples)}`, true)}
       </>
@@ -200,7 +201,8 @@ function ModelCell({
   warnings?: ModelProjectionResponse["warnings"];
 }) {
   return (
-    <TableCell className="min-w-[250px] align-top whitespace-normal">
+    // Narrower than the design's 250px: the 4-decimal prices (Grill Decision 9) take the room.
+    <TableCell className="min-w-[200px] align-top whitespace-normal">
       <div className="flex items-start gap-2">
         <span
           aria-hidden="true"
@@ -214,7 +216,11 @@ function ModelCell({
           </span>
           {note && <span className={cn("text-small font-normal", MUTED)}>{note}</span>}
           {warnings.map((w) => (
-            <Badge key={w.kind} variant="warning">
+            <Badge
+              key={w.kind}
+              variant="warning"
+              className="h-auto min-h-[22px] items-start py-0.5 whitespace-normal [&_svg]:mt-0.5"
+            >
               <AlertTriangle aria-hidden="true" />
               Too few data: {formatInteger(w.have)} of {formatInteger(w.need)} closes needed
             </Badge>

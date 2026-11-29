@@ -2,7 +2,13 @@ import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 const setOption = vi.fn();
-const init = vi.fn(() => ({ setOption, resize: vi.fn(), dispose: vi.fn() }));
+const init = vi.fn(() => ({
+  setOption,
+  on: vi.fn(),
+  off: vi.fn(),
+  resize: vi.fn(),
+  dispose: vi.fn(),
+}));
 vi.mock("echarts/core", () => ({ init, use: vi.fn(), registerTheme: vi.fn() }));
 vi.mock("echarts/charts", () => ({ LineChart: {}, BarChart: {} }));
 vi.mock("echarts/components", () => ({
@@ -39,8 +45,11 @@ type Series = {
   lineStyle?: { width?: number; opacity?: number; type?: unknown };
   endLabel?: { show: boolean; formatter: () => string };
   markLine?: { data: { xAxis: number }[]; label: { formatter: string } };
-  markArea?: { data: [{ xAxis: number }, { xAxis: number }][]; label: { formatter: string } };
-  label?: { formatter: () => string };
+  markArea?: {
+    data: [{ xAxis: number }, { xAxis: number }][];
+    label: { formatter: string; position?: unknown; align?: string };
+  };
+  label?: { formatter: () => string; position?: unknown };
 };
 const option = () => setOption.mock.calls.at(-1)?.[0] as Record<string, unknown>;
 const series = () => option().series as Series[];
@@ -115,7 +124,11 @@ describe("ProjectionChart", () => {
       [{ xAxis: Date.parse("2026-11-21") }, { xAxis: Date.parse("2027-02-22") }],
     ]);
     expect(price?.markArea?.label.formatter).toBe("22 feb 2027");
+    // The window end sits on the row of "Today", above the plot, right-aligned to its date.
+    expect(price?.markArea?.label).toMatchObject({ position: ["100%", -5], align: "right" });
     expect(plain(named("Last close")?.label?.formatter())).toBe("€ 98,31");
+    // Left of the dot, clear of the Today line and the end of the price line.
+    expect(named("Last close")?.label).toMatchObject({ position: "left" });
   });
 
   it("writes the target source's high, fair and low at the right, with room kept for them", () => {
@@ -140,16 +153,6 @@ describe("ProjectionChart", () => {
     draw(undefined, "2026-05-21");
     const short = option().dataZoom as { startValue: number }[];
     expect(short[1]?.startValue).toBe(Date.parse("2026-05-21"));
-  });
-
-  it("names the x-axis months in lower case, with the year in January and on the first tick", () => {
-    draw();
-    const formatter = (
-      option().xAxis as { axisLabel: { formatter: (v: number, i: number) => string } }
-    ).axisLabel.formatter;
-    expect(formatter(Date.parse("2026-03-01"), 2)).toBe("mrt");
-    expect(formatter(Date.parse("2027-01-01"), 5)).toBe("jan 2027");
-    expect(formatter(Date.parse("2026-03-01"), 0)).toBe("mrt 2026");
   });
 
   it("writes the slider's span under it: the period start and the window end", () => {

@@ -33,10 +33,15 @@ export const euroAxisLabel = (value: number): string => formatMoneyWhole(String(
 /** A price axis label in the price format (2 to 4 dp, "€ 30,25") so narrow-range ticks stay distinct. */
 export const priceAxisLabel = (value: number): string => formatPrice(String(value));
 
+/** A zoom handle: an 8 x 24 rounded rectangle (rx 3), kept to its aspect by ECharts. */
+const HANDLE_ICON =
+  "path://M3,0h2a3,3 0 0 1 3,3v18a3,3 0 0 1-3,3h-2a3,3 0 0 1-3-3v-18a3,3 0 0 1 3-3z";
+
 /** The theme, with every colour and the font read from the CSS tokens when it is built. */
 export function etfThemeOptions() {
   const muted = cssToken("muted-foreground");
   const axis = cssToken("chart-axis");
+  const zoom = cssToken("chart-zoom");
   return {
     color: [1, 2, 3, 4, 5].map((n) => cssToken(`chart-${n}`)),
     backgroundColor: "transparent",
@@ -80,23 +85,32 @@ export function etfThemeOptions() {
       extraCssText: `box-shadow:${cssToken("shadow-md")};border-radius:8px;font-variant-numeric:tabular-nums;`,
       axisPointer: { type: "line", lineStyle: { color: axis, width: 1 } },
     },
-    dataZoom: [
-      {
-        type: "slider",
-        height: 28,
-        bottom: 16,
-        borderColor: cssToken("chart-zoom"),
-        backgroundColor: cssToken("muted"),
-        fillerColor: cssToken("chart-zoom-fill"),
-        handleStyle: { color: cssToken("card"), borderColor: axis },
-        dataBackground: {
-          lineStyle: { color: axis },
-          areaStyle: { color: cssToken("chart-grid") },
-        },
-        textStyle: { color: muted },
+    // One object: ECharts merges the theme's `dataZoom` into each zoom component's option, so
+    // an array would only add keys "0" and "1" and style nothing. Inside zooms ignore the slider
+    // keys. Slider look from the Main design: grey selection, the price as a grey area, two
+    // plain 8 x 24 handles, no move bar and no brush.
+    dataZoom: {
+      height: 28,
+      bottom: 16,
+      borderColor: zoom,
+      backgroundColor: cssToken("muted"),
+      fillerColor: cssToken("chart-zoom-fill"),
+      handleIcon: HANDLE_ICON,
+      handleSize: "67%",
+      handleStyle: { color: cssToken("card"), borderColor: axis, borderWidth: 1 },
+      moveHandleSize: 0,
+      brushSelect: false,
+      showDetail: false,
+      dataBackground: {
+        lineStyle: { color: axis, width: 1 },
+        areaStyle: { color: zoom, opacity: 0.6 },
       },
-      { type: "inside" },
-    ],
+      selectedDataBackground: {
+        lineStyle: { color: cssToken("primary"), width: 1 },
+        areaStyle: { color: zoom, opacity: 0.6 },
+      },
+      textStyle: { color: muted },
+    },
     line: { symbol: "none", lineStyle: { width: 1.5 } },
     bar: { itemStyle: { borderRadius: [4, 4, 0, 0] } },
   };

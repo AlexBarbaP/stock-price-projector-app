@@ -275,10 +275,13 @@ export function registerEtfTheme() {
                textStyle: { color: tk("popover-foreground"), fontSize: 12 },
                extraCssText: `box-shadow:${tk("shadow-md")};border-radius:8px;font-variant-numeric:tabular-nums;`,
                axisPointer: { type: "line", lineStyle: { color: tk("chart-axis"), width: 1 } } },
-    dataZoom: [{ type: "slider", height: 28, bottom: 16, borderColor: tk("chart-zoom"), backgroundColor: tk("muted"),
-                 fillerColor: tk("chart-zoom-fill"), handleStyle: { color: tk("card"), borderColor: tk("chart-axis") },
-                 dataBackground: { lineStyle: { color: tk("chart-axis") }, areaStyle: { color: tk("chart-grid") } },
-                 textStyle: { color: tk("muted-foreground") } }, { type: "inside" }],
+    // One object, not an array: ECharts merges the theme's dataZoom into every zoom component's
+    // option, so an array styles nothing. Charts add { type: "inside" } and { type: "slider" }.
+    dataZoom: { height: 28, bottom: 16, borderColor: tk("chart-zoom"), backgroundColor: tk("muted"),
+                fillerColor: tk("chart-zoom-fill"), handleStyle: { color: tk("card"), borderColor: tk("chart-axis") },
+                moveHandleSize: 0, brushSelect: false, showDetail: false,
+                dataBackground: { lineStyle: { color: tk("chart-axis") }, areaStyle: { color: tk("chart-zoom"), opacity: 0.6 } },
+                textStyle: { color: tk("muted-foreground") } },
     line: { symbol: "none", lineStyle: { width: 1.5 } },
     bar: { itemStyle: { borderRadius: [4, 4, 0, 0] } },
   });

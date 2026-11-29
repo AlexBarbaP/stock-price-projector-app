@@ -53,8 +53,8 @@ describe("etfThemeOptions recipe", () => {
     const theme = etfThemeOptions();
     expect(theme.tooltip.trigger).toBe("axis");
     expect(theme.tooltip.extraCssText).toContain("box-shadow:0 4px 12px red;");
-    expect(theme.dataZoom[0]).toMatchObject({ type: "slider", height: 28, bottom: 16 });
-    expect(theme.dataZoom[1]).toEqual({ type: "inside" });
+    // An object, not an array: ECharts merges it into every zoom component (see the render test).
+    expect(theme.dataZoom).toMatchObject({ height: 28, bottom: 16, moveHandleSize: 0 });
     expect(theme.line.symbol).toBe("none");
   });
 });

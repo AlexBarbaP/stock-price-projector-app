@@ -204,6 +204,12 @@ export async function capture({ baseUrl, outDir }) {
       await settle();
       await page.waitForTimeout(1500);
       await shot("state-valuation-period-overridden");
+      // Too-few-data badges and "Not enough history" must not push columns out of the card.
+      const comparison = page
+        .getByRole("region", { name: "Model comparison" })
+        .locator('[data-slot="table-container"]');
+      const spill = await comparison.evaluate((el) => el.scrollWidth - el.clientWidth);
+      if (spill > 0) throw new Error(`Model comparison scrolls sideways by ${spill}px at 1440px`);
     });
   }
 

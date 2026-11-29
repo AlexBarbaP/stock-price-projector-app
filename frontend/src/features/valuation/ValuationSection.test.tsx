@@ -616,6 +616,36 @@ describe("ValuationSection model comparison", () => {
     expect(cells.slice(-3)).toEqual(["Not enough history", "—", "13 of 20"]);
   });
 
+  it("lets the too-few-data badge and 'Not enough history' wrap, so the table fits its card", async () => {
+    stub(() => ({
+      models: models.map((m) =>
+        m.model === "technical"
+          ? {
+              ...m,
+              warnings: [{ kind: "too_few_data", have: 132, need: 200 }],
+              accuracy: accuracy("0", {
+                status: "not_enough_history",
+                hit_rate: null,
+                median_error: null,
+                median_abs_error: null,
+                samples: 13,
+              }),
+            }
+          : m,
+      ),
+    }));
+    open();
+    await loaded();
+    const technical = row(/^Technical indicators/);
+    const badge = within(technical).getByText(/Too few data: 132 of 200/);
+    const history = within(technical).getByText("Not enough history");
+    // jsdom has no layout; the screenshot step measures the real overflow at 1440px.
+    for (const el of [badge, history]) {
+      expect(el.className).toContain("whitespace-normal");
+      expect(el.className).not.toContain("whitespace-nowrap");
+    }
+  });
+
   it("ends with the target source row: its name, target tag, summary, label and accuracy", async () => {
     stub();
     open();
