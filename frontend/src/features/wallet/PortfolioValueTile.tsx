@@ -6,11 +6,9 @@ import { KpiTile } from "@/components/KpiTile";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardCard, tileFooterClass, tileLinkClass } from "@/features/dashboard/DashboardCard";
 import { useDashboardFreshness } from "@/features/dashboard/freshness";
+import { signTone } from "@/lib/tone";
 import { formatMoney, formatSignedMoney, formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-/** Gain in green, loss in red; the sign in the text carries the direction too. */
-const toneOf = (amount: string) => (amount.startsWith("-") ? "text-loss" : "text-gain");
 
 /** D02 loading: the title row and the shapes of the figure, the gain line and the foot. */
 export function PortfolioValueSkeleton() {
@@ -55,9 +53,9 @@ export function PortfolioValueTile() {
       value={formatMoney(totals.current_value)}
       sub={
         <>
-          <span className={cn("tnum", toneOf(gain))}>{formatSignedMoney(gain)}</span>
+          <span className={cn("tnum", signTone(gain))}>{formatSignedMoney(gain)}</span>
           {totals.unrealized_gain_pct !== null && (
-            <span className={cn("tnum", toneOf(totals.unrealized_gain_pct))}>
+            <span className={cn("tnum", signTone(totals.unrealized_gain_pct))}>
               {formatSignedPercent(totals.unrealized_gain_pct)}
             </span>
           )}

@@ -39,6 +39,7 @@ function HoldingsSection({
     return (
       <Table
         title="Holdings"
+        titleSize="section"
         below={
           <div className="p-3">
             <Alert tone="error">Could not load holdings.</Alert>
@@ -52,6 +53,7 @@ function HoldingsSection({
   return (
     <Table
       title="Holdings"
+      titleSize="section"
       actions={<DataAgeBadge live asOf={data.prices_as_of} stale={anyHeldStale(refreshed, data)} />}
       toolbar={
         data.incomplete && (

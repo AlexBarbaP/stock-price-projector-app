@@ -289,6 +289,14 @@ describe("Wallet page: holdings", () => {
     await waitFor(() => expect(screen.queryByText(/^Stale: prices from/)).toBeNull());
   });
 
+  it("titles the Holdings card at the section size", async () => {
+    stubApi(filled);
+    renderWallet();
+    expect(await screen.findByRole("heading", { name: "Holdings" })).toHaveClass(
+      "text-section-title",
+    );
+  });
+
   it("shows the data-age badge in the Holdings title bar", async () => {
     stubApi(filled);
     renderWallet();

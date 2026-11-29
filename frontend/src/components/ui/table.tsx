@@ -11,6 +11,8 @@ const ALIGN: Record<Align, string> = {
 type TableProps = Omit<React.ComponentProps<"table">, "title"> & {
   /** The title bar above the table; it names the table. */
   title?: React.ReactNode;
+  /** "section" is the 18px heading in a 52px bar (Wallet cards); "card" the 14px default. */
+  titleSize?: "card" | "section";
   /** False for a status line ("3 listings for …") that is a label, not a section heading. */
   titleIsHeading?: boolean;
   /** Toolbar content on the right of the title bar (filters, DataAgeBadge, a small button). */
@@ -32,6 +34,7 @@ function Table({
   className,
   title,
   titleIsHeading = true,
+  titleSize = "card",
   actions,
   toolbar,
   below,
@@ -41,20 +44,26 @@ function Table({
 }: TableProps) {
   const titleId = React.useId();
   const hasTitle = title !== undefined;
+  const titleClass = titleSize === "section" ? "text-section-title" : "text-card-title";
   return (
     <div
       data-slot="table-container"
       className={cn("w-full min-w-0", !bare && "rounded-lg border border-border bg-card")}
     >
       {(hasTitle || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-2 border-b border-border p-3",
+            titleSize === "section" && "min-h-[52px]",
+          )}
+        >
           {hasTitle &&
             (titleIsHeading ? (
-              <h2 id={titleId} className="text-card-title">
+              <h2 id={titleId} className={titleClass}>
                 {title}
               </h2>
             ) : (
-              <span id={titleId} className="text-card-title">
+              <span id={titleId} className={titleClass}>
                 {title}
               </span>
             ))}
@@ -146,7 +155,7 @@ function TableHead({
       data-slot="table-head"
       scope={scope}
       className={cn(
-        "h-9 border-b border-border bg-muted px-3 text-caption font-medium tracking-normal whitespace-nowrap text-muted-foreground aria-[sort]:text-foreground",
+        "h-9 border-b border-border bg-muted px-3 text-caption font-medium tracking-normal whitespace-nowrap text-muted-foreground aria-[sort=ascending]:text-foreground aria-[sort=descending]:text-foreground",
         ALIGN[align],
         className,
       )}

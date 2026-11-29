@@ -12,7 +12,7 @@ import { TransactionFilters } from "./TransactionFilters";
 import { TransactionsHeader, TransactionsRows } from "./TransactionsTable";
 import { isFiltered, NO_FILTERS, type SearchUpdater, type TransactionSearch } from "./transactions";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 10;
 
 /** The Transactions matching the filters, newest first, one page at a time ("Load more"). */
 export function useTransactionList(search: TransactionSearch) {
@@ -52,6 +52,7 @@ export function TransactionsSection({
     <>
       <Table
         title="Transactions"
+        titleSize="section"
         toolbar={<TransactionFilters search={search} onChange={changeFilters} onClear={clear} />}
         below={<Below list={list} noMatch={noMatch && isFiltered(search)} onClear={clear} />}
       >
@@ -87,8 +88,7 @@ function Below({
     return (
       <EmptyState
         compact
-        headingLevel={3}
-        title="No transactions match these filters."
+        description="No transactions match these filters."
         actions={
           <Button variant="outline" size="sm" onClick={onClear}>
             Clear filters

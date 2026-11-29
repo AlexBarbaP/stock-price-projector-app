@@ -429,6 +429,11 @@ describe("TransactionFormSheet, edit and prefill", () => {
     });
   });
 
+  it("shows the 0,00 placeholder in Fees", () => {
+    renderSheet();
+    expect(field("Fees")).toHaveAttribute("placeholder", "0,00");
+  });
+
   it("sends a fractional quantity typed with a dot as a decimal: 0.125 is not 125", async () => {
     const sent = stubApi();
     renderSheet();

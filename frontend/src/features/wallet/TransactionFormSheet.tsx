@@ -352,7 +352,7 @@ export function TransactionFormSheet({
                 {...bind("quantity")}
               />
               <FormField label="Price" placeholder="0,00" {...euro(bind("price"))} />
-              <FormField label="Fees" hint="Optional." {...euro(bind("fees"))} />
+              <FormField label="Fees" placeholder="0,00" hint="Optional." {...euro(bind("fees"))} />
               <FormField
                 label="Amount"
                 prefix="€"

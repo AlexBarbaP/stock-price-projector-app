@@ -53,6 +53,38 @@ describe("Table", () => {
     ).toEqual(["Symbol", "Value"]);
   });
 
+  it("keeps the card title size by default and takes the section size on request", () => {
+    const { rerender } = render(<Holdings />);
+    expect(screen.getByRole("heading", { name: "Holdings" })).toHaveClass("text-card-title");
+
+    rerender(
+      <Table title="Holdings" titleSize="section">
+        <TableBody />
+      </Table>,
+    );
+    const heading = screen.getByRole("heading", { name: "Holdings" });
+    expect(heading).toHaveClass("text-section-title");
+    expect(heading.parentElement).toHaveClass("min-h-[52px]");
+  });
+
+  it("styles only a sorted column header, not an unsorted sortable one", () => {
+    render(
+      <Table title="T">
+        <TableHeader>
+          <TableRow>
+            <TableHead aria-sort="none">A</TableHead>
+            <TableHead aria-sort="descending">B</TableHead>
+          </TableRow>
+        </TableHeader>
+      </Table>,
+    );
+    expect(screen.getByRole("columnheader", { name: "A" })).toHaveClass("text-muted-foreground");
+    expect(screen.getByRole("columnheader", { name: "A" }).className).not.toMatch(/aria-\[sort\]/);
+    expect(screen.getByRole("columnheader", { name: "B" }).className).toMatch(
+      /aria-\[sort=descending\]:text-foreground/,
+    );
+  });
+
   it("shows every figure in tabular numerals", () => {
     render(<Holdings />);
 

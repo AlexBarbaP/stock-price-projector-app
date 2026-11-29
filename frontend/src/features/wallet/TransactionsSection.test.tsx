@@ -288,6 +288,15 @@ describe("Transactions table", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
+  it("asks for 10 transactions per load and uses the section title size", async () => {
+    const { listUrls } = stubApi({ pages: () => ({ items: [tx({})], next_cursor: null }) });
+    renderWallet();
+
+    await txTable();
+    expect(listUrls.every((u) => u.searchParams.get("limit") === "10")).toBe(true);
+    expect(screen.getByRole("heading", { name: "Transactions" })).toHaveClass("text-section-title");
+  });
+
   it("loads the next page under the rows with Load more", async () => {
     const { listUrls } = stubApi({
       pages: (url) =>
@@ -364,7 +373,13 @@ describe("Transactions table", () => {
 
     const table = await txTable();
     expect(table.getByRole("columnheader", { name: "Quantity" })).toBeVisible();
-    expect(await screen.findByText("No transactions match these filters.")).toBeVisible();
+    const sentence = await screen.findByText("No transactions match these filters.");
+    expect(sentence).toBeVisible();
+    expect(sentence.tagName).toBe("P");
+    expect(sentence).toHaveClass("text-muted-foreground");
+    expect(
+      screen.queryByRole("heading", { name: "No transactions match these filters." }),
+    ).toBeNull();
     const clears = screen.getAllByRole("button", { name: "Clear filters" });
     expect(clears).toHaveLength(2);
     fireEvent.click(clears[1]!);
