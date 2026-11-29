@@ -273,6 +273,13 @@ async def test_the_first_year_is_the_earliest_holding_movement_year_or_none(firs
     assert (await query(2026)).first_year == first
 
 
+@pytest.mark.parametrize("year", [2026, 2027])
+async def test_the_last_year_is_next_year_by_the_clock_reached_or_not(year: int):
+    query, _, _ = estimate_box3(SHARES, CLOSES, rates())
+
+    assert (await query(year)).last_year == 2027
+
+
 async def test_lines_are_rounded_on_their_own_so_they_can_differ_from_the_total_by_a_cent():
     query, _, _ = estimate_box3(
         {VWCE: Decimal("1"), AGGH: Decimal("1")},

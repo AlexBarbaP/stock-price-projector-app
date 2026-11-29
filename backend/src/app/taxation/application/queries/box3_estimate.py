@@ -76,10 +76,12 @@ class Box3EstimateLine:
 class Box3EstimateView:
     """The estimate for `year`, rounded. Without rates or with a price missing, the tax figures
     are `None` and `no_tax_reason` says why; the value and its lines are always there. Every
-    figure is rounded on its own, so the lines can differ from the total by a cent."""
+    figure is rounded on its own, so the lines can differ from the total by a cent.
+    `last_year` is next year by the Clock: the newest year the estimate accepts."""
 
     year: int
     first_year: int | None
+    last_year: int
     value_date: date
     value_date_reached: bool
     value_on_1_january: Money
@@ -171,7 +173,7 @@ class EstimateBox3:
         require_year(year, today.year + 1)
         jan_1 = date(year, 1, 1)
         if jan_1 > today:
-            return await self._not_reached(year)
+            return await self._not_reached(year, today.year + 1)
         shares = await self._shares.shares_before(jan_1)
         labels: Mapping[SymbolId, SymbolLabel] = (
             await self._names.labels(list(shares)) if shares else {}
@@ -189,6 +191,7 @@ class EstimateBox3:
         return Box3EstimateView(
             year=year,
             first_year=await self._shares.first_year(),
+            last_year=today.year + 1,
             value_date=jan_1,
             value_date_reached=True,
             value_on_1_january=_rounded(value.value),
@@ -202,12 +205,13 @@ class EstimateBox3:
             owners_share=tax.owners_share,
         )
 
-    async def _not_reached(self, year: int) -> Box3EstimateView:
+    async def _not_reached(self, year: int, last_year: int) -> Box3EstimateView:
         """1 January is still ahead: no holdings or prices are read, the rates are given."""
         tax = TaxFigures.of(None)
         return Box3EstimateView(
             year=year,
             first_year=await self._shares.first_year(),
+            last_year=last_year,
             value_date=date(year, 1, 1),
             value_date_reached=False,
             value_on_1_january=Money(Decimal("0.00"), EUR_CURRENCY),

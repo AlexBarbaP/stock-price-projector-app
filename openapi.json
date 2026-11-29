@@ -466,6 +466,10 @@
             "title": "Is Estimate",
             "type": "boolean"
           },
+          "last_year": {
+            "title": "Last Year",
+            "type": "integer"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/Box3EstimateLineResponse"
@@ -525,6 +529,7 @@
         "required": [
           "year",
           "first_year",
+          "last_year",
           "is_estimate",
           "value_date",
           "value_date_reached",

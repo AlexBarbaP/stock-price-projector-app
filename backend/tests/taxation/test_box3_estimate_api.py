@@ -191,6 +191,7 @@ async def test_a_filled_estimate(
     assert body == {
         "year": 2026,
         "first_year": 2025,
+        "last_year": 2027,
         "is_estimate": True,
         "value_date": "2026-01-01",
         "value_on_1_january": "182400.00",

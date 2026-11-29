@@ -255,6 +255,10 @@ export type Box3EstimateResponse = {
      */
     is_estimate: true;
     /**
+     * Last Year
+     */
+    last_year: number;
+    /**
      * Lines
      */
     lines: Array<Box3EstimateLineResponse>;

@@ -207,6 +207,8 @@ class Box3EstimateResponse(BaseModel):
     year: int
     first_year: int | None
     """Year of the earliest holding movement; null when there is none."""
+    last_year: int
+    """Next year by the server's clock: the newest year the estimate accepts."""
     is_estimate: Literal[True]
     value_date: date
     """1 January of `year`: holdings from trades dated before it, last close on or before it."""
@@ -233,6 +235,7 @@ class Box3EstimateResponse(BaseModel):
             year=view.year,
             is_estimate=True,
             first_year=view.first_year,
+            last_year=view.last_year,
             value_date=view.value_date,
             value_date_reached=view.value_date_reached,
             value_on_1_january=view.value_on_1_january.amount,
