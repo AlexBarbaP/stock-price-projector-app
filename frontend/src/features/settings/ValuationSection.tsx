@@ -43,6 +43,7 @@ import { toPlainNumber } from "@/lib/plainNumber";
 import { problemMessages, strayMessages } from "@/lib/problem";
 import {
   ActionRow,
+  FieldError,
   Divider,
   Fieldset,
   NUMBER_MESSAGE,
@@ -327,11 +328,7 @@ function ValuationForm({
                             {formatRatio(shares[m].targets)}
                           </span>
                         </span>
-                        {error && (
-                          <p id={`${key}-error`} className="mt-1 text-xs text-status-error-text">
-                            {error}
-                          </p>
-                        )}
+                        {error && <FieldError id={`${key}-error`}>{error}</FieldError>}
                       </TableCell>
                       <TableCell
                         align="right"

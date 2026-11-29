@@ -1,3 +1,4 @@
+import { AlertCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
@@ -119,3 +120,11 @@ export const SectionLoadError = ({ children }: { children: ReactNode }) => (
 
 /** The error message a number field shows (Settings-error). */
 export const NUMBER_MESSAGE = "Enter a number, like 1,5.";
+
+/** A field error inside a table cell (bundle.css .ep-error): the alert icon and the message. */
+export const FieldError = ({ id, children }: { id: string; children: ReactNode }) => (
+  <p id={id} className="mt-1 flex items-start justify-end gap-1.5 text-xs text-status-error-text">
+    <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
+    {children}
+  </p>
+);

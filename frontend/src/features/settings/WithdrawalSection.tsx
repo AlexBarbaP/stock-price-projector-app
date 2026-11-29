@@ -43,6 +43,7 @@ import { formatAmount, formatMultiplier, formatPercent } from "@/lib/format";
 import { problemMessages, strayMessages } from "@/lib/problem";
 import {
   ActionRow,
+  FieldError,
   Divider,
   Fieldset,
   NUMBER_MESSAGE,
@@ -307,11 +308,7 @@ function WithdrawalForm({
                           setMultipliers((m) => ({ ...m, [l]: e.target.value }));
                         }}
                       />
-                      {error && (
-                        <p id={`${key}-error`} className="mt-1 text-xs text-status-error-text">
-                          {error}
-                        </p>
-                      )}
+                      {error && <FieldError id={`${key}-error`}>{error}</FieldError>}
                     </TableCell>
                     <TableCell className="h-auto py-1.5 align-top text-muted-foreground">
                       <span className="inline-block py-1">{effect}</span>

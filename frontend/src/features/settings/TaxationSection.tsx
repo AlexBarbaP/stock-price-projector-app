@@ -30,6 +30,7 @@ import { parseIntegerInput } from "@/lib/integer";
 import { problemMessages, strayMessages } from "@/lib/problem";
 import {
   ActionRow,
+  FieldError,
   NothingSaved,
   SectionCard,
   SectionLoadError,
@@ -405,11 +406,7 @@ function RatesRow({
           value={value}
           onChange={(e) => change(e.target.value)}
         />
-        {error && (
-          <p id={errorId} className="mt-1 text-xs text-status-error-text">
-            {error}
-          </p>
-        )}
+        {error && <FieldError id={errorId}>{error}</FieldError>}
       </TableCell>
     );
   };
@@ -429,11 +426,7 @@ function RatesRow({
               value={values.year}
               onChange={(e) => onChange({ year: e.target.value }, "year")}
             />
-            {yearError && (
-              <p id={`year-error-${idSuffix}`} className="mt-1 text-xs text-status-error-text">
-                {yearError}
-              </p>
-            )}
+            {yearError && <FieldError id={`year-error-${idSuffix}`}>{yearError}</FieldError>}
           </>
         ) : (
           <span className="inline-block py-1">{values.year}</span>

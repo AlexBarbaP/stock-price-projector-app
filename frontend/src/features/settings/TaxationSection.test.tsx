@@ -150,6 +150,16 @@ describe("Taxation section", () => {
     ]);
   });
 
+  it("sends only the rows that changed", async () => {
+    const { sent } = renderSection([RATES_2025, RATES_2024]);
+
+    fireEvent.change(await screen.findByLabelText("Rate 2024"), { target: { value: "32" } });
+    save();
+
+    await saved();
+    expect(sent.map((s) => s.path)).toEqual(["/api/v1/box3/rates/2024"]);
+  });
+
   it("fills a year without rates from its Edit button", async () => {
     const { sent } = renderSection([], { missing: [2026] });
 
