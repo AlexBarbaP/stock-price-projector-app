@@ -7356,7 +7356,7 @@
     },
     "/api/v1/symbols": {
       "get": {
-        "description": "The added Symbols by name, with the newest last-price time over all of them.",
+        "description": "The added Symbols by name, with the oldest last-price time over all of them.",
         "operationId": "listSymbols",
         "parameters": [
           {

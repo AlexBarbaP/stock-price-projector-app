@@ -582,7 +582,7 @@ export const listSymbolsQueryKey = (options?: Options<ListSymbolsData>) => creat
 /**
  * List Symbols
  *
- * The added Symbols by name, with the newest last-price time over all of them.
+ * The added Symbols by name, with the oldest last-price time over all of them.
  */
 export const listSymbolsOptions = (options?: Options<ListSymbolsData>) => queryOptions<ListSymbolsResponse, ListSymbolsError, ListSymbolsResponse, ReturnType<typeof listSymbolsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -602,7 +602,7 @@ export const listSymbolsInfiniteQueryKey = (options?: Options<ListSymbolsData>):
 /**
  * List Symbols
  *
- * The added Symbols by name, with the newest last-price time over all of them.
+ * The added Symbols by name, with the oldest last-price time over all of them.
  */
 export const listSymbolsInfiniteOptions = (options?: Options<ListSymbolsData>) => {
     const opts = infiniteQueryOptions<ListSymbolsResponse, ListSymbolsError, InfiniteData<ListSymbolsResponse>, QueryKey<Options<ListSymbolsData>>, string | null | Pick<QueryKey<Options<ListSymbolsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(

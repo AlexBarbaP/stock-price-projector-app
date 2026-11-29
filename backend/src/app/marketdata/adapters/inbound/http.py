@@ -205,7 +205,7 @@ async def add_symbol(
 
 class SymbolListResponse(CursorPage[SymbolView]):
     prices_as_of: datetime | None = None
-    """The newest last-price time over all added Symbols; null when there are none."""
+    """The oldest last-price time over all added Symbols; null when none has a price."""
 
 
 @router.get(
@@ -217,7 +217,7 @@ async def list_symbols(
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
 ) -> SymbolListResponse:
-    """The added Symbols by name, with the newest last-price time over all of them."""
+    """The added Symbols by name, with the oldest last-price time over all of them."""
     try:
         page = await query(cursor=cursor, limit=limit)
     except InvalidCursorError as e:

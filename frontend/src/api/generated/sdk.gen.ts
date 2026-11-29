@@ -235,7 +235,7 @@ export const updateMarketDataSettings = <ThrowOnError extends boolean = false>(o
 /**
  * List Symbols
  *
- * The added Symbols by name, with the newest last-price time over all of them.
+ * The added Symbols by name, with the oldest last-price time over all of them.
  */
 export const listSymbols = <ThrowOnError extends boolean = false>(options?: Options<ListSymbolsData, ThrowOnError>): RequestResult<ListSymbolsResponses, ListSymbolsErrors, ThrowOnError> => (options?.client ?? client).get<ListSymbolsResponses, ListSymbolsErrors, ThrowOnError>({ url: '/api/v1/symbols', ...options });
 

@@ -39,7 +39,7 @@ class SymbolPage:
     items: list[SymbolView]
     next_cursor: str | None
     prices_as_of: datetime | None = None
-    """The newest last-price time over every added Symbol, not only this page."""
+    """The oldest last-price time over every added Symbol, not only this page."""
 
 
 class ListSymbols:
@@ -58,5 +58,5 @@ class ListSymbols:
             for row in shown
         ]
         has_more = len(rows) > limit
-        prices_as_of = max((price.as_of for price in latest.values()), default=None)
+        prices_as_of = min((price.as_of for price in latest.values()), default=None)
         return SymbolPage(items, encode_cursor(items[-1]) if has_more else None, prices_as_of)
