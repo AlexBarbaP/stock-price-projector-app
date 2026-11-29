@@ -284,17 +284,18 @@ async def test_the_list_has_a_null_prices_as_of_when_no_symbol_is_added(
 async def test_the_list_prices_as_of_is_the_oldest_last_price_over_all_symbols_not_the_page(
     symbols_client: AsyncClient, provider: FakeMarketDataProvider
 ):
-    older = await _add(symbols_client, FAKE_DE)
-    newer = await _add(symbols_client, OTHER)
-    provider.quotes["FAKE.DE"] = _quote("12.3400", timedelta(hours=5))
-    provider.quotes["OTHER.DE"] = _quote("20.0000", timedelta(hours=1))
-    for symbol_id in (older, newer):
+    on_page = await _add(symbols_client, FAKE_DE)
+    off_page = await _add(symbols_client, OTHER)
+    provider.quotes["FAKE.DE"] = _quote("12.3400", timedelta(hours=1))
+    provider.quotes["OTHER.DE"] = _quote("20.0000", timedelta(hours=5))
+    for symbol_id in (on_page, off_page):
         await symbols_client.post(f"/api/v1/symbols/{symbol_id}/quote/refresh")
 
-    # One item per page: "Other" sorts second, yet its price is not the oldest; "Fake" holds that.
+    # One item per page: "Fake" sorts first and holds the newer price; the oldest is on "Other",
+    # which is off the page, so a page-only computation would give the wrong value.
     page = (await symbols_client.get("/api/v1/symbols", params={"limit": 1})).json()
     items = {s["id"]: s for s in (await symbols_client.get("/api/v1/symbols")).json()["items"]}
 
-    assert page["items"][0]["id"] == older
-    assert page["prices_as_of"] == items[older]["latest_price"]["as_of"]
-    assert page["prices_as_of"] != items[newer]["latest_price"]["as_of"]
+    assert [item["id"] for item in page["items"]] == [on_page]
+    assert page["prices_as_of"] == items[off_page]["latest_price"]["as_of"]
+    assert page["prices_as_of"] != items[on_page]["latest_price"]["as_of"]

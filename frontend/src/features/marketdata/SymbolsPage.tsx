@@ -30,7 +30,7 @@ export function SymbolsPage() {
     refresh({});
   }, [refresh]);
 
-  // The API works out the newest price time over every added Symbol; the first page carries it.
+  // The API works out the oldest price time over every added Symbol; the first page carries it.
   const pricesAsOf = list.data?.pages[0]?.prices_as_of ?? null;
 
   return (
