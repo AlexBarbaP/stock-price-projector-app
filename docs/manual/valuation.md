@@ -144,17 +144,17 @@ The Valuation settings (Target source, weights, Label thresholds, Period suggest
 
 ### Valuation settings screen
 
-Open **Settings** and choose **Valuation**. The form shows the stored settings (or the defaults before the first save). One **Save** button at the bottom sends the whole form.
+Open **Settings** and choose **Valuation**. One card shows the stored settings (or the defaults before the first save). **Save valuation settings** at the bottom sends the whole form; **Reset to defaults** next to it restores the defaults (see the reset endpoint below) and shows the same "Settings saved" toast. While the settings load the card shows grey rows; if they cannot be loaded it shows "Could not load the Valuation settings."
 
-- **Target source**: pick **Consensus** or **Default model**.
-  - With Consensus, four weight fields appear: Weight Trend channel, Weight Monte Carlo, Weight Record high and Weight Technical. A weight of 0 leaves that model out. The Monte Carlo weight is shown as a disabled 0 whatever is stored, with the hint "Targets only, weight 0 in the score".
-  - With Default model, the weight fields are hidden and a **Model** list lets you pick Trend channel, Monte Carlo, Record high or Technical. That model drives the label and the suggested targets.
-- **Label thresholds**: **Lower threshold** (between -100 and 0) and **Upper threshold** (between 0 and 100). Scores above the upper one read Overpriced, below the lower one Underpriced.
-- **Suggested period**: the rule that picks the analysis period for a sell window. Each row has "Window up to (days)" and a period (6M, 1Y, 3Y, 5Y, 10Y or MAX) and a **Remove** button (named "Remove period step N" for screen readers); **Add period step** appends a row, with period MAX and an empty number of days to fill in; **Longer windows** sets the period used beyond the last row. The days must grow from row to row.
-- **Model parameters**: Trend channel k, Monte Carlo paths, Bollinger length, Bollinger width, RSI length and Moving average length.
-- **Minimum data points**: one field per model, the number of closes it needs before it warns of too little data.
+- **Target source**: two radio cards, **Consensus** (weighted average of the models that give a value) and **Default model** (one model drives targets and score; it falls back to the Consensus, with a notice, when it gives no value).
+  - With Consensus, a **weights table** lists the four models, each with a colour swatch and its display name (Trend channel, Monte Carlo (GBM), Record high, Technical). The **Weight** field holds the stored relative weight (0 to 1000, no unit; 0 leaves a model out). The columns **In the targets** and **In the score** show the model's Target share and Score share as the API worked them out for the saved weights, in muted text; they do not change while you type, and Monte Carlo is always 0% in the score. The **Total** row shows `weight_share_total`, summed before rounding, so it reads 100% even when the four rounded shares add to 99,99%. The weights are never rescaled to percentages: what you type is what is stored.
+  - **The Monte Carlo weight is saved as entered.** It is an ordinary editable field now; earlier versions showed a disabled 0 and saved 0 whatever was stored. A weight above 0 only affects the targets, never the score.
+  - With Default model, the weights table is hidden and a **Model** list lets you pick Trend channel, Monte Carlo (GBM), Record high or Technical.
+- **Label thresholds**: **Underpriced below** (between -100 and 0) and **Overpriced above** (between 0 and 100). A three-band gauge beside the fields (Underpriced, On price, Overpriced, scale -100 to +100) is sized by the thresholds you type; while a typed value is invalid the gauge keeps the stored ones. The fields accept a leading + or the minus sign (+33, −33).
+- **Suggested analysis period**: a fixed table with one row per **Sell window** step and a **Suggested period** select (6M, 1Y, 3Y, 5Y, 10Y or MAX). The rows read "Up to 1 month", "Up to 6 months", "Up to 2 years" and "Longer than 2 years", written by the API (`period_rule_labels`); raw day counts are never shown. Steps cannot be added or removed on the screen; change the bounds through the API.
+- **Model parameters**: one card per model (Trend channel, Monte Carlo (GBM), Record high, Technical) with its parameters, a help line each, and the **Minimum data points** for that model: Band width k, Monte Carlo paths, Bollinger length (days), Bollinger width (σ), RSI length and Moving average (days).
 
-Numbers follow the [number input rule](app-shell.md#number-input-in-settings): a decimal comma (2,5), with dots as thousands separators. Text that is not a number shows "Enter a number such as 2,5" under the field. When the API refuses a value (for example only Monte Carlo weighted, or a threshold out of range), its message appears under that field; a rule that spans several fields (a whole-document error) appears in the alert above the Save button with a label, "Weights: …", "Thresholds: …" or "Suggested period: …"; an error that names no field at all appears there as a plain message. Errors on the Minimum data points fields show under their own field like any other. A field's error clears as soon as you edit that field, and all period-step errors clear when you remove a step. Nothing is stored when a check fails. After a successful save a "Settings saved" message appears at the bottom right; close it with its x button.
+Numbers follow the [number input rule](app-shell.md#number-input-in-settings): a decimal comma (2,5), with dots as thousands separators. Text that is not a number shows "Enter a number, like 1,5." under the field. When the API refuses a value, its message appears under that field and replaces the field's help line; a rule that spans several fields appears in the alert above the buttons with a label, "Weights: …", "Thresholds: …" or "Suggested period: …"; an error that names no field at all appears there as a plain message. A field's error clears as soon as you edit that field. Nothing is stored when a check fails. After a successful save or reset a "Settings saved" toast appears at the bottom right with "Valuation settings are in effect." and a **Close** button.
 
 What a save changes:
 
@@ -169,7 +169,7 @@ Returns the defaults the reset restores, in the same shape as the settings docum
 
 ### `POST /api/v1/valuation/settings/reset`
 
-Replaces the whole stored document with the defaults and returns it. It raises `settings_version` by one and publishes `ValuationSettingsChanged` like any save. When the stored settings already equal the defaults nothing changes: same version, no event. Needs a session (401 without one). Reset is an API behaviour for now; the Settings screen does not offer a button yet.
+Replaces the whole stored document with the defaults and returns it. It raises `settings_version` by one and publishes `ValuationSettingsChanged` like any save. When the stored settings already equal the defaults nothing changes: same version, no event. Needs a session (401 without one). The Settings screen offers it as **Reset to defaults**.
 
 ### `GET /api/v1/valuation/settings`
 
@@ -178,6 +178,8 @@ Returns the whole document and `settings_version`. Before the first save it retu
 Fields:
 
 - `weight_shares`: derived from `weights`, per model `{ "targets", "score" }` as fractions 0 to 1 (4 decimals). `targets` is the weight over the sum of all four weights; `score` is the weight over the sum of the three non-Monte-Carlo weights, so Monte Carlo's score share is always 0. Read-only: send only `weights` on a PUT.
+- `weight_share_total`: the Weight share total, `{ "targets", "score" }`: the four shares summed before rounding (1 whenever a weight is above 0, so the totals row reads 100% although rounded shares may add to 99,99%). Read-only.
+- `period_rule_labels`: the Period step labels, `{ "steps", "longer" }`: one string per step of `period_rule` in order ("Up to 1 month", "Up to 6 months", "Up to 2 years": whole years, else whole months, else days) and `longer` ("Longer than 2 years"; "Any window" with no steps). Read-only; the screen shows them instead of day counts.
 - `default_model`: the model that drives the label, or `null` for the Consensus.
 - `weights`: `trend_channel`, `monte_carlo`, `record_high`, `technical`, each 0 to 1000 (0 leaves a model out). At least one weight other than Monte Carlo must be above 0.
 - `thresholds`: `lower` and `upper`. Scores above `upper` are overpriced, below `lower` underpriced. `lower` must be between -100 and 0 and `upper` between 0 and 100.
@@ -195,7 +197,7 @@ Replaces the whole document: send every field, there are no partial updates. It 
 - A PUT that changes nothing keeps the version and publishes no event.
 - A PUT that changes something raises `settings_version` by one and publishes `ValuationSettingsChanged` (version and changed section names) in the same transaction. Section names: `target_source`, `weights`, `thresholds`, `parameters`, `period_rule`, `min_points`.
 - 401 without a session.
-- The Monte Carlo weight is stored exactly as sent (any 0 to 1000); the API never turns it into 0. The settings screen currently shows it as a disabled 0 and sends that, which a later change fixes.
+- The Monte Carlo weight is stored exactly as sent (any 0 to 1000); the API never turns it into 0, and since task 14-09 neither does the settings screen.
 
 ## Label board
 

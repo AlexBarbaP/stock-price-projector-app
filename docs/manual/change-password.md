@@ -4,13 +4,13 @@ You change the password in **Settings**, in the **Account** section (see [App sh
 
 ## Steps
 
-1. Open **Settings**. The **Account** section shows a **Change password** form.
+1. Open **Settings**. The **Account** section is one card with a **Change password** group of fields.
 2. Enter your **Current password**.
 3. Enter the **New password**. It follows the same rule as at registration: at least 12 characters, at most 1,024, no other rules (see [Register your account](register-account.md)).
 4. Enter the new password again in **Confirm new password**.
 5. Press **Change password**. The button shows "Changing password…" while it works.
 
-On success a "Settings saved" message appears at the bottom right (close it with its x button) and the three fields are emptied.
+On success a "Password changed" toast appears at the bottom right with "Every other browser is signed out." and a **Close** button, and the three fields are emptied.
 
 ## What it does to other browsers
 

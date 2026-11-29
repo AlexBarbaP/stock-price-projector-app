@@ -4,27 +4,27 @@ The figures the Box 3 estimate uses, one set per year. Edit them in Settings, un
 
 ## Taxation section in Settings
 
-Open Settings and choose Taxation (Box 3). Each year has one row:
+Open Settings and choose Taxation (Box 3). One card, **Box 3 rates per year**, holds a table with one row per year, newest first, and one button, **Save Box 3 rates**. Columns:
 
 - Year.
-- Deemed return %.
-- Allowance per person €.
-- Rate %.
-- Fiscal partner (a checkbox).
-- Your allocation %, shown only when Fiscal partner is ticked.
+- Deemed return (% inside the input).
+- Tax-free allowance (€ inside the input).
+- Rate (% inside the input).
+- Fiscal partner (a switch, "Fiscal partner YYYY").
+- Your allocation (% inside the input; a dash without a partner).
+- Actions: **Delete rates**.
 
 How to use it:
 
 - Type percentages, not fractions: 6,04 for 6,04 %. Numbers follow the [number input rule](app-shell.md#number-input-in-settings): a decimal comma, with dots as thousands separators, in every field, the allowance included (57000,00, 57.000,00 or 57000.00). Beware that "57.000" reads as 57000, not 57. Saved rows show percentages and the allowance with a decimal comma and no thousands grouping (6,04 and 57000,00).
-- The allocation field shows the hint "50" while empty.
-- A bad allowance shows "Enter an amount such as 1.234,50".
-- Anything that is not a plain number is refused, with the reason shown under the field ("Enter a percentage such as 5,5"). A refusal clears when you edit that field. Nothing is saved until every field is valid.
-- With a partner, leave Your allocation % blank and it is 50 %.
-- Each row has its own Save button. It saves that year only, and creates the year if it is new.
-- A Year that is not a whole number shows "Enter the year as a whole number." under the field, and nothing is saved.
-- "Add year" adds an empty row for a new year. If rates for that year already exist, Save is refused with "Rates for YYYY already exist. Edit that row instead." under the Year field, and nothing is saved.
-- With no years yet, the section says "No rates yet" and offers Add year.
-- Enter the Belastingdienst's published figures yourself. Nothing is filled in for you.
+- This year and next year always have a row. A year with no rates reads **No rates set** (a warning row) with empty fields; fill it in to create the rates. Only when no year is listed at all does the card point you to the Belastingdienst's published figures; nothing is filled in for you.
+- **Add year** adds an empty row at the top for another year. If rates for that year already exist, saving is refused with "Rates for YYYY already exist. Edit that row instead." under the Year field.
+- **Save Box 3 rates** saves every row you edited or added, one request per row, and creates the year if it is new. Rows you did not touch are not sent.
+- Errors: "Enter a percentage, like 36,00.", "Enter an amount, like 57.684,00." and "Enter the year as a whole number." appear under the field, replace its help line and clear when you edit that field. Nothing is saved for a row until its fields are valid.
+- **Partial save**: if some rows are saved and one is refused, no toast appears. The alert reads "Not everything was saved", names the saved years ("2025 was saved.") and asks you to fix the field; the refused row keeps what you typed and its message, and rows you added but not yet saved stay in place.
+- With a partner, leave Your allocation blank and it is 50 %. The fiscal partner switch and the allocation stay per year, in the same row.
+- **Delete rates** on a row asks "Delete the YYYY rates?" in a dialog; confirming deletes at once (no Save needed) and shows a "Box 3 rates deleted" toast. The year then reads No rates set (if it is this year or next) and its estimate says no rates.
+- After a successful save a "Settings saved" toast appears with "Box 3 settings are in effect." and a **Close** button. An **Open the Box 3 estimate** link leads to the [Box 3 view](#the-box-3-view). While the rates load the card shows grey rows; if they cannot be loaded it shows "Could not load the Box 3 rates."
 
 ## The Box 3 view
 
@@ -51,9 +51,9 @@ The view reloads after you add, edit or delete a transaction, after an import is
 
 ## Endpoints
 
-- `GET /api/v1/box3/rates` returns `items`, one per year that has rates, ordered by year, and `years_without_rates`: this year and next year when you have entered no rates for them (the "No rates set" rows). A year with rates is not listed there.
+- `GET /api/v1/box3/rates` returns `items`, one per year that has rates, newest first, and `years_without_rates`: next year and this year (in that order) when you have entered no rates for them (the "No rates set" rows). A year with rates is not listed there.
 - `PUT /api/v1/box3/rates/{year}` creates the year's rates or replaces them. It returns the saved rates.
-- `DELETE /api/v1/box3/rates/{year}` removes that year's rates and answers 204. It is idempotent: a year with no rates also answers 204. After a delete the year appears in `years_without_rates` (if it is this year or next) and its estimate says `no_rates`. The API screens that use it (a delete action in Settings, next-year rows) arrive with later design tasks; until then the Taxation section does not offer it.
+- `DELETE /api/v1/box3/rates/{year}` removes that year's rates and answers 204. It is idempotent: a year with no rates also answers 204. After a delete the year appears in `years_without_rates` (if it is this year or next) and its estimate says `no_rates`. The year must be 2000 to next year, as when saving; anything else answers 422 and deletes nothing. The Taxation section offers it as **Delete rates** on each row.
 
 ## Fields
 

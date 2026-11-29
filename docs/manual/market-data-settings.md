@@ -4,11 +4,11 @@ Two options control how the app fetches prices. You change them in the app (belo
 
 ## Change them in the app
 
-1. Open **Settings** and choose **Market data**.
-2. Edit **Minimum quote refresh interval (minutes)** (1 to 1440) and **Daily job time (Europe/Amsterdam)** (`HH:MM`).
-3. Select **Save**. A "Settings saved" message appears at the bottom right; close it with its x button.
+1. Open **Settings** and choose **Market data**. One card shows the two options, each with a help line ("How often prices are fetched from the data provider.", "Time the daily closing prices are fetched."). While they load the card shows grey rows; if they cannot be loaded it shows "Could not load the market data settings."
+2. Edit **Minimum quote refresh interval** (minutes, 1 to 1440) and **Daily job time** (`HH:MM`, Europe/Amsterdam).
+3. Select **Save market data settings**. A "Settings saved" toast appears at the bottom right with "Market data settings are in effect." and a **Close** button.
 
-Leaving the interval empty shows "The minimum interval is required." under it and nothing is sent. A value that is not a whole number (for example "1.5" or "15abc") shows "The minimum interval must be a whole number of minutes." and nothing is sent. If the API rejects a value, the message shows under that field and nothing is saved. Fix the value and save again. The daily job moves to the new job time as soon as the save succeeds.
+Leaving the interval empty shows "Enter the minutes." under it and nothing is sent. A value that is not a whole number (for example "1.5" or "15abc") shows "Enter a whole number of minutes, like 15." and nothing is sent. A job time that is not a time shows "Enter a time, like 22:00." If the API rejects a value, the message shows under that field, replacing its help line, and nothing is saved. Fix the value and save again. The daily job moves to the new job time as soon as the save succeeds.
 
 ## API
 

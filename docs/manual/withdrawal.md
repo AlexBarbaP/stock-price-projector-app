@@ -74,28 +74,32 @@ The screen ends with "Estimates based on historical prices, not investment advic
 
 ## Withdrawal settings
 
-Open **Settings** and choose **Withdrawal**. Two forms appear. Numbers follow the [number input rule](app-shell.md#number-input-in-settings): comma for decimals, dots as thousands separators.
+Open **Settings** and choose **Withdrawal**. One card holds one form with one button, **Save withdrawal settings**; **Reset scaling to defaults** sits beside it. Numbers follow the [number input rule](app-shell.md#number-input-in-settings): comma for decimals, dots as thousands separators. While the settings load the card shows grey rows; if they cannot be loaded it shows "Could not load the Withdrawal settings."
 
 ### Yearly target
 
-- The form is for the current year. The year comes from the server, not from your browser's clock. If the plan cannot be loaded, the Withdrawal section still opens, using this computer's year, and says "Could not load the plan; showing YYYY."
-- The field **Yearly target (€)** shows the saved target. When this year has no target yet but last year has one, the field is prefilled with last year's target and the hint reads "Prefilled from last year's target; save to set the target for YYYY." Otherwise the hint reads "The amount you want to withdraw in YYYY. A soft target."
-- Nothing is saved until you press **Save target**. A prefilled value is only a suggestion until then.
-- The checkbox **Dividends count toward the target** says whether dividends received count as withdrawn. It is saved together with the target.
-- Text that is not an amount shows "Enter an amount such as 12000,00" under the field and nothing is saved. The refusal clears when you edit the field.
+- The **Year** select offers this year and next year, from `GET /withdrawal/years`, by the Amsterdam date on the server (not your browser's clock).
+- **Yearly target** has a € prefix and shows the saved target. When the year has no target yet but last year has one, the field is prefilled with last year's target and the help line says so; a prefilled value is only a suggestion until you save, and counts as a change when you do.
+- The switch **Dividends count toward the target** says whether dividends received count as withdrawn.
+- A negative amount shows "Enter € 0,00 or more."; text that is not an amount shows "Enter an amount, like 24.000,00." The error replaces the help line, nothing is saved, and it clears when you edit the field.
 
-### Multipliers by portfolio label
+### Valuation scaling
 
-- Each month's amount is multiplied by the factor for the portfolio label. The form has three fields: **Overpriced multiplier**, **On price multiplier** and **Underpriced multiplier**, shown with a decimal comma.
-- **Save multipliers** saves all three together. Text that is not a number shows "Enter a number such as 1,50" under that field and nothing is saved.
-- The allowed range is the one in [Multipliers by portfolio label](#multipliers-by-portfolio-label) (0 to 3, up to 2 decimals).
+- A table with one row per portfolio label (Overpriced, On price, Underpriced): a label badge, a **×** input with two decimals (decimal comma) and an **Effect** sentence written from the API's `effects`: "Sell 50% more than the base amount", "Sell 25% less than the base amount", "Sell the base amount", or "Never sell underpriced ETFs". The sentences describe the saved multipliers; while you edit a multiplier its row reads "Applies when you save.", and an invalid one shows no percentage.
+- When the underpriced multiplier is stored as 0 its row is drawn fixed: the input is disabled and the effect reads "Never sell underpriced ETFs (fixed)". The form does not change it; to raise it, change it through the API (`PUT /withdrawal/settings`). Once it is above 0 the row is an ordinary editable row.
+- The allowed range is 0 to 3, up to 2 decimals. Text that is not a number shows "Enter a number, like 1,5." under that field.
+- **Reset scaling to defaults** restores 1,50, 0,75 and 0,00 and shows the "Settings saved" toast.
 
 ### After a save and on errors
 
-- A successful save shows "Settings saved" at the bottom right; close it with its x button.
+- **Save withdrawal settings** sends only the part you changed: the target and dividends, the multipliers, or both. When everything succeeded a "Settings saved" toast appears at the bottom right with "Withdrawal settings are in effect." and a **Close** button.
+- When only one part is saved, no toast appears. The alert reads "Not everything was saved" and names what was saved ("The yearly target was saved; the valuation scaling was not." or the other way round); the refused field keeps what you typed and its message. Fix it and save again.
 - The plan recalculates shortly after a save (see [The plan](#the-plan)); the plan and its history refresh on their own.
-- When the API refuses a value, its message appears under the field. A message that names no field appears in the alert above the Save button. A field's error clears as soon as you edit that field.
-- If the settings cannot be loaded, the section shows "Could not load the Withdrawal settings."
+- When the API refuses a value, its message appears under the field. A message that names no field appears in the alert above the buttons.
+
+## Selectable years
+
+`GET /api/v1/withdrawal/years` answers `{"current": 2026, "years": [2026, 2027]}`: this year by the owner's Amsterdam date and the Withdrawal years the Settings form offers (this year, then next year). Needs a session.
 
 ## Yearly target for a year
 
@@ -115,8 +119,8 @@ The answer also has `previous_target`, last year's target, null when last year h
 
 ## Multipliers by portfolio label
 
-- `GET /api/v1/withdrawal/settings` shows them.
-- `PUT /api/v1/withdrawal/settings` replaces all three and answers with the saved values:
+- `GET /api/v1/withdrawal/settings` shows them, with `effects` (Scaling effect): per label `{ "kind", "percent" }`, where `kind` is `more` or `less` (by `percent`, a whole number: `abs(multiplier - 1) x 100`), `base` at exactly 1 (percent 0) or `never` at 0 (percent 100). The screen words them. Read-only: send only `scaling`. The PUT, the defaults and the reset answer with `effects` too.
+- `PUT /api/v1/withdrawal/settings` replaces all three and answers with the saved values (and `effects`). The underpriced multiplier stays editable here even though the screen draws it fixed while it is 0:
 
 ```json
 {"scaling": {"overpriced": "1.50", "on_price": "0.75", "underpriced": "0.00"}}
