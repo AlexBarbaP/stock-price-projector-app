@@ -43,4 +43,14 @@ describe("Badge", () => {
 
     expect(screen.getByText("2 new")).toHaveClass("h-[22px]", "rounded-sm", "tnum");
   });
+
+  it("is a 28px pill with 13px text in the chip size (the count chips of a card head)", () => {
+    render(
+      <Badge variant="info" size="chip">
+        41 new
+      </Badge>,
+    );
+
+    expect(screen.getByText("41 new")).toHaveClass("h-7", "rounded-full", "text-[13px]", "tnum");
+  });
 });

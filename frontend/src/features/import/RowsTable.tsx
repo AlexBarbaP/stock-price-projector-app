@@ -1,56 +1,102 @@
+import type { ReactNode } from "react";
 import type { ParsedRowResponse } from "@/api/generated";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { formatDate, formatMoney, formatPrice, formatShares } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ProductName } from "./StepFooter";
+import { kindLabels } from "./labels";
 
-/** Parsed rows as the API sent them; only the display is formatted here. */
+type LastColumn = "status" | "imported-earlier" | "none";
+
+/** The last column: the row's status, or when a skipped row was imported before. */
+function LastCell({ row, column }: { row: ParsedRowResponse; column: LastColumn }) {
+  if (column === "status") {
+    return row.status === "new" ? (
+      <Badge variant="info">New</Badge>
+    ) : (
+      <Badge variant="secondary">Duplicate</Badge>
+    );
+  }
+  return (
+    <span className="flex items-center gap-2">
+      <Badge variant="secondary">Skipped</Badge>
+      {row.imported_on && <span className="text-small">{`on ${formatDate(row.imported_on)}`}</span>}
+    </span>
+  );
+}
+
+/** Parsed rows as the API sent them (.ep-table dense); only the display is formatted here. */
 export function RowsTable({
   rows,
-  label,
-  withStatus = true,
+  title,
+  actions,
+  last = "status",
+  muted = false,
+  empty,
 }: {
   rows: ParsedRowResponse[];
-  label: string;
-  withStatus?: boolean;
+  title: string;
+  actions?: ReactNode;
+  last?: LastColumn;
+  /** Skipped rows: every cell in muted text. */
+  muted?: boolean;
+  empty?: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-md border bg-card">
-      <table className="w-full text-sm" aria-label={label}>
-        <thead>
-          <tr className="border-b text-left text-xs text-muted-foreground">
-            <th className="p-2 font-medium">Line</th>
-            <th className="p-2 font-medium">Type</th>
-            <th className="p-2 font-medium">Date</th>
-            <th className="p-2 font-medium">Product</th>
-            <th className="p-2 font-medium">ISIN</th>
-            <th className="p-2 text-right font-medium">Quantity</th>
-            <th className="p-2 text-right font-medium">Price</th>
-            <th className="p-2 text-right font-medium">Amount</th>
-            <th className="p-2 text-right font-medium">Fees</th>
-            {withStatus && <th className="p-2 font-medium">Status</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.fingerprint + r.line} className="border-b last:border-0">
-              <td className="p-2">{r.line}</td>
-              <td className="p-2">{r.kind}</td>
-              <td className="p-2">{formatDate(r.trade_date)}</td>
-              <td className="p-2">{r.product?.name ?? "–"}</td>
-              <td className="p-2">{r.product?.isin ?? "–"}</td>
-              <td className="p-2 text-right tabular-nums">
-                {r.quantity === null ? "–" : formatShares(r.quantity)}
-              </td>
-              <td className="p-2 text-right tabular-nums">
-                {r.price === null ? "–" : formatPrice(r.price)}
-              </td>
-              <td className="p-2 text-right tabular-nums">{formatMoney(r.amount, r.currency)}</td>
-              <td className="p-2 text-right tabular-nums">
-                {formatMoney(r.fees, r.fees_currency)}
-              </td>
-              {withStatus && <td className="p-2">{r.status}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Table title={title} titleAs="h3" actions={actions} empty={empty}>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-14">Line</TableHead>
+          <TableHead>Type</TableHead>
+          <TableHead>Date</TableHead>
+          <TableHead>Product</TableHead>
+          <TableHead align="right">Quantity</TableHead>
+          <TableHead align="right">Price</TableHead>
+          <TableHead align="right">Amount</TableHead>
+          <TableHead align="right">Fees</TableHead>
+          {last === "status" && <TableHead>Status</TableHead>}
+          {last === "imported-earlier" && <TableHead>Imported earlier</TableHead>}
+        </TableRow>
+      </TableHeader>
+      <TableBody className={cn(muted && "text-muted-foreground")}>
+        {rows.map((r) => (
+          <TableRow key={r.fingerprint + r.line}>
+            <TableCell className="text-muted-foreground">{r.line}</TableCell>
+            <TableCell>
+              <Badge variant="outline">{kindLabels[r.kind]}</Badge>
+            </TableCell>
+            <TableCell>{formatDate(r.trade_date)}</TableCell>
+            <TableCell className="py-1">
+              {r.product ? (
+                <ProductName name={r.product.name} isin={r.product.isin} muted={muted} />
+              ) : (
+                "–"
+              )}
+            </TableCell>
+            <TableCell align="right">
+              {r.quantity === null ? "–" : formatShares(r.quantity)}
+            </TableCell>
+            <TableCell align="right">
+              {r.price === null ? "–" : formatPrice(r.price, r.currency)}
+            </TableCell>
+            <TableCell align="right">{formatMoney(r.amount, r.currency)}</TableCell>
+            <TableCell align="right">{formatMoney(r.fees, r.fees_currency)}</TableCell>
+            {last !== "none" && (
+              <TableCell>
+                <LastCell row={r} column={last} />
+              </TableCell>
+            )}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

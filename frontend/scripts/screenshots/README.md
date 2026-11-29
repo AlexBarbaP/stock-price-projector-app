@@ -14,4 +14,4 @@ What it does:
 3. Captures: `route-*` (every route with data, and the first-run `empty-*` set), `state-*` (loading, search results, valuation windows, table view and overridden period, wallet sheet, errors, delete dialog, filters, tables, Box 3, Settings, Import, Record sale, notifications, what-if target).
 4. Tears the stack down, whatever happened. Exit code 1 if any route or state step could not be captured; Ctrl-C or SIGTERM also tears the stack down.
 
-Fake data only (`fixtures/degiro-sample.csv` holds clearly fake rows). Each screen task re-runs this and looks at its screens next to `docs/designs/images/<design>--<Artboard>.png`; when a screen's flow changes, update the matching step here in the same change.
+Fake data only (`fixtures/degiro-sample.csv` holds clearly fake rows; `fixtures/unrecognised-sample.csv` is a fake file no format claims, for the Import upload error). Each screen task re-runs this and looks at its screens next to `docs/designs/images/<design>--<Artboard>.png`; when a screen's flow changes, update the matching step here in the same change.

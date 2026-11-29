@@ -4,6 +4,7 @@ import {
   formatDate,
   formatDateTime,
   formatDateTimeWithYear,
+  formatFileSize,
   formatAmount,
   formatFraction,
   formatInstantDate,
@@ -293,5 +294,13 @@ describe("formatAmount", () => {
     expect(formatAmount("24000")).toBe("24.000,00");
     expect(formatAmount("57684.5")).toBe("57.684,50");
     expect(formatAmount("-2400")).toBe("\u22122.400,00");
+  });
+});
+
+describe("formatFileSize", () => {
+  it("shows bytes under a kilobyte, whole kilobytes, then megabytes with one decimal", () => {
+    expect(plain(formatFileSize(512))).toBe("512 B");
+    expect(plain(formatFileSize(54 * 1024 + 100))).toBe("54 KB");
+    expect(plain(formatFileSize(1536 * 1024))).toBe("1,5 MB");
   });
 });

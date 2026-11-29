@@ -1,16 +1,34 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import type { ImportNotConfirmableProblem, ImportPreviewResponse } from "@/api/generated";
+import { Info } from "lucide-react";
+import type {
+  ImportConfirmed,
+  ImportNotConfirmableProblem,
+  ImportPreviewResponse,
+} from "@/api/generated";
 import { confirmImportMutation } from "@/api/generated/@tanstack/react-query.gen";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { refreshLedgerViews } from "@/features/wallet/ledgerViews";
+import { formatInteger } from "@/lib/format";
 import { problemDetail } from "@/lib/problem";
 import { RowsTable } from "./RowsTable";
+import { ProductName, StepFooter } from "./StepFooter";
 import { isGone, plural } from "./labels";
 
 const isRefusal = (e: unknown): e is ImportNotConfirmableProblem =>
   (e as { type?: unknown } | null)?.type === "import-not-confirmable";
 
+/** A refused confirm (no design; built as an error alert, W15): nothing written, import kept. */
 function Refusal({
   error,
   preview,
@@ -21,33 +39,80 @@ function Refusal({
   // `rows` are 1-based positions in the preview's rows, not file lines.
   const refused = error.rows.flatMap((n) => preview.rows[n - 1] ?? []);
   return (
-    <div role="alert" className="space-y-2 rounded-md border border-destructive p-3 text-sm">
-      <p className="font-medium">Nothing was written. The import is kept.</p>
-      <ul className="list-disc pl-5">
-        {error.reasons.map((r) => (
-          <li key={r}>{r}</li>
-        ))}
-      </ul>
-      {refused.length > 0 && <RowsTable rows={refused} label="Rows refused" withStatus={false} />}
+    <div className="flex flex-col gap-3">
+      <Alert tone="error" title="Nothing was written. The import is kept.">
+        <ul className="list-disc pl-5">
+          {error.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      </Alert>
+      {refused.length > 0 && <RowsTable rows={refused} title="Rows refused" last="none" />}
     </div>
   );
 }
 
-/** Step 5: the summary from the API, the confirm button and the success frame. */
+function ProductSummary({ preview }: { preview: ImportPreviewResponse }) {
+  return (
+    <Table aria-label="New and skipped rows per product">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Product</TableHead>
+          <TableHead>Listing</TableHead>
+          <TableHead align="right">New</TableHead>
+          <TableHead align="right">Skipped</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {preview.products.map((p) => (
+          <TableRow key={p.key}>
+            <TableCell className="py-1">
+              <ProductName name={p.name} isin={p.isin} />
+            </TableCell>
+            <TableCell>
+              {p.listing ? (
+                <>
+                  {`${p.listing.exchange_name} · `}
+                  <span className="font-mono">{p.listing.ticker}</span>
+                </>
+              ) : (
+                "–"
+              )}
+            </TableCell>
+            <TableCell align="right">{formatInteger(p.new_count)}</TableCell>
+            <TableCell align="right">{formatInteger(p.duplicate_count)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell>Total</TableCell>
+          <TableCell />
+          <TableCell align="right">{formatInteger(preview.counts.new)}</TableCell>
+          <TableCell align="right">{formatInteger(preview.counts.duplicate)}</TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
+  );
+}
+
+/** Step 5: the summary from the API, per product, and Confirm import in the step footer. */
 export function ConfirmStep({
   preview,
+  onBack,
   onDone,
   onGone,
 }: {
   preview: ImportPreviewResponse;
-  onDone: () => void;
+  onBack: () => void;
+  onDone: (result: ImportConfirmed) => void;
   onGone: () => void;
 }) {
   const queryClient = useQueryClient();
   const confirm = useMutation({
     ...confirmImportMutation(),
-    onSuccess: () => {
-      onDone();
+    onSuccess: (result) => {
+      onDone(result);
       void refreshLedgerViews(queryClient);
     },
     onError: (error) => {
@@ -57,53 +122,51 @@ export function ConfirmStep({
   const run = () => confirm.mutate({ path: { import_id: preview.id } });
   const { counts } = preview;
 
-  if (confirm.isSuccess) {
-    const { written, skipped } = confirm.data;
-    return (
-      <section aria-labelledby="done-heading" role="status" className="space-y-3">
-        <h2 id="done-heading" className="text-lg font-semibold">
-          {written === 0 ? "Nothing new to import" : "Import complete"}
-        </h2>
-        {written === 0 && <p className="text-sm">Import complete.</p>}
-        <p className="text-sm">
-          {`${plural(written, "transaction", "transactions")} added, ${skipped} skipped.`}
-        </p>
-        <Button asChild>
-          <Link to="/wallet">Go to Wallet</Link>
-        </Button>
-      </section>
-    );
-  }
-
-  const nothingNew = counts.new === 0;
   return (
-    <section aria-labelledby="confirm-heading" className="space-y-4">
-      <h2 id="confirm-heading" className="text-lg font-semibold">
-        Confirm
-      </h2>
-      <p className="text-sm">
-        {`${plural(counts.new, "new transaction", "new transactions")} will be added. ${plural(counts.duplicate, "duplicate", "duplicates")} will be skipped.`}
-      </p>
-      {!preview.can_confirm &&
-        preview.reasons.map((r) => (
-          <p key={r} className="text-sm">
-            {r}
+    <Card aria-labelledby="confirm-heading">
+      <CardHeader>
+        <CardTitle id="confirm-heading">Confirm import</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div>
+          <p className="text-[18px] leading-7 font-semibold">
+            {`${plural(counts.new, "new transaction", "new transactions")} will be added.`}
           </p>
-        ))}
-      {confirm.isError &&
-        (isRefusal(confirm.error) ? (
-          <Refusal error={confirm.error} preview={preview} />
-        ) : (
-          <div role="alert" className="space-y-2 rounded-md border border-destructive p-3 text-sm">
-            <p>{problemDetail(confirm.error)}</p>
-            <Button variant="outline" onClick={run}>
-              Try again
-            </Button>
-          </div>
-        ))}
-      <Button onClick={run} disabled={!preview.can_confirm || confirm.isPending}>
-        {nothingNew ? "Finish" : "Confirm import"}
-      </Button>
-    </section>
+          <p className="text-[16px] leading-6 text-muted-foreground">
+            {`${plural(counts.duplicate, "duplicate", "duplicates")} will be skipped.`}
+          </p>
+        </div>
+        <ProductSummary preview={preview} />
+        <p className="flex items-center gap-2 text-small text-muted-foreground">
+          <Info aria-hidden="true" className="size-4" />
+          The import is all or nothing: if saving fails, no transaction is added.
+        </p>
+        {confirm.isError &&
+          !isGone(confirm.error) &&
+          (isRefusal(confirm.error) ? (
+            <Refusal error={confirm.error} preview={preview} />
+          ) : (
+            <Alert
+              tone="error"
+              title="Nothing was written."
+              action={
+                <Button variant="outline" size="sm" className="bg-card" onClick={run}>
+                  Try again
+                </Button>
+              }
+            >
+              {problemDetail(confirm.error)}
+            </Alert>
+          ))}
+      </CardContent>
+      <StepFooter
+        onBack={onBack}
+        action={
+          <Button onClick={run} disabled={!preview.can_confirm || confirm.isPending}>
+            Confirm import
+          </Button>
+        }
+      />
+    </Card>
   );
 }

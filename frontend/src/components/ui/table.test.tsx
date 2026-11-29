@@ -192,4 +192,37 @@ describe("Table bands", () => {
     expect(screen.getByText("Still ahead")).toBeVisible();
     expect(screen.queryByRole("table")).toBeNull();
   });
+
+  it("titles a table inside a titled card with an h3 on request", () => {
+    render(
+      <Table title="Parsed rows" titleAs="h3">
+        <TableBody>
+          <TableRow>
+            <TableCell>1</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+
+    expect(screen.getByRole("heading", { level: 3, name: "Parsed rows" })).toBeVisible();
+    expect(screen.getByRole("table", { name: "Parsed rows" })).toBeVisible();
+  });
+
+  it("tints the title bar and the border in the error tone on request", () => {
+    render(
+      <Table title="Unreadable rows" titleAs="h3" tone="error">
+        <TableBody>
+          <TableRow>
+            <TableCell>Line 17</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+
+    const heading = screen.getByRole("heading", { level: 3, name: "Unreadable rows" });
+    expect(heading.parentElement).toHaveClass("bg-status-error-subtle", "text-status-error-text");
+    expect(heading.closest('[data-slot="table-container"]')).toHaveClass(
+      "border-status-error-border",
+    );
+  });
 });

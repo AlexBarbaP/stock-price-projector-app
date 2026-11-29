@@ -76,6 +76,13 @@ export const formatInteger = (value: number) => numberFormat(0).format(value);
 export const formatNumber = (value: number, minDecimals = 0) =>
   minus(numberFormat(minDecimals, Math.max(minDecimals, 6)).format(value));
 
+/** Display only: a file's size, "512 B", "54 KB", "1,5 MB" (the import's detected file). */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${numberFormat(0).format(bytes)}\u00a0B`;
+  if (bytes < 1024 * 1024) return `${numberFormat(0).format(Math.round(bytes / 1024))}\u00a0KB`;
+  return `${numberFormat(0, 1).format(bytes / (1024 * 1024))}\u00a0MB`;
+}
+
 /** Display only: a share quantity (decimal string), up to 6 dp without trailing zeros. */
 export const formatShares = (quantity: string) => shares.format(Number(quantity));
 

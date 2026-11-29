@@ -66,4 +66,13 @@ describe("EmptyState", () => {
       "No sales recorded yet in 2026",
     );
   });
+
+  it("shows the icon tile in the success tones when the state reports a success", () => {
+    const { container } = render(<EmptyState icon={Wallet} tone="success" title="Done" />);
+
+    expect(container.querySelector('[data-slot="empty-icon"]')).toHaveClass(
+      "bg-status-success-subtle",
+      "text-status-success-text",
+    );
+  });
 });

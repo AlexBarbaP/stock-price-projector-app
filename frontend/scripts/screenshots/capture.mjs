@@ -316,32 +316,45 @@ export async function capture({ baseUrl, outDir }) {
 
   async function importStates() {
     const csv = path.join(FIXTURES, "degiro-sample.csv");
+    await step("import-upload-error", async () => {
+      await go("/import");
+      await page
+        .locator("#import-file")
+        .setInputFiles(path.join(FIXTURES, "unrecognised-sample.csv"));
+      await page.getByText("Unrecognised file format. Nothing was imported.").waitFor();
+      await shot("state-import-upload-error");
+    });
     for (const run of ["first", "second"]) {
       await step(`import-${run}`, async () => {
         await go("/import");
-        const again = page.getByRole("button", { name: "Start again" });
+        const again = page.getByRole("button", { name: "Start a new import" });
         if (await again.isVisible().catch(() => false)) await again.click();
         await page.locator("#import-file").setInputFiles(csv);
+        await page.getByText(/^✓ Detected:/).waitFor();
         await shot(`state-import-${run}-1-upload`);
+        // Only the listing radios of the Match card: the Preview filter is a radio group too.
+        const listings = page
+          .getByRole("region", { name: "Match products to symbols" })
+          .getByRole("radio");
         for (let i = 2; i <= 7; i++) {
-          for (const radio of await page.getByRole("radio").all()) {
+          for (const radio of await listings.all()) {
             if (!(await radio.isChecked())) await radio.check().catch(() => {});
           }
-          if (i > 2 && (await page.getByRole("radio").count()) > 0) {
+          if ((await listings.count()) > 0) {
             await page.waitForTimeout(800);
             await shot(`state-import-${run}-${i - 1}b-match-resolved`);
           }
-          const next = page
-            .getByRole("button", { name: /^(Continue|Confirm|Import|Finish)/ })
-            .last();
+          const next = page.getByRole("button", { name: /^(Continue to|Confirm import)/ }).last();
           const ready = await next.isEnabled().catch(() => false);
           if (!ready) {
             console.log(run, "stopped before step", i);
+            await shot(`state-import-${run}-${i - 1}-blocked`);
             break;
           }
           const label = slug((await next.innerText()).trim());
           await next.click();
           await shot(`state-import-${run}-${i}-after-${label}`);
+          if (label === "confirm-import") break;
         }
       });
     }

@@ -16,6 +16,8 @@ type EmptyStateProps = {
   /** A 14px heading (ep-h3) instead of the section-title size, keeping the icon tile. */
   smallTitle?: boolean;
   headingLevel?: 2 | 3;
+  /** success: the icon tile in the success tones (Import complete). */
+  tone?: "muted" | "success";
   className?: string;
 };
 
@@ -28,6 +30,7 @@ export function EmptyState({
   compact = false,
   smallTitle = false,
   headingLevel = 2,
+  tone = "muted",
   className,
 }: EmptyStateProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
@@ -45,7 +48,12 @@ export function EmptyState({
         <span
           data-slot="empty-icon"
           aria-hidden="true"
-          className="grid size-10 place-items-center rounded-lg bg-muted text-muted-foreground"
+          className={cn(
+            "grid size-10 place-items-center rounded-lg",
+            tone === "success"
+              ? "bg-status-success-subtle text-status-success-text"
+              : "bg-muted text-muted-foreground",
+          )}
         >
           <Icon className="size-5" />
         </span>

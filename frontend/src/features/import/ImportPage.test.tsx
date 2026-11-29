@@ -8,7 +8,7 @@ import type {
   ProductMatchResponse,
 } from "@/api/generated";
 import { App } from "@/App";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatPrice } from "@/lib/format";
 import { createAppRouter } from "@/router";
 
 const json = (body: unknown, status = 200) =>
@@ -81,10 +81,12 @@ const preview = (over: Partial<ImportPreviewResponse> = {}): ImportPreviewRespon
   ],
   ignored: [{ line: 4, reason: "Deposit, not a wallet transaction" }],
   errors: [],
-  counts: { rows: 2, new: 1, duplicate: 1, ignored: 1, errors: 0 },
+  counts: { rows: 2, new: 1, duplicate: 1, ignored: 1, errors: 0, lines: 3 },
   products: [product()],
+  match_counts: { total: 1, matched: 1, ambiguous: 0, missing: 0, non_eur: 0, unresolved: 0 },
   can_confirm: true,
   reasons: [],
+  blockers: [],
   created_at: "2026-11-25T10:00:00Z",
   expires_at: "2026-11-26T10:00:00Z",
   ...over,
@@ -126,16 +128,42 @@ async function upload(text = "a,b\n1,2\n", name = "export.csv") {
   fireEvent.change(input, { target: { files: [new File([text], name, { type: "text/csv" })] } });
 }
 
-async function goTo(step: string) {
+const HEADINGS = {
+  Preview: "Preview",
+  Match: "Match products to symbols",
+  Duplicates: "Duplicates",
+  Confirm: "Confirm import",
+} as const;
+
+async function goTo(step: keyof typeof HEADINGS) {
   await upload();
   await screen.findByText(/detected:/i);
-  const order = ["Preview", "Match", "Duplicates", "Confirm"];
-  for (const name of order) {
-    fireEvent.click(await screen.findByRole("button", { name: /^continue$/i }));
-    await screen.findByRole("heading", { level: 2, name });
+  for (const name of ["Preview", "Match", "Duplicates", "Confirm"] as const) {
+    fireEvent.click(
+      await screen.findByRole("button", { name: `Continue to ${name.toLowerCase()}` }),
+    );
+    await screen.findByRole("heading", { level: 2, name: HEADINGS[name] });
     if (name === step) return;
   }
 }
+
+const stepItems = () =>
+  within(screen.getByRole("region", { name: "Import progress" })).getAllByRole("listitem");
+
+const continueButton = () => screen.getByRole("button", { name: /^continue/i });
+
+/** A preview blocked at one step, with its reasons as the API words them. */
+const blocked = (
+  step: "preview" | "match" | "duplicates",
+  reasons: string[],
+  over: Partial<ImportPreviewResponse> = {},
+) =>
+  preview({
+    can_confirm: false,
+    reasons,
+    blockers: reasons.map((reason) => ({ step, reason, product_key: null })),
+    ...over,
+  });
 
 const IMPORTS = "POST /api/v1/imports";
 const ONE = "/api/v1/imports/imp-1";
@@ -160,29 +188,125 @@ const suggested = (p: ProductMatchResponse, ticker: string): ListingSuggestionRe
   reason: null,
 });
 
+describe("Page frame", () => {
+  it("titles the page, frames step 1 and holds Continue back until a file is chosen", async () => {
+    stubApi({});
+    renderImport();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Import transactions" }),
+    ).toBeVisible();
+    expect(screen.getByText("Step 1 of 5")).toBeVisible();
+    expect(screen.getByText("Nothing is saved until you confirm in step 5")).toBeVisible();
+    const steps = within(screen.getByRole("region", { name: "Import progress" })).getAllByRole(
+      "listitem",
+    );
+    expect(steps.map((s) => s.textContent)).toEqual([
+      "1Upload",
+      "2Preview",
+      "3Match",
+      "4Duplicates",
+      "5Confirm",
+    ]);
+    expect(steps[0]).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("heading", { level: 2, name: "Upload a file" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Choose file" })).toBeVisible();
+    expect(screen.getByText(".csv only. The format is detected automatically.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(screen.getByText("Choose a file to continue.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Cancel import" })).toBeNull();
+  });
+
+  it("lists every format the app accepts, with the columns each needs", async () => {
+    stubApi({});
+    renderImport();
+    const card = await screen.findByRole("region", { name: "Supported exports" });
+    expect(within(card).getByText("DEGIRO: Transactions")).toBeVisible();
+    expect(within(card).getByText("DEGIRO: Account statement")).toBeVisible();
+    expect(within(card).getByText("Interactive Brokers: Flex Query")).toBeVisible();
+    expect(
+      within(card).getByText(/^Date, Product, ISIN, Reference exchange, Quantity/),
+    ).toBeVisible();
+    expect(within(card).queryByText(/not supported/i)).toBeNull();
+  });
+
+  it("frames each later step with its counter, file and format, and Cancel import in the header", async () => {
+    stubApi({ [IMPORTS]: () => json(preview(), 201) });
+    renderImport();
+    await goTo("Match");
+    expect(screen.getByText("Step 3 of 5")).toBeVisible();
+    expect(screen.getByText("export.csv")).toBeVisible();
+    expect(screen.getByText("DEGIRO Transactions")).toBeVisible();
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("button", { name: "Cancel import" })).toBeVisible();
+    const steps = within(screen.getByRole("region", { name: "Import progress" })).getAllByRole(
+      "listitem",
+    );
+    expect(steps.map((s) => s.getAttribute("data-state"))).toEqual([
+      "done",
+      "done",
+      "current",
+      "upcoming",
+      "upcoming",
+    ]);
+  });
+
+  it("goes back a step with Back inside the step card", async () => {
+    stubApi({ [IMPORTS]: () => json(preview(), 201) });
+    renderImport();
+    await goTo("Duplicates");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Match products to symbols" }),
+    ).toBeVisible();
+  });
+});
+
 describe("Upload", () => {
-  it("sends the file as {filename, content} and shows the detected format", async () => {
+  it("sends the file as {filename, content} and shows the detected file", async () => {
     let body: unknown;
     stubApi({
       [IMPORTS]: async (r) => {
         body = await r.json();
-        return json(preview(), 201);
+        return json(preview({ counts: { ...preview().counts, lines: 55 } }), 201);
       },
     });
     renderImport();
     await upload("date,qty\n1,2\n", "trades.csv");
-    expect(await screen.findByText("Detected: DEGIRO Transactions")).toBeVisible();
+    expect(await screen.findByText("✓ Detected: DEGIRO Transactions")).toBeVisible();
     expect(body).toEqual({ filename: "trades.csv", content: "date,qty\n1,2\n" });
+    expect(screen.getByText("trades.csv")).toBeVisible();
+    expect(screen.getByText(/· 55 data lines$/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Choose another file" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Continue to preview" })).toBeEnabled();
+    const detected = within(screen.getByRole("region", { name: "Supported exports" }))
+      .getByText("DEGIRO: Transactions")
+      .closest("li");
+    expect(detected).toHaveAttribute("data-detected", "true");
   });
 
-  it("shows an unrecognised format as nothing imported", async () => {
-    stubApi({ [IMPORTS]: () => problem(422, "The file is not a supported export.") });
+  it("names the columns an unrecognised file lacks, and blocks Upload", async () => {
+    stubApi({
+      [IMPORTS]: () =>
+        problem(422, "The file is not in a supported broker export format.", {
+          type: "unrecognised-format",
+          closest_format: "degiro-transactions",
+          missing_columns: ["Product", "ISIN", "Quantity"],
+        }),
+    });
     renderImport();
-    await upload();
+    await upload("a,b\n", "portfolio-overview.csv");
+    const alert = await screen.findByRole("alert");
     expect(
-      await screen.findByText(/unrecognised file format\. nothing was imported\./i),
+      within(alert).getByText("Unrecognised file format. Nothing was imported."),
     ).toBeVisible();
-    expect(screen.getByText(/supported exports: degiro/i)).toBeVisible();
+    expect(alert).toHaveTextContent(
+      "portfolio-overview.csv does not match a supported export: the columns Product, ISIN and Quantity of a DEGIRO Transactions export were not found in the header row.",
+    );
+    expect(screen.getByRole("button", { name: "Choose another file" })).toBeVisible();
+    expect(screen.getByText("Upload a supported file to continue.")).toBeVisible();
+    const upload1 = stepItems()[0];
+    expect(upload1).toHaveAttribute("data-state", "blocked");
+    expect(upload1).toHaveTextContent("Not recognised");
   });
 
   it("shows an oversize file as nothing imported", async () => {
@@ -191,61 +315,124 @@ describe("Upload", () => {
     await upload();
     expect(await screen.findByText(/file is too large.*nothing was imported/i)).toBeVisible();
   });
+
+  it("drops the first import when another file is chosen", async () => {
+    let uploads = 0;
+    const calls = stubApi({
+      [IMPORTS]: () => {
+        uploads += 1;
+        return json(preview(), 201);
+      },
+      [`DELETE ${ONE}`]: () => new Response(null, { status: 204 }),
+    });
+    renderImport();
+    await upload();
+    await screen.findByText(/detected:/i);
+    await upload("x\n", "other.csv");
+    await waitFor(() => expect(uploads).toBe(2));
+    expect(calls).toContain(`DELETE ${ONE}`);
+    expect(await screen.findByText("other.csv")).toBeVisible();
+  });
 });
 
 describe("Preview", () => {
-  it("shows the count chips, the rows and the ignored lines", async () => {
+  it("shows the count chips, the parsed rows with ISIN under the name, and the ignored lines", async () => {
     stubApi({ [IMPORTS]: () => json(preview(), 201) });
     renderImport();
     await goTo("Preview");
-    expect(screen.getByText("1 new")).toBeVisible();
-    expect(screen.getByText("1 duplicate")).toBeVisible();
-    expect(screen.getByText("1 ignored")).toBeVisible();
-    expect(screen.getByText("0 unreadable")).toBeVisible();
+    const card = screen.getByRole("region", { name: "Preview" });
+    expect(within(card).getByText("new").parentElement).toHaveTextContent("1 new");
+    expect(within(card).getByText("duplicate").parentElement).toHaveTextContent("1 duplicate");
+    expect(within(card).getByText("ignored").parentElement).toHaveTextContent("1 ignored");
+    expect(within(card).getByText("unreadable").parentElement).toHaveTextContent("0 unreadable");
+    expect(screen.getByText("All 2 rows were read")).toBeVisible();
     const table = screen.getByRole("table", { name: /parsed rows/i });
+    expect(within(table).queryByRole("columnheader", { name: "ISIN" })).toBeNull();
     const first = within(table).getAllByRole("row")[1] as HTMLElement;
-    expect(within(first).getByText("buy")).toBeVisible();
+    expect(within(first).getByText("Buy")).toBeVisible();
     expect(within(first).getByText("IE00FAKE0001")).toBeVisible();
-    expect(within(first).getByText("new")).toBeVisible();
-    expect(screen.getByText(/line 4: deposit, not a wallet transaction/i)).toBeVisible();
+    expect(within(first).getByText("New")).toBeVisible();
+    const ignored = screen.getByRole("table", { name: "Ignored rows" });
+    expect(within(ignored).getByText("Line 4")).toBeVisible();
+    expect(within(ignored).getByText("Deposit, not a wallet transaction")).toBeVisible();
   });
 
-  it("labels the fees with their own currency, not the trade's", async () => {
+  it("filters the parsed rows to New or Duplicate", async () => {
+    stubApi({ [IMPORTS]: () => json(preview(), 201) });
+    renderImport();
+    await goTo("Preview");
+    const table = () => screen.getByRole("table", { name: /parsed rows/i });
+    expect(within(table()).getAllByRole("row")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("radio", { name: "Duplicate 1" }));
+    expect(within(table()).getAllByRole("row")).toHaveLength(2);
+    expect(within(table()).getByText("Sell")).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "New 1" }));
+    expect(within(table()).getByText("Buy")).toBeVisible();
+  });
+
+  it("prices a row in its own currency and labels the fees with theirs", async () => {
     const usdTrade = row({ currency: "USD", fees_currency: "EUR" });
     stubApi({ [IMPORTS]: () => json(preview({ rows: [usdTrade] }), 201) });
     renderImport();
     await goTo("Preview");
     const table = screen.getByRole("table", { name: /parsed rows/i });
     const first = within(table).getAllByRole("row")[1] as HTMLElement;
-    const [amount, fees] = within(first)
+    const [price, amount, fees] = within(first)
       .getAllByRole("cell")
-      .slice(7, 9)
+      .slice(5, 8)
       .map((cell) => cell.textContent);
-    expect([amount, fees]).toEqual([formatMoney("800.00", "USD"), formatMoney("1.00", "EUR")]);
+    expect([price, amount, fees]).toEqual([
+      formatPrice("80.0000", "USD"),
+      formatMoney("800.00", "USD"),
+      formatMoney("1.00", "EUR"),
+    ]);
   });
 
-  it("blocks Continue with the API's reason while rows are unreadable", async () => {
+  it("blocks Continue while rows are unreadable and shows them as found in the file", async () => {
     stubApi({
       [IMPORTS]: () =>
         json(
-          preview({
-            errors: [{ line: 17, reason: "price is not a number", raw: null }],
-            counts: { rows: 2, new: 1, duplicate: 1, ignored: 1, errors: 1 },
-            can_confirm: false,
-            reasons: ["1 row could not be read"],
+          blocked("preview", ["1 row(s) in the file could not be read."], {
+            errors: [{ line: 17, reason: 'Price is not a number: "n/a"', raw: "14/03/2026,n/a" }],
+            counts: { rows: 2, new: 1, duplicate: 1, ignored: 1, errors: 1, lines: 4 },
           }),
           201,
         ),
     });
     renderImport();
     await upload();
-    await screen.findByText(/detected:/i);
-    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue to preview" }));
     await screen.findByRole("heading", { level: 2, name: "Preview" });
-    expect(screen.getByText("Line 17: price is not a number")).toBeVisible();
-    expect(screen.getByText(/1 row could not be read/)).toBeVisible();
-    expect(screen.getByText(/nothing is imported while any row is unreadable/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
+    expect(screen.getByText("1 row could not be read")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Upload fixed file" })).toBeVisible();
+    const table = screen.getByRole("table", { name: "Unreadable rows" });
+    expect(within(table).getByText("Line 17")).toBeVisible();
+    expect(within(table).getByText("14/03/2026,n/a")).toBeVisible();
+    expect(continueButton()).toBeDisabled();
+    expect(continueButton()).toHaveAccessibleName("Continue to match");
+    expect(screen.getByText("Continue is disabled: 1 row is unreadable.")).toBeVisible();
+    const step = stepItems()[1];
+    expect(step).toHaveAttribute("data-state", "blocked");
+    expect(step).toHaveTextContent("1 unreadable");
+  });
+
+  it("returns to Upload and drops the import with Upload fixed file", async () => {
+    const calls = stubApi({
+      [IMPORTS]: () =>
+        json(
+          blocked("preview", ["1 row(s) in the file could not be read."], {
+            errors: [{ line: 17, reason: "Bad", raw: null }],
+            counts: { rows: 2, new: 1, duplicate: 1, ignored: 1, errors: 1, lines: 4 },
+          }),
+          201,
+        ),
+      [`DELETE ${ONE}`]: () => new Response(null, { status: 204 }),
+    });
+    renderImport();
+    await goTo("Preview");
+    fireEvent.click(screen.getByRole("button", { name: "Upload fixed file" }));
+    expect(await screen.findByRole("button", { name: "Choose file" })).toBeVisible();
+    expect(calls).toContain(`DELETE ${ONE}`);
   });
 });
 
@@ -257,12 +444,14 @@ describe("Match", () => {
     exchange_code: "AEX",
     state: "ambiguous",
     symbol_id: null,
-    reason: "Several listings",
+    listing: null,
+    reason: "Choose the Symbol for Example World ETF.",
+    transaction_count: 9,
     candidates: [
       {
         symbol_id: "sym-x",
         name: "Example World ETF",
-        exchange: "XETRA",
+        exchange: "XETR",
         exchange_name: "XETRA",
         currency: "EUR",
         ticker: "EXS5",
@@ -270,7 +459,7 @@ describe("Match", () => {
       {
         symbol_id: "sym-a",
         name: "Example World ETF",
-        exchange: "Euronext Amsterdam",
+        exchange: "XAMS",
         exchange_name: "Euronext Amsterdam",
         currency: "EUR",
         ticker: "EXSA",
@@ -283,6 +472,7 @@ describe("Match", () => {
     isin: "IE00FAKE0003",
     state: "missing",
     symbol_id: null,
+    listing: null,
     candidates: [],
     reason: "No tracked Symbol has this ISIN",
   });
@@ -293,62 +483,139 @@ describe("Match", () => {
     currency: "USD",
     state: "non-eur",
     symbol_id: null,
+    listing: null,
     candidates: [],
     reason: "Trades in USD",
   });
+  const allFour = (over: Partial<ImportPreviewResponse> = {}) =>
+    preview({
+      products: [product(), ambiguous, missing, nonEur],
+      can_confirm: false,
+      reasons: [ambiguous.reason!, missing.reason!, nonEur.reason!],
+      blockers: [ambiguous, missing, nonEur].map((p) => ({
+        step: "match" as const,
+        reason: p.reason!,
+        product_key: p.key,
+      })),
+      match_counts: { total: 4, matched: 1, ambiguous: 1, missing: 1, non_eur: 1, unresolved: 3 },
+      ...over,
+    });
 
-  it("shows each state, and a matched product with its exchange", async () => {
+  it("shows each state in the design's words, the counts and the reason beside Continue", async () => {
     stubApi({
-      [IMPORTS]: () =>
-        json(
-          preview({
-            products: [product(), ambiguous, missing, nonEur],
-            can_confirm: false,
-            reasons: ["Choose a listing"],
-          }),
-          201,
-        ),
+      [IMPORTS]: () => json(allFour(), 201),
       [SUGGESTIONS]: () => json({ products: [noSuggestion(missing)] }),
     });
     renderImport();
     await goTo("Match");
-    expect(screen.getByText(/IE00FAKE0001 · broker exchange XET/)).toBeVisible();
-    expect(screen.getByText(/matched.*xetra/i)).toBeVisible();
-    expect(screen.getByRole("radio", { name: /xetra/i })).toBeVisible();
-    expect(screen.getByRole("radio", { name: /euronext amsterdam/i })).toBeVisible();
-    expect(screen.getByRole("link", { name: /search and add symbol/i })).toHaveAttribute(
+    const card = screen.getByRole("region", { name: "Match products to symbols" });
+    for (const text of ["matched", "choose listing", "missing symbol", "non-EUR"]) {
+      expect(within(card).getByText(text).parentElement).toHaveTextContent(`1 ${text}`);
+    }
+    expect(screen.getByText("3 products need attention")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Choose a listing, add the missing symbol, and remove the non-EUR product from your file. Nothing is imported until every product is matched.",
+      ),
+    ).toBeVisible();
+    const rows = within(card).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Matched");
+    expect(rows[0]).toHaveTextContent("XETRA EXS5 · EUR");
+    expect(rows[0]).toHaveTextContent("1 transaction");
+    expect(within(rows[1]).getByText("Several listings found")).toBeVisible();
+    expect(rows[1]).toHaveTextContent("9 transactions");
+    expect(screen.getByRole("radio", { name: "XETRA EXS5" })).toHaveAccessibleDescription(
+      "XETR · EUR · Example World ETF",
+    );
+    expect(screen.getByRole("radio", { name: "Euronext Amsterdam EXSA" })).toBeVisible();
+    expect(within(rows[2]).getByText("No symbol found")).toBeVisible();
+    expect(within(rows[2]).getByRole("link", { name: /search and add symbol/i })).toHaveAttribute(
       "href",
       "/symbols",
     );
-    expect(await screen.findByText("No EUR listing found on XETR")).toBeVisible();
-    expect(screen.getByText(/trades in usd/i)).toBeVisible();
-    expect(screen.getByText(/blocks the import/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
+    expect(rows[2]).toHaveTextContent("Searches by ISIN IE00FAKE0003");
+    expect(await within(rows[2]).findByText("No EUR listing found on XETR")).toBeVisible();
+    expect(within(rows[3]).getByText("Non-EUR (blocking)")).toBeVisible();
+    expect(
+      within(rows[3]).getByText("This product trades in USD. Only EUR products can be imported."),
+    ).toBeVisible();
+    expect(continueButton()).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Continue is disabled: choose a listing for 1 product, add a symbol for 1, and remove 1 non-EUR product.",
+      ),
+    ).toBeVisible();
+    const step = stepItems()[2];
+    expect(step).toHaveTextContent("3 to resolve");
   });
 
   it("saves a radio choice with PUT and shows the updated preview", async () => {
     let body: unknown;
+    const resolved = {
+      ...ambiguous,
+      state: "matched" as const,
+      symbol_id: "sym-a",
+      listing: ambiguous.candidates[1]!,
+      reason: null,
+    };
     stubApi({
       [IMPORTS]: () =>
-        json(preview({ products: [ambiguous], can_confirm: false, reasons: ["Choose"] }), 201),
+        json(
+          blocked("match", [ambiguous.reason!], {
+            products: [ambiguous],
+            match_counts: { ...preview().match_counts, matched: 0, ambiguous: 1, unresolved: 1 },
+          }),
+          201,
+        ),
       [`PUT ${ONE}/products/IE00FAKE0002%3AAEX`]: async (r) => {
         body = await r.json();
-        return json(
-          preview({ products: [{ ...ambiguous, state: "matched", symbol_id: "sym-a" }] }),
-        );
+        return json(preview({ products: [resolved] }));
       },
     });
     renderImport();
     await goTo("Match");
     fireEvent.click(screen.getByRole("radio", { name: /euronext amsterdam/i }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled());
+    await waitFor(() => expect(continueButton()).toBeEnabled());
     expect(body).toEqual({ symbol_id: "sym-a" });
+    expect(screen.getByText("Every product is matched")).toBeVisible();
+    expect(screen.getByText("Listing chosen")).toBeVisible();
+    expect(screen.getByRole("radio", { name: /euronext amsterdam/i })).toBeChecked();
+    expect(screen.getByText("of 1 matched").parentElement).toHaveTextContent("1 of 1 matched");
   });
 
-  it("reads the preview again after a Symbol was added", async () => {
+  it("offers the only listing on another exchange as a choice (Grill Decision 24)", async () => {
+    const single = { ...ambiguous, candidates: [ambiguous.candidates[0]!] };
+    stubApi({
+      [IMPORTS]: () =>
+        json(
+          blocked("match", [single.reason!], {
+            products: [single],
+            match_counts: {
+              total: 1,
+              matched: 0,
+              ambiguous: 1,
+              missing: 0,
+              non_eur: 0,
+              unresolved: 1,
+            },
+          }),
+          201,
+        ),
+    });
+    renderImport();
+    await goTo("Match");
+    expect(screen.getByText("Exchange differs")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "1 product needs attentionChoose a listing. Nothing is imported until every product is matched.",
+    );
+    expect(screen.queryByText("Several listings found")).toBeNull();
+    expect(screen.getByRole("radio", { name: "XETRA EXS5" })).not.toBeChecked();
+  });
+
+  it("reads the preview again with Check again after a Symbol was added elsewhere", async () => {
     let reads = 0;
     stubApi({
-      [IMPORTS]: () => json(preview({ products: [missing], can_confirm: false }), 201),
+      [IMPORTS]: () => json(blocked("match", [missing.reason!], { products: [missing] }), 201),
       [SUGGESTIONS]: () => json({ products: [noSuggestion(missing)] }),
       [`GET ${ONE}`]: () => {
         reads += 1;
@@ -358,8 +625,20 @@ describe("Match", () => {
     renderImport();
     await goTo("Match");
     fireEvent.click(screen.getByRole("button", { name: /check again/i }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled());
+    await waitFor(() => expect(continueButton()).toBeEnabled());
     expect(reads).toBeGreaterThan(0);
+  });
+
+  it("returns to Upload from a non-EUR product with Upload a different file", async () => {
+    const calls = stubApi({
+      [IMPORTS]: () => json(blocked("match", [nonEur.reason!], { products: [nonEur] }), 201),
+      [`DELETE ${ONE}`]: () => new Response(null, { status: 204 }),
+    });
+    renderImport();
+    await goTo("Match");
+    fireEvent.click(screen.getByRole("button", { name: "Upload a different file" }));
+    expect(await screen.findByRole("button", { name: "Choose file" })).toBeVisible();
+    expect(calls).toContain(`DELETE ${ONE}`);
   });
 });
 
@@ -371,44 +650,55 @@ describe("Match suggestions", () => {
       isin: `IE00FAKE000${n}`,
       state: "missing",
       symbol_id: null,
+      listing: null,
       candidates: [],
       reason: "No tracked Symbol has this ISIN",
     });
-  const matched = (p: ProductMatchResponse): ProductMatchResponse => ({
-    ...p,
-    state: "matched",
-    symbol_id: `sym-${p.isin}`,
-    candidates: [
-      {
-        symbol_id: `sym-${p.isin}`,
-        name: p.name,
-        exchange: "XETR",
-        exchange_name: "XETR",
-        currency: "EUR",
-        ticker: "X",
-      },
-    ],
-    reason: null,
-  });
+  const matched = (p: ProductMatchResponse): ProductMatchResponse => {
+    const candidate = {
+      symbol_id: `sym-${p.isin}`,
+      name: p.name,
+      exchange: "XETR",
+      exchange_name: "XETRA",
+      currency: "EUR",
+      ticker: "X",
+    };
+    return {
+      ...p,
+      state: "matched",
+      symbol_id: candidate.symbol_id,
+      candidates: [candidate],
+      listing: candidate,
+      reason: null,
+    };
+  };
+  const missingAt = (products: ProductMatchResponse[]) =>
+    blocked(
+      "match",
+      products.map((p) => p.reason!),
+      { products },
+    );
   const symbolView = (body: { isin: string; exchange: string; ticker: string }) =>
     json({ id: `sym-${body.isin}`, name: "Example", currency: "EUR", ...body }, 201);
 
   it("shows the found listing with Add and match, and no Add all for one", async () => {
     stubApi({
-      [IMPORTS]: () => json(preview({ products: [missing(1)], can_confirm: false }), 201),
+      [IMPORTS]: () => json(missingAt([missing(1)]), 201),
       [SUGGESTIONS]: () => json({ products: [suggested(missing(1), "EXF1.DE")] }),
     });
     renderImport();
     await goTo("Match");
-    expect(await screen.findByText("Found: Example Fund 1, XETR, EXF1.DE, EUR")).toBeVisible();
+    expect(await screen.findByText(/Found: Example Fund 1, XETR,/)).toHaveTextContent(
+      "Found: Example Fund 1, XETR, EXF1.DE, EUR",
+    );
     expect(screen.getByRole("button", { name: /add and match/i })).toBeVisible();
     expect(screen.queryByRole("button", { name: /add all/i })).toBeNull();
   });
 
-  it("adds the listing with POST /symbols, reads the preview again and shows it matched", async () => {
+  it("adds the listing with POST /symbols, reads the preview again and marks it added just now", async () => {
     const added: unknown[] = [];
     stubApi({
-      [IMPORTS]: () => json(preview({ products: [missing(1)], can_confirm: false }), 201),
+      [IMPORTS]: () => json(missingAt([missing(1)]), 201),
       [SUGGESTIONS]: () => json({ products: [suggested(missing(1), "EXF1.DE")] }),
       [SYMBOLS]: async (r) => {
         const body = (await r.json()) as { isin: string; exchange: string; ticker: string };
@@ -420,16 +710,16 @@ describe("Match suggestions", () => {
     renderImport();
     await goTo("Match");
     fireEvent.click(await screen.findByRole("button", { name: /add and match/i }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled());
+    await waitFor(() => expect(continueButton()).toBeEnabled());
     expect(added).toEqual([{ isin: "IE00FAKE0001", exchange: "XETR", ticker: "EXF1.DE" }]);
-    expect(screen.getByText(/matched.*xetr/i)).toBeVisible();
+    expect(screen.getByText("Matched")).toBeVisible();
+    expect(screen.getByText("Symbol added just now")).toBeVisible();
   });
 
   it("adds every suggestion with Add all", async () => {
     const added: string[] = [];
     stubApi({
-      [IMPORTS]: () =>
-        json(preview({ products: [missing(1), missing(2)], can_confirm: false }), 201),
+      [IMPORTS]: () => json(missingAt([missing(1), missing(2)]), 201),
       [SUGGESTIONS]: () =>
         json({
           products: [suggested(missing(1), "EXF1.DE"), suggested(missing(2), "EXF2.DE")],
@@ -444,14 +734,13 @@ describe("Match suggestions", () => {
     renderImport();
     await goTo("Match");
     fireEvent.click(await screen.findByRole("button", { name: /add all/i }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled());
+    await waitFor(() => expect(continueButton()).toBeEnabled());
     expect(added.sort()).toEqual(["EXF1.DE", "EXF2.DE"]);
   });
 
   it("shows an add error on that product only and still matches the others", async () => {
     stubApi({
-      [IMPORTS]: () =>
-        json(preview({ products: [missing(1), missing(2)], can_confirm: false }), 201),
+      [IMPORTS]: () => json(missingAt([missing(1), missing(2)]), 201),
       [SUGGESTIONS]: () =>
         json({
           products: [suggested(missing(1), "EXF1.DE"), suggested(missing(2), "EXF2.DE")],
@@ -464,9 +753,8 @@ describe("Match suggestions", () => {
       },
       [`GET ${ONE}`]: () =>
         json(
-          preview({
+          blocked("match", [missing(1).reason!], {
             products: [missing(1), matched(missing(2))],
-            can_confirm: false,
           }),
         ),
     });
@@ -478,53 +766,200 @@ describe("Match suggestions", () => {
       await within(first).findByText("The market data provider is unavailable."),
     ).toBeVisible();
     const second = screen.getByText("Example Fund 2").closest("li")!;
-    await waitFor(() => expect(within(second).getByText(/^matched/i)).toBeVisible());
+    await waitFor(() => expect(within(second).getByText("Matched")).toBeVisible());
     expect(within(second).queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    [409, "That Symbol already exists."],
+    [422, "The ISIN is not valid."],
+    [502, "The market data provider answered badly."],
+  ])("shows a %i add error on that product", async (status, detail) => {
+    const one = missing(1);
+    stubApi({
+      [IMPORTS]: () => json(missingAt([one]), 201),
+      [SUGGESTIONS]: () => json({ products: [suggested(one, "EXF1.DE")] }),
+      [SYMBOLS]: () => problem(status, detail),
+      [`GET ${ONE}`]: () => json(missingAt([one])),
+    });
+    renderImport();
+    await goTo("Match");
+    fireEvent.click(await screen.findByRole("button", { name: /add and match/i }));
+    expect(await screen.findByText(detail)).toBeVisible();
+    expect(continueButton()).toBeDisabled();
+  });
+});
+
+describe("Match follow-ups", () => {
+  const twoListings = product({
+    key: "IE00FAKE0002:AEX",
+    name: "Example World ETF",
+    isin: "IE00FAKE0002",
+    exchange_code: "AEX",
+    state: "matched",
+    symbol_id: "sym-x",
+    candidates: [
+      {
+        symbol_id: "sym-x",
+        name: "Example World ETF",
+        exchange: "XETR",
+        exchange_name: "XETRA",
+        currency: "EUR",
+        ticker: "EXS5",
+      },
+      {
+        symbol_id: "sym-a",
+        name: "Example World ETF",
+        exchange: "XAMS",
+        exchange_name: "Euronext Amsterdam",
+        currency: "EUR",
+        ticker: "EXSA",
+      },
+    ],
+  });
+
+  it("lets the owner change the choice of a matched product with several listings", async () => {
+    const bodies: unknown[] = [];
+    stubApi({
+      [IMPORTS]: () => json(preview({ products: [twoListings] }), 201),
+      [`PUT ${ONE}/products/IE00FAKE0002%3AAEX`]: async (r) => {
+        const body = (await r.json()) as { symbol_id: string };
+        bodies.push(body);
+        return json(preview({ products: [{ ...twoListings, symbol_id: body.symbol_id }] }));
+      },
+    });
+    renderImport();
+    await goTo("Match");
+    expect(screen.getByRole("radio", { name: /xetra/i })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: /euronext amsterdam/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: /euronext amsterdam/i })).toBeChecked(),
+    );
+    expect(bodies).toEqual([{ symbol_id: "sym-a" }]);
+  });
+
+  it("blocks Continue on a blocker that is not about one product, and lists it in the alert", async () => {
+    stubApi({
+      [IMPORTS]: () => json(blocked("match", ["Another rule refuses this import"]), 201),
+    });
+    renderImport();
+    await goTo("Match");
+    const alert = screen.getByRole("alert");
+    expect(within(alert).getByText("1 row needs attention")).toBeVisible();
+    expect(within(alert).getByText("Another rule refuses this import")).toBeVisible();
+    expect(continueButton()).toBeDisabled();
+  });
+
+  it("shows the expired frame when the suggestions answer 410", async () => {
+    const missing = product({ state: "missing", symbol_id: null, candidates: [], listing: null });
+    stubApi({
+      [IMPORTS]: () => json(blocked("match", ["Missing"], { products: [missing] }), 201),
+      [SUGGESTIONS]: () => problem(410, "This import expired.", { type: "import-expired" }),
+    });
+    renderImport();
+    await goTo("Match");
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Import session expired" }),
+    ).toBeVisible();
   });
 });
 
 describe("Duplicates", () => {
-  it("lists the skipped rows", async () => {
-    stubApi({ [IMPORTS]: () => json(preview(), 201) });
-    renderImport();
-    await goTo("Duplicates");
-    const table = screen.getByRole("table", { name: /skipped rows/i });
-    expect(within(table).getAllByRole("row")).toHaveLength(2);
-    expect(within(table).getByText("sell")).toBeVisible();
-  });
-
-  it("says nothing new to import when every row is a duplicate", async () => {
+  it("lists the skipped rows with the date each was imported earlier", async () => {
     stubApi({
       [IMPORTS]: () =>
         json(
           preview({
-            rows: [row({ status: "duplicate" })],
-            counts: { rows: 1, new: 0, duplicate: 1, ignored: 0, errors: 0 },
+            rows: [
+              row(),
+              row({
+                line: 3,
+                kind: "sell",
+                fingerprint: "fp-3",
+                status: "duplicate",
+                imported_on: "2026-09-20",
+              }),
+            ],
           }),
           201,
         ),
     });
     renderImport();
     await goTo("Duplicates");
-    expect(screen.getByText("Nothing new to import")).toBeVisible();
+    const card = screen.getByRole("region", { name: "Duplicates" });
+    expect(within(card).getByText("skipped").parentElement).toHaveTextContent("1 skipped");
+    expect(within(card).getByText("still new").parentElement).toHaveTextContent("1 still new");
+    expect(screen.getByText("1 row will be skipped")).toBeVisible();
+    const table = screen.getByRole("table", { name: /skipped rows/i });
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByRole("columnheader", { name: "Imported earlier" })).toBeVisible();
+    expect(within(table).getByText("Sell")).toBeVisible();
+    expect(within(table).getByText("Skipped")).toBeVisible();
+    expect(within(table).getByText(/^on /)).toHaveTextContent(/^on 20 sep 2026$/);
+    expect(continueButton()).toHaveAccessibleName("Continue to confirm");
+    expect(continueButton()).toBeEnabled();
+  });
+
+  it("says so when no row was imported before (no design; W15)", async () => {
+    stubApi({
+      [IMPORTS]: () =>
+        json(
+          preview({
+            rows: [row()],
+            counts: { rows: 1, new: 1, duplicate: 0, ignored: 0, errors: 0, lines: 1 },
+          }),
+          201,
+        ),
+    });
+    renderImport();
+    await goTo("Duplicates");
+    expect(screen.getByText("No row in this file was imported before.")).toBeVisible();
   });
 });
 
 describe("Confirm", () => {
-  it("confirms and shows the success frame, refreshing the wallet", async () => {
+  it("summarises new and skipped rows per product with the chosen listing, then confirms", async () => {
     const calls = stubApi({
       [IMPORTS]: () => json(preview(), 201),
       [`POST ${ONE}/confirm`]: () => json({ written: 1, skipped: 1 }),
     });
     renderImport();
     await goTo("Confirm");
+    expect(screen.getByText("1 new transaction will be added.")).toBeVisible();
+    expect(screen.getByText("1 duplicate will be skipped.")).toBeVisible();
+    const table = screen.getByRole("table", { name: "New and skipped rows per product" });
+    const [, first, total] = within(table).getAllByRole("row");
+    expect(first).toHaveTextContent("Example S&P 500 UCITS ETF");
+    expect(first).toHaveTextContent("XETRA · EXS5");
+    expect(total).toHaveTextContent("Total11");
     expect(
-      screen.getByText("1 new transaction will be added. 1 duplicate will be skipped."),
+      screen.getByText("The import is all or nothing: if saving fails, no transaction is added."),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /confirm import/i }));
-    expect(await screen.findByText("Import complete")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm import" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Import complete" })).toBeVisible();
+    expect(
+      screen.getByText("1 transaction was added to your Wallet. 1 duplicate was skipped."),
+    ).toBeVisible();
     expect(screen.getByRole("link", { name: /go to wallet/i })).toHaveAttribute("href", "/wallet");
+    expect(screen.getByText("Finished")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Cancel import" })).toBeNull();
+    const steps = within(screen.getByRole("region", { name: "Import progress" })).getAllByRole(
+      "listitem",
+    );
+    expect(steps.every((s) => s.getAttribute("data-state") === "done")).toBe(true);
     expect(calls).toContain(`POST ${ONE}/confirm`);
+  });
+
+  it("starts over with Import another file", async () => {
+    stubApi({
+      [IMPORTS]: () => json(preview(), 201),
+      [`POST ${ONE}/confirm`]: () => json({ written: 1, skipped: 1 }),
+    });
+    renderImport();
+    await goTo("Confirm");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm import" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Import another file" }));
+    expect(await screen.findByRole("button", { name: "Choose file" })).toBeVisible();
   });
 
   it("shows the reasons and the rows of a refused confirm, and keeps the import", async () => {
@@ -562,25 +997,7 @@ describe("Confirm", () => {
     fireEvent.click(screen.getByRole("button", { name: /confirm import/i }));
     expect(await screen.findByText(/the wallet changed meanwhile/i)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /try again/i }));
-    expect(await screen.findByText("Import complete")).toBeVisible();
-  });
-
-  it("confirms an all-duplicates import as nothing new", async () => {
-    stubApi({
-      [IMPORTS]: () =>
-        json(
-          preview({
-            rows: [row({ status: "duplicate" })],
-            counts: { rows: 1, new: 0, duplicate: 1, ignored: 0, errors: 0 },
-          }),
-          201,
-        ),
-      [`POST ${ONE}/confirm`]: () => json({ written: 0, skipped: 1 }),
-    });
-    renderImport();
-    await goTo("Confirm");
-    fireEvent.click(screen.getByRole("button", { name: /finish/i }));
-    expect(await screen.findByText("Nothing new to import")).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Import complete" })).toBeVisible();
   });
 });
 
@@ -593,25 +1010,32 @@ describe("Cancel and expiry", () => {
     renderImport();
     await goTo("Match");
     fireEvent.click(screen.getByRole("button", { name: /cancel import/i }));
-    expect(await screen.findByLabelText(/choose a csv file/i)).toBeVisible();
+    expect(await screen.findByLabelText(/choose a csv file/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose file" })).toBeVisible();
     expect(calls).toContain(`DELETE ${ONE}`);
   });
 
-  it("offers to start again when the session expired", async () => {
+  it("shows the designed expired state, with the current step blocked", async () => {
     stubApi({
-      [IMPORTS]: () => json(preview(), 201),
+      [IMPORTS]: () => json(blocked("match", ["Missing"]), 201),
       [`GET ${ONE}`]: () => problem(410, "This import expired.", { type: "import-expired" }),
-      [`PUT ${ONE}/products/IE00FAKE0001%3AXET`]: () =>
-        problem(410, "This import expired.", { type: "import-expired" }),
     });
     renderImport();
     await goTo("Match");
     fireEvent.click(screen.getByRole("button", { name: /check again/i }));
-    expect(await screen.findByText(/this import expired/i)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /start again/i }));
-    expect(await screen.findByLabelText(/choose a csv file/i)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Import session expired" }),
+    ).toBeVisible();
+    expect(screen.getByText("Session ended")).toBeVisible();
+    const step = stepItems()[2];
+    expect(step).toHaveAttribute("data-state", "blocked");
+    expect(step).toHaveTextContent("Session expired");
+    expect(screen.getByRole("link", { name: "Go to Wallet" })).toHaveAttribute("href", "/wallet");
+    fireEvent.click(screen.getByRole("button", { name: "Start a new import" }));
+    expect(await screen.findByRole("button", { name: "Choose file" })).toBeVisible();
   });
-  it("shows the expired frame when confirm answers 410", async () => {
+
+  it("shows the expired state when confirm answers 410", async () => {
     stubApi({
       [IMPORTS]: () => json(preview(), 201),
       [`POST ${ONE}/confirm`]: () =>
@@ -620,26 +1044,24 @@ describe("Cancel and expiry", () => {
     renderImport();
     await goTo("Confirm");
     fireEvent.click(screen.getByRole("button", { name: /confirm import/i }));
-    expect(await screen.findByText(/this import expired or no longer exists/i)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Import session expired" }),
+    ).toBeVisible();
     expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /start again/i }));
-    expect(await screen.findByLabelText(/choose a csv file/i)).toBeVisible();
   });
 
-  it("shows the expired frame when a match choice answers 410", async () => {
-    const ambiguous = product({
+  it("shows the expired state when a match choice answers 410", async () => {
+    const one = product({
       key: "IE00FAKE0002:AEX",
-      name: "Example World ETF",
-      isin: "IE00FAKE0002",
-      exchange_code: "AEX",
       state: "ambiguous",
       symbol_id: null,
-      reason: "Several listings",
+      listing: null,
+      reason: "Choose",
       candidates: [
         {
           symbol_id: "sym-a",
           name: "Example World ETF",
-          exchange: "Euronext Amsterdam",
+          exchange: "XAMS",
           exchange_name: "Euronext Amsterdam",
           currency: "EUR",
           ticker: "EXSA",
@@ -647,16 +1069,16 @@ describe("Cancel and expiry", () => {
       ],
     });
     stubApi({
-      [IMPORTS]: () =>
-        json(preview({ products: [ambiguous], can_confirm: false, reasons: ["Choose"] }), 201),
+      [IMPORTS]: () => json(blocked("match", ["Choose"], { products: [one] }), 201),
       [`PUT ${ONE}/products/IE00FAKE0002%3AAEX`]: () =>
         problem(410, "This import expired.", { type: "import-expired" }),
     });
     renderImport();
     await goTo("Match");
     fireEvent.click(screen.getByRole("radio", { name: /euronext amsterdam/i }));
-    expect(await screen.findByText(/this import expired or no longer exists/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: /start again/i })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Import session expired" }),
+    ).toBeVisible();
   });
 
   it("lets the owner pick the same file again after an upload error", async () => {
@@ -691,16 +1113,18 @@ describe("Focus and announcements", () => {
     stubApi({ [IMPORTS]: () => json(preview(), 201) });
     renderImport();
     await goTo("Match");
-    expect(screen.getByRole("heading", { level: 2, name: "Match" })).toHaveFocus();
-    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Match products to symbols" }),
+    ).toHaveFocus();
+    fireEvent.click(continueButton());
     expect(await screen.findByRole("heading", { level: 2, name: "Duplicates" })).toHaveFocus();
-    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Confirm" })).toHaveFocus();
+    fireEvent.click(continueButton());
+    expect(await screen.findByRole("heading", { level: 2, name: "Confirm import" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: /^back$/i }));
     expect(await screen.findByRole("heading", { level: 2, name: "Duplicates" })).toHaveFocus();
   });
 
-  it("moves focus to the success frame, a live region, when confirm succeeds", async () => {
+  it("moves focus to the success state, a live region, when confirm succeeds", async () => {
     stubApi({
       [IMPORTS]: () => json(preview(), 201),
       [`POST ${ONE}/confirm`]: () => json({ written: 1, skipped: 1 }),
@@ -715,99 +1139,69 @@ describe("Focus and announcements", () => {
   });
 });
 
-describe("Match follow-ups", () => {
-  const twoListings = product({
-    key: "IE00FAKE0002:AEX",
-    name: "Example World ETF",
-    isin: "IE00FAKE0002",
-    exchange_code: "AEX",
-    state: "matched",
-    symbol_id: "sym-x",
-    candidates: [
-      {
-        symbol_id: "sym-x",
-        name: "Example World ETF",
-        exchange: "XETRA",
-        exchange_name: "XETRA",
-        currency: "EUR",
-        ticker: "EXS5",
-      },
-      {
-        symbol_id: "sym-a",
-        name: "Example World ETF",
-        exchange: "Euronext Amsterdam",
-        exchange_name: "Euronext Amsterdam",
-        currency: "EUR",
-        ticker: "EXSA",
-      },
-    ],
-  });
-
-  it("shows the ticker on a matched product", async () => {
-    stubApi({ [IMPORTS]: () => json(preview(), 201) });
-    renderImport();
-    await goTo("Match");
-    expect(screen.getByText(/matched: xetra \(exs5\)/i)).toBeVisible();
-  });
-
-  it("lets the owner change the choice of a matched product with several listings", async () => {
-    const bodies: unknown[] = [];
-    stubApi({
-      [IMPORTS]: () => json(preview({ products: [twoListings] }), 201),
-      [`PUT ${ONE}/products/IE00FAKE0002%3AAEX`]: async (r) => {
-        const body = (await r.json()) as { symbol_id: string };
-        bodies.push(body);
-        return json(preview({ products: [{ ...twoListings, symbol_id: body.symbol_id }] }));
-      },
+describe("Behaviour fixes", () => {
+  it("stops an import with nothing new at Duplicates: no way to confirm it", async () => {
+    const allDuplicates = preview({
+      rows: [row({ status: "duplicate", imported_on: "2026-09-20" })],
+      counts: { rows: 1, new: 0, duplicate: 1, ignored: 0, errors: 0, lines: 1 },
+      can_confirm: false,
+      reasons: ["Nothing new to import."],
+      blockers: [{ step: "duplicates", reason: "Nothing new to import.", product_key: null }],
     });
+    stubApi({ [IMPORTS]: () => json(allDuplicates, 201) });
     renderImport();
-    await goTo("Match");
-    expect(screen.getByRole("radio", { name: /xetra/i })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: /euronext amsterdam/i }));
-    await waitFor(() =>
-      expect(screen.getByRole("radio", { name: /euronext amsterdam/i })).toBeChecked(),
-    );
-    expect(bodies).toEqual([{ symbol_id: "sym-a" }]);
+    await upload();
+    for (const name of ["Preview", "Match products to symbols", "Duplicates"]) {
+      fireEvent.click(await screen.findByRole("button", { name: /^continue/i }));
+      await screen.findByRole("heading", { level: 2, name });
+    }
+    expect(screen.getByRole("heading", { name: "Nothing new to import" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^continue/i })).toBeDisabled();
+    expect(screen.getByText("Confirm is disabled: there is nothing new to add.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /finish|confirm import/i })).toBeNull();
   });
 
-  it("blocks Continue and shows the reasons from can_confirm, not from product states", async () => {
+  it("shows each blocking reason on the Match step once", async () => {
+    const ambiguous = product({
+      key: "IE00FAKE0002:AEX",
+      name: "Example World ETF",
+      isin: "IE00FAKE0002",
+      state: "ambiguous",
+      symbol_id: null,
+      listing: null,
+      reason: "Choose the Symbol for Example World ETF.",
+    });
+    const rowReason = "Line 7: amounts in USD; only EUR amounts can be imported.";
     stubApi({
       [IMPORTS]: () =>
-        json(preview({ can_confirm: false, reasons: ["Another rule refuses this import"] }), 201),
+        json(
+          preview({
+            products: [ambiguous],
+            can_confirm: false,
+            reasons: [ambiguous.reason!, rowReason],
+            blockers: [
+              { step: "match", reason: ambiguous.reason!, product_key: ambiguous.key },
+              { step: "match", reason: rowReason, product_key: null },
+            ],
+            match_counts: {
+              total: 1,
+              matched: 0,
+              ambiguous: 1,
+              missing: 0,
+              non_eur: 0,
+              unresolved: 1,
+            },
+          }),
+          201,
+        ),
     });
     renderImport();
-    await goTo("Match");
-    expect(screen.getByText("Another rule refuses this import")).toBeVisible();
-    expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
-  });
-
-  it("shows the expired frame when the suggestions answer 410", async () => {
-    const missing = product({ state: "missing", symbol_id: null, candidates: [] });
-    stubApi({
-      [IMPORTS]: () => json(preview({ products: [missing], can_confirm: false }), 201),
-      [SUGGESTIONS]: () => problem(410, "This import expired.", { type: "import-expired" }),
-    });
-    renderImport();
-    await goTo("Match");
-    expect(await screen.findByText(/this import expired or no longer exists/i)).toBeVisible();
-  });
-
-  it.each([
-    [409, "That Symbol already exists."],
-    [422, "The ISIN is not valid."],
-    [502, "The market data provider answered badly."],
-  ])("shows a %i add error on that product", async (status, detail) => {
-    const missing = product({ state: "missing", symbol_id: null, candidates: [] });
-    stubApi({
-      [IMPORTS]: () => json(preview({ products: [missing], can_confirm: false }), 201),
-      [SUGGESTIONS]: () => json({ products: [suggested(missing, "EXF1.DE")] }),
-      [SYMBOLS]: () => problem(status, detail),
-      [`GET ${ONE}`]: () => json(preview({ products: [missing], can_confirm: false })),
-    });
-    renderImport();
-    await goTo("Match");
-    fireEvent.click(await screen.findByRole("button", { name: /add and match/i }));
-    expect(await screen.findByText(detail)).toBeVisible();
-    expect(screen.getByRole("button", { name: /^continue$/i })).toBeDisabled();
+    await upload();
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(await screen.findByRole("button", { name: /^continue/i }));
+    }
+    await screen.findByRole("heading", { level: 2, name: /match/i });
+    expect(screen.queryAllByText(ambiguous.reason!).length).toBeLessThanOrEqual(1);
+    expect(screen.getAllByText(rowReason)).toHaveLength(1);
   });
 });

@@ -13,6 +13,8 @@ type TableProps = Omit<React.ComponentProps<"table">, "title"> & {
   title?: React.ReactNode;
   /** "section" is the 18px heading in a 52px bar (Wallet cards); "card" the 14px default. */
   titleSize?: "card" | "section";
+  /** The title's heading level: h3 for a table inside a card that has its own h2. */
+  titleAs?: "h2" | "h3";
   /** False for a status line ("3 listings for …") that is a label, not a section heading. */
   titleIsHeading?: boolean;
   /** Toolbar content on the right of the title bar (filters, DataAgeBadge, a small button). */
@@ -23,6 +25,8 @@ type TableProps = Omit<React.ComponentProps<"table">, "title"> & {
   below?: React.ReactNode;
   /** Shown in place of the table (a state with nothing to list); the title bar stays. */
   empty?: React.ReactNode;
+  /** error: an error border and an error-tinted title bar (the Import's unreadable rows). */
+  tone?: "default" | "error";
   /** Inside a card that already frames it: no border or rounding, no rule under the last row. */
   bare?: boolean;
 };
@@ -36,12 +40,14 @@ function Table({
   className,
   title,
   titleIsHeading = true,
+  titleAs: TitleHeading = "h2",
   titleSize = "card",
   actions,
   toolbar,
   below,
   empty,
   bare = false,
+  tone = "default",
   children,
   ...props
 }: TableProps) {
@@ -51,20 +57,27 @@ function Table({
   return (
     <div
       data-slot="table-container"
-      className={cn("w-full min-w-0", !bare && "rounded-lg border border-border bg-card")}
+      data-tone={tone === "error" ? "error" : undefined}
+      className={cn(
+        "w-full min-w-0",
+        !bare && "rounded-lg border border-border bg-card",
+        tone === "error" && "border-status-error-border",
+      )}
     >
       {(hasTitle || actions) && (
         <div
           className={cn(
             "flex flex-wrap items-center justify-between gap-2 border-b border-border p-3",
             titleSize === "section" && "min-h-[52px]",
+            tone === "error" &&
+              "rounded-t-lg border-status-error-border bg-status-error-subtle text-status-error-text",
           )}
         >
           {hasTitle &&
             (titleIsHeading ? (
-              <h2 id={titleId} className={titleClass}>
+              <TitleHeading id={titleId} className={titleClass}>
                 {title}
-              </h2>
+              </TitleHeading>
             ) : (
               <span id={titleId} className={titleClass}>
                 {title}
