@@ -57,9 +57,17 @@ async def test_create_answers_201_with_the_preview(client: AsyncClient):
     body = r.json()
     UUID(body["id"])
     assert body["format"] == "degiro-transactions"
-    assert body["counts"] == {"rows": 1, "new": 1, "duplicate": 0, "ignored": 1, "errors": 0}
+    assert body["counts"] == {
+        "rows": 1,
+        "new": 1,
+        "duplicate": 0,
+        "ignored": 1,
+        "errors": 0,
+        "lines": 2,
+    }
     assert body["can_confirm"] is True
     assert body["reasons"] == []
+    assert body["blockers"] == []
     assert body["ignored"] == [{"line": 3, "reason": "A cash sweep."}]
     assert body["rows"][0] | {"fingerprint": "x"} == {
         "kind": "buy",
@@ -106,6 +114,15 @@ async def test_row_errors_block_confirm_and_are_listed(client: AsyncClient):
         "1 row(s) in the file could not be read.",
         "Nothing new to import.",
     ]
+    assert body["blockers"] == [
+        {
+            "step": "preview",
+            "reason": "1 row(s) in the file could not be read.",
+            "product_key": None,
+        },
+        {"step": "duplicates", "reason": "Nothing new to import.", "product_key": None},
+    ]
+    assert body["counts"]["lines"] == 1
 
 
 async def test_cancel_deletes_the_import(client: AsyncClient, portfolio_engine: AsyncEngine):

@@ -868,6 +868,23 @@ export type IgnoredRowResponse = {
 };
 
 /**
+ * ImportBlockerResponse
+ *
+ * One reason confirm is refused, and the step that resolves it.
+ */
+export type ImportBlockerResponse = {
+    /**
+     * Product Key
+     */
+    product_key: string | null;
+    /**
+     * Reason
+     */
+    reason: string;
+    step: ImportStep;
+};
+
+/**
  * ImportConfirmed
  */
 export type ImportConfirmed = {
@@ -897,6 +914,10 @@ export type ImportCounts = {
      * Ignored
      */
     ignored: number;
+    /**
+     * Lines
+     */
+    lines: number;
     /**
      * New
      */
@@ -953,6 +974,10 @@ export type ImportNotConfirmableProblem = {
  */
 export type ImportPreviewResponse = {
     /**
+     * Blockers
+     */
+    blockers: Array<ImportBlockerResponse>;
+    /**
      * Can Confirm
      */
     can_confirm: boolean;
@@ -978,6 +1003,7 @@ export type ImportPreviewResponse = {
      * Ignored
      */
     ignored: Array<IgnoredRowResponse>;
+    match_counts: MatchCountsResponse;
     /**
      * Products
      */
@@ -991,6 +1017,13 @@ export type ImportPreviewResponse = {
      */
     rows: Array<ParsedRowResponse>;
 };
+
+/**
+ * ImportStep
+ *
+ * The Import steps where an Import blocker is resolved.
+ */
+export type ImportStep = 'preview' | 'match' | 'duplicates';
 
 /**
  * ImportSuggestionsResponse
@@ -1295,6 +1328,38 @@ export type MarketDataSettingsBody = {
      * Min Quote Interval Minutes
      */
     min_quote_interval_minutes: number;
+};
+
+/**
+ * MatchCountsResponse
+ *
+ * The Products counted by match state.
+ */
+export type MatchCountsResponse = {
+    /**
+     * Ambiguous
+     */
+    ambiguous: number;
+    /**
+     * Matched
+     */
+    matched: number;
+    /**
+     * Missing
+     */
+    missing: number;
+    /**
+     * Non Eur
+     */
+    non_eur: number;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Unresolved
+     */
+    unresolved: number;
 };
 
 /**

@@ -168,3 +168,24 @@ async def test_put_finds_a_product_whose_exchange_code_needs_escaping_in_the_url
 
     assert r.status_code == 200, r.text
     assert by_key(r.json(), AMBIGUOUS_ISIN)["symbol_id"] == str(sid(21).value)
+
+
+async def test_the_preview_counts_products_by_match_state_and_names_each_blocker_once(
+    client: AsyncClient,
+):
+    body = (await client.post(URL, json=UPLOAD)).json()
+
+    assert body["match_counts"] == {
+        "total": 8,
+        "matched": 5,
+        "ambiguous": 1,
+        "missing": 1,
+        "non_eur": 1,
+        "unresolved": 3,
+    }
+    blockers = body["blockers"]
+    assert [b["step"] for b in blockers] == ["match"] * 3
+    assert {b["product_key"] for b in blockers} == {
+        by_key(body, isin)["key"] for isin in (USD_ISIN, AMBIGUOUS_ISIN, MISSING_ISIN)
+    }
+    assert [b["reason"] for b in blockers] == body["reasons"]

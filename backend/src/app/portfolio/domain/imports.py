@@ -298,6 +298,27 @@ class _WithReason(Protocol):
     @property
     def reason(self) -> str | None: ...
 
+    @property
+    def product_key(self) -> str: ...
+
+
+class ImportStep(StrEnum):
+    """The Import steps where an Import blocker is resolved."""
+
+    PREVIEW = "preview"
+    MATCH = "match"
+    DUPLICATES = "duplicates"
+
+
+@dataclass(frozen=True, slots=True)
+class ImportBlocker:
+    """One reason an Import cannot be confirmed, and the step that resolves it."""
+
+    step: ImportStep
+    reason: str
+    product_key: str | None = None
+    """The Product the reason is about; None for a reason about rows or the whole Import."""
+
 
 @dataclass(frozen=True, slots=True)
 class ProductCounts:
@@ -311,8 +332,15 @@ class ProductCounts:
 
 @dataclass(frozen=True, slots=True)
 class Confirmability:
-    can_confirm: bool
-    reasons: tuple[str, ...]
+    blockers: tuple[ImportBlocker, ...]
+
+    @property
+    def can_confirm(self) -> bool:
+        return not self.blockers
+
+    @property
+    def reasons(self) -> tuple[str, ...]:
+        return tuple(b.reason for b in self.blockers)
 
 
 @dataclass(frozen=True, slots=True)
@@ -394,14 +422,23 @@ class Import:
         """Whether confirm is allowed, and the reasons when it is not. `statuses` has one entry
         per row; an Import with no `new` row has nothing to confirm."""
         self.ensure_live(now)
-        reasons: list[str] = []
+        blockers: list[ImportBlocker] = []
         if self.errors:
-            reasons.append(f"{len(self.errors)} row(s) in the file could not be read.")
-        reasons.extend(m.reason for m in matches if m.reason is not None)
-        reasons.extend(_non_eur_reason(row) for row in self.rows if _has_non_eur_money(row))
+            reason = f"{len(self.errors)} row(s) in the file could not be read."
+            blockers.append(ImportBlocker(ImportStep.PREVIEW, reason))
+        blockers.extend(
+            ImportBlocker(ImportStep.MATCH, m.reason, m.product_key)
+            for m in matches
+            if m.reason is not None
+        )
+        blockers.extend(
+            ImportBlocker(ImportStep.MATCH, _non_eur_reason(row))
+            for row in self.rows
+            if _has_non_eur_money(row)
+        )
         if RowStatus.NEW not in statuses:
-            reasons.append(NOTHING_NEW)
-        return Confirmability(not reasons, tuple(reasons))
+            blockers.append(ImportBlocker(ImportStep.DUPLICATES, NOTHING_NEW))
+        return Confirmability(tuple(blockers))
 
 
 def _has_non_eur_money(row: ParsedRow) -> bool:

@@ -15,6 +15,7 @@ from app.portfolio.application.queries.performance import OWNER_ZONE
 from app.portfolio.domain.imports import (
     IgnoredRow,
     Import,
+    ImportBlocker,
     ImportFormat,
     ParsedRow,
     ProductCounts,
@@ -22,7 +23,7 @@ from app.portfolio.domain.imports import (
     RowStatus,
     quote_lines,
 )
-from app.portfolio.domain.product_matching import ProductMatch
+from app.portfolio.domain.product_matching import MatchCounts, ProductMatch
 from app.ports.ids import IdGenerator
 from app.shared_kernel.clock import Clock
 
@@ -47,8 +48,12 @@ class ImportPreview:
     duplicate_count: int
     ignored_count: int
     error_count: int
+    line_count: int
+    """Every data line the parser read: parsed, ignored and unreadable."""
+    match_counts: MatchCounts
     can_confirm: bool
     reasons: tuple[str, ...]
+    blockers: tuple[ImportBlocker, ...]
     created_at: datetime
     expires_at: datetime
 
@@ -73,8 +78,11 @@ def preview_of(imp: Import, review: ImportReview, now: datetime) -> ImportPrevie
         duplicate_count=duplicates,
         ignored_count=len(imp.ignored),
         error_count=len(imp.errors),
+        line_count=len(imp.rows) + len(imp.ignored) + len(imp.errors),
+        match_counts=MatchCounts.of(review.matches),
         can_confirm=confirmability.can_confirm,
         reasons=confirmability.reasons,
+        blockers=confirmability.blockers,
         created_at=imp.created_at,
         expires_at=imp.expires_at,
     )

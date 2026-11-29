@@ -49,7 +49,9 @@ from app.portfolio.application.product_matcher import ProductMatcher
 from app.portfolio.application.suggest_listings import SuggestListings
 from app.portfolio.domain.errors import ImportExpiredError
 from app.portfolio.domain.imports import (
+    ImportBlocker,
     ImportFormat,
+    ImportStep,
     ParsedRow,
     ProductCounts,
     RowKind,
@@ -59,6 +61,7 @@ from app.portfolio.domain.product_matching import (
     Candidate,
     Listing,
     ListingSuggestion,
+    MatchCounts,
     MatchState,
     ProductMatch,
 )
@@ -292,6 +295,44 @@ class ImportCounts(BaseModel):
     ignored: int
     errors: int
     """Unreadable rows."""
+    lines: int
+    """Every data line the parser read: parsed + ignored + unreadable."""
+
+
+class MatchCountsResponse(BaseModel):
+    """The Products counted by match state."""
+
+    total: int
+    matched: int
+    ambiguous: int
+    missing: int
+    non_eur: int
+    unresolved: int
+    """Every Product not matched."""
+
+    @classmethod
+    def of(cls, c: MatchCounts) -> MatchCountsResponse:
+        return cls(
+            total=c.total,
+            matched=c.matched,
+            ambiguous=c.ambiguous,
+            missing=c.missing,
+            non_eur=c.non_eur,
+            unresolved=c.unresolved,
+        )
+
+
+class ImportBlockerResponse(BaseModel):
+    """One reason confirm is refused, and the step that resolves it."""
+
+    step: ImportStep
+    reason: str
+    product_key: str | None
+    """The product's `key` when the reason is about one product."""
+
+    @classmethod
+    def of(cls, b: ImportBlocker) -> ImportBlockerResponse:
+        return cls(step=b.step, reason=b.reason, product_key=b.product_key)
 
 
 class ImportPreviewResponse(BaseModel):
@@ -302,9 +343,12 @@ class ImportPreviewResponse(BaseModel):
     errors: list[RowErrorResponse]
     products: list[ProductMatchResponse]
     counts: ImportCounts
+    match_counts: MatchCountsResponse
     can_confirm: bool
     reasons: list[str]
     """Why `can_confirm` is false."""
+    blockers: list[ImportBlockerResponse]
+    """The same reasons, in the same order, each with the step that resolves it."""
     created_at: datetime
     expires_at: datetime
 
@@ -328,9 +372,12 @@ class ImportPreviewResponse(BaseModel):
                 duplicate=p.duplicate_count,
                 ignored=p.ignored_count,
                 errors=p.error_count,
+                lines=p.line_count,
             ),
+            match_counts=MatchCountsResponse.of(p.match_counts),
             can_confirm=p.can_confirm,
             reasons=list(p.reasons),
+            blockers=[ImportBlockerResponse.of(b) for b in p.blockers],
             created_at=p.created_at,
             expires_at=p.expires_at,
         )

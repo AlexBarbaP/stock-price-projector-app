@@ -54,9 +54,40 @@ class ProductMatch:
     """Why the Import can't be confirmed; None when matched."""
 
     @property
+    def product_key(self) -> str:
+        return self.item.product_key
+
+    @property
     def listing(self) -> Candidate | None:
         """The matched Symbol among the candidates; None until the Product is matched."""
         return next((c for c in self.candidates if c.symbol_id == self.symbol_id), None)
+
+
+@dataclass(frozen=True, slots=True)
+class MatchCounts:
+    """An Import's Products counted by match state."""
+
+    total: int
+    matched: int
+    ambiguous: int
+    missing: int
+    non_eur: int
+
+    @property
+    def unresolved(self) -> int:
+        """Every Product not matched."""
+        return self.total - self.matched
+
+    @classmethod
+    def of(cls, matches: Sequence[ProductMatch]) -> MatchCounts:
+        states = [m.state for m in matches]
+        return cls(
+            total=len(states),
+            matched=states.count(MatchState.MATCHED),
+            ambiguous=states.count(MatchState.AMBIGUOUS),
+            missing=states.count(MatchState.MISSING),
+            non_eur=states.count(MatchState.NON_EUR),
+        )
 
 
 def match_product(

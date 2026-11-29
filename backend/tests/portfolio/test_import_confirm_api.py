@@ -189,6 +189,7 @@ async def test_an_overlapping_import_flags_and_skips_the_rows_already_stored(
         "duplicate": 10,
         "ignored": 0,
         "errors": 0,
+        "lines": 20,
     }
     assert [row["status"] for row in second["rows"]] == ["duplicate"] * 10 + ["new"] * 10
     r = await client.post(f"{URL}/{second['id']}/confirm")
@@ -281,6 +282,9 @@ async def test_an_import_with_nothing_new_cannot_be_confirmed(
     assert again["counts"]["new"] == 0
     assert again["can_confirm"] is False
     assert again["reasons"] == ["Nothing new to import."]
+    assert again["blockers"] == [
+        {"step": "duplicates", "reason": "Nothing new to import.", "product_key": None}
+    ]
     r = await client.post(f"{URL}/{again['id']}/confirm")
     assert r.status_code == 409, r.text
     assert r.json()["type"] == "import-not-confirmable"

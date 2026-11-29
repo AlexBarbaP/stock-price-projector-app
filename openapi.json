@@ -1548,6 +1548,36 @@
         "title": "IgnoredRowResponse",
         "type": "object"
       },
+      "ImportBlockerResponse": {
+        "description": "One reason confirm is refused, and the step that resolves it.",
+        "properties": {
+          "product_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Key"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "step": {
+            "$ref": "#/components/schemas/ImportStep"
+          }
+        },
+        "required": [
+          "step",
+          "reason",
+          "product_key"
+        ],
+        "title": "ImportBlockerResponse",
+        "type": "object"
+      },
       "ImportConfirmed": {
         "properties": {
           "skipped": {
@@ -1580,6 +1610,10 @@
             "title": "Ignored",
             "type": "integer"
           },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
           "new": {
             "title": "New",
             "type": "integer"
@@ -1594,7 +1628,8 @@
           "new",
           "duplicate",
           "ignored",
-          "errors"
+          "errors",
+          "lines"
         ],
         "title": "ImportCounts",
         "type": "object"
@@ -1660,6 +1695,13 @@
       },
       "ImportPreviewResponse": {
         "properties": {
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/ImportBlockerResponse"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
           "can_confirm": {
             "title": "Can Confirm",
             "type": "boolean"
@@ -1699,6 +1741,9 @@
             "title": "Ignored",
             "type": "array"
           },
+          "match_counts": {
+            "$ref": "#/components/schemas/MatchCountsResponse"
+          },
           "products": {
             "items": {
               "$ref": "#/components/schemas/ProductMatchResponse"
@@ -1729,13 +1774,25 @@
           "errors",
           "products",
           "counts",
+          "match_counts",
           "can_confirm",
           "reasons",
+          "blockers",
           "created_at",
           "expires_at"
         ],
         "title": "ImportPreviewResponse",
         "type": "object"
+      },
+      "ImportStep": {
+        "description": "The Import steps where an Import blocker is resolved.",
+        "enum": [
+          "preview",
+          "match",
+          "duplicates"
+        ],
+        "title": "ImportStep",
+        "type": "string"
       },
       "ImportSuggestionsResponse": {
         "properties": {
@@ -2255,6 +2312,45 @@
           "job_time"
         ],
         "title": "MarketDataSettingsBody",
+        "type": "object"
+      },
+      "MatchCountsResponse": {
+        "description": "The Products counted by match state.",
+        "properties": {
+          "ambiguous": {
+            "title": "Ambiguous",
+            "type": "integer"
+          },
+          "matched": {
+            "title": "Matched",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "non_eur": {
+            "title": "Non Eur",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unresolved": {
+            "title": "Unresolved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "matched",
+          "ambiguous",
+          "missing",
+          "non_eur",
+          "unresolved"
+        ],
+        "title": "MatchCountsResponse",
         "type": "object"
       },
       "MatchState": {
