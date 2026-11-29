@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { DashboardCard } from "@/features/dashboard/DashboardCard";
 import { useDashboardFreshness } from "@/features/dashboard/freshness";
-import { formatInstantShortDate } from "@/lib/format";
+import { formatShortDate } from "@/lib/format";
 import { PERIOD_PRESETS } from "./labels";
 
 /** The most the API returns per page; the board holds one entry per Symbol, so one page is all of them. */
@@ -37,7 +37,7 @@ export function LabelsSkeleton() {
  */
 export function LabelsTile() {
   const { data } = useSuspenseQuery(listLabelsOptions({ query: { limit: LIMIT } }));
-  const { stale, pricesAsOf } = useDashboardFreshness();
+  const { stale } = useDashboardFreshness();
 
   if (data.items.length === 0) {
     return (
@@ -53,6 +53,8 @@ export function LabelsTile() {
     periods.length === 1
       ? ` (${PERIOD_PRESETS.find((p) => p.value === periods[0])?.label ?? periods[0]} analysis period)`
       : "";
+  // ISO dates sort as text, so the oldest close is the smallest.
+  const oldestClose = data.items.map((item) => item.last_price_date).sort()[0];
   return (
     <DashboardCard title={TITLE} aside={CAPTION} className="gap-2">
       <Table bare className="table-auto">
@@ -77,8 +79,8 @@ export function LabelsTile() {
         </TableBody>
       </Table>
       <p className="mt-auto text-caption font-normal text-muted-foreground">
-        {stale && pricesAsOf ? `Based on closes up to ${formatInstantShortDate(pricesAsOf)}. ` : ""}
-        For a 1-month sell window{analysis}. Open an ETF for its targets and models.
+        {stale && oldestClose ? `Based on closes up to ${formatShortDate(oldestClose)}. ` : ""}
+        For a 1-month sell window{analysis}.{!stale && " Open an ETF for its targets and models."}
       </p>
     </DashboardCard>
   );

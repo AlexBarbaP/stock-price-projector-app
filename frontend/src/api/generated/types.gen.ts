@@ -806,7 +806,7 @@ export type HoldingsResponse = {
     /**
      * Held Count
      */
-    held_count: number;
+    held_count?: number;
     /**
      * Incomplete
      */

@@ -1,4 +1,12 @@
-import { Component, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
+import {
+  Component,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { QueryErrorResetBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus, Search, Upload, Wallet } from "lucide-react";
@@ -95,10 +103,27 @@ class TileErrorBoundary extends Component<
   }
 }
 
+/** A skeleton's mark on the grid: counts one loading tile while it is mounted. */
+function LoadingMark({
+  onLoading,
+  children,
+}: {
+  onLoading: (delta: 1 | -1) => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    onLoading(1);
+    return () => onLoading(-1);
+  }, [onLoading]);
+  return children;
+}
+
 function TileSlot({
   tile: { title, span, component: Tile, skeleton: Skeleton },
+  onLoading,
 }: {
   tile: DashboardTile;
+  onLoading: (delta: 1 | -1) => void;
 }) {
   return (
     <div className={`${SPAN[span]} flex flex-col [&>*]:flex-1`}>
@@ -106,7 +131,13 @@ function TileSlot({
         {({ reset }) => (
           <TileErrorBoundary title={title} onReset={reset}>
             <RetryOnMount reset={reset}>
-              <Suspense fallback={<Skeleton />}>
+              <Suspense
+                fallback={
+                  <LoadingMark onLoading={onLoading}>
+                    <Skeleton />
+                  </LoadingMark>
+                }
+              >
                 <Tile />
               </Suspense>
             </RetryOnMount>
@@ -139,6 +170,8 @@ function useFreshness() {
 export function DashboardPage() {
   const tiles = [...dashboardTiles].sort((a, b) => a.order - b.order);
   const { holdings, freshness } = useFreshness();
+  const [loadingTiles, setLoadingTiles] = useState(0);
+  const onLoading = useCallback((delta: 1 | -1) => setLoadingTiles((n) => n + delta), []);
   const firstRun = holdings !== undefined && holdings.rows.length === 0;
   return (
     <>
@@ -162,10 +195,13 @@ export function DashboardPage() {
               {formatDateTime(freshness.pricesAsOf)}. They update when the provider is back.
             </Alert>
           )}
-          <div className="grid grid-cols-12 gap-4">
+          <div
+            className="grid grid-cols-12 gap-4"
+            aria-busy={loadingTiles > 0 ? "true" : undefined}
+          >
             {firstRun && <FirstRun />}
             {tiles.map((tile) => (
-              <TileSlot key={tile.id} tile={tile} />
+              <TileSlot key={tile.id} tile={tile} onLoading={onLoading} />
             ))}
           </div>
         </div>

@@ -15,7 +15,12 @@ const toneOf = (amount: string) => (amount.startsWith("-") ? "text-loss" : "text
 /** D02 loading: the title row and the shapes of the figure, the gain line and the foot. */
 export function PortfolioValueSkeleton() {
   return (
-    <DashboardCard title="Portfolio value" variant="label" loading>
+    <DashboardCard
+      title="Portfolio value"
+      variant="label"
+      loading
+      aside={<Skeleton className="h-[22px] w-[150px]" />}
+    >
       <Skeleton className="h-[30px] w-[70%]" />
       <Skeleton className="h-4 w-[55%]" />
       <Skeleton className="mt-auto h-4 w-[35%]" />

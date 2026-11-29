@@ -122,8 +122,7 @@ describe("LabelsTile", () => {
     stubApi("never");
     renderDashboard();
 
-    const loading = await screen.findByLabelText("Loading Valuation labels");
-    expect(loading).toHaveAttribute("aria-busy", "true");
+    await screen.findByLabelText("Loading Valuation labels");
     expect(screen.getByText("Score −100 to +100")).toBeVisible();
     expect(screen.queryByRole("link", { name: /ETF/ })).toBeNull();
   });

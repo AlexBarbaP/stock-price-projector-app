@@ -57,6 +57,7 @@ function stubApi(onSale?: (body: unknown) => Response | Promise<Response>) {
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
       if (key === "GET /api/v1/withdrawal/plan") {
         planCalls += 1;
+        if (planBody === "never") return new Promise<Response>(() => {});
         return json(planBody);
       }
       if (key === "POST /api/v1/withdrawal/sales" && onSale) return onSale(await request.json());
@@ -79,6 +80,28 @@ function renderDashboard() {
 const ADVICE = "Estimates based on historical prices, not investment advice.";
 
 describe("Dashboard plan tiles", () => {
+  it("shows a Yearly progress skeleton: title, figure, bar and two lines, no content", async () => {
+    planBody = "never";
+    stubApi();
+    renderDashboard();
+
+    const loading = await screen.findByLabelText("Loading Yearly progress");
+    expect(within(loading).getByRole("heading", { name: "Yearly progress" })).toBeVisible();
+    expect(loading.querySelectorAll("[data-slot=skeleton]")).toHaveLength(4);
+    expect(within(loading).queryByText(/Withdrawn/)).toBeNull();
+  });
+
+  it("shows a This month's plan skeleton: amount and two sale rows, no links", async () => {
+    planBody = "never";
+    stubApi();
+    renderDashboard();
+
+    const loading = await screen.findByLabelText("Loading This month's plan");
+    expect(within(loading).getByRole("heading", { name: "This month's plan" })).toBeVisible();
+    expect(loading.querySelectorAll("[data-slot=skeleton]").length).toBeGreaterThanOrEqual(7);
+    expect(within(loading).queryByRole("link")).toBeNull();
+  });
+
   it("fills the plan tile from one request: month, amount, the designed sale lines and the notice in its box", async () => {
     planBody = plan();
     stubApi();

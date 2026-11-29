@@ -1430,6 +1430,7 @@
             "title": "Data Age Seconds"
           },
           "held_count": {
+            "default": 0,
             "title": "Held Count",
             "type": "integer"
           },
@@ -1465,8 +1466,7 @@
           "totals",
           "prices_as_of",
           "data_age_seconds",
-          "incomplete",
-          "held_count"
+          "incomplete"
         ],
         "title": "HoldingsResponse",
         "type": "object"

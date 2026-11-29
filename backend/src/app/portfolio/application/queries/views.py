@@ -80,7 +80,7 @@ class HoldingsView:
     """The data age of the price at `prices_as_of`; `None` when no held Symbol has a price."""
     incomplete: bool
     """True when a held Symbol has no price yet, so the totals miss its value."""
-    held_count: int
+    held_count: int = 0
     """How many Symbols have shares left; closed positions are not counted."""
 
 

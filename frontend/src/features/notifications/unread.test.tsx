@@ -218,7 +218,6 @@ describe("Unread notifications dashboard tile", () => {
     renderAt("/");
 
     const loading = await screen.findByLabelText("Loading Unread notifications");
-    expect(loading).toHaveAttribute("aria-busy", "true");
     expect(within(loading).getAllByRole("listitem")).toHaveLength(3);
   });
 });

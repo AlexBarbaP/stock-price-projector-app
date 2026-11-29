@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
 import { showTiles } from "@/test/dashboardTiles";
+import { DashboardCard } from "./DashboardCard";
 import { dashboardTiles } from "./tiles";
 
 const json = (body: unknown) =>
@@ -158,6 +159,14 @@ describe("Dashboard", () => {
             label: "overpriced",
             score: 47,
             period: "1Y",
+            last_price_date: "2026-11-18",
+          },
+          {
+            symbol_id: "sym-2",
+            name: "Other ETF",
+            label: "underpriced",
+            score: 12,
+            period: "1Y",
             last_price_date: "2026-11-20",
           },
         ],
@@ -170,8 +179,22 @@ describe("Dashboard", () => {
       "Values, labels and this month's plan use prices from 20 nov, 18:35. They update when the provider is back.",
     );
     expect(
-      await screen.findByText(/^Based on closes up to 20 nov\. For a 1-month sell window/),
+      await screen.findByText(
+        "Based on closes up to 18 nov. For a 1-month sell window (1Y analysis period).",
+      ),
     ).toBeVisible();
+  });
+
+  it("clears the grid's busy mark once every tile has loaded", async () => {
+    renderDashboard();
+
+    await screen.findByText("No notifications");
+    await screen.findByText("1 ETF");
+    await screen.findByText("No yearly target set");
+    await screen.findByText("Each ETF you hold gets a label: overpriced, on price or underpriced.");
+    await waitFor(() =>
+      expect(screen.getByRole("main").querySelector(".grid")).not.toHaveAttribute("aria-busy"),
+    );
   });
 
   it("shows no warning when the prices are fresh", async () => {
@@ -210,6 +233,23 @@ describe("Dashboard tiles that load or fail", () => {
     renderDashboard();
 
     expect(await screen.findByText("skeleton")).toBeVisible();
+  });
+
+  it("marks the grid busy while a tile loads, not the tile", async () => {
+    dashboardTiles.length = 0;
+    dashboardTiles.push({
+      id: "slow",
+      order: 1,
+      span: 4,
+      title: "Slow tile",
+      component: slow,
+      skeleton: () => <DashboardCard title="Slow tile" loading />,
+    });
+    renderDashboard();
+
+    const loading = await screen.findByLabelText("Loading Slow tile");
+    expect(loading).not.toHaveAttribute("aria-busy");
+    expect(screen.getByRole("main").querySelector(".grid")).toHaveAttribute("aria-busy", "true");
   });
 
   it("shows a small error card for a failing tile and still renders the others", async () => {

@@ -106,6 +106,16 @@ describe("PortfolioValueTile", () => {
     expect(tile.getByRole("link", { name: "View wallet" })).toHaveAttribute("href", "/wallet");
   });
 
+  it("sets View wallet beside the ETF count, not at the far edge", async () => {
+    stubApi(filled);
+    renderDashboard();
+
+    const tile = within(await screen.findByRole("region", { name: "Portfolio value" }));
+    const footer = (await tile.findByText("1 ETF")).parentElement as HTMLElement;
+    expect(footer).toContainElement(tile.getByRole("link", { name: "View wallet" }));
+    expect(footer).not.toHaveClass("justify-between");
+  });
+
   it("puts the Prices as of badge in the title row, not below the figures", async () => {
     stubApi(filled);
     renderDashboard();
@@ -154,7 +164,11 @@ describe("PortfolioValueTile", () => {
     stubApi("never");
     renderDashboard();
 
-    expect(await screen.findByLabelText("Loading Portfolio value")).toBeVisible();
+    const loading = await screen.findByLabelText("Loading Portfolio value");
+    expect(loading).toBeVisible();
+    const title = within(loading).getByRole("heading", { name: "Portfolio value" });
+    // The price-age badge's place in the title row is held by a skeleton.
+    expect(title.parentElement?.querySelector("[data-slot=skeleton]")).not.toBeNull();
   });
 
   it("shows a muted zero and No holdings yet on a first run, with no badge or footer", async () => {

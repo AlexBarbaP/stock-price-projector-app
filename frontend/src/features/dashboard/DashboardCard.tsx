@@ -7,7 +7,7 @@ export const tileLinkClass = "text-small text-primary underline underline-offset
 
 /** A bordered row pinned to the foot of a tile (design `margin-top: auto; border-top`). */
 export const tileFooterClass =
-  "mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-small text-muted-foreground";
+  "mt-auto flex flex-wrap items-center gap-3 border-t border-border pt-2 text-small text-muted-foreground";
 
 type DashboardCardProps = {
   /** The tile's name; the h2 and the region's accessible name. */
@@ -18,7 +18,7 @@ type DashboardCardProps = {
   aside?: ReactNode;
   /** label: the 13px muted KPI label; heading: the 14px semibold card title. */
   variant?: "label" | "heading";
-  /** Skeleton form: a busy region named "Loading {title}". */
+  /** Skeleton form: a region named "Loading {title}"; the page marks the grid busy. */
   loading?: boolean;
   className?: string;
   children?: ReactNode;
@@ -42,7 +42,6 @@ export function DashboardCard({
     <Card
       aria-labelledby={loading ? undefined : titleId}
       aria-label={loading ? `Loading ${title}` : undefined}
-      aria-busy={loading ? "true" : undefined}
       className={cn("gap-3 p-5", className)}
     >
       <div
