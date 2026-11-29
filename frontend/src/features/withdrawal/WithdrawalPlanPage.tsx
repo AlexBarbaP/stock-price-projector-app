@@ -1,249 +1,65 @@
-import { AdviceNotice } from "@/components/AdviceNotice";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  type PlanHistoryItem,
-  type PlanMonthResponse,
-  type PlanResponse,
-  type SuggestedSaleResponse,
-} from "@/api/generated";
+import { Settings } from "lucide-react";
+import type { PlanMonthResponse, PlanResponse } from "@/api/generated";
 import {
   getWithdrawalPlanOptions,
-  listWithdrawalPlanHistoryInfiniteOptions,
+  getWithdrawalSettingsOptions,
+  getWithdrawalYearOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
+import { DataAgeBadge } from "@/components/DataAgeBadge";
+import { PageHeader } from "@/components/PageHeader";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PageHeader } from "@/components/PageHeader";
-import { ValuationLabelBadge } from "@/components/ValuationLabelBadge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
-import { formatInstantDate, formatMoney, formatMultiplier } from "@/lib/format";
-import { NothingToSell, SaleLine, SETTINGS_LINK, WithdrawnOfTarget } from "./PlanBits";
 import { BaselinePanel } from "./BaselinePanel";
 import { LongevityPanel } from "./LongevityPanel";
+import { MonthTable, type SymbolOf } from "./MonthTable";
+import { SETTINGS_LINK } from "./PlanBits";
+import { PlanHistory } from "./PlanHistory";
+import { PlanProgress } from "./PlanProgress";
+import { WhyAmount } from "./WhyAmount";
 import { sheetValues, useRecordSale } from "./useRecordSale";
-import { SKIP_TEXT, TRIGGER_TEXT, monthName } from "./text";
-import { toPlainNumber } from "@/lib/plainNumber";
+import { monthLongName } from "./text";
 
-type Names = (symbolId: string) => string;
-type OnRecord = (sale: SuggestedSaleResponse) => void;
-
-function Progress({ plan }: { plan: PlanResponse }) {
-  const s = plan.summary;
-  if (!s) return null;
-  return (
-    <section aria-labelledby="progress-heading" className="mb-6">
-      <Card>
-        <CardContent>
-          <h2 id="progress-heading" className="text-lg font-semibold">
-            Progress
-          </h2>
-          <p className="mt-1 text-xl font-semibold tabular-nums">
-            <WithdrawnOfTarget
-              withdrawn={s.withdrawn_so_far}
-              target={s.target}
-              suffix={` (${plan.year})`}
-            />
-          </p>
-          {s.progress !== null && (
-            <progress
-              aria-label="Progress towards the yearly target"
-              className="mt-2 h-2 w-full"
-              max={1}
-              value={toPlainNumber(s.progress)}
-            />
-          )}
-          <dl className="mt-2 grid grid-cols-2 gap-x-6 text-sm">
-            <dt>Projected year-end</dt>
-            <dd className="tabular-nums">{formatMoney(s.projected_year_end)}</dd>
-            <dt>Shortfall</dt>
-            <dd className="tabular-nums">{formatMoney(s.shortfall)}</dd>
-          </dl>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Soft target: a shortfall is spread over the remaining months, never forced.
-          </p>
-        </CardContent>
-      </Card>
-    </section>
-  );
-}
-
-function Sales({
-  month,
-  names,
-  onRecord,
-}: {
-  month: PlanMonthResponse;
-  names: Names;
-  onRecord: OnRecord;
-}) {
-  return (
+/** WP-01 to WP-03: the year, the rolling-plan note and the prices' age; history and settings. */
+function PlanHeader({ plan }: { plan: PlanResponse | undefined }) {
+  const ok = plan?.status === "ok";
+  const asOf = plan?.prices_as_of ?? null;
+  const meta = plan && (
     <>
-      {month.sales.map((sale) => (
-        <SaleLine
-          key={sale.symbol_id}
-          sale={sale}
-          name={names(sale.symbol_id)}
-          onRecord={onRecord}
-        />
-      ))}
-      {month.skipped.map((skip) => (
-        <div key={skip.symbol_id} className="text-muted-foreground">
-          <span>{names(skip.symbol_id)}</span> <span>Skipped: {SKIP_TEXT[skip.reason]}</span>
-        </div>
-      ))}
-      {month.nothing_to_sell && <NothingToSell reason={month.nothing_to_sell} />}
+      <span>{ok ? `${plan.year} · rolling plan to December` : String(plan.year)}</span>
+      {ok && asOf !== null && (
+        <>
+          <span aria-hidden="true">·</span>
+          <DataAgeBadge asOf={asOf} stale={plan.prices_stale === true} />
+        </>
+      )}
     </>
   );
-}
-
-function MonthRow({
-  month,
-  plan,
-  names,
-  onRecord,
-}: {
-  month: PlanMonthResponse;
-  plan: PlanResponse;
-  names: Names;
-  onRecord: OnRecord;
-}) {
-  const past = month.kind === "past";
-  const current = month.kind === "current";
   return (
-    <tr
-      aria-current={current ? "date" : undefined}
-      className={`border-b align-top ${current ? "bg-muted font-medium" : ""}`}
-    >
-      <th scope="row" className="py-2 pr-3 text-left">
-        {monthName(month.month)}
-        {current && <span className="ml-2 text-xs">This month</span>}
-      </th>
-      {past ? (
+    <PageHeader
+      title="Withdrawal plan"
+      meta={meta}
+      actions={
         <>
-          <td className="py-2 pr-3" />
-          <td className="py-2 pr-3 text-right tabular-nums">{formatMoney(month.withdrawn)}</td>
-          <td className="py-2 text-muted-foreground">Withdrawn</td>
-        </>
-      ) : (
-        <>
-          <td className="py-2 pr-3">
-            {plan.portfolio_label && <ValuationLabelBadge label={plan.portfolio_label} />}{" "}
-            {plan.multiplier && (
-              <span className="tabular-nums">× {formatMultiplier(plan.multiplier)}</span>
-            )}
-          </td>
-          <td className="py-2 pr-3 text-right tabular-nums">
-            {month.amount !== null ? formatMoney(month.amount) : "—"}
-            {current && (
-              <div className="text-xs font-normal text-muted-foreground">
-                Withdrawn {formatMoney(month.withdrawn)}
-                {month.still_to_sell !== null &&
-                  `, still to sell ${formatMoney(month.still_to_sell)}`}
-              </div>
-            )}
-          </td>
-          <td className="py-2">
-            <Sales month={month} names={names} onRecord={onRecord} />
-          </td>
-        </>
-      )}
-    </tr>
-  );
-}
-
-function MonthTable({
-  plan,
-  names,
-  onRecord,
-}: {
-  plan: PlanResponse;
-  names: Names;
-  onRecord: OnRecord;
-}) {
-  return (
-    <table className="w-full text-sm" aria-label={`Monthly plan ${plan.year}`}>
-      <thead>
-        <tr className="border-b text-left">
-          <th className="py-1 pr-3">Month</th>
-          <th className="py-1 pr-3">Portfolio label</th>
-          <th className="py-1 pr-3 text-right">Suggested amount</th>
-          <th className="py-1">Sales</th>
-        </tr>
-      </thead>
-      <tbody>
-        {(plan.months ?? []).map((m) => (
-          <MonthRow key={m.month} month={m} plan={plan} names={names} onRecord={onRecord} />
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function HistoryEntry({ item }: { item: PlanHistoryItem }) {
-  return (
-    <li className="border-b py-2 text-sm">
-      <span className="font-medium">{formatInstantDate(item.created_at)}</span>
-      {" — "}
-      {TRIGGER_TEXT[item.trigger]}
-      <span className="text-muted-foreground tabular-nums">
-        {" "}
-        · target {formatMoney(item.target)} · projected year-end{" "}
-        {formatMoney(item.projected_year_end)}
-      </span>
-      {item.portfolio_label && (
-        <span className="ml-2">
-          <ValuationLabelBadge label={item.portfolio_label} />
-          {item.multiplier && (
-            <span className="ml-1 tabular-nums">× {formatMultiplier(item.multiplier)}</span>
-          )}
-        </span>
-      )}
-    </li>
-  );
-}
-
-function History() {
-  const query = useInfiniteQuery({
-    ...listWithdrawalPlanHistoryInfiniteOptions(),
-    // An empty page param (not null): the generated client treats null as an object.
-    initialPageParam: {} as { query?: { cursor?: string } } | string | null,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
-  });
-  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  return (
-    <section aria-labelledby="history-heading" className="mt-6">
-      <Card>
-        <CardContent>
-          <h2 id="history-heading" className="mb-2 text-lg font-semibold">
-            Plan history
-          </h2>
-          {query.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              Could not load the plan history.
-            </p>
-          )}
-          {query.isSuccess && items.length === 0 && (
-            <p className="text-sm text-muted-foreground">No earlier plans this year.</p>
-          )}
-          <ol>
-            {items.map((item) => (
-              <HistoryEntry key={item.snapshot_id} item={item} />
-            ))}
-          </ol>
-          {query.hasNextPage && (
-            <Button
-              variant="outline"
-              className="mt-3"
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-            >
-              Load more
+          {ok && (
+            <Button asChild variant="ghost">
+              <a href="#history">Plan history</a>
             </Button>
           )}
-        </CardContent>
-      </Card>
-    </section>
+          <Button asChild variant="outline">
+            <Link {...SETTINGS_LINK}>
+              <Settings aria-hidden="true" />
+              Withdrawal settings
+            </Link>
+          </Button>
+        </>
+      }
+    />
   );
 }
 
@@ -262,43 +78,75 @@ function NoTarget() {
   );
 }
 
+/** Loading (no design, W15): skeleton cards in the designed grid. */
+function PlanSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Loading plan"
+      className="grid grid-cols-12 gap-4"
+    >
+      <Skeleton className="col-span-12 h-56 rounded-lg lg:col-span-8" />
+      <Skeleton className="col-span-12 h-56 rounded-lg lg:col-span-4" />
+      <Skeleton className="col-span-12 h-80 rounded-lg" />
+    </div>
+  );
+}
+
+/** WP-28: every ETF held is underpriced, so the month is skipped. */
+function SkipThisMonth({ plan, month }: { plan: PlanResponse; month: PlanMonthResponse }) {
+  return (
+    <Alert tone="info" title="Skip this month" className="mb-4">
+      Every ETF you hold is underpriced, so the plan suggests no sale in{" "}
+      {monthLongName(month.month)}. Nothing is forced: the amount not sold is spread over the months
+      left, and anything still short on 31 December is not carried into {plan.year + 1}.
+    </Alert>
+  );
+}
+
 /** D09: the Withdrawal plan. Every figure comes from the API; nothing is worked out here. */
 export function WithdrawalPlanPage() {
   const query = useQuery(getWithdrawalPlanOptions());
   const symbols = useAllSymbols();
-  const names: Names = (id) => {
+  const symbolOf: SymbolOf = (id) => {
     const s = symbols.find((x) => x.id === id);
-    return s ? s.name : id;
+    return s ? { name: s.name, isin: s.isin ?? null } : { name: id, isin: null };
   };
+  const names = (id: string) => symbolOf(id).name;
   const plan = query.data;
+  const ok = plan?.status === "ok";
+  const settings = useQuery({ ...getWithdrawalSettingsOptions(), enabled: ok });
+  const year = useQuery({
+    ...getWithdrawalYearOptions({ path: { year: plan?.year ?? 0 } }),
+    enabled: ok,
+  });
+  const current = plan?.months?.find((m) => m.kind === "current");
   const recording = useRecordSale();
   const selling = recording.selling;
   const notice = recording.notice;
 
   return (
     <>
-      <PageHeader
-        title="Withdrawal plan"
-        meta="What to sell each month to reach your yearly target."
-      />
-      {query.isPending && <p className="text-sm text-muted-foreground">Loading plan…</p>}
-      {query.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Could not load the plan.
-        </p>
-      )}
+      <PlanHeader plan={plan} />
+      {query.isPending && <PlanSkeleton />}
+      {query.isError && <Alert tone="error">Could not load the plan.</Alert>}
       {notice && (
         <p role="status" className="mb-4 rounded-md border bg-card p-3 text-sm">
           {notice}
         </p>
       )}
       {plan?.status === "no-target" && <NoTarget />}
-      {plan?.status === "ok" && (
-        <>
-          <Progress plan={plan} />
-          <MonthTable plan={plan} names={names} onRecord={recording.start} />
-          <History />
-        </>
+      {ok && current?.nothing_to_sell === "portfolio-underpriced" && (
+        <SkipThisMonth plan={plan} month={current} />
+      )}
+      {ok && (
+        <div className="grid grid-cols-12 gap-4">
+          <PlanProgress plan={plan} dividendsCount={year.data?.dividends_count} />
+          {current && <WhyAmount plan={plan} month={current} scaling={settings.data?.scaling} />}
+          <MonthTable plan={plan} symbolOf={symbolOf} onRecord={recording.start} />
+          <PlanHistory symbolOf={symbolOf} />
+        </div>
       )}
       {plan && <BaselinePanel names={names} year={plan.year} />}
       {plan && <LongevityPanel />}
@@ -311,7 +159,6 @@ export function WithdrawalPlanPage() {
           onClose={recording.close}
         />
       )}
-      <AdviceNotice className="mt-6" />
     </>
   );
 }

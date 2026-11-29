@@ -114,12 +114,13 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
     // The plan suggests a sale of the fund in the current month.
     await page.goto("/withdrawal-plan");
     await expect(page.getByRole("heading", { name: "Withdrawal plan", level: 1 })).toBeVisible();
-    const table = page.getByRole("table", { name: /monthly plan/i });
+    const table = page.getByRole("table", { name: /^Withdrawal plan per month for the rest of/ });
+    // One row per sale line: the current month's lines all carry aria-current.
     const current = table.locator("tr[aria-current=date]");
     const record = current.getByRole("button", { name: `Record sale of ${FUND}` });
     await expect(record).toBeVisible();
-    const before = await current.innerText();
-    const progress = page.getByRole("region", { name: "Progress" });
+    const before = await table.innerText();
+    const progress = page.getByRole("region", { name: "Yearly progress" });
     const progressBefore = await progress.innerText();
 
     // Record it as suggested (the sheet is prefilled; its default date is the browser's today,
@@ -137,7 +138,8 @@ test("withdrawal plan journey: open the plan, record the suggested sale, see the
 
     // The sale counts as withdrawn and the month's suggestion changes.
     await expect(progress).not.toHaveText(progressBefore);
-    await expect(current).not.toHaveText(before);
+    await expect(table).not.toHaveText(before);
+    await expect(current.getByText("Recorded", { exact: true }).first()).toBeVisible();
 
     // The sell is in the Wallet.
     await page.goto("/wallet");

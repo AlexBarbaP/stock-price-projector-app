@@ -378,6 +378,28 @@ export async function capture({ baseUrl, outDir }) {
       await page.waitForTimeout(3000);
       await shot("state-withdrawal-plan-what-if");
     });
+    await step("withdrawal-past-months", async () => {
+      await go("/withdrawal-plan");
+      const toggle = page.getByRole("button", { name: "Show past months" });
+      if ((await toggle.count()) === 0) {
+        console.log("no past months: skipped state-withdrawal-plan-past-months");
+        return;
+      }
+      await toggle.click();
+      await shot("state-withdrawal-plan-past-months");
+    });
+    await step("withdrawal-snapshot", async () => {
+      await go("/withdrawal-plan");
+      const view = page.getByRole("button", { name: "View snapshot" });
+      if ((await view.count()) === 0) {
+        console.log("no recalculation: skipped state-withdrawal-plan-snapshot");
+        return;
+      }
+      await view.first().click();
+      await page.getByRole("dialog").waitFor();
+      await page.waitForTimeout(800);
+      await shot("state-withdrawal-plan-snapshot", { full: false });
+    });
     await step("withdrawal-record-sale", async () => {
       await go("/withdrawal-plan");
       await page
