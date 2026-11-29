@@ -302,6 +302,46 @@ describe("Taxation section", () => {
     );
   });
 
+  it("keeps the refused year's typed values and its error when another year saved", async () => {
+    const { sent } = renderSection([RATES_2025, RATES_2024], {
+      put: (request) =>
+        request.url.endsWith("/2024")
+          ? problem("rate", "Rate must be between 0 and 1.")
+          : json(RATES_2025),
+    });
+
+    fireEvent.change(await screen.findByLabelText("Rate 2025"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Rate 2024"), { target: { value: "136" } });
+    save();
+
+    expect(await screen.findByText("Rate must be between 0 and 1.")).toBeVisible();
+    await vi.waitFor(() => expect(sent.length).toBe(2));
+    // The refetch after the saved year must not wipe the refused row.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByLabelText("Rate 2024")).toHaveValue("136");
+    expect(screen.getByLabelText("Rate 2024")).toHaveAccessibleDescription(
+      /Rate must be between 0 and 1\./,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Not everything was saved");
+    expect(alert).toHaveTextContent("2025 was saved.");
+    expect(alert).toHaveTextContent("Fix the field below and save again.");
+    expect(screen.queryByText("Box 3 settings are in effect.")).toBeNull();
+  });
+
+  it("keeps unsaved edits in the other rows when a year is deleted", async () => {
+    renderSection([RATES_2025, RATES_2024]);
+
+    fireEvent.change(await screen.findByLabelText("Rate 2024"), { target: { value: "12,5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete 2025" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Delete the 2025 rates?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete rates" }));
+
+    expect(await screen.findByText("2025 has no rates now.")).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByLabelText("Rate 2024")).toHaveValue("12,5");
+  });
+
   it("deletes a year after confirming", async () => {
     const { sent } = renderSection([RATES_2025]);
 

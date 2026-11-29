@@ -84,6 +84,14 @@ function fromRates(r: Box3RatesResponse): Values {
   };
 }
 
+/** "2025 was saved." or "2025 and 2024 were saved."; nothing when no year was saved. */
+function savedPart(years: number[]): string | undefined {
+  if (years.length === 0) return undefined;
+  const names = years.map(String);
+  const last = names.pop();
+  return names.length === 0 ? `${last} was saved.` : `${names.join(", ")} and ${last} were saved.`;
+}
+
 const FIELD_LABELS: Record<string, string> = {
   year: "Year",
   deemed_return: "Deemed return",
@@ -155,34 +163,73 @@ function initialRows(list: Box3RatesListResponse): Row[] {
   return rows.sort((a, b) => b.year - a.year);
 }
 
+const sameValues = (a?: Values, b?: Values) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The rows after the list was read again: the server's copy, except where the owner has edits
+ * that were not just saved or deleted (a refused row, another row's unsaved edits).
+ */
+function mergeRows(fresh: Row[], current: Row[], before: Row[], settled: string[]): Row[] {
+  return fresh.map((row) => {
+    if (settled.includes(row.key)) return row;
+    const edited = current.find((r) => r.key === row.key);
+    const was = before.find((r) => r.key === row.key);
+    return edited && !sameValues(edited.values, was?.values)
+      ? { ...row, values: edited.values }
+      : row;
+  });
+}
+
 function RatesEditor({
   list,
-  adds,
-  onSaved,
+  readAt,
+  addedKeys,
+  onAddedSaved,
 }: {
   list: Box3RatesListResponse;
-  /** How many years the owner added with "Add year" since the last save. */
-  adds: number;
-  onSaved: () => void;
+  /** When the list was last read; a new read merges into the rows. */
+  readAt: number;
+  /** The years the owner added with "Add year" and has not saved yet, newest first. */
+  addedKeys: string[];
+  onAddedSaved: (keys: string[]) => void;
 }) {
   const queryClient = useQueryClient();
   const [listed, setListed] = useState(() => initialRows(list));
+  /** The list the rows were last merged from, and the rows a save or delete just settled. */
+  const [seen, setSeen] = useState(list);
+  const [seenAt, setSeenAt] = useState(readAt);
+  const [settled, setSettled] = useState<string[]>([]);
+  if (seenAt !== readAt) {
+    // Read again after a save or delete: merge instead of remounting, so a refused row keeps the
+    // owner's typed values and its error, and unsaved edits in other rows survive.
+    setListed(mergeRows(initialRows(list), listed, initialRows(seen), settled));
+    setSeen(list);
+    setSeenAt(readAt);
+    setSettled([]);
+  }
   const [addedValues, setAddedValues] = useState<Record<string, Values>>({});
-  const added: Row[] = Array.from({ length: adds }, (_, i) => {
-    const key = `added-${adds - 1 - i}`;
-    return { key, kind: "added", year: 0, values: addedValues[key] ?? blank("") };
-  });
+  const added: Row[] = addedKeys.map((key) => ({
+    key,
+    kind: "added",
+    year: 0,
+    values: addedValues[key] ?? blank(""),
+  }));
   const rows = [...added, ...listed];
   /** Missing years the owner opened for editing. */
   const [opened, setOpened] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, RowErrors>>({});
   const [deleting, setDeleting] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  /** The years a partly failed save did store, named in the alert. */
+  const [savedYears, setSavedYears] = useState<number[]>([]);
   const put = useMutation(putBox3RatesMutation());
   const remove = useMutation({
     ...deleteBox3RatesMutation(),
     onSuccess: async (_data, variables) => {
+      const key = String(variables.path.year);
       setDeleting(null);
+      setSettled((keys) => [...keys, key]);
+      setErrors((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key)));
       await refresh();
       showToast({
         tone: "success",
@@ -191,7 +238,7 @@ function RatesEditor({
       });
     },
   });
-  const initial = initialRows(list);
+  const initial = initialRows(seen);
   const storedYears = list.items.map((r) => r.year);
 
   async function refresh() {
@@ -202,7 +249,7 @@ function RatesEditor({
   const editing = (row: Row) => row.kind !== "missing" || opened.includes(row.key);
   const dirty = (row: Row) =>
     row.kind !== "stored" ||
-    JSON.stringify(row.values) !== JSON.stringify(initial.find((r) => r.key === row.key)?.values);
+    !sameValues(row.values, initial.find((r) => r.key === row.key)?.values);
 
   const setValues = (key: string, patch: Partial<Values>, field?: string) => {
     if (key.startsWith("added-")) {
@@ -235,20 +282,24 @@ function RatesEditor({
     if (Object.keys(next).length > 0) return;
     setSaving(true);
     const failed: Record<string, RowErrors> = {};
+    const done: { key: string; year: number }[] = [];
     for (const { key, request } of requests) {
       try {
         await put.mutateAsync(request);
+        done.push({ key, year: request.path.year });
       } catch (error) {
         failed[key] = problemMessages(error as Parameters<typeof problemMessages>[0]);
       }
     }
     setSaving(false);
     setErrors(failed);
-    if (Object.keys(failed).length === 0) {
-      onSaved();
-      showSettingsSaved("Box 3");
-    }
-    if (requests.length > Object.keys(failed).length) await refresh();
+    setSavedYears(Object.keys(failed).length > 0 ? done.map((d) => d.year) : []);
+    if (done.length === 0) return;
+    const doneKeys = done.map((d) => d.key);
+    onAddedSaved(doneKeys.filter((k) => k.startsWith("added-")));
+    setSettled((keys) => [...keys, ...doneKeys, ...done.map((d) => String(d.year))]);
+    if (Object.keys(failed).length === 0) showSettingsSaved("Box 3");
+    await refresh();
   }
 
   const fieldErrors = Object.values(errors).reduce(
@@ -274,6 +325,7 @@ function RatesEditor({
         <NothingSaved
           fields={rowMessages.length > 0 ? 0 : fieldErrors}
           message={rowMessages.join(" ") || undefined}
+          saved={savedPart(savedYears)}
         />
         <Table aria-label="Box 3 rates per year">
           <TableHeader>
@@ -483,7 +535,12 @@ function RatesRow({
  */
 export function TaxationSection() {
   const rates = useQuery(listBox3RatesOptions());
-  const [adds, setAdds] = useState(0);
+  const [addedKeys, setAddedKeys] = useState<string[]>([]);
+  const [addCount, setAddCount] = useState(0);
+  const addYear = () => {
+    setAddedKeys((keys) => [`added-${addCount}`, ...keys]);
+    setAddCount((n) => n + 1);
+  };
   return (
     <SectionCard
       id="taxation-settings"
@@ -491,7 +548,7 @@ export function TaxationSection() {
       description="The rules for each year's Box 3 estimate. Rules change often, so enter each year's values yourself. A year without rates gets no estimate."
       busy={rates.isPending}
       actions={
-        <Button variant="outline" onClick={() => setAdds((n) => n + 1)}>
+        <Button variant="outline" onClick={addYear}>
           <Plus aria-hidden="true" />
           Add year
         </Button>
@@ -503,10 +560,10 @@ export function TaxationSection() {
         <SectionLoading />
       ) : (
         <RatesEditor
-          key={rates.dataUpdatedAt}
           list={rates.data}
-          adds={adds}
-          onSaved={() => setAdds(0)}
+          readAt={rates.dataUpdatedAt}
+          addedKeys={addedKeys}
+          onAddedSaved={(keys) => setAddedKeys((all) => all.filter((k) => !keys.includes(k)))}
         />
       )}
     </SectionCard>

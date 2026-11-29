@@ -75,17 +75,26 @@ export const ActionRow = ({ children }: { children: ReactNode }) => (
 
 /**
  * Settings-error: a failed save names what to fix at the top of the card. With fields to fix it
- * counts them; otherwise it shows the API's message.
+ * counts them; otherwise it shows the API's message. When part of the save went through
+ * (undrawn, W15), `saved` says what was stored and the title no longer claims nothing was.
  */
-export function NothingSaved({ fields, message }: { fields: number; message?: string }) {
+export function NothingSaved({
+  fields,
+  message,
+  saved,
+}: {
+  fields: number;
+  message?: string;
+  saved?: string;
+}) {
   if (fields === 0 && !message) return null;
   const body =
     fields > 0
       ? `Fix the ${fields === 1 ? "field" : `${fields} fields`} below and save again.`
       : message;
   return (
-    <Alert tone="error" title="Nothing was saved">
-      {body}
+    <Alert tone="error" title={saved ? "Not everything was saved" : "Nothing was saved"}>
+      {saved ? `${saved} ${body}` : body}
     </Alert>
   );
 }
