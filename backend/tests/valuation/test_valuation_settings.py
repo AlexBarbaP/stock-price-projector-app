@@ -1,6 +1,7 @@
 """The ValuationSettings aggregate: invariants and change reporting (domain seam)."""
 
 import math
+from decimal import Decimal
 
 import pytest
 
@@ -17,7 +18,7 @@ from app.valuation.domain.valuation_settings import ModelParameters, ValuationSe
 
 
 def _weights(**by_model: float) -> ModelWeights:
-    return ModelWeights({ModelId(name): w for name, w in by_model.items()})
+    return ModelWeights({ModelId(name): Decimal(str(w)) for name, w in by_model.items()})
 
 
 def test_the_defaults_start_at_version_zero():
@@ -61,7 +62,7 @@ def test_huge_finite_weights_cannot_make_the_consensus_nan():
 
 
 def test_only_monte_carlo_weighted_is_rejected():
-    zero = {m: 0.0 for m in ModelId if m is not ModelId.MONTE_CARLO}
+    zero = {m: Decimal(0) for m in ModelId if m is not ModelId.MONTE_CARLO}
 
     with pytest.raises(InvalidValueError):
         ValuationSettings(weights=ModelWeights({**zero, ModelId.MONTE_CARLO: 100}))

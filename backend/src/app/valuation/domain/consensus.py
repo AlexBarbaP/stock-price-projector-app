@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 
 from app.shared_kernel.errors import InvalidValueError
 from app.valuation.domain.model_result import ModelId, ModelResult
@@ -15,25 +15,36 @@ WEIGHT_PLACES = Decimal("0.01")
 """A weight is a percentage with 2 decimal places."""
 TOTAL_WEIGHT = Decimal(100)
 """The weights of a saved settings document total exactly this many percent."""
-DEFAULT_WEIGHT = TOTAL_WEIGHT / len(ModelId)
 MAX_WEIGHT = TOTAL_WEIGHT
 """Cap on a weight: a model cannot weigh more than the whole."""
 
 
-def _as_decimal(weight: Decimal | float) -> Decimal:
-    if isinstance(weight, float) and not math.isfinite(weight):
+def default_weights[K](keys: Sequence[K]) -> dict[K, Decimal]:
+    """An equal split of `TOTAL_WEIGHT` in 2 dp; the rounding remainder goes to the first key, so
+    the shares always total exactly `TOTAL_WEIGHT` whatever the number of keys."""
+    share = (TOTAL_WEIGHT / len(keys)).quantize(WEIGHT_PLACES, rounding=ROUND_HALF_EVEN)
+    shares = {key: share for key in keys}
+    shares[keys[0]] += TOTAL_WEIGHT - share * len(keys)
+    return shares
+
+
+def _as_decimal(weight: Decimal | int) -> Decimal:
+    if isinstance(weight, float):
+        raise InvalidValueError("a weight must be a Decimal, converted at the boundary")
+    value = Decimal(weight)
+    if not value.is_finite():
         raise InvalidValueError("a weight must be finite")
-    return Decimal(str(weight))
+    return value
 
 
 class ModelWeights:
     """Weight in percent per model, each within 0..`MAX_WEIGHT` with at most 2 decimals; a model
-    not named weighs `DEFAULT_WEIGHT`. The settings require the four to total `TOTAL_WEIGHT`;
+    not named weighs its default share. The settings require the four to total `TOTAL_WEIGHT`;
     the shares below are relative, so they hold for any total."""
 
     __slots__ = ("_weights",)
 
-    def __init__(self, weights: Mapping[ModelId, Decimal | float] | None = None) -> None:
+    def __init__(self, weights: Mapping[ModelId, Decimal | int] | None = None) -> None:
         given = {model: _as_decimal(weight) for model, weight in (weights or {}).items()}
         for model, weight in given.items():
             if not 0 <= weight <= MAX_WEIGHT:
@@ -44,8 +55,9 @@ class ModelWeights:
                 raise InvalidValueError(
                     f"weight of {model.display_name} must have at most 2 decimal places"
                 )
+        defaults = default_weights(list(ModelId))
         self._weights = {
-            model: given.get(model, DEFAULT_WEIGHT).quantize(WEIGHT_PLACES) for model in ModelId
+            model: given.get(model, defaults[model]).quantize(WEIGHT_PLACES) for model in ModelId
         }
 
     def of(self, model: ModelId) -> Decimal:

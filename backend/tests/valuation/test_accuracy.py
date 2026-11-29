@@ -1,6 +1,7 @@
 """Accuracy scoring: evaluation dates, hit rate and median error on hand-worked series."""
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -270,7 +271,11 @@ def test_the_consensus_leaves_out_zero_weights_and_dates_no_model_covers() -> No
         ModelId.RECORD_HIGH: _from_highs([900.0, nan, 900.0]),
     }
     weights = ModelWeights(
-        {ModelId.TREND_CHANNEL: 1.0, ModelId.MONTE_CARLO: 3.0, ModelId.RECORD_HIGH: 0.0}
+        {
+            ModelId.TREND_CHANNEL: Decimal("1.0"),
+            ModelId.MONTE_CARLO: Decimal("3.0"),
+            ModelId.RECORD_HIGH: Decimal("0.0"),
+        }
     )
 
     agreed = consensus_historical_targets(per_model, weights)

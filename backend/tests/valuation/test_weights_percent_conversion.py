@@ -2,13 +2,17 @@
 
 import importlib.util
 import json
+from collections.abc import Mapping
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from alembic.operations import Operations
+from alembic.runtime.migration import MigrationContext
+from sqlalchemy import Connection, Row, text
+from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from app.valuation.domain.consensus import ModelWeights, consensus
 from app.valuation.domain.model_result import ModelId, ModelResult
@@ -65,6 +69,24 @@ def test_a_negative_remainder_is_taken_from_the_largest():
     }
 
 
+def test_a_tiny_weight_is_kept_at_a_hundredth_so_a_non_monte_carlo_weight_survives():
+    got = _convert(trend_channel=0.001, monte_carlo=1000, record_high=0, technical=0)
+
+    assert got == {
+        "trend_channel": "0.01",
+        "monte_carlo": "99.99",
+        "record_high": "0.00",
+        "technical": "0.00",
+    }
+
+
+def test_a_tiny_weight_is_left_alone_when_another_non_monte_carlo_weight_remains():
+    got = _convert(trend_channel=0.0001, monte_carlo=1, record_high=1, technical=0)
+
+    assert got["trend_channel"] == "0.00"
+    assert sum(Decimal(v) for v in got.values()) == Decimal("100.00")
+
+
 def test_the_consensus_for_a_fixed_input_is_unchanged_within_rounding():
     results = (
         ModelResult(ModelId.TREND_CHANNEL, TargetPrices(90.0, 100.0, 110.0), score=50.0),
@@ -91,25 +113,43 @@ def test_the_consensus_for_a_fixed_input_is_unchanged_within_rounding():
     assert after.score == pytest.approx(before.score or 0, abs=0.01)
 
 
+OLD_DOCUMENT = {
+    "target_source": None,
+    "weights": {"trend_channel": 1.0, "monte_carlo": 1.0, "record_high": 1.0, "technical": 0.0},
+}
+
+
+def _run_downgrade(connection: Connection) -> None:
+    """Run the migration's own `downgrade()` against the connection, as alembic would."""
+    with Operations.context(MigrationContext.configure(connection)):
+        _migration().downgrade()
+
+
+async def _stored_row(conn: AsyncConnection, document: Mapping[str, object]) -> None:
+    await conn.execute(text("DELETE FROM valuation.valuation_settings"))
+    await conn.execute(
+        text(
+            "INSERT INTO valuation.valuation_settings (id, settings_version, document) "
+            "VALUES (true, 3, CAST(:doc AS jsonb))"
+        ),
+        {"doc": json.dumps(document)},
+    )
+
+
+async def _read(conn: AsyncConnection) -> Row[Any]:
+    result = await conn.execute(
+        text("SELECT settings_version, document FROM valuation.valuation_settings")
+    )
+    return result.one()
+
+
 async def test_the_stored_document_is_converted_in_place(migrated_url: str):
     engine = create_async_engine(migrated_url)
-    old = {"trend_channel": 1.0, "monte_carlo": 1.0, "record_high": 1.0, "technical": 0.0}
-    async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE valuation.valuation_settings"))
-        await conn.execute(
-            text(
-                "INSERT INTO valuation.valuation_settings (id, settings_version, document) "
-                "VALUES (true, 3, CAST(:doc AS jsonb))"
-            ),
-            {"doc": json.dumps({"target_source": None, "weights": old})},
-        )
+    async with engine.connect() as conn:  # rolled back: the shared table is left as it was
+        await _stored_row(conn, OLD_DOCUMENT)
         await conn.run_sync(_migration().convert_stored_weights)
-        row = (
-            await conn.execute(
-                text("SELECT settings_version, document FROM valuation.valuation_settings")
-            )
-        ).one()
-        await conn.execute(text("TRUNCATE valuation.valuation_settings"))
+        row = await _read(conn)
+        await conn.rollback()
     await engine.dispose()
 
     assert row.settings_version == 3
@@ -120,3 +160,24 @@ async def test_the_stored_document_is_converted_in_place(migrated_url: str):
         "technical": Decimal("0"),
     }
     assert row.document["target_source"] is None
+
+
+async def test_the_downgrade_writes_the_weights_back_as_json_numbers(migrated_url: str):
+    engine = create_async_engine(migrated_url)
+    async with engine.connect() as conn:
+        await _stored_row(conn, OLD_DOCUMENT)
+        await conn.run_sync(_migration().convert_stored_weights)
+        await conn.run_sync(_run_downgrade)
+        row = await _read(conn)
+        await conn.rollback()
+    await engine.dispose()
+
+    weights = row.document["weights"]
+    assert all(type(w) in (int, float) for w in weights.values())  # not strings
+    assert weights == {
+        "trend_channel": 33.34,
+        "monte_carlo": 33.33,
+        "record_high": 33.33,
+        "technical": 0,
+    }
+    assert row.settings_version == 3

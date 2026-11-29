@@ -354,7 +354,7 @@ function ValuationForm({
                             value={form.numbers[key] ?? ""}
                             onChange={(e) => setNumber(key, e.target.value)}
                           />
-                          <span aria-hidden="true" className="ml-1.5 text-muted-foreground">
+                          <span aria-hidden="true" className="text-muted-foreground">
                             %
                           </span>
                         </span>

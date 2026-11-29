@@ -7,7 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.shared_kernel.errors import InvalidValueError
-from app.valuation.domain.consensus import ModelWeights, consensus
+from app.valuation.domain.consensus import ModelWeights, consensus, default_weights
 from app.valuation.domain.model_result import ModelId, ModelResult
 from app.valuation.domain.valuation import TargetPrices
 
@@ -32,10 +32,10 @@ def test_equal_weights_average_targets_and_scores_of_models_with_a_value() -> No
 def test_weights_re_weight_targets_and_monte_carlo_never_counts_in_the_score() -> None:
     weights = ModelWeights(
         {
-            ModelId.TREND_CHANNEL: 2.0,
-            ModelId.MONTE_CARLO: 1.0,
-            ModelId.RECORD_HIGH: 1.0,
-            ModelId.TECHNICAL: 1.0,
+            ModelId.TREND_CHANNEL: Decimal("2.0"),
+            ModelId.MONTE_CARLO: Decimal("1.0"),
+            ModelId.RECORD_HIGH: Decimal("1.0"),
+            ModelId.TECHNICAL: Decimal("1.0"),
         }
     )
 
@@ -56,7 +56,7 @@ def test_no_model_with_a_value_gives_a_consensus_without_targets_and_score() -> 
 
 
 def test_every_remaining_weight_zero_gives_a_consensus_without_targets_and_score() -> None:
-    weights = ModelWeights({model: 0.0 for model in ModelId})
+    weights = ModelWeights({model: Decimal(0) for model in ModelId})
 
     result = consensus(RESULTS, weights)
 
@@ -103,10 +103,29 @@ def test_equal_weights_keep_consensus_targets_within_the_model_values(
         assert -100.0 <= agreed.score <= 100.0
 
 
-@pytest.mark.parametrize("weight", [-0.5, float("nan"), float("inf")])
-def test_model_weights_reject_a_negative_or_non_finite_weight(weight: float) -> None:
+@pytest.mark.parametrize("weight", [Decimal("-0.5"), Decimal("NaN"), Decimal("Infinity")])
+def test_model_weights_reject_a_negative_or_non_finite_weight(weight: Decimal) -> None:
     with pytest.raises(InvalidValueError):
         ModelWeights({ModelId.TECHNICAL: weight})
+
+
+def test_model_weights_reject_a_float() -> None:
+    with pytest.raises(InvalidValueError, match="Decimal"):
+        ModelWeights({ModelId.TECHNICAL: 25.0})  # pyright: ignore[reportArgumentType]
+
+
+def test_the_default_weights_total_exactly_100() -> None:
+    assert ModelWeights().total == Decimal(100)
+    assert [ModelWeights().of(m) for m in ModelId] == [Decimal("25.00")] * len(ModelId)
+
+
+@pytest.mark.parametrize("count", [3, 6, 7])
+def test_default_weights_total_100_for_any_number_of_models(count: int) -> None:
+    shares = default_weights([f"m{i}" for i in range(count)])
+
+    assert sum(shares.values(), Decimal(0)) == Decimal(100)
+    values = list(shares.values())
+    assert len(set(values[1:])) == 1  # only the first key takes the remainder
 
 
 def test_target_shares_split_the_weights_over_all_four_models() -> None:
@@ -158,8 +177,8 @@ def test_shares_from_percentages_equal_the_old_relative_shares() -> None:
     percent = ModelWeights(
         {
             ModelId.TREND_CHANNEL: 25,
-            ModelId.MONTE_CARLO: 12.5,
-            ModelId.RECORD_HIGH: 12.5,
+            ModelId.MONTE_CARLO: Decimal("12.5"),
+            ModelId.RECORD_HIGH: Decimal("12.5"),
             ModelId.TECHNICAL: 50,
         }
     )

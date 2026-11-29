@@ -150,10 +150,10 @@ async def test_the_consensus_averages_the_trend_channel_and_the_record_high() ->
     settings = ValuationSettings(
         weights=ModelWeights(
             {
-                ModelId.TREND_CHANNEL: 33.34,
+                ModelId.TREND_CHANNEL: Decimal("33.34"),
                 ModelId.MONTE_CARLO: 0,
-                ModelId.RECORD_HIGH: 33.33,
-                ModelId.TECHNICAL: 33.33,
+                ModelId.RECORD_HIGH: Decimal("33.33"),
+                ModelId.TECHNICAL: Decimal("33.33"),
             }
         )
     )
@@ -508,10 +508,10 @@ async def test_all_four_models_join_the_consensus_and_monte_carlo_adds_its_targe
         settings=ValuationSettings(
             weights=ModelWeights(
                 {
-                    ModelId.TREND_CHANNEL: 33.34,
+                    ModelId.TREND_CHANNEL: Decimal("33.34"),
                     ModelId.MONTE_CARLO: 0,
-                    ModelId.RECORD_HIGH: 33.33,
-                    ModelId.TECHNICAL: 33.33,
+                    ModelId.RECORD_HIGH: Decimal("33.33"),
+                    ModelId.TECHNICAL: Decimal("33.33"),
                 }
             )
         ),
@@ -632,9 +632,9 @@ async def test_a_short_sample_reports_its_count() -> None:
 ONLY_TREND = ModelWeights(
     {
         ModelId.TREND_CHANNEL: 100,
-        ModelId.MONTE_CARLO: 0.0,
-        ModelId.RECORD_HIGH: 0.0,
-        ModelId.TECHNICAL: 0.0,
+        ModelId.MONTE_CARLO: Decimal("0.0"),
+        ModelId.RECORD_HIGH: Decimal("0.0"),
+        ModelId.TECHNICAL: Decimal("0.0"),
     }
 )
 
@@ -677,8 +677,8 @@ async def test_a_default_model_without_targets_takes_the_consensus_accuracy() ->
     weights = ModelWeights(
         {
             ModelId.TREND_CHANNEL: 50,
-            ModelId.MONTE_CARLO: 0.0,
-            ModelId.RECORD_HIGH: 0.0,
+            ModelId.MONTE_CARLO: Decimal("0.0"),
+            ModelId.RECORD_HIGH: Decimal("0.0"),
             ModelId.TECHNICAL: 50,
         }
     )

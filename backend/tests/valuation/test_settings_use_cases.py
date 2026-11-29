@@ -60,9 +60,9 @@ async def test_projection_uses_the_stored_weights() -> None:
         weights=ModelWeights(
             {
                 ModelId.TREND_CHANNEL: 0,
-                ModelId.MONTE_CARLO: 33.34,
-                ModelId.RECORD_HIGH: 33.33,
-                ModelId.TECHNICAL: 33.33,
+                ModelId.MONTE_CARLO: Decimal("33.34"),
+                ModelId.RECORD_HIGH: Decimal("33.33"),
+                ModelId.TECHNICAL: Decimal("33.33"),
             }
         )
     )
@@ -142,7 +142,7 @@ async def test_an_update_changing_nothing_neither_saves_nor_publishes() -> None:
 
 async def test_an_invalid_update_saves_and_publishes_nothing() -> None:
     repo, publisher = MemoryRepository(ValuationSettings()), MemoryPublisher()
-    only_mc = ModelWeights({m: 0.0 for m in ModelId if m is not ModelId.MONTE_CARLO})
+    only_mc = ModelWeights({m: Decimal(0) for m in ModelId if m is not ModelId.MONTE_CARLO})
 
     with pytest.raises(InvalidValueError):
         await _command(repo, publisher)(weights=only_mc)
