@@ -680,6 +680,8 @@ describe("Month by month", () => {
     // The status wraps and keeps the card's padding instead of running into the edge.
     const status = within(skipped).getByText("Skipped — underpriced").closest("td")!;
     expect(status).toHaveClass("whitespace-normal", "pr-5");
+    // Tighter cell padding keeps a month with a recorded sale inside its card at 1440px.
+    expect(table).toHaveClass("[&_td]:px-2", "[&_th]:px-2");
   });
 
   it("shows a later month with its own label, the amount not covered and quieter buttons", async () => {

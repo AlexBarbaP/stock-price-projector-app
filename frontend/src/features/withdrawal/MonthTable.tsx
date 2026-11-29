@@ -541,7 +541,7 @@ export function MonthTable({
         </p>
       </div>
       <div className="border-t border-border">
-        <Table bare>
+        <Table bare className="[&_td]:px-2 [&_th]:px-2">
           <caption className="sr-only">
             Withdrawal plan per month for the rest of {plan.year}
           </caption>
