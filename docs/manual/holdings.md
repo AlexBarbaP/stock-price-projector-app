@@ -4,7 +4,7 @@ What you hold now, what it cost and what it is worth. Holdings are worked out fr
 
 ## Endpoints
 
-- `GET /api/v1/holdings` returns `rows` (one per Symbol that has Transactions), `totals`, `prices_as_of` and `incomplete`. Rows are sorted by name.
+- `GET /api/v1/holdings` returns `rows` (one per Symbol that has Transactions), `totals`, `prices_as_of`, `incomplete` and `held_count`. Rows are sorted by name.
 - `GET /api/v1/holdings/{symbol_id}` returns one row.
 
 ## A row
@@ -32,6 +32,7 @@ Money is shown to the cent.
 `totals` sums every row once and rounds once: `cost_basis`, `current_value`, `unrealized_gain`, `unrealized_gain_pct`, `realized_gain`, `dividends` and `fees_paid`. Fees paid also include fees that belong to no Symbol (account fees).
 
 - **`incomplete`** is `true` when a held Symbol has no price. The totals' current value, unrealized gain and its percentage then cover only the priced Symbols, and the percentage uses only their cost basis. The other totals cover everything.
+- **`held_count`** is the number of rows with shares still held (closed positions are not counted; 0 with none). The Dashboard shows it as the ETF count of the Portfolio value tile, so the screen does no counting.
 - **`prices_as_of`** is the oldest price time among the Symbols you hold; `null` when you hold none or none has a price.
 
 ## Not paginated

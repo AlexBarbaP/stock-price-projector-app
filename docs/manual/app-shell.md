@@ -17,51 +17,54 @@ The entry for the page you are on is highlighted (filled, bold, with a bar at it
 
 ## Dashboard
 
-The Dashboard is the page you land on after login. It is a grid of tiles, one per feature (for example the portfolio value, or the next withdrawal). A tile that is still loading shows a grey placeholder.
+The Dashboard is the page you land on after login. Under the title "Dashboard" and the line "What to do this month, at a glance." it shows a 12-column grid of five tiles, one per feature. The page header has a **Search symbols** button that opens the [Symbols page](symbols.md); there is no Symbols tile and no System status line.
 
-Six tiles exist so far, in this order: **Portfolio value**, **Yearly progress**, **This month's plan**, **Valuation labels**, **Unread notifications** and **Symbols**. The **Symbols** tile says "Find an ETF listing and add it to track its prices." and has a **Search symbols** link to the [Symbols page](symbols.md). It always reports no data, so it never hides the first-run message below. The Symbols page is also reachable from **Search symbols** in the sidebar.
+Grid, in order: a first row of three tiles of four columns each (**Portfolio value**, **Yearly progress**, **Unread notifications**), then **This month's plan** (seven columns) beside **Valuation labels** (five columns). All figures come from the server.
+
+When opening the Dashboard, the quotes are refreshed once for the whole page (the server skips providers asked too recently). The result decides the stale marks below. If a Symbol you hold today could not be refreshed, a warning at the top reads "Market data unavailable: Values, labels and this month's plan use prices from <date and time>. They update when the provider is back." A failed refresh request alone does not make anything stale.
 
 **Portfolio value**:
 
-- It shows the total value of your holdings, the **Unrealized** gain in euros and in percent, each with a + or − sign (a dash when it cannot be worked out), a "Prices as of 21 nov, 18:35" badge for the oldest price used (it turns into a "Stale: prices from 20 nov" warning when the price of a Symbol you hold today could not be refreshed (a failed refresh for a Symbol you already sold does not count; the Performance badge and Holdings badge follow the same rule), and a failed refresh request alone does not make it stale), and an **Open Wallet** link to the [Wallet](wallet.md).
-- If some Symbols have no price yet, it adds "This total does not include Symbols without a price."
-- With no holdings (including a ledger that holds only fees) it says "No holdings yet." with no links, and reports that it has no data. The Import and Add links live once, on the first-run card below.
-- Opening the Dashboard refreshes the quotes once (the server skips providers asked too recently) and then reloads the tile. All figures come from the server.
+- The total value of your holdings, with a "Prices as of 21 nov, 18:35" badge (it turns into an amber "Stale: prices from 20 nov" badge when the page is stale).
+- Under it the **unrealized** gain as a signed euro amount and a signed percent (a dash when it cannot be worked out), coloured by sign. If some Symbols have no price yet it adds "This total does not include Symbols without a price." in the warning colour.
+- A foot with the ETF count ("3 ETFs", "1 ETF"), which is `held_count` from the holdings response (see [Holdings](holdings.md)), and a **View wallet** link to the [Wallet](wallet.md).
+- With no holdings it shows a muted amount and "No holdings yet."
 
 **Yearly progress**:
 
-- It shows "Withdrawn € X of € Y" (the plan screen's line, which adds the year; what you have withdrawn so far and the yearly target), a progress bar ("Progress towards the yearly target") and "Projected year-end" with its amount. The bar uses the progress the plan reports and is hidden when the plan gives none. Every figure comes from the server.
+- The year, "€ X of € Y" (withdrawn so far of the yearly target) and a progress bar ("Withdrawn this year"). The bar has a hatched segment after the filled part for the projected progress up to the year-end; it is left out when the plan reports none.
+- Under the bar "Withdrawn N%" and "Projected year-end" with its amount.
+- A foot: "€ Z below target by year-end. The target is soft; no catch-up.", or "No shortfall: the projection reaches the target by year-end." when the shortfall is zero.
+- Without a yearly target it says "No yearly target set" with a **Set your yearly target** link to Settings, Withdrawal section.
 - It reads the same plan as the [Withdrawal plan screen](withdrawal.md#the-withdrawal-plan-screen).
 
 **This month's plan**:
 
-- It shows this month's suggested amount, then "Withdrawn X, still to sell Y".
-- Each suggested sale is a line with the ETF's name, "N shares, limit P (≈ € A)" (the limit price and the approximate proceeds; the same wording as on the plan screen) and a **Record sale of <ETF name>** button. The button opens the same sell sheet as the plan screen, prefilled with the ETF, the shares, the limit price and today's date (see [Record a suggested sale](withdrawal.md#record-a-suggested-sale)). After saving, a status line reads "Sale recorded. Plan updated." or "Sale recorded. The plan will update shortly.", and the plan refreshes on the Dashboard, the plan screen and the plan history.
-- When no sale is suggested it shows **Nothing to sell this month** and the reason sentence (the table under [Nothing to sell this month](withdrawal.md#nothing-to-sell-this-month)).
-- With no plan for the current month it says "No plan for this month."
-
-**No yearly target**: both plan tiles show a **Set your yearly target** link to Settings, Withdrawal section, followed by "to get a plan." Without a target (or a plan) a plan tile reports that it has no data, so the first-run message below can still show. Both tiles end with the notice "Estimates based on historical prices, not investment advice."
+- The title carries the plan month ("This month's plan · nov 2026") and an **Open withdrawal plan** link. The **Suggested amount** is shown as "≈ € X". When the prices are stale, a stale mark with the price date sits beside it.
+- Each suggested sale is a line "Sell N shares of <ETF name>" ("1 share" for one), then "at limit P · ≈ € A", and a **Record sale** button (its accessible name is "Record sale of <ETF name>"). The first sale has a filled (primary) button with a check icon; the others are outline buttons. The button opens the same sell sheet as the plan screen, prefilled with the ETF, the shares, the limit price and today's date (see [Record a suggested sale](withdrawal.md#record-a-suggested-sale)). After saving, a status line reads "Sale recorded. Plan updated." or "Sale recorded. The plan will update shortly.", and the plan refreshes on the Dashboard, the plan screen and the plan history.
+- When no sale is suggested it shows **Nothing to sell this month** and the reason sentence (the table under [Nothing to sell this month](withdrawal.md#nothing-to-sell-this-month)); the amount shows a dash.
+- With no plan for the current month it says "No plan for this month."; with no yearly target or no holdings it says "A plan appears once you hold ETFs and have set a yearly target."
+- The notice "Estimates based on historical prices, not investment advice." appears here and only here, at the foot of the tile.
 
 **Valuation labels**:
 
-- One row per Symbol that has a Valuation label: the Symbol's name, its label as a coloured badge (Overpriced, On price or Underpriced; the text always names the label) and its Valuation score. The row is a link to that Symbol's page. See [Label board](valuation.md#label-board).
-- A Symbol without a score is not listed, so there may be fewer rows than added Symbols.
-- It shows at most 100 rows (one request, the first page of the board).
-- Under the rows it shows the notice "Estimates based on historical prices, not investment advice."
-- With no rows it says "No valuation labels yet." and reports that it has no data.
+- Titled with "Score −100 to +100". One row per added Symbol that has a Valuation label: the Symbol's name (a link to its page) and its label as a coloured badge with its score (Overpriced, On price or Underpriced; the text always names the label). See [Label board](valuation.md#label-board).
+- A Symbol without a score is not listed, so there may be fewer rows than added Symbols. At most 100 rows (one request).
+- Footnote: "For a 1-month sell window (1Y analysis period). Open an ETF for its targets and models." The period is quoted only when all labels share it. When the page is stale the footnote starts "Based on closes up to <date>." (the oldest label's last price date) and drops the "Open an ETF" sentence.
+- With no rows it says "Each ETF you hold gets a label: overpriced, on price or underpriced."
 
 **Unread notifications**:
 
-- It shows the number of unread notifications (for example "3 unread"), the titles of the latest three unread ones, and an **All notifications** link to the [Notifications](notifications.md) screen. A title is a link to the related screen when the notification has one, plain text otherwise.
-- At 0 unread it says "No unread notifications".
+- A count pill on the title row (the API total, "99+" above 99) and the latest three unread notifications, each with a dot, a bold title, the message and its age. The rows are plain text; the [Notifications](notifications.md) screen has the links. An **All notifications** link opens it.
+- At 0 unread it says "No notifications" and "Limit prices reached, label changes and failed updates show up here."
 
-The first-run message, "Nothing to show yet", with links to **Import** (your transactions from DEGIRO or IBKR), **Add a transaction** (opens the Wallet) and **Settings** (your yearly target), shows when no tile is registered, or when every tile reports that it has no data yet. Registering a tile does not hide it by itself. Each tile receives an `onHasData(hasData)` callback and calls it from an effect, with `true` once it shows real user data (the unread tile reports `false` at 0 unread). A tile that has not reported yet counts as having data, so the message appears only after the tiles have reported. As soon as one tile reports data, the message goes away. So with 0 unread, you see the tile saying "No unread notifications" and the first-run message together.
+**First run**: when the holdings have no rows, a card "No transactions yet" shows above the tiles with **Import from DEGIRO or IBKR** and **Add a transaction** (opens the Wallet). The tiles still render below with their own empty states.
 
-If a tile fails to load, it shows "<title> could not be loaded." with a **Retry** button, and the rest of the Dashboard keeps working. Retry loads the tile again. Leaving the Dashboard and coming back also retries it. A tile that fails before it has reported counts as having data, so the first-run message does not appear because of an error.
+**Loading**: each tile shows a skeleton of its own shape ("Loading <title>") and the grid is marked busy until all have loaded.
 
-To add a tile, push `{id, order, title, component}` onto `dashboardTiles` and have the component call `onHasData` as described above.
+**Errors**: if a tile fails to load, its card keeps the title and shows "<title> could not be loaded." with a small **Retry** button; the rest of the Dashboard keeps working. Leaving the Dashboard and coming back also retries it.
 
-At the foot of the Dashboard a small line shows the **system status**: whether the app's server answers.
+To add a tile, push `{id, order, span, title, component, skeleton}` onto `dashboardTiles`. The component draws its own card with `DashboardCard`.
 
 ## Settings
 

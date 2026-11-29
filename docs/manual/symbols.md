@@ -6,7 +6,7 @@ You manage Symbols on the **Symbols page** (next section) or through the API (th
 
 ## The Symbols page
 
-Open it from the **Symbols** tile on the Dashboard (link **Search symbols**) or at `/symbols`. There is no menu entry for it yet.
+Open it from the **Search symbols** button on the Dashboard header, the **Search symbols** entry in the sidebar, or at `/symbols`. There is no menu entry for it yet.
 
 **The list.** One row per tracked listing, sorted by name, with: name (a link to the [Symbol screen](symbol-screen.md)), ISIN, exchange (its name beside the code, for example "XETRA" for XETR; a code the app does not know is shown as it is), ticker, last price, a data-age badge and the backfill state. One ETF on two exchanges is two rows.
 

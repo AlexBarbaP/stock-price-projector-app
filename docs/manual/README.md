@@ -8,7 +8,7 @@ The manual describes the app for its owner, page by page, in plain language. Eac
 - [Register your account](register-account.md): first-time registration, the password rule, why registration closes.
 - [Log in and log out](log-in-and-out.md): the Login screen, the 30-minute idle expiry, logging out.
 - [Change your password](change-password.md): Settings, Account, the confirmation field, why other browsers are signed out.
-- [App shell, Dashboard and Settings](app-shell.md): the menu, coming-soon screens, logging out, the Dashboard tiles and first-run message, Settings sections.
+- [App shell, Dashboard and Settings](app-shell.md): the menu, coming-soon screens, logging out, the five Dashboard tiles and first-run card, Settings sections.
 - [The daily chain](daily-chain.md): what runs after each daily price update, catch-up, reruns, failures and the `chain_step` log line.
 - [Notifications](notifications.md): the list, kinds, unread dot, repeat count, All/Unread filter, Mark as read, Mark all as read, Load more, Open links, empty states.
 - [Symbols](symbols.md): adding an EUR listing, why a non-EUR or duplicate listing is refused, latest price and quote refresh, removing a symbol (API only for now).
