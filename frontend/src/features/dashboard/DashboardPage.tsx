@@ -1,54 +1,52 @@
-import { Component, Suspense, useCallback, useState, type ReactNode } from "react";
-import { QueryErrorResetBoundary } from "@tanstack/react-query";
+import { Component, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
+import { QueryErrorResetBoundary, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BackendStatus } from "@/features/system/BackendStatus";
+import { Plus, Search, Upload, Wallet } from "lucide-react";
+import { listHoldingsOptions } from "@/api/generated/@tanstack/react-query.gen";
+import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
-import { dashboardTiles, type DashboardTile } from "./tiles";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { anyHeldStale, useRefreshQuotesOnOpen } from "@/features/wallet/useRefreshQuotesOnOpen";
+import { formatDateTime } from "@/lib/format";
+import { DashboardCard } from "./DashboardCard";
+import { FreshnessContext, type DashboardFreshness } from "./freshness";
+import { dashboardTiles, type DashboardTile, type TileSpan } from "./tiles";
 
-function TileSkeleton({ title }: { title: string }) {
-  return (
-    <div aria-label={`Loading ${title}`} className="flex animate-pulse flex-col gap-3">
-      <div className="h-8 w-1/2 rounded bg-muted" />
-      <div className="h-4 w-3/4 rounded bg-muted" />
-    </div>
-  );
-}
+/** Literal class names so Tailwind finds them. */
+const SPAN: Record<TileSpan, string> = {
+  4: "col-span-4",
+  5: "col-span-5",
+  7: "col-span-7",
+  12: "col-span-12",
+};
 
+/** D02 first run: no transactions yet, so the tiles below show their own empty states. */
 function FirstRun() {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Nothing to show yet</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2 text-sm">
-        <p>
-          <Link
-            to="/import"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Import
-          </Link>{" "}
-          your transactions from DEGIRO or IBKR, or{" "}
-          <Link
-            to="/wallet"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Add a transaction
-          </Link>{" "}
-          by hand.
-        </p>
-        <p>
-          <Link
-            to="/settings"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            Settings
-          </Link>
-          : set your yearly target.
-        </p>
-      </CardContent>
+    <Card className="col-span-12">
+      <EmptyState
+        icon={Wallet}
+        title="No transactions yet"
+        description="Import your history from DEGIRO or Interactive Brokers, or add a transaction by hand. Your holdings, value and labels appear here once there is something to show."
+        actions={
+          <>
+            <Button asChild>
+              <Link to="/import">
+                <Upload aria-hidden="true" />
+                Import from DEGIRO or IBKR
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/wallet">
+                <Plus aria-hidden="true" />
+                Add a transaction
+              </Link>
+            </Button>
+          </>
+        }
+      />
     </Card>
   );
 }
@@ -85,70 +83,93 @@ class TileErrorBoundary extends Component<
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
-        <p>{this.props.title} could not be loaded.</p>
-        <Button type="button" variant="outline" onClick={this.retry}>
-          Retry
-        </Button>
-      </div>
+      <DashboardCard title={this.props.title}>
+        <div role="alert" className="flex items-center gap-3 text-small text-status-error-text">
+          <p>{this.props.title} could not be loaded.</p>
+          <Button type="button" variant="outline" size="sm" onClick={this.retry}>
+            Retry
+          </Button>
+        </div>
+      </DashboardCard>
     );
   }
 }
 
-function DashboardTileCard({
-  tile: { id, title, component: Tile },
-  onHasData,
+function TileSlot({
+  tile: { title, span, component: Tile, skeleton: Skeleton },
 }: {
   tile: DashboardTile;
-  onHasData: (id: string, hasData: boolean) => void;
 }) {
-  const report = useCallback((hasData: boolean) => onHasData(id, hasData), [id, onHasData]);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <QueryErrorResetBoundary>
-          {({ reset }) => (
-            <TileErrorBoundary title={title} onReset={reset}>
-              <RetryOnMount reset={reset}>
-                <Suspense fallback={<TileSkeleton title={title} />}>
-                  <Tile onHasData={report} />
-                </Suspense>
-              </RetryOnMount>
-            </TileErrorBoundary>
-          )}
-        </QueryErrorResetBoundary>
-      </CardContent>
-    </Card>
+    <div className={`${SPAN[span]} flex flex-col [&>*]:flex-1`}>
+      <QueryErrorResetBoundary>
+        {({ reset }) => (
+          <TileErrorBoundary title={title} onReset={reset}>
+            <RetryOnMount reset={reset}>
+              <Suspense fallback={<Skeleton />}>
+                <Tile />
+              </Suspense>
+            </RetryOnMount>
+          </TileErrorBoundary>
+        )}
+      </QueryErrorResetBoundary>
+    </div>
   );
+}
+
+/**
+ * Opening the Dashboard refreshes every quote once (the API skips providers inside the minimum
+ * interval). What the API answers decides the stale warning and every tile's stale mark.
+ */
+function useFreshness() {
+  const queryClient = useQueryClient();
+  const holdingsKey = listHoldingsOptions().queryKey;
+  const reload = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: holdingsKey }),
+    [queryClient, holdingsKey],
+  );
+  const refreshed = useRefreshQuotesOnOpen(reload);
+  const holdings = useQuery(listHoldingsOptions()).data;
+  const stale = holdings !== undefined && anyHeldStale(refreshed, holdings);
+  const pricesAsOf = holdings?.prices_as_of ?? null;
+  const value = useMemo<DashboardFreshness>(() => ({ stale, pricesAsOf }), [stale, pricesAsOf]);
+  return { holdings, freshness: value };
 }
 
 export function DashboardPage() {
   const tiles = [...dashboardTiles].sort((a, b) => a.order - b.order);
-  const [empty, setEmpty] = useState<Record<string, boolean>>({});
-  const onHasData = useCallback(
-    (id: string, hasData: boolean) => setEmpty((prev) => ({ ...prev, [id]: !hasData })),
-    [],
-  );
-  const noData = tiles.length === 0 || tiles.every(({ id }) => empty[id] === true);
+  const { holdings, freshness } = useFreshness();
+  const firstRun = holdings !== undefined && holdings.rows.length === 0;
   return (
     <>
-      <PageHeader title="Dashboard" />
-      <div className="flex flex-col gap-6">
-        {noData && <FirstRun />}
-        {tiles.length > 0 && (
-          <div className="grid grid-cols-3 gap-6">
+      <PageHeader
+        title="Dashboard"
+        meta="What to do this month, at a glance."
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/symbols">
+              <Search aria-hidden="true" />
+              Search symbols
+            </Link>
+          </Button>
+        }
+      />
+      <FreshnessContext.Provider value={freshness}>
+        <div className="flex flex-col gap-6">
+          {freshness.stale && freshness.pricesAsOf && (
+            <Alert tone="warning" title="Market data unavailable">
+              Values, labels and this month&apos;s plan use prices from{" "}
+              {formatDateTime(freshness.pricesAsOf)}. They update when the provider is back.
+            </Alert>
+          )}
+          <div className="grid grid-cols-12 gap-4">
+            {firstRun && <FirstRun />}
             {tiles.map((tile) => (
-              <DashboardTileCard key={tile.id} tile={tile} onHasData={onHasData} />
+              <TileSlot key={tile.id} tile={tile} />
             ))}
           </div>
-        )}
-      </div>
-      <div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground">
-        System status: <BackendStatus />
-      </div>
+        </div>
+      </FreshnessContext.Provider>
     </>
   );
 }

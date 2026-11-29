@@ -72,7 +72,7 @@ describe("Login screen", () => {
 
     await logIn();
 
-    expect(await screen.findByText("Backend ready")).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
     expect(router.state.location.pathname).toBe("/");
     expect(body).toEqual({ identifier: "owner@example.com", password: PASSWORD });
   });
@@ -178,7 +178,7 @@ describe("Login screen", () => {
 
       await logIn();
 
-      expect(await screen.findByText("Backend ready")).toBeVisible();
+      expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
       expect(router.state.location.pathname).toBe("/");
     },
   );
@@ -197,7 +197,7 @@ describe("Log out", () => {
     const logOut = vi.fn(() => new Response(null, { status: 204 }));
     stubApi({ ...startPage, "POST /api/v1/auth/logout": logOut });
     const router = renderAt("/");
-    await screen.findByText("Backend ready");
+    await screen.findByRole("heading", { level: 1, name: "Dashboard" });
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
 

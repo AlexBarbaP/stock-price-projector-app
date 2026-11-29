@@ -3,8 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
-import { dashboardTiles } from "@/features/dashboard/tiles";
-import { PortfolioValueTile } from "./PortfolioValueTile";
+import { showTiles } from "@/test/dashboardTiles";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -43,6 +42,7 @@ const filled = {
   prices_as_of: "2026-11-24T10:00:00Z",
   data_age_seconds: 7200,
   incomplete: false,
+  held_count: 1,
 };
 
 const empty = {
@@ -59,6 +59,7 @@ const empty = {
   prices_as_of: null,
   data_age_seconds: null,
   incomplete: false,
+  held_count: 0,
 };
 
 function stubApi(holdings: unknown | "never", refreshed: unknown[] = []) {
@@ -89,27 +90,43 @@ function renderDashboard() {
   render(<App router={router} />);
 }
 
-beforeEach(() => {
-  dashboardTiles.length = 0;
-  dashboardTiles.push({
-    id: "portfolio-value",
-    order: 10,
-    title: "Portfolio value",
-    component: PortfolioValueTile,
-  });
-});
+beforeEach(() => showTiles("portfolio-value"));
 
 describe("PortfolioValueTile", () => {
-  it("shows the total value, the unrealized gain and its percentage, and links to the Wallet", async () => {
+  it("shows the value, the unrealized gain in green with one-decimal percent, the ETF count and View wallet", async () => {
     stubApi(filled);
     renderDashboard();
 
-    expect(await screen.findByText("€ 6.100,00")).toBeVisible();
-    expect(screen.getByText("+€ 900,00")).toBeVisible();
-    expect(screen.getByText("+17,3%")).toBeVisible();
-    expect(screen.getByText(/Prices as of/)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Open Wallet" })).toHaveAttribute("href", "/wallet");
-    expect(screen.queryByText("Nothing to show yet")).toBeNull();
+    const tile = within(await screen.findByRole("region", { name: "Portfolio value" }));
+    expect(await tile.findByText("€ 6.100,00")).toBeVisible();
+    expect(tile.getByText("+€ 900,00")).toHaveClass("text-gain");
+    expect(tile.getByText("+17,3%")).toHaveClass("text-gain");
+    expect(tile.getByText("unrealized")).toBeVisible();
+    expect(tile.getByText("1 ETF")).toBeVisible();
+    expect(tile.getByRole("link", { name: "View wallet" })).toHaveAttribute("href", "/wallet");
+  });
+
+  it("puts the Prices as of badge in the title row, not below the figures", async () => {
+    stubApi(filled);
+    renderDashboard();
+
+    const tile = within(await screen.findByRole("region", { name: "Portfolio value" }));
+    const badge = await tile.findByText(/^Prices as of 24 nov, 11:00$/);
+    const title = tile.getByRole("heading", { name: "Portfolio value" });
+    expect(badge.closest("div")).toBe(title.parentElement);
+  });
+
+  it("shows a loss in red with its minus sign and the ETF count as the API sent it", async () => {
+    stubApi({
+      ...filled,
+      held_count: 4,
+      totals: { ...totals, unrealized_gain: "-90.00", unrealized_gain_pct: "-1.5" },
+    });
+    renderDashboard();
+
+    expect(await screen.findByText("−€ 90,00")).toHaveClass("text-loss");
+    expect(screen.getByText("−1,5%")).toHaveClass("text-loss");
+    expect(screen.getByText("4 ETFs")).toBeVisible();
   });
 
   it("warns that prices are stale when the refresh answers stale for a held Symbol", async () => {
@@ -140,23 +157,15 @@ describe("PortfolioValueTile", () => {
     expect(await screen.findByLabelText("Loading Portfolio value")).toBeVisible();
   });
 
-  it("shows the Import and Add links once on a first run, and the tile only says no holdings", async () => {
+  it("shows a muted zero and No holdings yet on a first run, with no badge or footer", async () => {
     stubApi(empty);
     renderDashboard();
 
-    expect(await screen.findByText("No holdings yet.")).toBeVisible();
-    const main = within(screen.getByRole("main"));
-    expect(await main.findAllByRole("link", { name: /^Import/ })).toHaveLength(1);
-    expect(main.getAllByRole("link", { name: "Add a transaction" })).toHaveLength(1);
-    expect(screen.queryByText("€ 0,00")).toBeNull();
-  });
-
-  it("says no holdings yet for a wallet with only fees", async () => {
-    stubApi({ ...empty, totals: { ...empty.totals, fees_paid: "3.00" } });
-    renderDashboard();
-
-    expect(await screen.findByText("No holdings yet.")).toBeVisible();
-    expect(screen.queryByText("No transactions yet.")).toBeNull();
+    const tile = within(await screen.findByRole("region", { name: "Portfolio value" }));
+    expect(await tile.findByText("No holdings yet.")).toBeVisible();
+    expect(tile.getByText("€ 0,00")).toHaveClass("text-muted-foreground");
+    expect(tile.queryByText(/Prices as of/)).toBeNull();
+    expect(tile.queryByRole("link", { name: "View wallet" })).toBeNull();
   });
 
   it("flags a total that leaves out Symbols without a price", async () => {
@@ -167,12 +176,8 @@ describe("PortfolioValueTile", () => {
     expect(screen.getByText(/does not include Symbols without a price/)).toBeVisible();
   });
 
-  it("shows the prices' date and no percentage when the API has none", async () => {
-    stubApi({
-      ...filled,
-      data_age_seconds: 172_800,
-      totals: { ...totals, unrealized_gain_pct: null },
-    });
+  it("shows no percentage when the API has none", async () => {
+    stubApi({ ...filled, totals: { ...totals, unrealized_gain_pct: null } });
     renderDashboard();
 
     expect(await screen.findByText(/Prices as of/)).toBeVisible();

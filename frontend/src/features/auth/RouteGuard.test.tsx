@@ -63,7 +63,7 @@ describe("route guard", () => {
     });
     const router = renderAt("/");
 
-    expect(await screen.findByText("Backend ready")).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
     expect(router.state.location.pathname).toBe("/");
   });
 
@@ -71,7 +71,7 @@ describe("route guard", () => {
     stubApi({
       ...closed,
       ...session,
-      "GET /api/v1/system/status": authenticationRequired("/api/v1/system/status"),
+      "GET /api/v1/holdings": authenticationRequired("/api/v1/holdings"),
     });
     const router = renderAt("/?tab=1");
 

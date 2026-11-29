@@ -1,40 +1,73 @@
 import type { ComponentType } from "react";
-import { SymbolsTile } from "@/features/marketdata/SymbolsTile";
-import { PortfolioValueTile } from "@/features/wallet/PortfolioValueTile";
-import { LabelsTile } from "@/features/valuation/LabelsTile";
-import { MonthPlanTile, YearlyProgressTile } from "@/features/withdrawal/PlanTiles";
-import { UnreadNotificationsTile } from "@/features/notifications/UnreadNotificationsTile";
+import { PortfolioValueSkeleton, PortfolioValueTile } from "@/features/wallet/PortfolioValueTile";
+import { LabelsSkeleton, LabelsTile } from "@/features/valuation/LabelsTile";
+import {
+  MonthPlanSkeleton,
+  MonthPlanTile,
+  YearlyProgressSkeleton,
+  YearlyProgressTile,
+} from "@/features/withdrawal/PlanTiles";
+import {
+  UnreadNotificationsSkeleton,
+  UnreadNotificationsTile,
+} from "@/features/notifications/UnreadNotificationsTile";
 
-export type TileProps = {
-  /** Stable across renders; safe in an effect dependency list. */
-  onHasData: (hasData: boolean) => void;
-};
+/** Grid columns of 12, as the design lays them out. */
+export type TileSpan = 4 | 5 | 7 | 12;
 
 export type DashboardTile = {
   id: string;
   /** Lower comes first. */
   order: number;
+  span: TileSpan;
+  /** The tile's name: its error card and its loading region are named with it. */
   title: string;
-  /**
-   * May suspend (for example `useSuspenseQuery`); the grid shows a skeleton meanwhile.
-   * Call `onHasData(false)` (in an effect) when the tile has nothing to show. A tile that
-   * never reports counts as having data. The first-run empty state shows while no tile
-   * has data.
-   */
-  component: ComponentType<TileProps>;
+  /** Draws its own card (title row included); may suspend (`useSuspenseQuery`). */
+  component: ComponentType;
+  /** The card's shape while `component` loads (D02 Dashboard-loading). */
+  skeleton: ComponentType;
 };
 
-/** Tiles of the Dashboard. A later spec pushes its tile here. */
+/** Tiles of the Dashboard in the designed order: three KPI tiles, then the plan and the labels. */
 export const dashboardTiles: DashboardTile[] = [
-  { id: "portfolio-value", order: 10, title: "Portfolio value", component: PortfolioValueTile },
-  { id: "yearly-progress", order: 12, title: "Yearly progress", component: YearlyProgressTile },
-  { id: "month-plan", order: 14, title: "This month's plan", component: MonthPlanTile },
-  { id: "valuation-labels", order: 20, title: "Valuation labels", component: LabelsTile },
+  {
+    id: "portfolio-value",
+    order: 10,
+    span: 4,
+    title: "Portfolio value",
+    component: PortfolioValueTile,
+    skeleton: PortfolioValueSkeleton,
+  },
+  {
+    id: "yearly-progress",
+    order: 12,
+    span: 4,
+    title: "Yearly progress",
+    component: YearlyProgressTile,
+    skeleton: YearlyProgressSkeleton,
+  },
   {
     id: "unread-notifications",
-    order: 50,
+    order: 14,
+    span: 4,
     title: "Unread notifications",
     component: UnreadNotificationsTile,
+    skeleton: UnreadNotificationsSkeleton,
   },
-  { id: "symbols", order: 60, title: "Symbols", component: SymbolsTile },
+  {
+    id: "month-plan",
+    order: 20,
+    span: 7,
+    title: "This month's plan",
+    component: MonthPlanTile,
+    skeleton: MonthPlanSkeleton,
+  },
+  {
+    id: "valuation-labels",
+    order: 22,
+    span: 5,
+    title: "Valuation labels",
+    component: LabelsTile,
+    skeleton: LabelsSkeleton,
+  },
 ];

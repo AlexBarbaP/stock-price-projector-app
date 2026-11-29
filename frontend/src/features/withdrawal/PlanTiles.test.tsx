@@ -3,8 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { vi } from "vitest";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
-import { dashboardTiles } from "@/features/dashboard/tiles";
-import { MonthPlanTile, YearlyProgressTile } from "./PlanTiles";
+import { showTiles } from "@/test/dashboardTiles";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -27,6 +26,7 @@ const currentMonth = (over: Record<string, unknown> = {}) => ({
 const plan = (month: Record<string, unknown> = currentMonth(), over = {}) => ({
   status: "ok",
   year: 2026,
+  plan_month: "2026-11",
   portfolio_label: "overpriced",
   multiplier: "1.50",
   summary: {
@@ -35,6 +35,7 @@ const plan = (month: Record<string, unknown> = currentMonth(), over = {}) => ({
     projected_year_end: "22900.00",
     shortfall: "1100.00",
     progress: "0.5917",
+    projected_progress: "0.9542",
   },
   months: [month],
   ...over,
@@ -69,13 +70,7 @@ function stubApi(onSale?: (body: unknown) => Response | Promise<Response>) {
   );
 }
 
-beforeEach(() => {
-  dashboardTiles.length = 0;
-  dashboardTiles.push(
-    { id: "month-plan", order: 14, title: "This month's plan", component: MonthPlanTile },
-    { id: "yearly-progress", order: 12, title: "Yearly progress", component: YearlyProgressTile },
-  );
-});
+beforeEach(() => showTiles("month-plan", "yearly-progress"));
 
 function renderDashboard() {
   render(<App router={createAppRouter(createMemoryHistory({ initialEntries: ["/"] }))} />);
@@ -84,26 +79,96 @@ function renderDashboard() {
 const ADVICE = "Estimates based on historical prices, not investment advice.";
 
 describe("Dashboard plan tiles", () => {
-  it("fills both tiles from one plan request", async () => {
+  it("fills the plan tile from one request: month, amount, the designed sale lines and the notice in its box", async () => {
     planBody = plan();
     stubApi();
     renderDashboard();
 
-    const month = await screen.findByRole("region", { name: "This month's plan" });
-    expect(await within(month).findByText("€ 2.000,00")).toBeVisible();
-    expect(within(month).getByText(/Withdrawn € 500,00, still to sell € 1.500,00/)).toBeVisible();
-    expect(await within(month).findByText("Example S&P 500")).toBeVisible();
-    expect(within(month).getByText(/20 shares, limit € 98,40 \(≈ € 1\.968,00\)/)).toBeVisible();
-    expect(within(month).getByText(ADVICE)).toBeVisible();
-
-    const year = screen.getByRole("region", { name: "Yearly progress" });
-    expect(within(year).getByText(/Withdrawn € 14\.200,00 of € 24\.000,00/)).toBeVisible();
-    expect(within(year).getByText("€ 22.900,00")).toBeVisible();
-    expect(within(year).getByRole("progressbar")).toHaveAttribute("value", "0.5917");
-    expect(within(year).getByText(ADVICE)).toBeVisible();
+    const month = within(await screen.findByRole("region", { name: /^This month's plan/ }));
+    expect(month.getByRole("heading", { name: /This month's plan\s+· nov 2026/ })).toBeVisible();
+    expect(month.getByRole("link", { name: "Open withdrawal plan" })).toHaveAttribute(
+      "href",
+      "/withdrawal-plan",
+    );
+    expect(await month.findByText("≈ € 2.000,00")).toBeVisible();
+    expect(month.getByText("Suggested amount")).toBeVisible();
+    expect(await month.findByText("Sell 20 shares of Example S&P 500")).toBeVisible();
+    expect(month.getByText("€ 98,40")).toBeVisible();
+    expect(month.getByText(/· ≈ € 1\.968,00/)).toBeVisible();
+    expect(month.queryByText(/still to sell/)).toBeNull();
+    expect(month.getByRole("note")).toHaveTextContent(ADVICE);
     expect(planCalls).toBe(1);
-    const titles = screen.getAllByRole("heading").map((h) => h.textContent);
-    expect(titles.indexOf("Yearly progress")).toBeLessThan(titles.indexOf("This month's plan"));
+  });
+
+  it("makes the first Record sale primary with a check and the others outline", async () => {
+    const second = { symbol_id: "sym-2", shares: "13", limit_price: "61.2000", amount: "795.60" };
+    planBody = plan(currentMonth({ sales: [sale, second] }));
+    stubApi();
+    renderDashboard();
+
+    const buttons = await screen.findAllByRole("button", { name: /^Record sale of/ });
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toHaveAttribute("data-variant", "default");
+    expect(buttons[0].querySelector("svg")).not.toBeNull();
+    expect(buttons[1]).toHaveAttribute("data-variant", "outline");
+    expect(buttons[1].querySelector("svg")).toBeNull();
+  });
+
+  it("says share, not shares, for one share", async () => {
+    planBody = plan(currentMonth({ sales: [{ ...sale, shares: "1" }] }));
+    stubApi();
+    renderDashboard();
+
+    expect(await screen.findByText("Sell 1 share of Example S&P 500")).toBeVisible();
+  });
+
+  it("marks the suggested amount stale when the plan's prices are", async () => {
+    planBody = plan(currentMonth(), { prices_as_of: "2026-11-20T17:35:00Z", prices_stale: true });
+    stubApi();
+    renderDashboard();
+
+    const month = within(await screen.findByRole("region", { name: /^This month's plan/ }));
+    expect(await month.findByText("Stale: prices from 20 nov")).toBeVisible();
+  });
+
+  it("shows no stale mark when the plan's prices are fresh", async () => {
+    planBody = plan(currentMonth(), { prices_as_of: "2026-11-20T17:35:00Z", prices_stale: false });
+    stubApi();
+    renderDashboard();
+
+    await screen.findByText("≈ € 2.000,00");
+    expect(screen.queryByText(/^Stale: prices from/)).toBeNull();
+  });
+
+  it("fills Yearly progress: year, figures, the bar with its projected segment, percent, projection and shortfall", async () => {
+    planBody = plan();
+    stubApi();
+    renderDashboard();
+
+    const year = within(await screen.findByRole("region", { name: "Yearly progress" }));
+    expect(await year.findByText("2026")).toBeVisible();
+    expect(year.getByText("€ 14.200,00", { exact: false })).toBeVisible();
+    expect(year.getByText("of € 24.000,00")).toBeVisible();
+    const bar = year.getByRole("progressbar", { name: "Withdrawn this year" });
+    expect(bar).toHaveAttribute("aria-valuenow", "59.17");
+    expect(bar.querySelector("[data-segment=projected]")).not.toBeNull();
+    expect(year.getByText("Withdrawn 59%")).toBeVisible();
+    expect(year.getByText("€ 22.900,00")).toBeVisible();
+    expect(
+      year.getByText("€ 1.100,00 below target by year-end. The target is soft; no catch-up."),
+    ).toBeVisible();
+    expect(year.queryByRole("note")).toBeNull();
+  });
+
+  it("says there is no shortfall when the API's shortfall is zero", async () => {
+    planBody = plan();
+    (planBody as { summary: { shortfall: string } }).summary.shortfall = "0.00";
+    stubApi();
+    renderDashboard();
+
+    expect(
+      await screen.findByText("No shortfall: the projection reaches the target by year-end."),
+    ).toBeVisible();
   });
 
   it("says why nothing is to be sold", async () => {
@@ -116,15 +181,33 @@ describe("Dashboard plan tiles", () => {
     expect(screen.queryByRole("button", { name: /Record sale/ })).toBeNull();
   });
 
-  it("invites setting a yearly target when there is none", async () => {
+  it("invites setting a yearly target when there is none, without the advice notice", async () => {
     planBody = { status: "no-target", year: 2026, months: [] };
     stubApi();
     renderDashboard();
 
-    const links = await screen.findAllByRole("link", { name: "Set your yearly target" });
-    expect(links.length).toBeGreaterThan(0);
-    expect(links[0]).toHaveAttribute("href", "/settings?section=withdrawal");
-    expect(screen.getAllByText(ADVICE)).toHaveLength(2);
+    const year = within(await screen.findByRole("region", { name: "Yearly progress" }));
+    expect(await year.findByText("No yearly target set")).toBeVisible();
+    expect(
+      year.getByText("The plan needs a yearly target to suggest monthly sales."),
+    ).toBeVisible();
+    expect(year.getByRole("link", { name: "Set your yearly target" })).toHaveAttribute(
+      "href",
+      "/settings?section=withdrawal",
+    );
+    const month = within(screen.getByRole("region", { name: "This month's plan" }));
+    expect(
+      month.getByText("A plan appears once you hold ETFs and have set a yearly target."),
+    ).toBeVisible();
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("says there is no plan for a month the plan lacks", async () => {
+    planBody = plan(currentMonth({ kind: "past" }));
+    stubApi();
+    renderDashboard();
+
+    expect(await screen.findByText("No plan for this month.")).toBeVisible();
   });
 
   it("records a sale in one click and refreshes both tiles", async () => {

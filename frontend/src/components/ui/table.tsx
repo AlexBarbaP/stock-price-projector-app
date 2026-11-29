@@ -13,6 +13,8 @@ type TableProps = React.ComponentProps<"table"> & {
   title?: React.ReactNode;
   /** Toolbar content on the right of the title bar (filters, DataAgeBadge, a small button). */
   actions?: React.ReactNode;
+  /** Inside a card that already frames it: no border or rounding, no rule under the last row. */
+  bare?: boolean;
 };
 
 /**
@@ -20,13 +22,13 @@ type TableProps = React.ComponentProps<"table"> & {
  * compact 40px rows in 13px text with tabular numerals, and a totals row in TableFooter. Totals
  * come from the API, never summed here.
  */
-function Table({ className, title, actions, children, ...props }: TableProps) {
+function Table({ className, title, actions, bare = false, children, ...props }: TableProps) {
   const titleId = React.useId();
   const hasTitle = title !== undefined;
   return (
     <div
       data-slot="table-container"
-      className="w-full overflow-x-auto rounded-lg border border-border bg-card"
+      className={cn("w-full overflow-x-auto", !bare && "rounded-lg border border-border bg-card")}
     >
       {(hasTitle || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
@@ -41,7 +43,11 @@ function Table({ className, title, actions, children, ...props }: TableProps) {
       <table
         data-slot="table"
         aria-labelledby={hasTitle ? titleId : undefined}
-        className={cn("tnum w-full border-collapse text-small", className)}
+        className={cn(
+          "tnum w-full border-collapse text-small",
+          bare && "[&_tbody_tr:last-child_td]:border-b-0",
+          className,
+        )}
         {...props}
       >
         {children}

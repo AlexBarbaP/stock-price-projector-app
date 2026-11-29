@@ -2,7 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "@/App";
-import { dashboardTiles } from "@/features/dashboard/tiles";
+import { showTiles } from "@/test/dashboardTiles";
 import { createAppRouter } from "@/router";
 import { unreadCountOptions, unreadLatestOptions } from "./unread";
 
@@ -153,21 +153,36 @@ describe("unread badge in the navigation", () => {
 });
 
 describe("Unread notifications dashboard tile", () => {
-  it("is registered at order 50", () => {
-    const tile = dashboardTiles.find((t) => t.id === "unread-notifications");
-    expect(tile?.order).toBe(50);
-  });
+  beforeEach(() => showTiles("unread-notifications"));
 
-  it("shows the count, the three latest unread and a link to the screen", async () => {
-    const calls = stubApi([item("a"), item("b"), item("c"), item("d")]);
+  const tileOf = async () =>
+    within(await screen.findByRole("region", { name: "Unread notifications" }));
+
+  it("shows the count as a pill in the title row and the three latest with dot, message and age", async () => {
+    const calls = stubApi([
+      item("a", { created_at: new Date(Date.now() - 2 * 3600_000).toISOString() }),
+      item("b"),
+      item("c"),
+      item("d"),
+    ]);
     renderAt("/");
 
-    const heading = await screen.findByRole("heading", { level: 2, name: "Unread notifications" });
-    const tile = within(heading.closest("[data-slot='card']") as HTMLElement);
-    expect(await tile.findByText("4 unread")).toBeVisible();
+    const tile = await tileOf();
+    expect(await tile.findByText("4 unread notifications")).toBeInTheDocument();
+    const pill = tile.getByText("4", { selector: "[aria-hidden='true']" }).parentElement;
+    expect(pill).toHaveClass("bg-unread");
+    expect(pill?.parentElement).toBe(
+      tile.getByRole("heading", { name: "Unread notifications" }).parentElement,
+    );
     expect(tile.getByText("Title a")).toBeVisible();
+    expect(tile.getByText("Message a")).toBeVisible();
+    expect(tile.getByText("2 h ago")).toBeVisible();
     expect(tile.getByText("Title c")).toBeVisible();
     expect(tile.queryByText("Title d")).toBeNull();
+    expect(tile.getAllByRole("listitem")).toHaveLength(3);
+    for (const row of tile.getAllByRole("listitem")) {
+      expect(row.querySelector(".bg-unread")).not.toBeNull();
+    }
     expect(tile.getByRole("link", { name: "All notifications" })).toHaveAttribute(
       "href",
       "/notifications",
@@ -183,31 +198,27 @@ describe("Unread notifications dashboard tile", () => {
 
     await waitFor(() => expect(calls.some((c) => c.includes("limit=3"))).toBe(true));
     release();
-    expect(await screen.findByText("1 unread")).toBeVisible();
+    expect(await screen.findByText("Title a")).toBeVisible();
   });
 
-  it("links each notification like the list does", async () => {
-    stubApi([item("a", { link: { screen: "settings", id: null } })]);
-    renderAt("/");
-
-    const heading = await screen.findByRole("heading", { level: 2, name: "Unread notifications" });
-    const tile = within(heading.closest("[data-slot='card']") as HTMLElement);
-    expect(await tile.findByRole("link", { name: /Title a/ })).toHaveAttribute("href", "/settings");
-  });
-
-  it("shows an empty state at 0 unread and keeps the first-run empty state", async () => {
+  it("shows the designed empty state, with no pill, at 0 unread", async () => {
     stubApi([item("a", { read_at: "2026-11-24T10:00:00Z" })]);
     renderAt("/");
 
-    expect(await screen.findByText("No unread notifications")).toBeVisible();
-    await waitFor(() => expect(screen.getByText("Nothing to show yet")).toBeVisible());
+    const tile = await tileOf();
+    expect(await tile.findByText("No notifications")).toBeVisible();
+    expect(
+      tile.getByText("Limit prices reached, label changes and failed updates show up here."),
+    ).toBeVisible();
+    expect(tile.queryByText(/unread notification/)).toBeNull();
   });
 
-  it("drops the first-run empty state when there is something unread", async () => {
-    stubApi([item("a")]);
+  it("shows a skeleton of three two-line items while loading", async () => {
+    stubApi([item("a")], undefined, new Promise<void>(() => {}));
     renderAt("/");
 
-    expect(await screen.findByText("1 unread")).toBeVisible();
-    await waitFor(() => expect(screen.queryByText("Nothing to show yet")).toBeNull());
+    const loading = await screen.findByLabelText("Loading Unread notifications");
+    expect(loading).toHaveAttribute("aria-busy", "true");
+    expect(within(loading).getAllByRole("listitem")).toHaveLength(3);
   });
 });

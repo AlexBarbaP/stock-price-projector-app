@@ -85,7 +85,12 @@ test("wallet journey: buy, sell, edit, oversell refusal, delete, Dashboard value
     .getByRole("link", { name: "Dashboard" })
     .click();
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
-  await expect(page.getByText(/€\s1\.200,00/).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Portfolio value" })
+      .getByText(/€\s1\.200,00/)
+      .first(),
+  ).toBeVisible();
 
   // Clean up: delete the buy so the holdings are empty again.
   await page.goto("/wallet");

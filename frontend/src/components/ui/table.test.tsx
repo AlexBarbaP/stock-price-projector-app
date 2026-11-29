@@ -106,4 +106,21 @@ describe("Table", () => {
     expect(screen.getByRole("table", { name: "Months" })).toBeVisible();
     expect(screen.queryByRole("heading")).toBeNull();
   });
+
+  it("drops its own frame inside a card when bare", () => {
+    const { container } = render(
+      <Table bare>
+        <TableBody>
+          <TableRow>
+            <TableCell>VWRL</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+
+    const frame = container.querySelector("[data-slot=table-container]");
+    expect(frame).not.toHaveClass("border");
+    expect(frame).not.toHaveClass("rounded-lg");
+    expect(screen.getByRole("table")).toHaveClass("[&_tbody_tr:last-child_td]:border-b-0");
+  });
 });

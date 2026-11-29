@@ -160,7 +160,7 @@ describe("Log out with an expired session", () => {
     });
     const router = createAppRouter(createMemoryHistory({ initialEntries: ["/"] }));
     render(<App router={router} />);
-    await screen.findByText("Backend ready");
+    await screen.findByRole("heading", { level: 1, name: "Dashboard" });
     const navigations: string[] = [];
     router.subscribe("onResolved", ({ toLocation }) => navigations.push(toLocation.href));
 

@@ -1,43 +1,79 @@
 import { useSuspenseQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect } from "react";
-import type { TileProps } from "@/features/dashboard/tiles";
-import { notificationLink } from "./links";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardCard, tileLinkClass } from "@/features/dashboard/DashboardCard";
+import { formatRelative } from "@/lib/format";
 import { unreadCountOptions, unreadLatestOptions } from "./unread";
 
-const linkClass = "font-medium text-primary underline-offset-4 hover:underline";
+/** D02 loading: the title row and three two-line items. */
+export function UnreadNotificationsSkeleton() {
+  const widths = [
+    ["w-[45%]", "w-[90%]"],
+    ["w-[55%]", "w-[75%]"],
+    ["w-[40%]", "w-[85%]"],
+  ];
+  return (
+    <DashboardCard title="Unread notifications" variant="label" loading>
+      <ul className="flex flex-col gap-2.5">
+        {widths.map(([title, message]) => (
+          <li key={title} className="flex flex-col gap-1.5">
+            <Skeleton className={`h-4 ${title}`} />
+            <Skeleton className={`h-4 ${message}`} />
+          </li>
+        ))}
+      </ul>
+    </DashboardCard>
+  );
+}
 
-/** D02: the unread count and the three latest unread notifications. */
-export function UnreadNotificationsTile({ onHasData }: TileProps) {
+/** The 20px count pill of the nav badge (bundle.css .ep-count). */
+function CountPill({ count }: { count: number }) {
+  return (
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-unread px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">
+      <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
+      <span className="sr-only">
+        {count} unread {count === 1 ? "notification" : "notifications"}
+      </span>
+    </span>
+  );
+}
+
+/** D02: the unread count as a pill and the three latest unread notifications. */
+export function UnreadNotificationsTile() {
   const [{ data: unread }, { data: latest }] = useSuspenseQueries({
     queries: [unreadCountOptions, unreadLatestOptions],
   });
   const count = unread.count;
-  useEffect(() => onHasData(count > 0), [onHasData, count]);
 
-  if (count === 0) return <p className="text-sm text-muted-foreground">No unread notifications</p>;
+  if (count === 0) {
+    return (
+      <DashboardCard title="Unread notifications" variant="label">
+        <p className="font-medium">No notifications</p>
+        <p className="text-small text-muted-foreground">
+          Limit prices reached, label changes and failed updates show up here.
+        </p>
+      </DashboardCard>
+    );
+  }
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      <p className="text-2xl font-semibold">{count} unread</p>
-      <ul className="flex flex-col gap-2">
-        {latest.items.map((notification) => {
-          const target = notificationLink(notification.link);
-          return (
-            <li key={notification.id}>
-              {target ? (
-                <Link {...target} className={linkClass}>
-                  {notification.title}
-                </Link>
-              ) : (
-                notification.title
-              )}
-            </li>
-          );
-        })}
+    <DashboardCard title="Unread notifications" variant="label" aside={<CountPill count={count} />}>
+      <ul className="flex flex-col gap-2.5">
+        {latest.items.map((notification) => (
+          <li key={notification.id} className="grid grid-cols-[8px_1fr_auto] items-start gap-2">
+            <span aria-hidden="true" className="mt-1.5 size-2 rounded-full bg-unread" />
+            <div className="min-w-0 text-small">
+              <b className="block font-semibold">{notification.title}</b>
+              <span className="text-muted-foreground">{notification.message}</span>
+            </div>
+            <span className="whitespace-nowrap text-small text-muted-foreground">
+              {formatRelative(notification.created_at)}
+            </span>
+          </li>
+        ))}
       </ul>
-      <Link to="/notifications" className={linkClass}>
+      <Link to="/notifications" className={`${tileLinkClass} mt-auto`}>
         All notifications
       </Link>
-    </div>
+    </DashboardCard>
   );
 }

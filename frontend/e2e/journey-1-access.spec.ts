@@ -39,7 +39,7 @@ test("journey 1: register, log in, session expiry, return to page", async ({ pag
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
 
   // Open Settings.
-  // Scoped to the sidebar: the first-run card on the Dashboard also links to Settings.
+  // Scoped to the sidebar: the Dashboard's tiles link to Settings too.
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Settings" })
