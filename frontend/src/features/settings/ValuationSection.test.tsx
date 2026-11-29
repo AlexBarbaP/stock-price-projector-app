@@ -166,7 +166,7 @@ describe("Valuation settings section", () => {
 
     const rows = within(table).getAllByRole("row");
     expect(rows.map((r) => r.textContent)).toEqual([
-      "ModelWeightIn the score",
+      "ModelWeightIn the targetsIn the score",
       "Log-linear trend channel33,3%33,3%",
       "Monte Carlo (GBM)0,0%0,0% (no score)",
       "Record high / drawdown33,3%33,3%",
@@ -174,6 +174,13 @@ describe("Valuation settings section", () => {
       "Total100,0%100,0%",
     ]);
     expect(screen.getByLabelText("Weight for Monte Carlo (GBM)")).toBeEnabled();
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    const trendCells = (rows[1] as HTMLTableRowElement).cells;
+    expect(headers[2]).toBe("In the targets");
+    expect(trendCells[2]).toHaveTextContent("33,3%");
+    expect(trendCells[1]).not.toHaveTextContent("%");
     expect(screen.getByRole("status")).toHaveTextContent(
       "Monte Carlo gives targets but no score, so its share of the score is always 0",
     );

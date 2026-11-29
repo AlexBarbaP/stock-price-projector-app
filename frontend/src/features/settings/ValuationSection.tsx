@@ -292,8 +292,11 @@ function ValuationForm({
               <TableHeader>
                 <TableRow>
                   <TableHead>Model</TableHead>
-                  <TableHead align="right" className="w-[180px]">
+                  <TableHead align="right" className="w-[120px]">
                     Weight
+                  </TableHead>
+                  <TableHead align="right" className="w-[110px]">
+                    In the targets
                   </TableHead>
                   <TableHead align="right" className="w-[130px]">
                     In the score
@@ -313,23 +316,19 @@ function ValuationForm({
                         </span>
                       </TableCell>
                       <TableCell align="right" className="h-auto py-1.5 whitespace-normal">
-                        <span className="inline-flex items-center justify-end gap-2">
-                          <Input
-                            aria-label={`Weight for ${MODEL_NAME[m]}`}
-                            aria-invalid={error ? true : undefined}
-                            aria-describedby={error ? `${key}-error` : undefined}
-                            inputMode="decimal"
-                            numeric
-                            className="h-[30px] w-20"
-                            value={form.numbers[key] ?? ""}
-                            onChange={(e) => setNumber(key, e.target.value)}
-                          />
-                          <span className="w-12 text-muted-foreground">
-                            {formatRatio(shares[m].targets)}
-                          </span>
-                        </span>
+                        <Input
+                          aria-label={`Weight for ${MODEL_NAME[m]}`}
+                          aria-invalid={error ? true : undefined}
+                          aria-describedby={error ? `${key}-error` : undefined}
+                          inputMode="decimal"
+                          numeric
+                          className="ml-auto h-[30px] w-20"
+                          value={form.numbers[key] ?? ""}
+                          onChange={(e) => setNumber(key, e.target.value)}
+                        />
                         {error && <FieldError id={`${key}-error`}>{error}</FieldError>}
                       </TableCell>
+                      <TableCell align="right">{formatRatio(shares[m].targets)}</TableCell>
                       <TableCell
                         align="right"
                         className={m === "monte_carlo" ? "text-muted-foreground" : undefined}
@@ -344,10 +343,9 @@ function ValuationForm({
               <TableFooter>
                 <TableRow>
                   <TableCell>Total</TableCell>
+                  <TableCell />
                   <TableCell align="right">
-                    <span className="inline-block w-12">
-                      {formatRatio(settings.weight_share_total.targets)}
-                    </span>
+                    {formatRatio(settings.weight_share_total.targets)}
                   </TableCell>
                   <TableCell align="right">
                     {formatRatio(settings.weight_share_total.score)}
