@@ -1528,6 +1528,53 @@ export type NegativeHoldingProblem = {
 };
 
 /**
+ * NextYearMonthResponse
+ */
+export type NextYearMonthResponse = {
+    /**
+     * Amount
+     */
+    amount: string;
+    /**
+     * Month
+     */
+    month: string;
+};
+
+/**
+ * NextYearPreviewResponse
+ *
+ * Twelve even months of the Yearly target; EUR amounts 2 dp. Nothing is stored. With
+ * `no-target`, `target` and `target_year` are null and `months` is empty.
+ */
+export type NextYearPreviewResponse = {
+    /**
+     * Months
+     */
+    months: Array<NextYearMonthResponse>;
+    /**
+     * Status
+     */
+    status: 'ok' | 'prefilled' | 'no-target';
+    /**
+     * Target
+     */
+    target: string | null;
+    /**
+     * Target Year
+     */
+    target_year: number | null;
+    /**
+     * Total
+     */
+    total: string;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
  * NoTaxReason
  *
  * Why the estimate shows no tax. 1 January not reached wins, then no rates.
@@ -5239,6 +5286,31 @@ export type GetWithdrawalPlanSnapshotResponses = {
 };
 
 export type GetWithdrawalPlanSnapshotResponse = GetWithdrawalPlanSnapshotResponses[keyof GetWithdrawalPlanSnapshotResponses];
+
+export type GetNextYearPreviewData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/withdrawal/plan/next-year';
+};
+
+export type GetNextYearPreviewErrors = {
+    /**
+     * No live session
+     */
+    401: ProblemDetails;
+};
+
+export type GetNextYearPreviewError = GetNextYearPreviewErrors[keyof GetNextYearPreviewErrors];
+
+export type GetNextYearPreviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: NextYearPreviewResponse;
+};
+
+export type GetNextYearPreviewResponse = GetNextYearPreviewResponses[keyof GetNextYearPreviewResponses];
 
 export type RecordWithdrawalSaleData = {
     body: RecordSaleRequest;

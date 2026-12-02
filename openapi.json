@@ -2661,6 +2661,85 @@
         "title": "NegativeHoldingProblem",
         "type": "object"
       },
+      "NextYearMonthResponse": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "amount"
+        ],
+        "title": "NextYearMonthResponse",
+        "type": "object"
+      },
+      "NextYearPreviewResponse": {
+        "description": "Twelve even months of the Yearly target; EUR amounts 2 dp. Nothing is stored. With\n`no-target`, `target` and `target_year` are null and `months` is empty.",
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/NextYearMonthResponse"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "prefilled",
+              "no-target"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "target_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Year"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "status",
+          "target",
+          "target_year",
+          "months",
+          "total"
+        ],
+        "title": "NextYearPreviewResponse",
+        "type": "object"
+      },
       "NoTaxReason": {
         "description": "Why the estimate shows no tax. 1 January not reached wins, then no rates.",
         "enum": [
@@ -9442,6 +9521,38 @@
           }
         },
         "summary": "Get Withdrawal Plan Snapshot",
+        "tags": [
+          "withdrawal"
+        ]
+      }
+    },
+    "/api/v1/withdrawal/plan/next-year": {
+      "get": {
+        "description": "The Next-year preview: the year after the current Withdrawal year (Amsterdam date) at its\nYearly target divided by 12, December taking the leftover cents. No Suggested sales.",
+        "operationId": "getNextYearPreview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextYearPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No live session"
+          }
+        },
+        "summary": "Get Next Year Preview",
         "tags": [
           "withdrawal"
         ]

@@ -27,6 +27,7 @@ from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money, round_price, round_quantity
 from app.shared_kernel.symbol_id import SymbolId
 from app.withdrawal.adapters.inbound.baseline_http import router as baseline_router
+from app.withdrawal.adapters.inbound.next_year_http import router as next_year_router
 from app.withdrawal.adapters.inbound.wiring import build_recalculate
 from app.withdrawal.adapters.outbound.best_effort import SavepointScope
 from app.withdrawal.adapters.outbound.database import SCHEMA
@@ -86,6 +87,7 @@ from app.withdrawal.domain.withdrawal_year import MAX_YEAR, MIN_YEAR
 # Needs a session: mounted on `api_v1`, which carries `require_session`.
 router = APIRouter(prefix="/withdrawal", tags=["withdrawal"])
 router.include_router(baseline_router)
+router.include_router(next_year_router)
 
 type YearPath = Annotated[int, Path(ge=MIN_YEAR, le=MAX_YEAR)]
 type Multiplier = Annotated[
