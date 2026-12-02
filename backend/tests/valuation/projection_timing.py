@@ -12,7 +12,7 @@ more runs are taken before giving up, so one busy moment does not fail the gate.
 from __future__ import annotations
 
 import time
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
@@ -33,12 +33,10 @@ from app.valuation.domain.projection_cache import ModelCacheKey
 from app.valuation.domain.seed import derive_seed
 from app.valuation.domain.sell_window import SellWindow
 from app.valuation.domain.valuation_settings import ValuationSettings
-from tests.support.timings import report
+from tests.support.timings import ATTEMPTS, report, time_call
 from tests.valuation.series_support import held
 
 P1_BUDGET_SECONDS = 1.0
-ATTEMPTS = 3
-EXTRA_ATTEMPTS = 4
 MAX_PERIOD = AnalysisPeriod.of(PeriodPreset.MAX)
 LONGEST_WINDOW = SellWindow.years(5)
 
@@ -81,20 +79,6 @@ class _ColdCache:
 
     async def put_many(self, entries: Mapping[ModelCacheKey, ModelResult]) -> int:
         return 0
-
-
-async def time_call[T](call: Callable[[], Awaitable[T]], budget: float) -> tuple[T, float]:
-    """Best wall-clock time of `ATTEMPTS` runs, extended by `EXTRA_ATTEMPTS` while over budget."""
-    best = float("inf")
-    result: T | None = None
-    for attempt in range(ATTEMPTS + EXTRA_ATTEMPTS):
-        if attempt >= ATTEMPTS and best < budget:
-            break
-        started = time.perf_counter()
-        result = await call()
-        best = min(best, time.perf_counter() - started)
-    assert result is not None
-    return result, best
 
 
 @dataclass(frozen=True)

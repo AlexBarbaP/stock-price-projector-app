@@ -63,7 +63,8 @@ def _spread(year: int, status: NextYearStatus, target: Money, target_year: int) 
     amount = target.amount
     each = round_money(amount / _MONTHS)
     if each * (_MONTHS - 1) > amount:
-        # A target of a few cents: rounding up eleven times would overdraw it.
+        # Rounding up eleven times would overdraw the target (it happens for 0.07-0.10, 0.18-0.21,
+        # 0.31-0.32 and 0.42-0.43 EUR), so the months floor and December takes the rest.
         each = (amount / _MONTHS).quantize(_CENT, rounding=ROUND_FLOOR)
     last = amount - each * (_MONTHS - 1)
     amounts = [each] * (_MONTHS - 1) + [last]

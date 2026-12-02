@@ -9,8 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from app.platform.database import DbSession
-from app.shared_kernel.money import Money
-from app.shared_kernel.rounding import round_money
+from app.withdrawal.adapters.inbound.money import eur
 from app.withdrawal.adapters.outbound.stores import SqlWithdrawalYearRepository
 from app.withdrawal.application.get_next_year_preview import GetNextYearPreview
 from app.withdrawal.domain.next_year_preview import NextYearMonth, NextYearPreview
@@ -26,7 +25,7 @@ class NextYearMonthResponse(BaseModel):
 
     @classmethod
     def of(cls, m: NextYearMonth) -> NextYearMonthResponse:
-        return cls(month=m.month, amount=_eur(m.amount))
+        return cls(month=m.month, amount=eur(m.amount))
 
 
 class NextYearPreviewResponse(BaseModel):
@@ -47,15 +46,11 @@ class NextYearPreviewResponse(BaseModel):
         return cls(
             year=p.year,
             status=p.status.value,
-            target=None if p.target is None else _eur(p.target),
+            target=None if p.target is None else eur(p.target),
             target_year=p.target_year,
             months=[NextYearMonthResponse.of(m) for m in p.months],
-            total=_eur(p.total),
+            total=eur(p.total),
         )
-
-
-def _eur(money: Money) -> Decimal:
-    return round_money(money.amount)
 
 
 def _get_preview(request: Request, session: DbSession) -> GetNextYearPreview:

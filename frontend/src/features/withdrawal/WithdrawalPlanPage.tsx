@@ -1,20 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import type { PlanMonthResponse, PlanResponse } from "@/api/generated";
 import {
+  getNextYearPreviewOptions,
   getWithdrawalPlanOptions,
   getWithdrawalSettingsOptions,
   listWithdrawalYearsOptions,
   getWithdrawalYearOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
-import { EmptyState } from "@/components/EmptyState";
 import { PageHeader } from "@/components/PageHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
@@ -23,7 +22,7 @@ import { BaselinePanel } from "./BaselinePanel";
 import { LongevityPanel } from "./LongevityPanel";
 import { NextYearPreview } from "./NextYearPreview";
 import { MonthTable, type SymbolOf } from "./MonthTable";
-import { SETTINGS_LINK } from "./PlanBits";
+import { NoTargetState, SETTINGS_LINK } from "./PlanBits";
 import { PlanHistory } from "./PlanHistory";
 import { PlanProgress } from "./PlanProgress";
 import { WhyAmount } from "./WhyAmount";
@@ -32,19 +31,23 @@ import { useSaleToast } from "./useSaleToast";
 import { monthLongName } from "./text";
 
 /** WP-01 to WP-03: the year, the rolling-plan note and the prices' age; history and settings. */
-function PlanHeader({ plan }: { plan: PlanResponse | undefined }) {
+function PlanHeader({ plan, yearLine }: { plan: PlanResponse | undefined; yearLine?: string }) {
   const ok = plan?.status === "ok";
   const asOf = plan?.prices_as_of ?? null;
-  const meta = plan && (
-    <>
-      <span>{ok ? `${plan.year} · rolling plan to December` : String(plan.year)}</span>
-      {ok && asOf !== null && (
-        <>
-          <span aria-hidden="true">·</span>
-          <DataAgeBadge asOf={asOf} stale={plan.prices_stale === true} />
-        </>
-      )}
-    </>
+  const meta = yearLine ? (
+    <span>{yearLine}</span>
+  ) : (
+    plan && (
+      <>
+        <span>{ok ? `${plan.year} · rolling plan to December` : String(plan.year)}</span>
+        {ok && asOf !== null && (
+          <>
+            <span aria-hidden="true">·</span>
+            <DataAgeBadge asOf={asOf} stale={plan.prices_stale === true} />
+          </>
+        )}
+      </>
+    )
   );
   return (
     <PageHeader
@@ -72,20 +75,10 @@ function PlanHeader({ plan }: { plan: PlanResponse | undefined }) {
 /** WP-72: no yearly target, so no plan; the only thing below the header. */
 function NoTarget() {
   return (
-    <Card>
-      <EmptyState
-        icon={CalendarDays}
-        title="Set a yearly withdrawal target to get a plan"
-        description="The plan spreads your yearly target over the months left in the year, scales each month by valuation and suggests which ETFs to sell, how many shares and at what limit price."
-        actions={
-          <Button asChild>
-            <Link {...SETTINGS_LINK}>Set yearly target</Link>
-          </Button>
-        }
-        note="Opens Settings › Withdrawal. You can change the target any time."
-        className="py-16"
-      />
-    </Card>
+    <NoTargetState
+      title="Set a yearly withdrawal target to get a plan"
+      description="The plan spreads your yearly target over the months left in the year, scales each month by valuation and suggests which ETFs to sell, how many shares and at what limit price."
+    />
   );
 }
 
@@ -130,15 +123,18 @@ function SkipThisMonth({ plan, month }: { plan: PlanResponse; month: PlanMonthRe
   );
 }
 
-export type PlanView = "next-year" | undefined;
+type PlanView = "next-year" | undefined;
 
 /** No design (W15): this year and next year, the years as the API names them (never the clock). */
 function YearSwitcher({
   view,
   onViewChange,
+  nextYear,
 }: {
   view: PlanView;
   onViewChange: (view: PlanView) => void;
+  /** The year the preview card shows, once loaded: it wins over the years list so both agree. */
+  nextYear?: number;
 }) {
   const years = useQuery(listWithdrawalYearsOptions()).data;
   const next = years?.years[1];
@@ -149,11 +145,26 @@ function YearSwitcher({
       className="mb-4"
       options={[
         { value: "this-year", label: String(years.current) },
-        { value: "next-year", label: String(next) },
+        { value: "next-year", label: String(nextYear ?? next) },
       ]}
       value={view ?? "this-year"}
       onValueChange={(v) => onViewChange(v === "next-year" ? "next-year" : undefined)}
     />
+  );
+}
+
+/** The next-year tab: its header, the switcher and the preview agree on the preview's year. */
+function NextYearView({ onViewChange }: { onViewChange: (view: PlanView) => void }) {
+  const year = useQuery(getNextYearPreviewOptions()).data?.year;
+  return (
+    <>
+      <PlanHeader
+        plan={undefined}
+        yearLine={year === undefined ? undefined : `${year} · monthly preview`}
+      />
+      <YearSwitcher view="next-year" onViewChange={onViewChange} nextYear={year} />
+      <NextYearPreview />
+    </>
   );
 }
 
@@ -165,17 +176,9 @@ export function WithdrawalPlanPage({
   view?: PlanView;
   onViewChange?: (view: PlanView) => void;
 }) {
-  const switcher = <YearSwitcher view={view} onViewChange={onViewChange ?? (() => undefined)} />;
-  if (view === "next-year") {
-    return (
-      <>
-        <PlanHeader plan={undefined} />
-        {switcher}
-        <NextYearPreview />
-      </>
-    );
-  }
-  return <ThisYearPlan switcher={switcher} />;
+  const change = onViewChange ?? (() => undefined);
+  if (view === "next-year") return <NextYearView onViewChange={change} />;
+  return <ThisYearPlan switcher={<YearSwitcher view={view} onViewChange={change} />} />;
 }
 
 /** D09: this year's plan. Every figure comes from the API; nothing is worked out here. */

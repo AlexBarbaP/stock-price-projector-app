@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import type { NextYearPreviewResponse } from "@/api/generated";
 import { getNextYearPreviewOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { AdviceNotice } from "@/components/AdviceNotice";
-import { EmptyState } from "@/components/EmptyState";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,27 +18,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatMoney } from "@/lib/format";
-import { parseIntegerInput } from "@/lib/integer";
-import { SETTINGS_LINK } from "./PlanBits";
-import { monthLongName } from "./text";
+import { NoTargetState, SETTINGS_LINK } from "./PlanBits";
+import { isoMonthLongName } from "./text";
 
 /** No design (W15): the empty state of the plan screen, worded for next year. */
 function NoTarget({ year }: { year: number }) {
   return (
-    <Card>
-      <EmptyState
-        icon={CalendarDays}
-        title={`Set a yearly withdrawal target to see ${year}`}
-        description="The preview spreads next year's yearly target evenly over its twelve months. Neither this year nor next year has a target yet."
-        actions={
-          <Button asChild>
-            <Link {...SETTINGS_LINK}>Set yearly target</Link>
-          </Button>
-        }
-        note="Opens Settings › Withdrawal. You can change the target any time."
-        className="py-16"
-      />
-    </Card>
+    <NoTargetState
+      title={`Set a yearly withdrawal target to see ${year}`}
+      description="The preview spreads next year's yearly target evenly over its twelve months. Neither this year nor next year has a target yet."
+    />
   );
 }
 
@@ -98,7 +86,7 @@ function PreviewCard({ preview }: { preview: NextYearPreviewResponse }) {
         <TableBody>
           {preview.months.map((m) => (
             <TableRow key={m.month}>
-              <TableCell>{monthLongName(parseIntegerInput(m.month.slice(5)) ?? 0)}</TableCell>
+              <TableCell>{isoMonthLongName(m.month)}</TableCell>
               <TableCell align="right" className="tnum">
                 {formatMoney(m.amount)}
               </TableCell>

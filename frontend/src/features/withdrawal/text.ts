@@ -74,6 +74,16 @@ const LONG_MONTHS = [
 /** Month 1 to 12 as its English full name, "November" (D09: "Why November's amount"). */
 export const monthLongName = (month: number) => LONG_MONTHS[month - 1] ?? String(month);
 
+const TWO_DIGIT_MONTHS = LONG_MONTHS.map((_, i) => String(i + 1).padStart(2, "0"));
+
+/** The month of an API "YYYY-MM" as its English full name; a month that is not 01 to 12 throws. */
+export function isoMonthLongName(isoMonth: string): string {
+  const match = /^\d{4}-(\d{2})$/.exec(isoMonth);
+  const index = match ? TWO_DIGIT_MONTHS.indexOf(match[1]) : -1;
+  if (index < 0) throw new Error(`Not a year-month: ${isoMonth}`);
+  return LONG_MONTHS[index];
+}
+
 /** The plan's open months in the design's words: "dec", "nov + dec", "mar – dec". */
 export function openMonthsText(months: number[]): string {
   const names = months.map((m) => monthName(m).toLowerCase());

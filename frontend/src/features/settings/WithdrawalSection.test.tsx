@@ -1,7 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
-import type { WithdrawalSettingsResponse } from "@/api/generated";
+import type { NextYearPreviewResponse, WithdrawalSettingsResponse } from "@/api/generated";
 import { getNextYearPreviewOptions } from "@/api/generated/@tanstack/react-query.gen";
 import { App } from "@/App";
 import { createAppRouter } from "@/router";
@@ -76,6 +76,15 @@ function renderSection(h: Handlers = {}) {
   render(<App router={router} />);
   return { calls, queryClient: router.options.context.queryClient };
 }
+
+const noTargetPreview: NextYearPreviewResponse = {
+  year: 2027,
+  status: "no-target",
+  target: null,
+  target_year: null,
+  months: [],
+  total: "0.00",
+};
 
 const target = () => screen.findByLabelText("Yearly target");
 const save = () =>
@@ -177,7 +186,7 @@ describe("Withdrawal settings section", () => {
   it("refreshes the next-year preview after a save, so it never shows the old target", async () => {
     const { queryClient } = renderSection();
     const key = getNextYearPreviewOptions().queryKey;
-    queryClient.setQueryData(key, { status: "no-target" } as never);
+    queryClient.setQueryData(key, noTargetPreview);
     fireEvent.change(await target(), { target: { value: "13.500,5" } });
     save();
 

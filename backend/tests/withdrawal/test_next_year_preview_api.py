@@ -9,8 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.platform.clock import FixedClock
-from tests.support.timings import report
-from tests.valuation.projection_timing import time_call
+from tests.support.timings import report, time_call
 from tests.withdrawal.fakes import OCTOBER_15, Put
 
 NEXT_YEAR = "/api/v1/withdrawal/plan/next-year"

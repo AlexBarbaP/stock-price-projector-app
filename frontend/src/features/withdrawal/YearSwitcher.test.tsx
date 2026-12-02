@@ -88,6 +88,26 @@ describe("Year switcher", () => {
     expect(nextYear).toHaveTextContent("2032");
   });
 
+  it("labels the next-year tab with the year the preview card shows, once it has loaded", async () => {
+    // Across Amsterdam midnight on 31 December the years response can lag the preview.
+    stubApi(preview({ year: 2028 }), noTargetPlan, { current: 2026, years: [2026, 2027] });
+    renderPlan("/withdrawal-plan?view=next-year");
+
+    expect(await screen.findByRole("table", { name: "Next-year preview for 2028" })).toBeVisible();
+    const group = screen.getByRole("radiogroup", { name: "Plan year" });
+    const [, nextYear] = within(group).getAllByRole("radio");
+    expect(nextYear).toHaveTextContent("2028");
+    expect(nextYear).toBeChecked();
+  });
+
+  it("shows the year line under the title on the next-year tab, as on this year's", async () => {
+    stubApi();
+    renderPlan("/withdrawal-plan?view=next-year");
+
+    await screen.findByRole("table", { name: /Next-year preview/ });
+    expect(screen.getByText("2027 · monthly preview")).toBeVisible();
+  });
+
   it("opens the next-year tab on view=next-year, without loading this year's plan", async () => {
     stubApi();
     renderPlan("/withdrawal-plan?view=next-year");

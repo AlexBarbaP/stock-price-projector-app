@@ -19,7 +19,8 @@ from app.platform.problems import (
     invalid_cursor_problem,
 )
 from app.shared_kernel.money import Money
-from app.shared_kernel.rounding import round_money, round_percent, round_price, round_quantity
+from app.shared_kernel.rounding import round_percent, round_price, round_quantity
+from app.withdrawal.adapters.inbound.money import eur
 from app.withdrawal.adapters.outbound.baseline_inputs import (
     MarketdataFirstCloses,
     PortfolioApiSaleHistory,
@@ -48,7 +49,7 @@ class BaselineMonthResponse(BaseModel):
 
     @classmethod
     def of(cls, m: BaselineMonth) -> BaselineMonthResponse:
-        return cls(month=m.month, close=_price(m.close), amount=_eur(m.amount))
+        return cls(month=m.month, close=_price(m.close), amount=eur(m.amount))
 
 
 class MissingMonthResponse(BaseModel):
@@ -83,10 +84,10 @@ class SymbolBaselineResponse(BaseModel):
             status="compared" if s.baseline_months else "no-closes",
             shares_sold=round_quantity(s.shares_sold),
             actual_average_price=_price(s.actual_average_price),
-            actual_proceeds=_eur(s.actual_proceeds),
+            actual_proceeds=eur(s.actual_proceeds),
             baseline_average_price=_opt(s.baseline_average_price, _price),
-            baseline_proceeds=_opt(s.baseline_proceeds, _eur),
-            difference=_opt(s.difference, _eur),
+            baseline_proceeds=_opt(s.baseline_proceeds, eur),
+            difference=_opt(s.difference, eur),
             difference_percent=_percent(s.difference_percent),
             baseline_months=[BaselineMonthResponse.of(m) for m in s.baseline_months],
             missing_months=[
@@ -119,9 +120,9 @@ class BaselineTotalsResponse(BaseModel):
             )
         return cls(
             compared_symbol_ids=compared,
-            actual_proceeds=_eur(c.actual_proceeds),
-            baseline_proceeds=_eur(c.baseline_proceeds),
-            difference=_eur(c.difference),
+            actual_proceeds=eur(c.actual_proceeds),
+            baseline_proceeds=eur(c.baseline_proceeds),
+            difference=eur(c.difference),
             difference_percent=_percent(c.difference_percent),
         )
 
@@ -149,10 +150,6 @@ class BaselineYearResponse(BaseModel):
             symbols=[SymbolBaselineResponse.of(s, c.year, today) for s in c.symbols],
             totals=BaselineTotalsResponse.of(c),
         )
-
-
-def _eur(money: Money) -> Decimal:
-    return round_money(money.amount)
 
 
 def _price(money: Money) -> Decimal:

@@ -27,6 +27,7 @@ from app.shared_kernel.money import Money
 from app.shared_kernel.rounding import round_money, round_price, round_quantity
 from app.shared_kernel.symbol_id import SymbolId
 from app.withdrawal.adapters.inbound.baseline_http import router as baseline_router
+from app.withdrawal.adapters.inbound.money import eur
 from app.withdrawal.adapters.inbound.next_year_http import router as next_year_router
 from app.withdrawal.adapters.inbound.wiring import build_recalculate
 from app.withdrawal.adapters.outbound.best_effort import SavepointScope
@@ -206,8 +207,8 @@ class SuggestedSaleResponse(BaseModel):
         return cls(
             symbol_id=s.symbol_id.value,
             shares=s.shares,
-            limit_price=_eur(s.limit_price),
-            amount=_eur(s.amount),
+            limit_price=eur(s.limit_price),
+            amount=eur(s.amount),
             label=s.label,
             score=s.score,
             previous_shares=s.previous_shares,
@@ -300,10 +301,10 @@ class PlanMonthResponse(BaseModel):
         return cls(
             month=m.month,
             kind=m.kind,
-            withdrawn=_eur(m.withdrawn),
+            withdrawn=eur(m.withdrawn),
             amount=_eur_or_none(m.amount),
             still_to_sell=_eur_or_none(m.still_to_sell),
-            planned_proceeds=_eur(m.planned_proceeds),
+            planned_proceeds=eur(m.planned_proceeds),
             sales=[SuggestedSaleResponse.of(s) for s in m.sales],
             skipped=[
                 SkippedEtfResponse(
@@ -367,13 +368,13 @@ class PlanResponse(BaseModel):
             trigger=snapshot.trigger,
             plan_month=snapshot.plan_month,
             summary=PlanSummary(
-                target=_eur(plan.target),
-                withdrawn_so_far=_eur(plan.withdrawn_so_far),
-                projected_year_end=_eur(plan.projected_year_end),
-                shortfall=_eur(plan.shortfall),
+                target=eur(plan.target),
+                withdrawn_so_far=eur(plan.withdrawn_so_far),
+                projected_year_end=eur(plan.projected_year_end),
+                shortfall=eur(plan.shortfall),
                 progress=current.progress,
                 dividends_included=_eur_or_none(plan.dividends_included),
-                still_planned=_eur(plan.still_planned),
+                still_planned=eur(plan.still_planned),
                 planned_progress=current.planned_progress,
                 projected_progress=current.projected_progress,
                 past_months=plan.past_months,
@@ -474,13 +475,13 @@ class PlanChangeResponse(BaseModel):
                 shares=round_quantity(sale.shares),
                 price=round_price(sale.price.amount),
             ),
-            previous_target=None if c.previous_target is None else _eur(c.previous_target),
+            previous_target=None if c.previous_target is None else eur(c.previous_target),
             previous_portfolio_label=c.previous_portfolio_label,
             previous_multiplier=None
             if c.previous_multiplier is None
             else _shown(c.previous_multiplier),
             limit_prices=[
-                LimitPriceResponse(symbol_id=s.symbol_id.value, limit_price=_eur(s.limit_price))
+                LimitPriceResponse(symbol_id=s.symbol_id.value, limit_price=eur(s.limit_price))
                 for s in c.current_month_sales
             ],
             still_to_sell=_eur_or_none(c.still_to_sell),
@@ -519,9 +520,9 @@ class PlanHistoryItem(BaseModel):
             created_at=snapshot.created_at,
             trigger=snapshot.trigger,
             plan_month=snapshot.plan_month,
-            target=_eur(plan.target),
-            withdrawn_so_far=_eur(plan.withdrawn_so_far),
-            projected_year_end=_eur(plan.projected_year_end),
+            target=eur(plan.target),
+            withdrawn_so_far=eur(plan.withdrawn_so_far),
+            projected_year_end=eur(plan.projected_year_end),
             portfolio_label=plan.portfolio_label,
             multiplier=plan.multiplier,
             detail=PlanChangeResponse.of(entry.change),
@@ -541,12 +542,8 @@ class PlanSnapshotResponse(PlanResponse):
         return cls(**plan.model_dump(), detail=PlanChangeResponse.of(entry.change))
 
 
-def _eur(money: Money) -> Decimal:
-    return round_money(money.amount)
-
-
 def _eur_or_none(money: Money | None) -> Decimal | None:
-    return None if money is None else _eur(money)
+    return None if money is None else eur(money)
 
 
 _MULTIPLIER_STEP = Decimal(1).scaleb(-MULTIPLIER_DP)

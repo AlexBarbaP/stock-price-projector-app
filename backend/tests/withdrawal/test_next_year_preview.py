@@ -80,3 +80,16 @@ def test_months_are_even_nonnegative_and_add_up_to_the_target(target: Decimal):
 
 def test_a_month_rounds_to_the_nearest_cent():
     assert amounts("8") == [Decimal("0.67")] * 11 + [Decimal("0.63")]
+
+
+def test_a_target_of_seven_cents_floors_the_months_and_december_takes_the_rest():
+    assert amounts("0.07") == [Decimal("0.00")] * 11 + [Decimal("0.07")]
+
+
+def test_a_target_of_forty_two_cents_floors_the_months_and_december_takes_the_rest():
+    assert amounts("0.42") == [Decimal("0.03")] * 11 + [Decimal("0.09")]
+
+
+def test_the_monthly_amount_rounds_half_to_even_not_half_up():
+    # 12.30 / 12 = 1.025 exactly: half-even gives 1.02, half-up would give 1.03 and December 0.97.
+    assert amounts("12.30") == [Decimal("1.02")] * 11 + [Decimal("1.08")]
