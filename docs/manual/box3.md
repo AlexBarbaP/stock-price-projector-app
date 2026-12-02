@@ -21,7 +21,7 @@ How to use it:
 - **Add year** adds an empty row at the top for another year. If rates for that year already exist, saving is refused with "Rates for YYYY already exist. Edit that row instead." under the Year field.
 - **Save Box 3 rates** saves every row you edited or added, one request per row, and creates the year if it is new. Rows you did not touch are not sent.
 - Errors: "Enter a percentage, like 36,00.", "Enter an amount, like 57.684,00." and "Enter the year as a whole number." appear under the field, replace its help line and clear when you edit that field. Nothing is saved for a row until its fields are valid.
-- **Partial save**: if some rows are saved and one is refused, no toast appears. The alert reads "Not everything was saved", names the saved years ("2025 was saved.") and asks you to fix the field; the refused row keeps what you typed and its message, and rows you added but not yet saved stay in place.
+- **Partial save**: if some rows are saved and one is refused, no toast appears. The alert reads "Not everything was saved", names the saved years ("2025 was saved.") and asks you to fix the field; the refused row keeps what you typed and its message, and rows you added but not yet saved stay in place. If a later save is refused before any request is sent (a field error), the "was saved" line from the earlier save is cleared.
 - With a partner, leave Your allocation blank and it is 50 %. The fiscal partner switch and the allocation stay per year, in the same row.
 - **Delete rates** on a row asks "Delete the YYYY rates?" in a dialog; confirming deletes at once (no Save needed) and shows a "Box 3 rates deleted" toast. The year then reads No rates set (if it is this year or next) and its estimate says no rates.
 - After a successful save a "Settings saved" toast appears with "Box 3 settings are in effect." and a **Close** button. An **Open the Box 3 estimate** link leads to the [Box 3 view](#the-box-3-view). While the rates load the card shows grey rows; if they cannot be loaded it shows "Could not load the Box 3 rates."
@@ -30,17 +30,18 @@ How to use it:
 
 The screen shows the estimate for one year.
 
-- Reach it from the **Box 3 estimate** link at the top of the [Wallet](wallet.md), or go to `/box3?year=2025` (any year). With no `year` it opens the current year.
+- Reach it from the **Box 3 estimate** link at the top of the [Wallet](wallet.md), or go to `/box3?year=2025` (any year). With no `year` it opens the current year by the server's clock, not the browser's; the page waits for `GET /api/v1/box3/rates` (a skeleton shows meanwhile) to learn the default and the newest valid year.
 - **Header**: the trail "Wallet / Box 3 estimate" (Wallet links back), the title with an **Estimate** badge, and a line under it: "Holdings on 1 jan YYYY · Prices: last close on or before that date". Without rates it reads "Tax year YYYY · No rates set"; while 1 January is ahead, "Tax year YYYY · 1 jan YYYY is still ahead".
 - **Notice**: "This is an estimate, not a tax assessment" (it uses your rates, covers this portfolio only, and leaves out savings, debts and a fiscal partner's own assets). It shows while loading and whenever rates exist.
 - **Tax year** picker: runs from the first year (your earliest holding movement) to the API's `last_year` (next year). The year you opened is always in the list. With no holdings yet, only that year is offered.
 - **Holdings table** ("Value = shares × price used"): one row per Symbol with its name, ticker and ISIN, its shares, the last close on or before 1 Jan with that price's date, and the value. A Symbol with no price shows "No price" and "—".
 - **Rates for {year}**: Deemed return, Tax-free allowance and Tax rate, each "Not set" when the year has no rates, and a link "Edit rates for {year} in Settings" (or "Add rates for {year} in Settings").
 - **Calculation**: numbered steps, each with its working and result: 1 Value on 1 jan YYYY (the holdings total), 2 Subtract the tax-free allowance (Base, never below 0), 3 Apply the deemed return, 4 Apply the tax rate (Tax). They end in a box, **Estimated tax {year}** with an Estimate badge, showing the amount. A "Check by hand" line below spells out the sum; steps are shown rounded and the tax is rounded once at the end.
+- **Check line below the allowance**: when the value is not above the allowance the base is 0, so the Check by hand line says so ("the value (...) is not above the allowance (...), so the base is 0 and the tax is 0") instead of a subtraction that would go negative.
 - **Fiscal partner**: the Rates card adds **Fiscal partner Yes** and **Your allocation** and labels the allowance "Tax-free allowance (each)". Step 2 reads "(you and your fiscal partner)" with the household allowance; step 4 is captioned "Household tax"; a fifth step **Your share** (household tax × your allocation, captioned "Your tax") gives the amount in the result box, which is your share.
 - Rates show with a decimal comma and at least two decimals ("36,00%", "6,04%"); extra digits you entered are kept (6,045% stays 6,045%).
 - While another year loads, the view shows grey placeholders and not the previous year's figures.
-- A `year` in the address below 2000 or after next year is ignored, and the view opens the current year.
+- A `year` in the address below 2000 or after the API's `last_year` (next year) is ignored, and the view opens the API's `current_year`.
 - It is an estimate, never an assessment.
 
 ### When something is missing
@@ -56,7 +57,7 @@ The view reloads after you add, edit or delete a transaction, after an import is
 
 ## Endpoints
 
-- `GET /api/v1/box3/rates` returns `items`, one per year that has rates, newest first, and `years_without_rates`: next year and this year (in that order) when you have entered no rates for them (the "No rates set" rows). A year with rates is not listed there.
+- `GET /api/v1/box3/rates` returns `items`, one per year that has rates, newest first, `current_year` and `last_year` (this year and next year by the server's clock; the Box 3 page uses them for its default year and upper bound), and `years_without_rates`: next year and this year (in that order) when you have entered no rates for them (the "No rates set" rows). A year with rates is not listed there.
 - `PUT /api/v1/box3/rates/{year}` creates the year's rates or replaces them. It returns the saved rates.
 - `DELETE /api/v1/box3/rates/{year}` removes that year's rates and answers 204. It is idempotent: a year with no rates also answers 204. After a delete the year appears in `years_without_rates` (if it is this year or next) and its estimate says `no_rates`. The year must be 2000 to next year, as when saving; anything else answers 422 and deletes nothing. The Taxation section offers it as **Delete rates** on each row.
 
@@ -100,7 +101,7 @@ What your Box 3 tax would be for a year. Always an estimate, never an assessment
 | --- | --- |
 | `year`, `is_estimate`, `value_date` | The year, `true` (always present, never `false`), and 1 January of that year. |
 | `first_year` | The year of your earliest holding movement (first buy or sell). Null when there is none. |
-| `last_year` | The last year to offer in a year picker: next year by the server's clock. |
+| `last_year` | The last year to offer in a year picker: next year by the server's clock. Always present (an integer, never a 0 placeholder). |
 | `value_on_1_january` | The value in EUR. |
 | `lines` | One per Symbol held: `symbol_id`, `isin`, `name`, `ticker`, `shares`, `price`, `price_date`, `value`. `isin` is the Symbol's ISIN. `name` and `ticker` are null for a Symbol Market Data does not know. Price, date and value are null when no price was found. |
 | `rates` | The rates used, or null. |

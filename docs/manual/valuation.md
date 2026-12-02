@@ -218,6 +218,7 @@ The label board stores each added Symbol's current label and score for the 1-mon
 Lists the board, one item per added Symbol that has a label. Needs a session (401 without one).
 
 - Items: `symbol_id`, `name`, `label` (overpriced, on price or underpriced), `score` (-100 to 100), `period` (the analysis period used) and `last_price_date`.
+- The response also summarises the whole board, not just the page: `oldest_last_price_date` (the oldest close any label rests on; null for an empty board) and `shared_period` (the analysis period every label uses; null when they differ). The Dashboard tile reads both from here.
 - Only added Symbols appear; a removed Symbol disappears.
 - A Symbol with too little data for a score, or without prices, has no item. Do not expect one row per added Symbol.
 - Cursor pagination: `cursor` and `limit` (default and maximum 100), with `next_cursor`. A bad cursor or a limit outside 1 to 100 returns 422.

@@ -50,7 +50,7 @@ When opening the Dashboard, the quotes are refreshed once for the whole page (th
 
 - Titled with "Score −100 to +100". One row per added Symbol that has a Valuation label: the Symbol's name (a link to its page) and its label as a coloured badge with its score (Overpriced, On price or Underpriced; the text always names the label). See [Label board](valuation.md#label-board).
 - A Symbol without a score is not listed, so there may be fewer rows than added Symbols. At most 100 rows (one request).
-- Footnote: "For a 1-month sell window (1Y analysis period). Open an ETF for its targets and models." The period is quoted only when all labels share it. When the page is stale the footnote starts "Based on closes up to <date>." (the oldest label's last price date) and drops the "Open an ETF" sentence.
+- Footnote: "For a 1-month sell window (1Y analysis period). Open an ETF for its targets and models." The period is quoted only when all labels of the whole board share it, and the oldest label's last price date also covers the whole board; both come from the API (`shared_period`, `oldest_last_price_date`), not from the rows on screen. When the page is stale the footnote starts "Based on closes up to <date>." (the oldest label's last price date) and drops the "Open an ETF" sentence.
 - With no rows it says "Each ETF you hold gets a label: overpriced, on price or underpriced."
 
 **Unread notifications**:
