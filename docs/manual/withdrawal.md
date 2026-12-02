@@ -113,9 +113,9 @@ Below the month table a heading, **Plan outcomes** ("Is the approach working, an
 
 ### Year switcher and the Next-year preview
 
-Below the header, a switcher named **Plan year** offers this year and next year, taken from `GET /api/v1/withdrawal/years` (the current year and the one after it, never the browser clock). This year is selected and shows the plan described above. The switcher stays hidden until the years have loaded, or if the answer has no second year. The chosen tab is kept in the address: next year opens as `/withdrawal-plan?view=next-year`, this year has no `view`, so a reload or a shared link keeps the tab.
+Below the header, a switcher named **Plan year** offers this year and next year, taken from `GET /api/v1/withdrawal/years` (the current year and the one after it, never the browser clock). This year is selected and shows the plan described above. The switcher stays hidden until the years have loaded, or if the answer has no second year. The next-year tab is labelled with the year the preview itself returns (its `year`), once loaded, so the tab, the header and the card agree; until then it uses the year from the years list. The chosen tab is kept in the address: next year opens as `/withdrawal-plan?view=next-year`, this year has no `view`, so a reload or a shared link keeps the tab.
 
-The next-year tab shows the [Next-year preview](#next-year-preview) (the endpoint it reads) and only calls that endpoint; the plan, history, Baseline comparison and Longevity cards belong to this year's tab. The header, with **Withdrawal settings**, stays. The preview is a card, "Next-year preview <year>", with:
+The next-year tab shows the [Next-year preview](#next-year-preview) (the endpoint it reads) and only calls that endpoint; the plan, history, Baseline comparison and Longevity cards belong to this year's tab. The header, with **Withdrawal settings**, stays; once the preview has loaded its line reads "<year> · monthly preview" (for example "2027 · monthly preview") instead of the rolling-plan line and the data-age badge. The preview is a card, "Next-year preview <year>", with:
 
 - the Yearly target line ("spread evenly over the twelve months"),
 - a table of twelve months with their amounts and a **Total** row, all shown as the API gives them (the screen adds nothing up),
