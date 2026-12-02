@@ -76,3 +76,7 @@ def test_months_are_even_nonnegative_and_add_up_to_the_target(target: Decimal):
     assert len(set(values[:11])) == 1
     assert sum(values, Decimal(0)) == target
     assert preview.total.amount == target
+
+
+def test_a_month_rounds_to_the_nearest_cent():
+    assert amounts("8") == [Decimal("0.67")] * 11 + [Decimal("0.63")]
