@@ -61,7 +61,7 @@ test("next-year preview journey: set the target, switch to next year, see twelve
       radio.click();
       const poll = () => {
         const now = performance.now();
-        if (document.querySelectorAll("table tbody tr").length === 12) return resolve(now - started);
+        if (document.querySelectorAll('table[aria-label^="Next-year preview"] tbody tr').length === 12) return resolve(now - started);
         if (now - started > 10000) return reject(new Error("no twelve rows within 10 s"));
         requestAnimationFrame(poll);
       };
