@@ -46,7 +46,20 @@ const indexRoute = createRoute({
 const withdrawalPlanRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: "/withdrawal-plan",
-  component: WithdrawalPlanPage,
+  // `view=next-year` opens the Next-year preview; absent means this year (it never goes stale).
+  validateSearch: (search: Record<string, unknown>): { view?: "next-year" } => ({
+    view: search.view === "next-year" ? "next-year" : undefined,
+  }),
+  component: function WithdrawalPlanRoute() {
+    const { view } = withdrawalPlanRoute.useSearch();
+    const navigate = withdrawalPlanRoute.useNavigate();
+    return (
+      <WithdrawalPlanPage
+        view={view}
+        onViewChange={(next) => void navigate({ search: { view: next } })}
+      />
+    );
+  },
 });
 
 const walletRoute = createRoute({

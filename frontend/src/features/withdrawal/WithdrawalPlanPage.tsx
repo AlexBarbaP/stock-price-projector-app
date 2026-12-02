@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, Settings } from "lucide-react";
 import type { PlanMonthResponse, PlanResponse } from "@/api/generated";
 import {
   getWithdrawalPlanOptions,
   getWithdrawalSettingsOptions,
+  listWithdrawalYearsOptions,
   getWithdrawalYearOptions,
 } from "@/api/generated/@tanstack/react-query.gen";
 import { DataAgeBadge } from "@/components/DataAgeBadge";
@@ -13,11 +15,13 @@ import { PageHeader } from "@/components/PageHeader";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TransactionFormSheet } from "@/features/wallet/TransactionFormSheet";
 import { useAllSymbols } from "@/features/wallet/useAllSymbols";
 import { BaselinePanel } from "./BaselinePanel";
 import { LongevityPanel } from "./LongevityPanel";
+import { NextYearPreview } from "./NextYearPreview";
 import { MonthTable, type SymbolOf } from "./MonthTable";
 import { SETTINGS_LINK } from "./PlanBits";
 import { PlanHistory } from "./PlanHistory";
@@ -126,8 +130,56 @@ function SkipThisMonth({ plan, month }: { plan: PlanResponse; month: PlanMonthRe
   );
 }
 
-/** D09: the Withdrawal plan. Every figure comes from the API; nothing is worked out here. */
-export function WithdrawalPlanPage() {
+export type PlanView = "next-year" | undefined;
+
+/** No design (W15): this year and next year, the years as the API names them (never the clock). */
+function YearSwitcher({
+  view,
+  onViewChange,
+}: {
+  view: PlanView;
+  onViewChange: (view: PlanView) => void;
+}) {
+  const years = useQuery(listWithdrawalYearsOptions()).data;
+  const next = years?.years[1];
+  if (!years || next === undefined) return null;
+  return (
+    <SegmentedControl
+      aria-label="Plan year"
+      className="mb-4"
+      options={[
+        { value: "this-year", label: String(years.current) },
+        { value: "next-year", label: String(next) },
+      ]}
+      value={view ?? "this-year"}
+      onValueChange={(v) => onViewChange(v === "next-year" ? "next-year" : undefined)}
+    />
+  );
+}
+
+/** D09: the Withdrawal plan, behind a switcher between this year's plan and the next-year preview. */
+export function WithdrawalPlanPage({
+  view,
+  onViewChange,
+}: {
+  view?: PlanView;
+  onViewChange?: (view: PlanView) => void;
+}) {
+  const switcher = <YearSwitcher view={view} onViewChange={onViewChange ?? (() => undefined)} />;
+  if (view === "next-year") {
+    return (
+      <>
+        <PlanHeader plan={undefined} />
+        {switcher}
+        <NextYearPreview />
+      </>
+    );
+  }
+  return <ThisYearPlan switcher={switcher} />;
+}
+
+/** D09: this year's plan. Every figure comes from the API; nothing is worked out here. */
+function ThisYearPlan({ switcher }: { switcher: ReactNode }) {
   const query = useQuery(getWithdrawalPlanOptions());
   const symbols = useAllSymbols();
   const symbolOf: SymbolOf = (id) => {
@@ -149,6 +201,7 @@ export function WithdrawalPlanPage() {
   return (
     <>
       <PlanHeader plan={plan} />
+      {switcher}
       {query.isPending && <PlanSkeleton />}
       {query.isError && <Alert tone="error">Could not load the plan.</Alert>}
       {plan?.status === "no-target" && <NoTarget />}

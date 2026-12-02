@@ -249,6 +249,8 @@ function stubApi(
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
+      if (key === "GET /api/v1/withdrawal/years")
+        return json({ current: 2026, years: [2026, 2027] });
       if (key === "GET /api/v1/withdrawal/plan") return json(body);
       if (key === "GET /api/v1/withdrawal/settings") return json(scalingSettings);
       if (key.startsWith("GET /api/v1/withdrawal/years/"))
@@ -300,6 +302,20 @@ function renderPlan() {
 }
 
 const flat = (el: HTMLElement) => (el.textContent ?? "").replaceAll("\u00a0", " ");
+
+describe("Year switcher on this year's plan", () => {
+  it("selects this year and keeps the plan with its advice notice (F35)", async () => {
+    stubApi(plan());
+    renderPlan();
+
+    expect(await screen.findByRole("radio", { name: "2026" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "2027" })).not.toBeChecked();
+    const card = await screen.findByRole("region", { name: "Month by month" });
+    expect(within(card).getByRole("note")).toHaveTextContent(
+      "Estimates based on historical prices, not investment advice.",
+    );
+  });
+});
 
 describe("Withdrawal plan header", () => {
   it("shows the year meta line, the prices-as-of chip and the two header actions", async () => {
