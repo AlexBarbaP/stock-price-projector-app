@@ -324,6 +324,7 @@ async def test_two_concurrent_recalculations_store_one_snapshot(
 async def test_a_transaction_recorded_handler_winning_the_year_lock_still_leaves_the_sale_stored(
     logged_in_client: AsyncClient,
     migrated_app: FastAPI,
+    engine: AsyncEngine,
     put: Put,
     e3: None,
     portfolio: FakePortfolio,
@@ -332,7 +333,10 @@ async def test_a_transaction_recorded_handler_winning_the_year_lock_still_leaves
 ):
     """L34 (review 12-r1 N1): the dispatcher's recalculation takes the year lock first, right
     after the sale is recorded, and stores the plan as `transactions-changed`; the request's own
-    recalculation then finds equal inputs and stores nothing, so no snapshot names the sale."""
+    recalculation then finds equal inputs and stores nothing, so no snapshot names the sale.
+
+    `engine` empties the withdrawal tables first: a `sale-recorded` snapshot left by an earlier
+    test would otherwise show up in the history and make this test pass in some orders."""
     await put(YEAR.format(2026), json={"target": "12000"})
     record_sell = portfolio.record_sell
 
