@@ -87,6 +87,11 @@ describe("raw-palette ban in feature and route code", () => {
     "deepskyblue",
     "hotpink",
     "seagreen",
+    "darkolivegreen",
+    "lightskyblue",
+    "lightsteelblue",
+    "mediumslateblue",
+    "mediumspringgreen",
   ])("still reports the compound colour name %s", async (name) => {
     const code = `export const a = <div style={{ color: "${name}" }} />;`;
     expect(await lintAs(FEATURE_PATH, code)).toHaveLength(1);

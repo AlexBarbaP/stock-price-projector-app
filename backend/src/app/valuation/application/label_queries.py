@@ -66,8 +66,8 @@ class ListLabels:
     async def __call__(self, *, cursor: str | None, limit: int) -> LabelPage:
         after = None if cursor is None else decode_cursor(cursor)
         added = await self._catalog.added_symbol_ids()
-        rows = await self._board.read(added, after=after, limit=limit + 1)
         board = await self._board.read(added, after=None, limit=None)
+        rows = [r for r in board if after is None or r.symbol_id.value > after.value][: limit + 1]
         periods = {r.period for r in board}
         page = rows[:limit]
         names = await self._catalog.names([r.symbol_id for r in page])

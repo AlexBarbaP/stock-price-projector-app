@@ -26,6 +26,7 @@ from app.portfolio.application.api import (
 )
 from app.portfolio.domain.transaction import TransactionSource
 from app.shared_kernel import DateRange, SymbolId
+from app.taxation.adapters.inbound.http import Box3EstimateResponse
 from tests.taxation.support import (
     deleted,
     edited,
@@ -235,6 +236,11 @@ async def test_a_filled_estimate(
     }
     assert marketdata.series_calls == 1
     assert marketdata.summary_calls == 1
+
+
+def test_the_estimate_has_no_default_last_year():
+    # A silent 0 would read as "no year accepted"; the server always states it.
+    assert Box3EstimateResponse.model_fields["last_year"].is_required()
 
 
 async def test_without_movements_there_is_no_first_year(client: AsyncClient):
