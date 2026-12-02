@@ -193,6 +193,16 @@ Saving a target or multipliers recalculates the plan shortly after the save (a m
 - `GET /api/v1/withdrawal/plan/history` lists a year's earlier plans, latest first, with `cursor`, `limit` and `year` (default: the current year; a year outside 2000 to 2100, an invalid cursor or an invalid limit is 422). Each item has `snapshot_id`, `created_at`, `trigger` (`sale-recorded`, `transactions-changed`, `target-changed`, `scaling-changed`, `valuation-settings-changed`, `first-view`), `plan_month`, `target`, `withdrawn_so_far`, `projected_year_end`, `portfolio_label` and `multiplier`. A new entry appears only when something that affects the plan changed. Pass `?year=` to read an earlier year. Each item also has `detail`: `sale` (`symbol_id`, `shares`, `price`; null unless a `sale-recorded` plan stored since spec 14 has it), `previous_target`, `previous_portfolio_label`, `previous_multiplier` (null for the year's first plan), `limit_prices`, `still_to_sell`, `share_changes` (`month`, `symbol_id`, `previous_shares`, `shares`) and `suggestion_unchanged`.
 - `GET /api/v1/withdrawal/plan/history/{snapshot_id}` returns one plan of any year as it was made: the fields of `GET /plan` plus `detail`. `recorded` is empty and `prices_stale` is null for it. An unknown id is 404, an id that is not a UUID is 422.
 
+## Next-year preview
+
+`GET /api/v1/withdrawal/plan/next-year` answers "what would next year's withdrawals look like?" before 1 January. It is a preview, not a Withdrawal plan: no suggested sales, no valuation scaling, nothing stored, no plan history entry, no event. It needs a session (401 without one).
+
+- `year` is the year after the current Withdrawal year (the Amsterdam date decides, so on 1 January it moves on: 2027 becomes 2028).
+- `status` says where the target came from. `ok`: the year has its own yearly target (a target of 0 counts: twelve months of 0.00). `prefilled`: it has none, so the current year's target is used, and `target_year` is that current year. `no-target`: neither year has one; `target` and `target_year` are null and `months` is empty.
+- `target` and `total` are EUR with two decimals. `months` has twelve items, `month` (`YYYY-MM`) and `amount`. January to November are the target divided by 12, rounded to cents; December takes what is left, so the months add up to the target exactly. `total` is that sum, computed by the server. Example: 10 000.00 gives eleven months of 833.33 and a December of 833.37.
+- Tiny targets: when eleven rounded months would add up to more than the target, the monthly amount is rounded down to the cent instead, so December is never negative. This applies to targets of 0.07 to 0.10, 0.18 to 0.21, 0.31 to 0.32 and 0.42 to 0.43 EUR. Every other target uses the plain rounding.
+- Nothing recalculates it; each call reads the two yearly targets again.
+
 ## Record a sale
 
 `POST /api/v1/withdrawal/sales` records a sell in your portfolio and answers with the updated plan.
