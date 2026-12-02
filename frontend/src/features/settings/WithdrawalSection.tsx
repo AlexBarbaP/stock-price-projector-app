@@ -56,8 +56,8 @@ import {
 
 const AMOUNT_MESSAGE = "Enter an amount, like 24.000,00.";
 const NEGATIVE_MESSAGE = "Enter € 0,00 or more.";
-/** The plan is recalculated by the server after a save; these refetch it and its history. */
-const PLAN_QUERIES = ["getWithdrawalPlan", "listWithdrawalPlanHistory"];
+/** The plan is recalculated by the server after a save; these refetch it, its history and the next-year preview. */
+const PLAN_QUERIES = ["getWithdrawalPlan", "listWithdrawalPlanHistory", "getNextYearPreview"];
 const LABELS: ValuationLabel[] = ["overpriced", "on_price", "underpriced"];
 
 const amountText = (amount: string | null) => (amount === null ? "" : formatAmount(amount));

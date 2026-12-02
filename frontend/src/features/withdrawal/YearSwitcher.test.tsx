@@ -28,7 +28,11 @@ const noTargetPlan = { status: "no-target", year: 2026 };
 
 let requests: string[] = [];
 
-function stubApi(next: unknown = preview(), thisYear: unknown = noTargetPlan) {
+function stubApi(
+  next: unknown = preview(),
+  thisYear: unknown = noTargetPlan,
+  yearsBody: unknown = { current: 2026, years: [2026, 2027] },
+) {
   requests = [];
   vi.stubGlobal(
     "fetch",
@@ -40,8 +44,7 @@ function stubApi(next: unknown = preview(), thisYear: unknown = noTargetPlan) {
       if (key === "GET /api/v1/auth/session") return json({ identifier: "owner@example.com" });
       if (key === "GET /api/v1/notifications/unread-count") return json({ count: 0 });
       if (key === "GET /api/v1/system/status") return json({ status: "ok", database: "ready" });
-      if (key === "GET /api/v1/withdrawal/years")
-        return json({ current: 2026, years: [2026, 2027] });
+      if (key === "GET /api/v1/withdrawal/years") return json(yearsBody);
       if (key === "GET /api/v1/withdrawal/plan") return json(thisYear);
       if (key === "GET /api/v1/withdrawal/plan/next-year") {
         if (next === "fail") return json({ title: "boom" }, 500);
@@ -72,6 +75,17 @@ describe("Year switcher", () => {
     expect(thisYear).toBeChecked();
     expect(await screen.findByText("Set a yearly withdrawal target to get a plan")).toBeVisible();
     expect(requests).not.toContain("GET /api/v1/withdrawal/plan/next-year");
+  });
+
+  it("takes the years from the API, not from the browser clock", async () => {
+    // The real clock is not in 2031; only the response says so.
+    stubApi(preview({ year: 2032 }), noTargetPlan, { current: 2031, years: [2031, 2032] });
+    renderPlan();
+
+    const group = await screen.findByRole("radiogroup", { name: "Plan year" });
+    const [thisYear, nextYear] = within(group).getAllByRole("radio");
+    expect(thisYear).toHaveTextContent("2031");
+    expect(nextYear).toHaveTextContent("2032");
   });
 
   it("opens the next-year tab on view=next-year, without loading this year's plan", async () => {

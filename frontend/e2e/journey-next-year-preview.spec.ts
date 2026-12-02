@@ -46,17 +46,36 @@ test("next-year preview journey: set the target, switch to next year, see twelve
     await expect(tab).toBeVisible();
     await expect(tab).not.toBeChecked();
 
-    // F36: from the click to twelve month rows, under one second.
+    // F36: from the click to twelve month rows, under one second. Measured inside the page (click
+    // and a requestAnimationFrame poll share one clock), so Playwright's retry back-off and
+    // round trips do not count.
     const table = page.getByRole("table", { name: /^Next-year preview/ });
     const rows = table.locator("tbody tr");
-    const started = Date.now();
-    await tab.click();
-    await expect(rows).toHaveCount(12);
-    await expect(rows.last()).toBeVisible();
-    expect(Date.now() - started).toBeLessThan(1000);
+    // A script string: the e2e project has no DOM types, and this runs in the page.
+    const script = `new Promise((resolve, reject) => {
+      const radio = Array.from(document.querySelectorAll('[role="radio"]')).find(
+        (el) => el.textContent.trim() === ${JSON.stringify(String(nextYear))},
+      );
+      if (!radio) return reject(new Error("no year tab"));
+      const started = performance.now();
+      radio.click();
+      const poll = () => {
+        const now = performance.now();
+        if (document.querySelectorAll("table tbody tr").length === 12) return resolve(now - started);
+        if (now - started > 10000) return reject(new Error("no twelve rows within 10 s"));
+        requestAnimationFrame(poll);
+      };
+      requestAnimationFrame(poll);
+    })`;
+    const elapsed = await page.evaluate<number>(script);
+    expect(elapsed).toBeLessThan(1000);
     expect(new URL(page.url()).searchParams.get("view")).toBe("next-year");
 
     // Twelve months adding up to the target (the total is the API's, shown as it comes).
+    // Each month shows its share of the target: 24.000 / 12.
+    for (let i = 0; i < 12; i++) {
+      await expect(rows.nth(i)).toContainText("2.000,00");
+    }
     await expect(table.locator("tfoot")).toContainText("24.000,00");
     await expect(page.getByTestId("preview-target")).toContainText("24.000,00");
     await expect(page.getByRole("note")).toContainText("not investment advice");
