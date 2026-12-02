@@ -54,6 +54,20 @@ Setup and cleanup page through all transactions and symbols, so a long list does
 
 A `finally` removes the fund's transactions and the Symbol and puts a previous target back. A year has no delete, so a target that did not exist before stays on the throwaway stack. Like the others it needs `MARKET_DATA_PROVIDER=fake` and is skipped otherwise.
 
+## Journey: Next-year preview (`journey-next-year-preview.spec.ts`)
+
+It walks spec 15 (see [Year switcher and the Next-year preview](withdrawal.md#year-switcher-and-the-next-year-preview)). It needs no Symbol or market data, so it runs under any provider (unlike journey 3).
+
+1. Read next year from `GET /api/v1/withdrawal/years` and any target it already has.
+2. In Settings > Withdrawal, choose next year, enter a Yearly target of 24000 and save ("Settings saved"), then wait until the API reports 24000.00.
+3. Open Withdrawal plan. The **Plan year** switcher shows next year, not selected.
+4. Click next year. The address gets `view=next-year`; twelve month rows show 2.000,00 each, the total row and the Yearly target show 24.000,00, and the advice notice is visible.
+5. Reload. The tab and its twelve rows are still there.
+
+Timing (F36): the click to twelve rows must take under 1 s. The test measures inside the page, so Playwright's retry back-off and round trips do not count: a script clicks the tab and polls on `requestAnimationFrame` until the preview table (`table[aria-label^="Next-year preview"]`, `tbody tr`) has twelve rows, then returns the elapsed time. The count is scoped to that table so other tables on the page do not count.
+
+A `finally` puts a previous next-year target back. A year has no delete, so a target that did not exist before stays on the throwaway stack.
+
 ## Shared helper
 
 `frontend/e2e/support/auth.ts` exports `ensureLoggedIn(page)` and the fake credentials. Every journey file calls it first, so they run in any order: whichever runs first registers the account, the others log in.

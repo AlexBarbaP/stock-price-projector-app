@@ -111,9 +111,30 @@ A **Prices updated** entry is made by the daily price update, at most one per pl
 
 Below the month table a heading, **Plan outcomes** ("Is the approach working, and how long will the money last?"), introduces two cards side by side: [Baseline comparison](#baseline-comparison-panel) and [Longevity](#longevity-panel). They appear whether or not a target is set only where noted below.
 
+### Year switcher and the Next-year preview
+
+Below the header, a switcher named **Plan year** offers this year and next year, taken from `GET /api/v1/withdrawal/years` (the current year and the one after it, never the browser clock). This year is selected and shows the plan described above. The switcher stays hidden until the years have loaded, or if the answer has no second year. The chosen tab is kept in the address: next year opens as `/withdrawal-plan?view=next-year`, this year has no `view`, so a reload or a shared link keeps the tab.
+
+The next-year tab shows the [Next-year preview](#next-year-preview) (the endpoint it reads) and only calls that endpoint; the plan, history, Baseline comparison and Longevity cards belong to this year's tab. The header, with **Withdrawal settings**, stays. The preview is a card, "Next-year preview <year>", with:
+
+- the Yearly target line ("spread evenly over the twelve months"),
+- a table of twelve months with their amounts and a **Total** row, all shown as the API gives them (the screen adds nothing up),
+- an **Edit target in Withdrawal settings** button, and
+- the note "From 1 January each month's real amount follows the valuation at the time." It shows no ETFs, shares or limit prices.
+
+While it loads a grey card appears (named "Loading next-year preview"); if the request fails the screen shows "Could not load the next-year preview."
+
+**Prefilled.** When next year has no target of its own, an info line reads "Using 2026's target — no target set for 2027 yet" (the years come from the response) with a **Set 2027 target** button that opens Settings on the Withdrawal section. The table is that target spread over twelve months.
+
+**No target.** When neither year has a target, the tab shows an empty state, "Set a yearly withdrawal target to see 2027", with a **Set yearly target** button to Settings > Withdrawal.
+
+After you save a target in [Withdrawal settings](#withdrawal-settings), the preview is fetched again, so going back to the plan shows the new figures without a reload.
+
+The "Estimates based on historical prices, not investment advice." notice appears on both tabs (see [Advice notice](#advice-notice)).
+
 ### Advice notice
 
-The page ends with "Estimates based on historical prices, not investment advice." (at the foot of the Month by month card).
+The page ends with "Estimates based on historical prices, not investment advice." (at the foot of the Month by month card; on the next-year tab, at the foot of the preview card).
 
 ## Withdrawal settings
 
